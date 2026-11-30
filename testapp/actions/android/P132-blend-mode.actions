@@ -66,5 +66,5 @@ action,x,y,origin,button,key,micros,note,platform
 # 即方塊加上一半的漸層並箝制;½ plusDarker 不透明，約 (140, 0, 93);op½ multiply 為同一容器中的 opacity 0.5 與
 # multiply,畫在不透明的漸層上：介於漸層與 multiply 之間，約 (72, 64, 139)——而不是單純半透明的粉紅方塊。
 #
-# Android API 31 to 35: plusDarker is drawn by inverting what is behind, adding the inverted square and inverting back (VisualEffectContainer.kt, applyBlendMode); every plusDarker result here is opaque, so both cells look as on API 36. / Android API 31 到 35:plusDarker 以反轉後方內容、加上反轉後的方塊、再反轉回來的方式繪製(VisualEffectContainer.kt 的 applyBlendMode);此處每個 plusDarker 結果都不透明，所以兩格與 API 36 相同。
+# Android: plusDarker is a RuntimeXfermode with the exact formula on every device since minSdk became 36 (2026-12-01); the API 31-35 inversion it replaced is gone (VisualEffectContainer.kt, applyBlendMode).
 sleep,,,,,,4000000,let the measurement and the verdict show,android

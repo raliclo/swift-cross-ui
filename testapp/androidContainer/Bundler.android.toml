@@ -94,7 +94,8 @@
 # 代價是真實的，也正是當初選 28 的理由：API 28 是 Android 9（2018），31 是 Android 12（2021），
 # 因此這會捨棄兩者之間的裝置。對一棵測試 app 的樹而言這是可接受的取捨；但對一次函式庫發布而言，
 # 這是應該由某個人刻意做出、而非從此處繼承而來的決定。
-min_sdk = 31
+# 36 since 2026-12-01 (the user): plusDarker is exact only through RuntimeXfermode (API 36); the API 31-35 inversion turned a translucent view over a translucent backdrop opaque. The comments above explain the earlier 31. / 自 2026-12-01 起為 36(使用者的決定):plusDarker 只有經由 RuntimeXfermode(API 36)才精確；API 31-35 的反轉作法會讓半透明 view 疊在半透明背景上時變成不透明。上方註解說明的是先前的 31。
+min_sdk = 36
 
 # The apps could not reach the network. There was no `<uses-permission>` element
 # in the generated manifest at all, because nothing here asked for one, and on
@@ -149,7 +150,7 @@ permissions = [
 # own the next time the SDK is updated.
 # 這些 app 所針對的 API。35 是上一次建置實際產出的值，因此釘住它在今天不改變任何事——而那正是
 # 重點：它不會在下次更新 SDK 時自行移動。
-target_sdk = 35
+target_sdk = 36
 
 # The URL schemes a link may open these apps with, for `.onOpenURL`
 # (BackendFeatures.IncomingURLs, 2026-10-06). One scheme for every test app;
@@ -171,7 +172,7 @@ url_schemes = ["scui-testapp"]
 # 不調高。它曾短暫為 36，因為 AndroidBackendHelpers.kt 呼叫了屬於 API 36 的 TimeZone.getIanaID；
 # b33f6246 已改寫該輔助程式，使其停留在現行 Swift Android SDK 所使用的 API 範圍內，因此調高的
 # 理由已不存在。除非有確實需要它的呼叫點，否則不要再調高。
-compile_sdk = 35
+compile_sdk = 36
 
 # version_code is deliberately absent. Left unset it defaults to the git revision
 # number -- the last APK carried 1052 -- which is what a throwaway test build

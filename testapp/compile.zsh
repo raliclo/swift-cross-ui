@@ -65,7 +65,7 @@ script_self="$script_dir/$(basename "$0")"
 # Android build 預設使用 project volume，與 testapp/install_tools_android.zsh 一致；若使用者明確
 # 設定 ANDROID_HOME，仍優先使用它；ANDROID_SDK_ROOT 則視為相同設定。
 android_sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${repo_root:h}/.android-sdk}}"
-android_triple="${ANDROID_TRIPLE:-aarch64-unknown-linux-android31}"
+android_triple="${ANDROID_TRIPLE:-aarch64-unknown-linux-android36}"
 # `native`, not the default `swiftbuild`, and only for Android.
 #
 # swiftbuild rejects this package outright:

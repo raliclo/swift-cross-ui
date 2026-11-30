@@ -421,7 +421,7 @@ jobs:
     timeout-minutes: 120
     env:
       SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133' }}
-      ANDROID_TRIPLE: x86_64-unknown-linux-android31
+      ANDROID_TRIPLE: x86_64-unknown-linux-android36
       ANDROID_NDK_VERSION: 30.0.16248370
       SCUI_ANDROID_SOFTWARE_GL: 1  # no GPU on this runner; see test_android.zsh / 這台 runner 沒有 GPU
     steps:
@@ -463,6 +463,7 @@ jobs:
         sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager)
         yes | "$sdkmanager" --licenses > /dev/null || true
         "$sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"
+        "$sdkmanager" --install "platforms;android-36"  # compile_sdk 36 since 2026-12-01 / 自 2026-12-01 起 compile_sdk 為 36
         ndk="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
         test -d "$ndk/toolchains/llvm/prebuilt"
         echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
@@ -524,7 +525,7 @@ jobs:
     - name: Android sweep
       uses: reactivecircus/android-emulator-runner@v2
       with:
-        api-level: 34
+        api-level: 36
         arch: x86_64
         target: google_apis
         profile: pixel_6  # the local AVD's screen, 1080 x 2400 px at 420 dpi: Android action files are measured on it (2026-11-14) / 本機 AVD 的螢幕，動作檔在其上量測
