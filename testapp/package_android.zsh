@@ -52,7 +52,7 @@ die() { print -u2 -r -- "[error] $1"; exit 1; }
 
 : "${ANDROID_HOME:?ANDROID_HOME is not set}"
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME is not set}"
-triple="${ANDROID_TRIPLE:-aarch64-unknown-linux-android31}"
+triple="${ANDROID_TRIPLE:-aarch64-unknown-linux-android36}"
 config="${BUILD_CONFIG:-release}"
 api="${triple##*android}"
 products="$package_dir/.build/$triple/$config"
