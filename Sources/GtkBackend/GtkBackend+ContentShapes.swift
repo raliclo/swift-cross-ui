@@ -209,8 +209,44 @@ final class GtkPressForwarding {
                 {
                     _ = gtk_widget_activate(widget)  // GtkButton activates by clicking. / GtkButton 的 activate 即點擊。
                 }
+                Self.deliverNatively(widget, instance, phase: phase, button: button, x: lx, y: ly)
             }
             current = gtk_widget_get_parent(widget)
+        }
+    }
+
+    /// The native GTK widgets a forwarded press must also reach, besides GtkButton:
+    /// their own gestures are internal, so the press is turned into what it does to
+    /// them -- a check button, switch or drop-down acts at a release inside, an
+    /// editable takes the focus at the press, a range follows the press and drags.
+    /// 被轉交的按壓除了 GtkButton 也必須抵達的原生 GTK widget:它們的手勢是內部的，所以把按壓轉成它對這些 widget
+    /// 的作用——勾選鈕、開關、下拉選單在範圍內放開時動作，可編輯欄位在按下時取得焦點，range 跟著按下與拖曳。
+    static func deliverNatively(
+        _ widget: UnsafeMutablePointer<GtkWidget>,
+        _ instance: UnsafeMutablePointer<GTypeInstance>,
+        phase: Phase, button: UInt32, x: Double, y: Double
+    ) {
+        guard button == UInt32(GDK_BUTTON_PRIMARY) else { return }
+        func isA(_ type: GType) -> Bool { g_type_check_instance_is_a(instance, type) != 0 }
+        if phase == .released, gtk_widget_contains(widget, x, y) != 0,
+            isA(gtk_check_button_get_type()) || isA(gtk_switch_get_type())
+                || isA(gtk_drop_down_get_type())
+        {
+            _ = gtk_widget_activate(widget)
+        } else if phase == .pressed, isA(gtk_editable_get_type()) {
+            _ = gtk_widget_grab_focus(widget)
+        } else if phase != .released, isA(gtk_range_get_type()) {
+            let range = UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GtkRange.self)
+            let adjustment = gtk_range_get_adjustment(range)
+            let vertical =
+                gtk_orientable_get_orientation(OpaquePointer(widget)) == GTK_ORIENTATION_VERTICAL
+            let length = Double(vertical ? gtk_widget_get_height(widget) : gtk_widget_get_width(widget))
+            guard length > 0 else { return }
+            var fraction = min(max((vertical ? y : x) / length, 0), 1)
+            if gtk_range_get_inverted(range) != 0 { fraction = 1 - fraction }
+            let lower = gtk_adjustment_get_lower(adjustment)
+            let upper = gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment)
+            gtk_range_set_value(range, lower + fraction * (upper - lower))
         }
     }
 
