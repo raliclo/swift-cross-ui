@@ -253,6 +253,9 @@ public struct Environment<Value>: DynamicProperty {
                 if let type = Value.self as? any ObservableObject.Type {
                     box.value.adopt(environment[observable: type] as? Value)
                 }
+            case .observation:
+                // `as?` for the reason given just above. / 用 `as?`,理由同上。
+                box.value.adopt(environment.observedObject(ofType: Value.self) as? Value)
         }
     }
 
@@ -285,17 +288,29 @@ public struct Environment<Value>: DynamicProperty {
         self.mode = .observableObject
     }
 
+    #if canImport(Observation)
+        /// Reads the `@Observable` object of type `Value` placed with `.environment(_:)`.
+        /// 讀取以 `.environment(_:)` 放入、型別為 `Value` 的 `@Observable` 物件。
+        public init(_ type: Value.Type) where Value: Observation.Observable & AnyObject {
+            self.box = Box(Storage())
+            self.mode = .observation
+        }
+    #endif
+
     private enum Mode {
         /// A key path to the enviornment value to access.
         case keyPath(KeyPath<EnvironmentValues, Value>)
         /// An observable object.
         case observableObject
+        /// An `@Observable` object placed with `.environment(_:)`.
+        /// 以 `.environment(_:)` 放入的 `@Observable` 物件。
+        case observation
 
         var pathDescription: String {
             switch self {
                 case .keyPath(let keyPath):
                     "\(keyPath)"
-                case .observableObject:
+                case .observableObject, .observation:
                     "\(Value.self).self"
             }
         }
@@ -330,6 +345,15 @@ public struct Environment<Value>: DynamicProperty {
                     '.environmentObject(<your \(Value.self)>)' to an ancestor -- commonly the \
                     WindowGroup in your App's body -- and make sure the object is owned by \
                     something that outlives the view, e.g. an @State or @StateObject property.
+                    """
+                case .observation:
+                    """
+                    no \(Value.self) in the environment. A view declared \
+                    '@Environment(\(Value.self).self) var …' and read it, but no ancestor view \
+                    or scene ever called '.environment(_:)' with a \(Value.self). Add \
+                    '.environment(<your \(Value.self)>)' to an ancestor -- commonly the \
+                    WindowGroup in your App's body -- and make sure the object is owned by \
+                    something that outlives the view, e.g. an @State property.
                     """
             }
         }

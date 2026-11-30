@@ -8,6 +8,10 @@ import Foundation
 /// we can only add computed properties).
 @MainActor
 class _App<AppRoot: App> {
+    /// Tracking of the `@Observable` models the app's body reads; see ``ModelObserver``.
+    /// app body 所讀之 `@Observable` 模型的追蹤；見 ``ModelObserver``。
+    let modelObservation = ModelObservation()
+
     /// The app being run.
     let app: AppRoot
     /// An instance of the app's selected backend.
@@ -38,7 +42,8 @@ class _App<AppRoot: App> {
         dynamicPropertyUpdater.update(app, with: environment, previousValue: nil)
 
         if let sceneGraphRoot {
-            let result = sceneGraphRoot.updateNode(app.body, environment: environment)
+            let body = self.observe(with: backend) { app.body }
+            let result = sceneGraphRoot.updateNode(body, environment: environment)
             result.preferences.commands.apply(to: backend, environment: environment)
             sceneGraphRoot.update(
                 backend: backend,
@@ -182,7 +187,7 @@ class _App<AppRoot: App> {
             // 啟動時開哪些視窗場景是全部一起決定的:見 SceneLaunch。
             let rootNode = SceneLaunch.launch {
                 AppRoot.Body.Node(
-                    from: app.body,
+                    from: self.observe(with: backend) { app.body },
                     backend: backend,
                     environment: environment
                 )
@@ -215,5 +220,13 @@ class _App<AppRoot: App> {
             }
             self.sceneGraphRoot = rootNode
         }
+    }
+}
+
+extension _App: ModelObserver {
+    /// A model property the app's body read changed: rebuild the scene graph.
+    /// app body 讀過的模型屬性改變了：重建場景圖。
+    func viewModelDidChange<Backend: BaseAppBackend>(backend: Backend) {
+        refreshSceneGraph()
     }
 }

@@ -88,6 +88,22 @@ extension View {
         }
     }
 
+    #if canImport(Observation)
+        /// Places an `@Observable` object in the environment of this view's subtree,
+        /// where any descendant reads it with `@Environment(T.self)`, as in SwiftUI.
+        /// Stored and found by its type, like ``environment(_:)-(ObservableObject)``.
+        ///
+        /// 把一個 `@Observable` 物件放進此 view 子樹的 environment,任何後代都可以用
+        /// `@Environment(T.self)` 讀取它，與 SwiftUI 相同。以型別儲存與尋找。
+        public func environment<T: Observation.Observable & AnyObject>(_ object: T) -> some View {
+            EnvironmentModifier(self) { environment in
+                var environment = environment
+                environment[observed: T.self] = object
+                return environment
+            }
+        }
+    #endif
+
     /// Places an observable object in the environment of this view's subtree,
     /// where any descendant can read it with ``EnvironmentObject``.
     ///

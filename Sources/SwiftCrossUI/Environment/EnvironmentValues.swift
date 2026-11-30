@@ -178,6 +178,10 @@ public struct EnvironmentValues {
     /// Backing storage for observable subscript
     private var observableObjects: [ObjectIdentifier: any ObservableObject]
 
+    /// Backing storage for `@Observable` objects, keyed by type like ``observableObjects``.
+    /// `@Observable` 物件的儲存，與 ``observableObjects`` 一樣以型別為鍵。
+    private var observationObjects: [ObjectIdentifier: AnyObject]
+
     /// Gets an environment value given an environment key's metatype.
     ///
     /// - Parameter key: The type of the key.
@@ -204,6 +208,23 @@ public struct EnvironmentValues {
         }
         set {
             observableObjects[ObjectIdentifier(T.self)] = newValue
+        }
+    }
+
+    /// The `@Observable` object stored for `type`, for ``Environment``, whose `Value` is
+    /// not constrained to classes. / 為 `type` 儲存的 `@Observable` 物件，供 `Value` 不限於 class 的 ``Environment`` 使用。
+    func observedObject(ofType type: Any.Type) -> AnyObject? {
+        observationObjects[ObjectIdentifier(type)]
+    }
+
+    /// The `@Observable` object of type `T` placed with `.environment(_:)`, if any.
+    /// 以 `.environment(_:)` 放入、型別為 `T` 的 `@Observable` 物件(若有)。
+    public subscript<T: AnyObject>(observed key: T.Type) -> T? {
+        get {
+            observationObjects[ObjectIdentifier(T.self)] as? T
+        }
+        set {
+            observationObjects[ObjectIdentifier(T.self)] = newValue
         }
     }
 
@@ -400,6 +421,7 @@ public struct EnvironmentValues {
         requestWindowUpdate = {}
         values = [:]
         observableObjects = [:]
+        observationObjects = [:]
 
         if let backend = backend as? any BackendFeatures.DatePickers {
             self.supportedDatePickerStyles = backend.supportedDatePickerStyles

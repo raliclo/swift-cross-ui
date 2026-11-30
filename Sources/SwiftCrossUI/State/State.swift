@@ -62,6 +62,16 @@ extension State {
         implementation = StateImpl(initialStorage: Storage(initialValue))
     }
 
+    #if canImport(Observation)
+        /// An `@Observable` class, which is supported: the views that read it are
+        /// tracked (see ``ModelObserver``), so this overload keeps it clear of the
+        /// deprecation above. / `@Observable` class 是受支援的：讀取它的 view 會被追蹤
+        /// (見 ``ModelObserver``),因此這個多載讓它不觸發上面的棄用警告。
+        public init(wrappedValue initialValue: Value) where Value: Observation.Observable & AnyObject {
+            implementation = StateImpl(initialStorage: Storage(initialValue))
+        }
+    #endif
+
     // NB: Needed to prevent deprecation warnings for `ObservableObject` types, which
     // *are* fully supported by `State`
     public init(wrappedValue initialValue: Value) where Value: ObservableObject {

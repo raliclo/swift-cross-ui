@@ -171,12 +171,12 @@ struct ObservableTests {
             """
             @ObservableObject
             class ViewModel {
-                @SwiftCrossUI.ObservationIgnored var skipMe = false
+                @Observation.ObservationIgnored var skipMe = false
             }
             """,
             expandedSource: """
                 class ViewModel {
-                    @SwiftCrossUI.ObservationIgnored var skipMe = false
+                    @Observation.ObservationIgnored var skipMe = false
                 }
 
                 extension ViewModel: SwiftCrossUI.ObservableObject {

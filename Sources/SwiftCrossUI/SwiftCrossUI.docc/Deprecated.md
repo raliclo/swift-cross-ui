@@ -4,7 +4,6 @@
 
 - ``AppBackend``
 - ``ViewContent``
-- ``Observable``
 - ``Observed``
 - ``Published/init(wrappedValue:)-17tmo``
 - ``View/onClick(perform:)``

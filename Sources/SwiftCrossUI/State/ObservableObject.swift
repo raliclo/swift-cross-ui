@@ -192,10 +192,15 @@ extension Optional: OptionalObservableObject where Wrapped: ObservableObject {
     }
 }
 
-@available(*, deprecated, message: "Replace Observable with ObservableObject")
-public typealias Observable = ObservableObject
-
-/// Automatically observes all public noncomputed variables with public getter and setter
+/// Automatically observes all public noncomputed variables with public getter and setter.
+///
+/// Mark a member `@ObservationIgnored` (the Observation module's macro) to leave it out.
+/// The names `ObservationIgnored` and `Observable` are Swift Observation's, which
+/// SwiftCrossUI re-exports.
+///
+/// 自動觀察所有公開、非計算、具公開 getter 與 setter 的變數。要排除某個成員，標上
+/// `@ObservationIgnored`(Observation 模組的 macro)。`ObservationIgnored` 與 `Observable` 這兩個名字
+/// 屬於 SwiftCrossUI 所重新匯出的 Swift Observation。
 @attached(memberAttribute)
 @attached(extension, conformances: ObservableObject)
 public macro ObservableObject() =
@@ -204,11 +209,3 @@ public macro ObservableObject() =
         type: "ObservableObjectMacro"
     )
 
-// This macro is just used as a flag for `@ObservableObject` to ignore a specific property
-/// Apply to a member inside your `@ObservableObject` class to opt out of observation
-@attached(accessor)
-public macro ObservationIgnored() =
-    #externalMacro(
-        module: "SwiftCrossUIMacrosPlugin",
-        type: "ObservationIgnoredMacro"
-    )

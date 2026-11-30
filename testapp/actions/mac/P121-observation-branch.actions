@@ -1,0 +1,14 @@
+action,x,y,origin,button,key,micros,note,platform
+# P121 switches the body from model.a to model.b with an @State flag ("Use B"),
+# then changes only the model ("Bump B"). The body must run again and show b = 1:
+# the property read after the switch is tracked. The window then says P121 PASS.
+#
+# expect: log-contains P121 PASS
+#
+# P121 以 @State 旗標(「Use B」)把 body 從 model.a 切換到 model.b,接著只改變模型(「Bump B」)。body 必須
+# 重新執行並顯示 b = 1:分支切換後讀到的屬性受到追蹤。視窗接著顯示 P121 PASS。
+sleep,,,,,,1500000,let P121 render,macos
+taplabel,,,,,Use B,,switch the body to model.b,macos
+sleep,,,,,,800000,,macos
+taplabel,,,,,Bump B,,change only the model,macos
+sleep,,,,,,2000000,let the verdict show,macos

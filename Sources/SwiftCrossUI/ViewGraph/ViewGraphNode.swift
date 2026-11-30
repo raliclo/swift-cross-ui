@@ -7,6 +7,10 @@ import Foundation
 /// even when a view gets recomputed by its parent.
 @MainActor
 public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend> {
+    /// Tracking of the `@Observable` models this node's body reads; see ``ModelObserver``.
+    /// 此節點 body 所讀之 `@Observable` 模型的追蹤；見 ``ModelObserver``。
+    let modelObservation = ModelObservation()
+
     /// The view's single widget for the entirety of its lifetime in the view graph.
     ///
     public var widget: Backend.Widget {
@@ -123,11 +127,13 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend> {
         let capture = BodyCapture(owner: owner)
         viewEnvironment.bodyCapture = capture
         viewEnvironment.cachedBody = nil
-        let children = view.children(
-            backend: backend,
-            snapshots: childSnapshots,
-            environment: viewEnvironment
-        )
+        let children = observe(with: backend) {
+            view.children(
+                backend: backend,
+                snapshots: childSnapshots,
+                environment: viewEnvironment
+            )
+        }
         self.children = children
 
         // Then create the widget for the view itself
@@ -495,13 +501,17 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend> {
         }
 
         let frame = LayoutReuse.isRecording ? LayoutReuse.push() : nil
-        let result = view.computeLayout(
-            widget,
-            children: children,
-            proposedSize: proposedSize,
-            environment: viewEnvironment,
-            backend: backend
-        )
+        // A pass laying out the body it kept reads no model afresh, so it keeps the
+        // tracking that holds what that body read. / 排版保存之 body 的趟次不會重新讀取模型，因此保留記著那個 body 讀過什麼的追蹤。
+        let result = observe(with: backend, retrack: viewEnvironment.cachedBody == nil) {
+            view.computeLayout(
+                widget,
+                children: children,
+                proposedSize: proposedSize,
+                environment: viewEnvironment,
+                backend: backend
+            )
+        }
         if frame != nil {
             LayoutReuse.pop()
         }
@@ -635,5 +645,13 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend> {
         backend.showUpdate(of: widget)
 
         return currentLayout
+    }
+}
+
+extension ViewGraphNode: ModelObserver {
+    /// A model property the body read changed: update as a state change would.
+    /// body 讀過的模型屬性改變了：比照狀態改變進行更新。
+    func viewModelDidChange<B: BaseAppBackend>(backend: B) {
+        bottomUpUpdate()
     }
 }

@@ -2,6 +2,9 @@ import Foundation
 /// Holds the view graph and window handle for a single window.
 @MainActor
 final class WindowReference<SceneType: WindowingScene> {
+    /// Tracking of the `@Observable` models the scene's content reads; see ``ModelObserver``.
+    /// 場景內容所讀之 `@Observable` 模型的追蹤；見 ``ModelObserver``。
+    let modelObservation = ModelObservation()
     /// The scene.
     private var scene: SceneType
     /// The view graph of the window's root view.
@@ -439,7 +442,7 @@ final class WindowReference<SceneType: WindowingScene> {
                 passEnvironment.reusesBodies = true
             }
             let result = viewGraph.computeLayout(
-                with: reuse ? nil : newScene.map { SettingsHost(content: $0.content()) },
+                with: reuse ? nil : newScene.map { scene in self.observe(with: backend) { SettingsHost(content: scene.content()) } },
                 proposedSize: proposal,
                 environment: passEnvironment
             )
@@ -757,5 +760,13 @@ final class WindowReference<SceneType: WindowingScene> {
             // provided by a higher scene or the system.
             environment.colorScheme = outerColorScheme
         }
+    }
+}
+
+extension WindowReference: ModelObserver {
+    /// A model property the scene's content read changed: update the window.
+    /// 場景內容讀過的模型屬性改變了：更新視窗。
+    func viewModelDidChange<Backend: BaseAppBackend>(backend: Backend) {
+        update(scene, backend: backend, environment: parentEnvironment)
     }
 }
