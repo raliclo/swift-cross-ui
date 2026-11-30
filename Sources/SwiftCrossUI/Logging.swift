@@ -20,17 +20,19 @@ extension Logger {
         function: String = #function,
         line: UInt = #line
     ) {
-        warnedSourceLocations.withLock { sourceLocations in
-            guard sourceLocations.insert(.init(file: file, line: line)).inserted else {
-                return
-            }
-            warning(
-                message(),
-                metadata: metadata(),
-                file: file,
-                function: function,
-                line: line
-            )
+        let shouldWarn = warnedSourceLocations.withLock { sourceLocations in
+            sourceLocations.insert(.init(file: file, line: line)).inserted
         }
+        guard shouldWarn else { return }
+
+        // Message evaluation and log handlers may log again. Keep them outside the lock.
+        // 訊息求值與日誌處理器可能再次記錄日誌，必須在鎖外執行。
+        warning(
+            message(),
+            metadata: metadata(),
+            file: file,
+            function: function,
+            line: line
+        )
     }
 }
