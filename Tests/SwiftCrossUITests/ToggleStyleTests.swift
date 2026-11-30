@@ -40,28 +40,13 @@ struct ToggleStyleTests {
         #expect(CheckboxToggleStyle()._asBackendToggleStyle(backend: backend) == .checkbox)
     }
 
-    @Test("Each built-in style is supported exactly when its own feature is")
+    @Test("Built-in styles are supported by the required backend controls")
     func builtinSupportFollowsTheFeature() {
-        // Three separate opt-in features, so support is per style rather than
-        // one answer for toggles as a whole. Asserted against what DummyBackend
-        // actually conforms to rather than against a hard-coded expectation, so
-        // this keeps holding if DummyBackend gains or loses a feature.
-        //
-        // 三個各自獨立的選用功能，因此「是否支援」是逐一樣式回答，而非對 toggle 整體給一個答案。
-        // 此處比對的是 DummyBackend 實際 conform 了什麼，而非寫死的預期值，如此一來即使
-        // DummyBackend 日後增減功能，這項斷言依然成立。
+        // BaseAppBackend's Controls require all three toggle features.
+        // BaseAppBackend 的 Controls 要求支援三種 toggle 功能。
         let backend = DummyBackend()
-        #expect(
-            SwitchToggleStyle().isSupported(backend: backend)
-                == (backend is any BackendFeatures.Switches)
-        )
-        #expect(
-            ButtonToggleStyle().isSupported(backend: backend)
-                == (backend is any BackendFeatures.ToggleButtons)
-        )
-        #expect(
-            CheckboxToggleStyle().isSupported(backend: backend)
-                == (backend is any BackendFeatures.Checkboxes)
-        )
+        #expect(SwitchToggleStyle().isSupported(backend: backend))
+        #expect(ButtonToggleStyle().isSupported(backend: backend))
+        #expect(CheckboxToggleStyle().isSupported(backend: backend))
     }
 }

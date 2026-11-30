@@ -71,11 +71,17 @@ extension GtkBackend: BackendFeatures.GraphicsAdapters {
                 first.registryID == systemDefault?.registryID
             }
             return ordered.map { device in
-                GraphicsAdapter(
-                    name: device.name,
-                    isRemovable: device.isRemovable,
-                    isLowPower: device.isLowPower
-                )
+                #if arch(arm64)
+                    // Apple Silicon has no removable or separately selectable low-power GPU.
+                    // Apple Silicon 沒有可移除或可另外選取的低功耗 GPU。
+                    GraphicsAdapter(name: device.name, isRemovable: false, isLowPower: false)
+                #else
+                    GraphicsAdapter(
+                        name: device.name,
+                        isRemovable: device.isRemovable,
+                        isLowPower: device.isLowPower
+                    )
+                #endif
             }
         #else
             // Linux: the cards /sys/class/drm lists, the boot GPU first (`drmCards`).

@@ -15,7 +15,7 @@ struct LayoutReuseTests {
     struct Page: View {
         var body: some View {
             VStack(spacing: 3) {
-                ForEach(0..<4) { index in
+                ForEach(0..<4, id: \.self) { index in
                     HStack(spacing: 2) {
                         Text("row \(index)").frame(minWidth: 10, maxWidth: .infinity)
                         Text("x")

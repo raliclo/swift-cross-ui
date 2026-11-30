@@ -45,28 +45,29 @@ extension GtkBackend {
             // WebKit itself, kept over the box (GtkBackend+WebEngine.swift, +WebViewMac.swift).
             // WebKit 本身，覆蓋在 box 上(GtkBackend+WebEngine.swift、+WebViewMac.swift)。
             return GtkWebViewHost(engine: WKWebEngine())
+        #else
+            if scui_webview_is_compiled_in() != 0 {
+                return WebViewHost()
+            }
+            // A plain Gtk.Label, not the CustomLabel that createTextView returns.
+            // CustomLabel is SwiftCrossUI's own widget and expects to be driven by
+            // updateTextView; handing one back from a different feature left it
+            // never configured, and the app exited cleanly at launch on Windows
+            // instead of showing a window -- exit code 0, no output, nothing to
+            // diagnose from. Bisected by building the same app with the web view
+            // removed, which then ran.
+            //
+            // 使用一般的 Gtk.Label，而非 createTextView 所回傳的 CustomLabel。CustomLabel 是
+            // SwiftCrossUI 自有的 widget，預期由 updateTextView 驅動；從另一個功能交回一個
+            // CustomLabel，會使它永遠未被設定，於是 app 在 Windows 上啟動時乾淨地退出而不顯示視窗
+            // ——結束碼 0、沒有輸出、無從診斷。以「移除 web view 後重建同一支 app」二分法確認，
+            // 移除後即可執行。
+            let placeholder = Gtk.Label(
+                string: "WebView is not available in this build (GtkBackend has no WebKitGTK)"
+            )
+            placeholder.wrap = true
+            return placeholder
         #endif
-        if scui_webview_is_compiled_in() != 0 {
-            return WebViewHost()
-        }
-        // A plain Gtk.Label, not the CustomLabel that createTextView returns.
-        // CustomLabel is SwiftCrossUI's own widget and expects to be driven by
-        // updateTextView; handing one back from a different feature left it
-        // never configured, and the app exited cleanly at launch on Windows
-        // instead of showing a window -- exit code 0, no output, nothing to
-        // diagnose from. Bisected by building the same app with the web view
-        // removed, which then ran.
-        //
-        // 使用一般的 Gtk.Label，而非 createTextView 所回傳的 CustomLabel。CustomLabel 是
-        // SwiftCrossUI 自有的 widget，預期由 updateTextView 驅動；從另一個功能交回一個
-        // CustomLabel，會使它永遠未被設定，於是 app 在 Windows 上啟動時乾淨地退出而不顯示視窗
-        // ——結束碼 0、沒有輸出、無從診斷。以「移除 web view 後重建同一支 app」二分法確認，
-        // 移除後即可執行。
-        let placeholder = Gtk.Label(
-            string: "WebView is not available in this build (GtkBackend has no WebKitGTK)"
-        )
-        placeholder.wrap = true
-        return placeholder
     }
 
     public func updateWebView(

@@ -130,6 +130,7 @@ struct AnimationTests {
         // 這件事由編譯器決定，而這個測試把它寫下來——好讓日後任何「為了方便而加上的 conformance」，
         // 必須先刪掉一個「說明它為何不該存在」的測試。
         #expect(!(Bool.self is any AnimatableValue.Type))
-        #expect(Double.self is any AnimatableValue.Type)
+        let doubleType: Any.Type = Double.self
+        #expect(doubleType is any AnimatableValue.Type)
     }
 }

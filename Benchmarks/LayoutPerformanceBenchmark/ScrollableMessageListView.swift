@@ -8,7 +8,7 @@ struct MessageView: View {
     var body: some View {
         HStack(alignment: .top) {
             message.author.profileColor
-                .frame(width: Self.profileSize, height: Self.profileSize)
+                .frame(width: Double(Self.profileSize), height: Double(Self.profileSize))
                 .cornerRadius(Self.profileSize / 2)
 
             VStack(alignment: .leading) {
@@ -88,8 +88,8 @@ struct ScrollableMessageListView: TestCaseView {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading) {
-                ForEach(Self.messages) { message in
-                    MessageView(message: message)
+                ForEach(Self.messages.indices, id: \.self) { index in
+                    MessageView(message: Self.messages[index])
                 }
             }
             .frame(maxWidth: .infinity)
