@@ -606,6 +606,8 @@ replay_failures=0
 # `# expect: log-contains` lines not met; see check_expectation.
 # 未達成的 `# expect: log-contains` 行數；見 check_expectation。
 expect_failures=0
+# The final screenshot, for `# expect: pixel` lines; see capture. / 最後一張截圖，供 `# expect: pixel` 行使用；見 capture。
+last_shot=""
 
 # Minimises every titled window on this desktop before an app is launched (the
 # user's rule, 2026-10-08: "Shrink all windows before testing"). A maximised
@@ -672,7 +674,16 @@ capture() {
     # 「capture:2: read-only variable: status」中止執行。與 `path`、`options`、`watch` 同一族；
     # 本檔自身的註解已提出警告，而該警告仍不足以讓人避開它。
     screenshot_attempts=$(( screenshot_attempts + 1 ))
-    [ "$rc" -eq 0 ] && return 0
+    # The final screenshot is the last one that succeeded, for `# expect: pixel` lines;
+    # a failed or rejected capture leaves none. / 最後一張成功的截圖，供 `# expect: pixel`
+    # 行使用；擷取失敗或被否決時不留下任何一張。
+    last_shot=""
+    if [ "$rc" -eq 0 ]; then
+        local -a written
+        written=("$script_dir/output/screenshots/${@[-1]}"-*.png(Nom[1]))
+        last_shot="${written[1]:-}"
+        return 0
+    fi
 
     screenshot_failures=$(( screenshot_failures + 1 ))
     # WSLg marks a window it can only copy, not share, in the title wincap prints.
@@ -1049,6 +1060,66 @@ check_expectation() {
     else
         printf '==> expect: UNCHECKED -- no events log to look for "%s" in (run with --debug)\n' "$expected"
     fi
+    return 0
+}
+
+# `# expect: pixel X,Y R,G,B TOL NAME` lines: the colour of the final screenshot at
+# (X, Y), in that image's pixels, averaged over 5x5 by test_support/png_pixel.py, must be
+# within TOL of R,G,B on every channel; NAME is printed with PASS or FAIL and the colour
+# read. test_android.zsh and test_ios.zsh read the same lines. No final screenshot, or no
+# python to read it with, is UNMET: a colour nobody looked at is not a pass. Added for
+# P132, whose layout verdict said PASS while Android drew plusDarker as the plain square
+# (2026-12-01).
+# 動作檔的 `# expect: pixel X,Y R,G,B TOL 名稱` 行：最後一張截圖在 (X, Y)(該影像的像素)的顏色，經
+# test_support/png_pixel.py 取 5x5 平均，每個通道都要在 R,G,B 的 TOL 之內；名稱連同 PASS 或 FAIL 與讀到的
+# 顏色一起印出。test_android.zsh 與 test_ios.zsh 讀同樣的行。沒有最後一張截圖、或沒有 python 可讀，都算 UNMET:
+# 沒人看過的顏色不算通過。為 P132 而加：Android 把 plusDarker 畫成未混合的方塊時，其版面判定仍是 PASS(2026-12-01)。
+check_pixel_expectations() {
+    [ -n "$action_file" ] || return 0
+    local expectation pixel_name tol k d pixel_ok verdict_text reason png reader py=""
+    local -a spec xy want got
+    if command -v python3 >/dev/null 2>&1; then py=python3
+    elif command -v python >/dev/null 2>&1; then py=python; fi
+    while IFS= read -r expectation; do
+        expectation="${expectation%$'\r'}"
+        spec=(${=${expectation#\# expect: pixel }})
+        pixel_name="${(j: :)spec[4,-1]}"
+        xy=(${(s:,:)spec[1]})
+        want=(${(s:,:)spec[2]})
+        tol="${spec[3]}"
+        got=()
+        reason="no final screenshot"
+        [ -n "$py" ] || reason="no python3 or python to read it"
+        if [ -n "$last_shot" ] && [ -f "$last_shot" ] && [ -n "$py" ]; then
+            png="$last_shot"
+            reader="$script_dir/test_support/png_pixel.py"
+            # A Windows python is handed Windows paths. / Windows 的 python 要給 Windows 路徑。
+            if command -v cygpath >/dev/null 2>&1; then
+                png="$(cygpath -m "$png")"
+                reader="$(cygpath -m "$reader")"
+            fi
+            got=(${=$("$py" -I "$reader" "$png" "$xy[1]" "$xy[2]" 2>&1 || true)})
+        fi
+        if [ "${#got}" -lt 4 ] || [[ "$got[1]" != <-> ]]; then
+            printf '!! expect: UNMET -- %s: no colour read at %s (%s)\n' "$pixel_name" "${spec[1]}" \
+                "${got[*]:-$reason}" >&2
+            expect_failures=$((expect_failures + 1))
+            continue
+        fi
+        pixel_ok=1
+        for k in 1 2 3; do
+            d=$(( got[k] - want[k] ))
+            if [ "$d" -lt 0 ]; then d=$(( -d )); fi
+            if [ "$d" -gt "$tol" ]; then pixel_ok=0; fi
+        done
+        verdict_text="rgb=$got[1],$got[2],$got[3] at ${spec[1]} of ${last_shot:t}, want ${spec[2]} within $tol"
+        if [ "$pixel_ok" = 1 ]; then
+            printf '==> expect: MET -- %s PASS %s\n' "$pixel_name" "$verdict_text"
+        else
+            printf '!! expect: UNMET -- %s FAIL %s\n' "$pixel_name" "$verdict_text" >&2
+            expect_failures=$((expect_failures + 1))
+        fi
+    done < <(grep -E '^# *expect: *pixel ' "$action_file" 2>/dev/null || true)
     return 0
 }
 
@@ -1602,6 +1673,7 @@ run_windows() {
 
     print_summary_windows
     check_expectation
+    check_pixel_expectations
     check_screen_windows
 }
 
@@ -1863,6 +1935,7 @@ run_wsl() {
     print_renderer_wsl "$renderer_stderr"
     print_summary_wsl
     check_screen_wsl
+    check_pixel_expectations
 }
 
 # macOS uses AppKitSynthesiser, which posts directly into the app's own event
@@ -2080,6 +2153,7 @@ run_macos() {
     printf '==> Closed %s on macOS\n' "$app"
     print_summary_macos
     check_expectation  # macOS too since 2026-11-14: it ignored the line, as Windows did / macOS 自 2026-11-14 也檢查:過去和 Windows 一樣忽略這一行
+    check_pixel_expectations
     check_screen_macos
 }
 
