@@ -40,28 +40,28 @@ action,x,y,origin,button,key,micros,note,platform
 # S + D - 1 per channel; "½ plusDarker" S - (Da - D·Da) with Da = 0.5; "½ multiply" the separable
 # multiply with Sa = Da = 0.5, over the window; where a ½ square leaves the gradient (OUTSIDE), the
 # square alone -- plusDarker over nothing is S, the ½ multiply square is half transparent over the
-# window. destinationOut with no group leaves the window see-through there (the user's decision, 2026-12-01), read as its alpha. The DSTOUT spots are COMPUTED
+# window. destinationOut with no group leaves the window see-through there (the user's decision, 2026-12-01), read as the screen behind it. The DSTOUT spots are COMPUTED
 # from the layout, not measured: P132GroupCell's gradient is 86 points right of plusLighter's and
 # 5 down, and the spots are 30, 80 and 130 points into it, 20 down; the cell was not in that run.
 # 從最後一張截圖讀取的顏色(`# expect: pixel X,Y R,G,B TOL 名稱`),座標為該截圖自己的像素，量自 CI run 46549143072
 # (2026-12-01)。預期顏色由混合公式對該處漸層顏色算出，而不是取自此 backend 畫出的結果:plusDarker 逐通道 S + D - 1;
 # 「½ plusDarker」S - (Da - D·Da),Da = 0.5;「½ multiply」為 Sa = Da = 0.5 的可分離 multiply,再疊在視窗上;½ 方塊
 # 超出漸層處(OUTSIDE)只有方塊本身——plusDarker 疊在空無上為 S,½ multiply 方塊半透明疊在視窗上。沒有群組的
-# destinationOut 讓視窗在該處透明(使用者的決定,2026-12-01),以 alpha 判讀。DSTOUT 的位置是由版面**算出**的，不是量的:P132GroupCell 的漸層在 plusLighter 漸層
+# destinationOut 讓視窗在該處透明(使用者的決定,2026-12-01),以其後方的螢幕判讀。DSTOUT 的位置是由版面**算出**的，不是量的:P132GroupCell 的漸層在 plusLighter 漸層
 # 右方 86 點、下方 5 點，取樣點在其中 30、80、130 點處、往下 20 點；那次執行還沒有這一格。
-# Measured on the CI linux job (Xvfb, GtkBackend, window 246,245,244); not yet checked under WSLg. Today the destinationOut hole is opaque black (0,0,0, alpha 255), so DESTINATIONOUT fails. / 量自 CI 的 linux 工作(Xvfb、GtkBackend,視窗 246,245,244);尚未在 WSLg 下確認。目前 destinationOut 的洞是不透明的黑色(alpha 255),DESTINATIONOUT 失敗。
-# expect: pixel 356,507 26,0,78 10 P132 PLUSDARKER
-# expect: pixel 270,677 128,0,103 10 P132 HALF PLUSDARKER
-# expect: pixel 98,677 144,102,170 10 P132 HALF MULTIPLY
-# expect: pixel 282,695 230,51,128 10 P132 HALF PLUSDARKER OUTSIDE
-# expect: pixel 110,695 238,148,186 10 P132 HALF MULTIPLY OUTSIDE
+# Measured on the CI linux job (Xvfb, openbox, GtkBackend, window 246,245,244) under xcompmgr, which the sweep starts for a file with a `behind` line: the capture is the screen over the window's frame (420x799, title bar included), checked in CI 46628524806's composited capture. The hole must show what the screen showed there before the launch (xcompmgr's grey root). Not checked under WSLg, whose rootless X server has no screen to capture, so DESTINATIONOUT is UNMET there. / 量自 CI 的 linux 工作(Xvfb、openbox、GtkBackend,視窗 246,245,244),在 xcompmgr 下——sweep 遇到有 `behind` 行的檔案會啟動它：擷圖是視窗外框範圍內的螢幕(420x799,含標題列),以 CI 46628524806 的合成擷圖核對過。洞必須顯示啟動前螢幕在該處的樣子(xcompmgr 的灰色 root)。未在 WSLg 下確認：它的 X 伺服器沒有 root 可拍,DESTINATIONOUT 在那裡為 UNMET。
+# expect: pixel 355,526 26,0,78 10 P132 PLUSDARKER
+# expect: pixel 269,696 128,0,103 10 P132 HALF PLUSDARKER
+# expect: pixel 97,696 144,102,170 10 P132 HALF MULTIPLY
+# expect: pixel 281,714 230,51,128 10 P132 HALF PLUSDARKER OUTSIDE
+# expect: pixel 109,714 238,148,186 10 P132 HALF MULTIPLY OUTSIDE
 # "½ plusLighter" (W11, 2026-12-01): over the half-transparent gradient min(1, S + D·Da) with Da = 0.5, and outside it the square alone, S. WinUI drew (254,229,254) and (255,255,255) on develop's CI 45905684404. / 「½ plusLighter」:疊在半透明漸層上為 min(1, S + D·Da),Da = 0.5;漸層外只有方塊本身 S。WinUI 在 develop 的 CI 45905684404 畫出 (254,229,254) 與 (255,255,255)。
-# expect: pixel 184,677 255,98,230 10 P132 HALF PLUSLIGHTER
-# expect: pixel 196,695 230,51,128 10 P132 HALF PLUSLIGHTER OUTSIDE
-# expect: pixel 270,507 alpha<=16 P132 DESTINATIONOUT
-# expect: pixel 158,594 207,48,0 10 P132 DSTOUT LEFT
-# expect: pixel 208,594 128,128,0 10 P132 DSTOUT CENTRE
-# expect: pixel 258,594 48,207,0 10 P132 DSTOUT RIGHT
+# expect: pixel 183,696 255,98,230 10 P132 HALF PLUSLIGHTER
+# expect: pixel 195,714 230,51,128 10 P132 HALF PLUSLIGHTER OUTSIDE
+# expect: pixel 269,526 behind 10 P132 DESTINATIONOUT
+# expect: pixel 157,613 207,48,0 10 P132 DSTOUT LEFT
+# expect: pixel 207,613 128,128,0 10 P132 DSTOUT CENTRE
+# expect: pixel 257,613 48,207,0 10 P132 DSTOUT RIGHT
 #
 # The last row (P132Extra). In the three "½" cells the gradient is half
 # transparent and the cell is drawn as a group, so the square blends with a

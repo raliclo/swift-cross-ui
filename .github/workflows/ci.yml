@@ -609,7 +609,7 @@ jobs:
     - name: Install GTK and a virtual X display
       run: |
         sudo apt-get update
-        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox
+        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox xcompmgr
 
     - name: Build GtkBackend
       run: SCUI_HOST_BACKENDS_ONLY=1 swift build --target GtkBackend
@@ -713,6 +713,7 @@ jobs:
           testapp/output/screenshots/*-linux-final-*.png
           testapp/output/sweep-linux/*.log
           testapp/output/sweep-linux/*-desktop.png
+          testapp/output/sweep-linux/*-behind.png
         if-no-files-found: warn
 
   windows:
