@@ -945,7 +945,7 @@ jobs:
       if: always()
       continue-on-error: true
       shell: bash
-      run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-windows.log 12 testapp/output/P132-WinUI.exe
+      run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-windows.log 60 testapp/output/P132-WinUI.exe
 
     - name: Upload Windows captures and logs
       if: always()
@@ -1143,7 +1143,7 @@ jobs:
       if: always()
       continue-on-error: true
       shell: bash
-      run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-windows-gtk4.log 12 testapp/output/P132-gtk4.exe
+      run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-windows-gtk4.log 60 testapp/output/P132-gtk4.exe
 
     - name: Upload Windows GTK captures and logs
       if: always()

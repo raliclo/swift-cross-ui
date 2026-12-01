@@ -65,9 +65,20 @@ extension View {
     /// `.screen` lightens it, `.difference` subtracts, and so on (see ``BlendMode``).
     /// The view's layout is unchanged; only how its pixels meet the backdrop is.
     ///
+    /// - Important: `.destinationOut` with no group around it erases the window itself, so
+    ///   what is behind the window shows through. That makes the whole window one
+    ///   offscreen group on WinUI, whose memory and GPU cost grow with the window's area
+    ///   (about 19 MB more at 420 x 760 points, 2026-12-01). If performance matters, do not
+    ///   use it that way: put the content in a small group, with `.opacity(0.999)` around
+    ///   it, and the hole shows what is under the group.
+    ///
     /// 設定此 view 如何與後方已畫好的內容合成，即 SwiftUI 的 `blendMode(_:)`:`.multiply` 以 view 的顏色壓暗
     /// 背景、`.screen` 提亮、`.difference` 相減，其餘見 ``BlendMode``。view 的版面不變，改變的只是其像素與
     /// 背景相遇的方式。
+    ///
+    /// - Important: 沒有群組的 `.destinationOut` 擦除的是視窗本身，因此露出視窗後方。在 WinUI 上，這會讓整個視窗成為一個
+    ///   離屏群組，其記憶體與 GPU 成本隨視窗面積增加(420 x 760 點時約多 19 MB,2026-12-01)。在意效能時不要這樣用:
+    ///   把內容放進小群組，外面加上 `.opacity(0.999)`,洞露出的就是群組底下的東西。
     public func blendMode(_ blendMode: BlendMode) -> some View {
         visualEffect(VisualEffect(blendMode: blendMode))
     }
