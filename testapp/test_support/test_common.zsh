@@ -1063,60 +1063,44 @@ check_expectation() {
     return 0
 }
 
-# `# expect: pixel X,Y R,G,B TOL NAME` lines: the colour of the final screenshot at
-# (X, Y), in that image's pixels, averaged over 5x5 by test_support/png_pixel.py, must be
-# within TOL of R,G,B on every channel; NAME is printed with PASS or FAIL and the colour
-# read. test_android.zsh and test_ios.zsh read the same lines. No final screenshot, or no
-# python to read it with, is UNMET: a colour nobody looked at is not a pass. Added for
-# P132, whose layout verdict said PASS while Android drew plusDarker as the plain square
-# (2026-12-01).
-# 動作檔的 `# expect: pixel X,Y R,G,B TOL 名稱` 行：最後一張截圖在 (X, Y)(該影像的像素)的顏色，經
-# test_support/png_pixel.py 取 5x5 平均，每個通道都要在 R,G,B 的 TOL 之內；名稱連同 PASS 或 FAIL 與讀到的
-# 顏色一起印出。test_android.zsh 與 test_ios.zsh 讀同樣的行。沒有最後一張截圖、或沒有 python 可讀，都算 UNMET:
-# 沒人看過的顏色不算通過。為 P132 而加：Android 把 plusDarker 畫成未混合的方塊時，其版面判定仍是 PASS(2026-12-01)。
+# `# expect: pixel` lines, judged against the final screenshot by
+# test_support/png_pixel.py --expect, which holds the forms: `X,Y R,G,B TOL NAME` (each
+# channel within TOL), and `X,Y alpha<=T NAME` (see-through: these captures are of the
+# window and keep its alpha, so a hole in it reads alpha 0, as AppKit's destinationOut
+# does). test_android.zsh, test_ios.zsh and sweep_desktop.zsh --linux call the same
+# reader. No final screenshot, or no python to read it with, is UNMET: a colour nobody
+# looked at is not a pass. Added for P132, whose layout verdict said PASS while Android
+# drew plusDarker as the plain square (2026-12-01).
+# 動作檔的 `# expect: pixel` 行，由 test_support/png_pixel.py --expect 對最後一張截圖判定，各種形式都在那裡:
+# `X,Y R,G,B TOL 名稱`(逐通道在 TOL 之內)與 `X,Y alpha<=T 名稱`(透明：這些擷圖是視窗本身，保留 alpha,
+# 視窗上的洞讀到 alpha 0,與 AppKit 的 destinationOut 相同)。test_android.zsh、test_ios.zsh 與
+# sweep_desktop.zsh --linux 呼叫同一個讀取器。沒有最後一張截圖、或沒有 python 可讀，都算 UNMET。
 check_pixel_expectations() {
     [ -n "$action_file" ] || return 0
-    local expectation pixel_name tol k d pixel_ok verdict_text reason png reader py=""
-    local -a spec xy want got
+    local expectation pixel_result pixel_status png reader py=""
     if command -v python3 >/dev/null 2>&1; then py=python3
     elif command -v python >/dev/null 2>&1; then py=python; fi
+    png="$last_shot"
+    reader="$script_dir/test_support/png_pixel.py"
+    # A Windows python is handed Windows paths. / Windows 的 python 要給 Windows 路徑。
+    if command -v cygpath >/dev/null 2>&1; then
+        if [ -n "$png" ]; then png="$(cygpath -m "$png")"; fi
+        reader="$(cygpath -m "$reader")"
+    fi
     while IFS= read -r expectation; do
         expectation="${expectation%$'\r'}"
-        spec=(${=${expectation#\# expect: pixel }})
-        pixel_name="${(j: :)spec[4,-1]}"
-        xy=(${(s:,:)spec[1]})
-        want=(${(s:,:)spec[2]})
-        tol="${spec[3]}"
-        got=()
-        reason="no final screenshot"
-        [ -n "$py" ] || reason="no python3 or python to read it"
-        if [ -n "$last_shot" ] && [ -f "$last_shot" ] && [ -n "$py" ]; then
-            png="$last_shot"
-            reader="$script_dir/test_support/png_pixel.py"
-            # A Windows python is handed Windows paths. / Windows 的 python 要給 Windows 路徑。
-            if command -v cygpath >/dev/null 2>&1; then
-                png="$(cygpath -m "$png")"
-                reader="$(cygpath -m "$reader")"
-            fi
-            got=(${=$("$py" -I "$reader" "$png" "$xy[1]" "$xy[2]" 2>&1 || true)})
-        fi
-        if [ "${#got}" -lt 4 ] || [[ "$got[1]" != <-> ]]; then
-            printf '!! expect: UNMET -- %s: no colour read at %s (%s)\n' "$pixel_name" "${spec[1]}" \
-                "${got[*]:-$reason}" >&2
+        expectation="${expectation#\# expect: pixel }"
+        if [ -z "$py" ]; then
+            printf '!! expect: UNMET -- %s: no python3 or python to read it\n' "$expectation" >&2
             expect_failures=$((expect_failures + 1))
             continue
         fi
-        pixel_ok=1
-        for k in 1 2 3; do
-            d=$(( got[k] - want[k] ))
-            if [ "$d" -lt 0 ]; then d=$(( -d )); fi
-            if [ "$d" -gt "$tol" ]; then pixel_ok=0; fi
-        done
-        verdict_text="rgb=$got[1],$got[2],$got[3] at ${spec[1]} of ${last_shot:t}, want ${spec[2]} within $tol"
-        if [ "$pixel_ok" = 1 ]; then
-            printf '==> expect: MET -- %s PASS %s\n' "$pixel_name" "$verdict_text"
+        pixel_status=0
+        pixel_result="$("$py" -I "$reader" --expect "$expectation" "$png" 2>&1)" || pixel_status=$?
+        if [ "$pixel_status" -eq 0 ]; then
+            printf '==> expect: MET -- %s\n' "$pixel_result"
         else
-            printf '!! expect: UNMET -- %s FAIL %s\n' "$pixel_name" "$verdict_text" >&2
+            printf '!! expect: UNMET -- %s\n' "$pixel_result" >&2
             expect_failures=$((expect_failures + 1))
         fi
     done < <(grep -E '^# *expect: *pixel ' "$action_file" 2>/dev/null || true)

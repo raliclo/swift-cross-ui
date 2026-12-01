@@ -687,6 +687,20 @@ fi
 
 # The device's clock at launch, so the crash check below reads this run's log only.
 # 啟動時裝置的時鐘，讓下方的崩潰檢查只讀這一次執行的 log。
+# What is behind the window, for `# expect: pixel X,Y behind TOL NAME` lines: the home screen,
+# captured just before the launch. An app started from home sits on top of it, so a see-through
+# part of its window shows it (destinationOut with no group, 2026-12-01).
+# 視窗後方的樣子，供 `# expect: pixel X,Y behind TOL 名稱` 行使用：啟動前拍下的桌面。從桌面啟動的 app 疊在它上面，
+# 所以視窗的透明處露出它(沒有群組的 destinationOut,2026-12-01)。
+behind_shot=""
+if [ -n "$action_file" ] && grep -qE '^# expect: pixel [0-9]+,[0-9]+ behind ' "$action_file"; then
+    ANDROID_SERIAL="$serial" "$adb" shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+    sleep 2
+    capture "${app_id}-android-behind"
+    behind_shot="$last_shot"
+    last_shot=""
+fi
+
 launch_log_time="$(ANDROID_SERIAL="$serial" "$adb" shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')"
 if [ "${#app_args}" -gt 0 ]; then
     # Quoted for the shell ON THE DEVICE, which is a second round of word
@@ -875,42 +889,24 @@ if [ -n "$action_file" ] && [ -f "$action_file" ]; then
         fi
     done < <(grep -E '^# expect: log-contains ' "$action_file" || true)
 fi
-# `# expect: pixel X,Y R,G,B TOL NAME` lines: the final screenshot's colour at (X, Y), in
-# screen pixels, averaged over 5x5 by test_support/png_pixel.py, must be within TOL of R,G,B
-# on every channel; NAME is printed with PASS or FAIL and the colour read. For what only
-# colour shows: on API 36 plusDarker kept the square's own colour (230, 51, 128) while
-# P132's layout verdict said PASS (2026-12-01).
-# 動作檔的 `# expect: pixel X,Y R,G,B TOL 名稱` 行：最後一張截圖在 (X, Y)(螢幕像素)的顏色，經
-# test_support/png_pixel.py 取 5x5 平均，每個通道都要在 R,G,B 的 TOL 之內；名稱連同 PASS 或 FAIL
-# 與讀到的顏色一起印出。用於只有顏色看得出的錯誤：API 36 上 plusDarker 保留了方塊本身的顏色
-# (230, 51, 128),P132 的版面判定卻是 PASS(2026-12-01)。
+# `# expect: pixel` lines, judged against the final screenshot by test_support/png_pixel.py
+# --expect (the forms are listed there). A screencap is the whole screen, with no alpha, so a
+# see-through part of the window is written `X,Y behind TOL NAME`: it must match the capture of
+# the home screen taken before the launch. No final screenshot, or no behind capture, is UNMET.
+# Added for P132, whose layout verdict said PASS while plusDarker drew the plain square on API 36
+# (2026-12-01).
+# 動作檔的 `# expect: pixel` 行，由 test_support/png_pixel.py --expect 對最後一張截圖判定(形式見該檔)。screencap
+# 是整個螢幕、沒有 alpha,所以視窗的透明處寫成 `X,Y behind TOL 名稱`:必須與啟動前拍下的桌面相同。沒有最後一張截圖、
+# 或沒有 behind 擷圖，都算 UNMET。
 if [ -n "$action_file" ] && [ -f "$action_file" ]; then
     while IFS= read -r expectation; do
-        spec=(${=${expectation#\# expect: pixel }})
-        pixel_name="${(j: :)spec[4,-1]}"
-        xy=(${(s:,:)spec[1]})
-        want=(${(s:,:)spec[2]})
-        tol="${spec[3]}"
-        got=()
-        if [ -n "$last_shot" ] && [ -f "$last_shot" ]; then
-            got=(${=$(python3 -I "$script_dir/test_support/png_pixel.py" "$last_shot" "$xy[1]" "$xy[2]" 2>&1 || true)})
-        fi
-        if [ "${#got}" -lt 4 ] || [[ "$got[1]" != <-> ]]; then
-            print -u2 -r -- "!! expect: UNMET -- $pixel_name: no colour read at ${spec[1]} (${got[*]:-no final screenshot})"
-            expect_unmet=$((expect_unmet + 1))
-            continue
-        fi
-        pixel_ok=1
-        for k in 1 2 3; do
-            d=$(( got[k] - want[k] ))
-            if [ "$d" -lt 0 ]; then d=$(( -d )); fi
-            if [ "$d" -gt "$tol" ]; then pixel_ok=0; fi
-        done
-        verdict_text="$pixel_name rgb=$got[1],$got[2],$got[3] at ${spec[1]}, want ${spec[2]} within $tol"
-        if [ "$pixel_ok" = 1 ]; then
-            print -r -- "==> expect: MET -- ${verdict_text/ rgb=/ PASS rgb=}"
+        pixel_status=0
+        pixel_result="$(python3 -I "$script_dir/test_support/png_pixel.py" --expect \
+            "${expectation#\# expect: pixel }" "$last_shot" "$behind_shot" 2>&1)" || pixel_status=$?
+        if [ "$pixel_status" -eq 0 ]; then
+            print -r -- "==> expect: MET -- $pixel_result"
         else
-            print -u2 -r -- "!! expect: UNMET -- ${verdict_text/ rgb=/ FAIL rgb=}"
+            print -u2 -r -- "!! expect: UNMET -- $pixel_result"
             expect_unmet=$((expect_unmet + 1))
         fi
     done < <(grep -E '^# expect: pixel ' "$action_file" || true)

@@ -709,38 +709,20 @@ if [ -n "$expect_source" ] && [ -f "$expect_source" ]; then
         fi
     done < <(grep -E '^# expect: log-contains ' "$expect_source" || true)
 fi
-# `# expect: pixel X,Y R,G,B TOL NAME` lines, as in test_common.zsh and test_android.zsh:
-# the final screenshot's colour at (X, Y), in its pixels, averaged over 5x5 by
-# test_support/png_pixel.py, within TOL of R,G,B on every channel. No final screenshot is
-# UNMET. / 動作檔的 `# expect: pixel` 行，與 test_common.zsh、test_android.zsh 相同：最後一張截圖在
-# (X, Y) 的顏色(5x5 平均)每個通道都要在 TOL 之內；沒有最後一張截圖算 UNMET。
+# `# expect: pixel` lines, judged against the final screenshot by test_support/png_pixel.py
+# --expect, as test_common.zsh and test_android.zsh do. A simulator screenshot is the whole
+# screen with no alpha and nothing behind the app, so a see-through form has nothing to read
+# here. No final screenshot is UNMET. / 動作檔的 `# expect: pixel` 行，由 png_pixel.py --expect 對最後一張截圖
+# 判定。模擬器截圖是整個螢幕、沒有 alpha、app 後方也沒有東西，透明的形式在此無從讀取。沒有最後一張截圖算 UNMET。
 if [ -n "$expect_source" ] && [ -f "$expect_source" ]; then
     while IFS= read -r expectation; do
-        spec=(${=${expectation#\# expect: pixel }})
-        pixel_name="${(j: :)spec[4,-1]}"
-        xy=(${(s:,:)spec[1]})
-        want=(${(s:,:)spec[2]})
-        tol="${spec[3]}"
-        got=()
-        if [ -n "$last_shot" ] && [ -f "$last_shot" ]; then
-            got=(${=$(python3 -I "$script_dir/test_support/png_pixel.py" "$last_shot" "$xy[1]" "$xy[2]" 2>&1 || true)})
-        fi
-        if [ "${#got}" -lt 4 ] || [[ "$got[1]" != <-> ]]; then
-            print -u2 -r -- "!! expect: UNMET -- $pixel_name: no colour read at ${spec[1]} (${got[*]:-no final screenshot})"
-            expect_unmet=$((expect_unmet + 1))
-            continue
-        fi
-        pixel_ok=1
-        for k in 1 2 3; do
-            d=$(( got[k] - want[k] ))
-            if [ "$d" -lt 0 ]; then d=$(( -d )); fi
-            if [ "$d" -gt "$tol" ]; then pixel_ok=0; fi
-        done
-        verdict_text="rgb=$got[1],$got[2],$got[3] at ${spec[1]} of ${last_shot:t}, want ${spec[2]} within $tol"
-        if [ "$pixel_ok" = 1 ]; then
-            print -r -- "==> expect: MET -- $pixel_name PASS $verdict_text"
+        pixel_status=0
+        pixel_result="$(python3 -I "$script_dir/test_support/png_pixel.py" --expect \
+            "${expectation#\# expect: pixel }" "$last_shot" 2>&1)" || pixel_status=$?
+        if [ "$pixel_status" -eq 0 ]; then
+            print -r -- "==> expect: MET -- $pixel_result"
         else
-            print -u2 -r -- "!! expect: UNMET -- $pixel_name FAIL $verdict_text"
+            print -u2 -r -- "!! expect: UNMET -- $pixel_result"
             expect_unmet=$((expect_unmet + 1))
         fi
     done < <(grep -E '^# expect: pixel ' "$expect_source" || true)

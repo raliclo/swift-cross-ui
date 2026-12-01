@@ -51,13 +51,15 @@ action,x,y,origin,button,key,micros,note,platform
 # expect: pixel 698,1920 127,0,106 24 P132 HALF PLUSDARKER
 #
 # The destinationOut hole where the square covered the gradient. No group encloses the
-# cell, so the destination is the whole window and the hole shows the window background,
-# white, as on macOS (2026-11-25). Android showed black (0, 0, 0): the erase went
-# through the window surface (2026-12-01). W11's P132 DSTOUT covers the hole inside a group.
-# destinationOut 方塊覆蓋漸層處的洞。這一格外面沒有群組，所以目的地是整個視窗，洞露出視窗背景，即白色，
-# 與 macOS 相同(2026-11-25)。Android 曾顯示黑色 (0, 0, 0):擦除穿透了視窗 surface(2026-12-01)。
-# 群組內的洞由 W11 的 P132 DSTOUT 檢查。
-# expect: pixel 696,1458 255,255,255 24 P132 DESTINATIONOUT
+# cell, so the destination is the whole window, and the window is see-through there: the
+# user's decision (2026-12-01), as AppKit does (its window capture reads alpha 0). A
+# screencap has no alpha, so the hole must show what is behind the window -- the home
+# screen captured before the launch (test_android.zsh). Android showed black (0, 0, 0)
+# until 2026-12-01. W11's P132 DSTOUT covers the hole inside a group.
+# destinationOut 方塊覆蓋漸層處的洞。這一格外面沒有群組，所以目的地是整個視窗，而視窗在該處透明：使用者的決定
+# (2026-12-01),與 AppKit 相同(其視窗擷圖讀到 alpha 0)。screencap 沒有 alpha,所以洞必須露出視窗後方——啟動前
+# 拍下的桌面(test_android.zsh)。Android 在 2026-12-01 之前顯示黑色。群組內的洞由 P132 DSTOUT 檢查。
+# expect: pixel 696,1458 behind 24 P132 DESTINATIONOUT
 #
 # The window background is part of every cell's destination: where the square sticks
 # out past the gradient, difference over white is (25, 204, 127) and destinationOver
