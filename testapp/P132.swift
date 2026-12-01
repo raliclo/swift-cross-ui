@@ -208,6 +208,48 @@ struct P132ExtraCell: View {
     }
 }
 
+/// destinationOut inside a group: a red-to-green gradient, and over it a group
+/// (opacity 0.99) holding an opaque blue panel and a destinationOut bar. The bar erases
+/// the panel within the group only, so the hole shows the gradient beneath the group --
+/// red towards its left end, green towards its right -- not the window and not black.
+/// The gradient is 160 x 40 points; the hole is 120 x 24, 20 points in from the left
+/// and 8 down, so its left, centre and right are at x = 30, 80 and 130 (the gradient's
+/// colour there is about (207, 48, 0), (128, 128, 0) and (48, 207, 0)). Checked by the
+/// action files' `# expect: pixel ... P132 DSTOUT` lines; P132's own verdict does not
+/// cover it. Designed with W11 (2026-12-01).
+/// 群組內的 destinationOut:紅到綠的漸層，其上一個群組(opacity 0.99),內含不透明的藍色面板與一條
+/// destinationOut 長條。長條只在群組內擦除面板，所以洞露出群組底下的漸層——左端偏紅、右端偏綠——而不是
+/// 視窗，也不是黑色。漸層 160 x 40 點；洞 120 x 24,距左 20、距上 8,因此其左、中、右位於 x = 30、80、130
+/// (該處漸層約為 (207, 48, 0)、(128, 128, 0)、(48, 207, 0))。由動作檔的 `# expect: pixel ... P132 DSTOUT`
+/// 行檢查;P132 自己的判定不涵蓋它。與 W11 共同設計(2026-12-01)。
+struct P132GroupCell: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ZStack(alignment: .topLeading) {
+                LinearGradient(
+                    colors: [Color(red: 1, green: 0, blue: 0), Color(red: 0, green: 1, blue: 0)],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 160, height: 40)
+                ZStack(alignment: .topLeading) {
+                    Color(red: 0.1, green: 0.2, blue: 0.9)
+                        .frame(width: 160, height: 40)
+                    Color.black
+                        .frame(width: 120, height: 24)
+                        .blendMode(.destinationOut)
+                        .padding(.leading, 20)
+                        .padding(.top, 8)
+                }
+                .frame(width: 160, height: 40, alignment: .topLeading)
+                .opacity(0.99)
+            }
+            .frame(width: 160, height: 40, alignment: .topLeading)
+            Text("group destinationOut").font(.caption)
+        }
+    }
+}
+
 struct P132View: View {
     @State var verdict = "Measuring"
 
@@ -229,6 +271,11 @@ struct P132View: View {
                 HStack(spacing: 6) {
                     ForEach(row, id: \.self) { mode in
                         P132Cell(mode: mode)
+                    }
+                    // The last row holds plusLighter alone, so the group cell sits beside it
+                    // and no row above it moves. / 最後一列只有 plusLighter,群組格放在它旁邊，上方各列都不移動。
+                    if row == rows.last {
+                        P132GroupCell()
                     }
                 }
             }

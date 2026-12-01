@@ -68,6 +68,18 @@ action,x,y,origin,button,key,micros,note,platform
 # expect: pixel 720,1032 25,204,127 24 P132 DIFFERENCE OVER WINDOW
 # expect: pixel 480,1488 255,255,255 24 P132 DESTINATIONOVER OVER WINDOW
 #
+# "group destinationOut" (P132GroupCell, beside plusLighter): a red-to-green gradient
+# under an opacity-0.99 group of an opaque blue panel and a destinationOut bar. The bar
+# erases the panel within the group, so its hole shows the gradient: at the hole's left,
+# centre and right (30, 80 and 130 points into the 160-point gradient, 20 down) about
+# (207, 48, 0), (128, 128, 0) and (48, 207, 0). Designed with W11 (2026-12-01).
+# 「group destinationOut」(P132GroupCell,在 plusLighter 旁):紅到綠的漸層上方，一個 opacity 0.99 的群組，
+# 內含不透明的藍色面板與 destinationOut 長條。長條只在群組內擦除面板，所以洞露出漸層：洞的左、中、右
+# (160 點寬漸層中的 30、80、130 點，往下 20 點)約為 (207, 48, 0)、(128, 128, 0)、(48, 207, 0)。與 W11 共同設計(2026-12-01)。
+# expect: pixel 399,1706 207,48,0 24 P132 DSTOUT LEFT
+# expect: pixel 530,1706 128,128,0 24 P132 DSTOUT CENTRE
+# expect: pixel 661,1706 48,207,0 24 P132 DSTOUT RIGHT
+#
 # The last row (P132Extra). In the three "½" cells the gradient is half
 # transparent and the cell is drawn as a group, so the square blends with a
 # translucent backdrop; where the square sticks out past the gradient there is no
