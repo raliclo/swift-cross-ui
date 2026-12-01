@@ -1,10 +1,13 @@
 package dev.swiftcrossui.androidbackend
 
 import android.app.Activity
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.inspector.WindowInspector
+import java.util.WeakHashMap
 import java.lang.ref.WeakReference
 
 /**
@@ -31,16 +34,25 @@ import java.lang.ref.WeakReference
  */
 object FrontWindows {
     private val roots = ArrayList<WeakReference<View>>()
+    // The OnBackPressedDispatcher behind each front window that has one, for
+    // dispatchBack: a BottomSheetDialog sets no view-tree owner on its decor, so
+    // the sheet registers its dialog here (2026-12-01). / 每個前景視窗背後的
+    // OnBackPressedDispatcher(若有),供 dispatchBack 使用:BottomSheetDialog 不在 decor 上設定
+    // view-tree owner,所以 sheet 在此登記它的 dialog(2026-12-01)。
+    private val backOwners = WeakHashMap<View, OnBackPressedDispatcherOwner>()
 
     @JvmStatic
-    fun add(root: View) {
+    @JvmOverloads
+    fun add(root: View, backOwner: OnBackPressedDispatcherOwner? = null) {
         remove(root)
         roots.add(WeakReference(root))
+        if (backOwner != null) backOwners[root] = backOwner
     }
 
     @JvmStatic
     fun remove(root: View) {
         roots.removeAll { it.get() == null || it.get() === root }
+        backOwners.remove(root)
     }
 
     /**
@@ -117,6 +129,48 @@ object FrontWindows {
     fun dispatchKey(activity: Activity, event: KeyEvent): Boolean {
         val root = focused(activity) ?: return false
         root.dispatchKeyEvent(event)
+        return true
+    }
+
+    /**
+     * Delivers a synthesised Back to the OnBackPressedDispatcher of the focused
+     * window -- the front sheet's ComponentDialog, else the activity -- on the key's
+     * release, which is where the system's Back lands. Returns false when that
+     * window has no dispatcher (a platform menu or dropdown), so the caller posts
+     * the key as before and the window closes itself.
+     *
+     * Since targetSdk 36 the app opts into predictive back: ViewRootImpl hands Back
+     * to the window's OnBackInvokedCallback before any view sees the key, and
+     * Activity.onKeyUp and Dialog.onKeyUp no longer call onBackPressed. A
+     * KEYCODE_BACK posted through dispatchKeyEvent then did nothing: P114's
+     * native-back and sheet-back stayed where they were (CI 46549143072,
+     * 2026-12-01), while a real Back from `adb shell input keyevent` and the edge
+     * swipe still popped (test_support/p114_back_android.zsh). androidx registers
+     * that OnBackInvokedCallback to forward to this dispatcher, so calling it is
+     * the same path a person's Back takes; with no enabled callback the
+     * dispatcher falls back to the activity's or dialog's own Back (leave the app,
+     * cancel a dismissable sheet), as the system does.
+     *
+     * 把合成的返回交給有焦點視窗的 OnBackPressedDispatcher——前景 sheet 的 ComponentDialog,否則是 activity——
+     * 在按鍵放開時，也就是系統返回落下的地方。該視窗沒有 dispatcher(平台的選單或下拉)時回傳 false,呼叫端照舊投遞
+     * 按鍵，由視窗自己關閉。自 targetSdk 36 起 app 採用 predictive back:ViewRootImpl 在任何 view 看到按鍵前就把返回
+     * 交給視窗的 OnBackInvokedCallback,Activity.onKeyUp 與 Dialog.onKeyUp 不再呼叫 onBackPressed。經
+     * dispatchKeyEvent 投遞的 KEYCODE_BACK 因此什麼也不做:P114 的 native-back 與 sheet-back 停在原處(CI
+     * 46549143072,2026-12-01),而 `adb shell input keyevent` 的真返回與邊緣滑動仍會彈出
+     * (test_support/p114_back_android.zsh)。androidx 註冊的 OnBackInvokedCallback 正是轉交給這個 dispatcher,
+     * 所以呼叫它就是真人返回走的路；沒有啟用的 callback 時,dispatcher 退回 activity 或 dialog 自己的返回
+     * (離開 app、取消可關閉的 sheet),與系統相同。
+     */
+    @JvmStatic
+    fun dispatchBack(activity: Activity, event: KeyEvent): Boolean {
+        val root = focused(activity) ?: activity.window?.decorView ?: return false
+        val owner = backOwners[root]
+            ?: root.findViewTreeOnBackPressedDispatcherOwner()
+            ?: (activity as? OnBackPressedDispatcherOwner)?.takeIf { root === activity.window?.decorView }
+            ?: return false
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+            owner.onBackPressedDispatcher.onBackPressed()
+        }
         return true
     }
 }

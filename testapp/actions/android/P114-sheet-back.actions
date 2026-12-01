@@ -3,6 +3,10 @@ action,x,y,origin,button,key,micros,note,platform
 # Steps: push Fruits (depth 1); open the sheet; push Apples and Pears in it (sheet depth 2); key back twice (sheet 1, 0); key back at the sheet root (the sheet closes; the window stays at depth 1); key back pops the window (depth 0).
 # Pass: the replay reports replayed; the log shows, in order: path -> depth 1, sheet shown: true, sheet path -> depth 1, 2, 1, 0, sheet shown: false, path -> depth 0 -- and no other path or sheet line.
 # P114 在 Android 上:sheet 在前景時，sheet 內的 NavigationStack 接下系統返回；在 sheet 根層時返回維持原本行為(此 sheet 可關閉，所以返回關閉它),且返回永遠不會抵達 sheet 底下視窗的堆疊。步驟與通過條件見上方英文說明。
+# The order is checked from the log, not only the replay: on API 36 every `key back` was a no-op, the run still read as a pass, and its final capture showed the sheet open at Pears (CI 46549143072, 2026-12-01). The last line is the window's full history, so it holds only if the sheet's Backs never reached the window. / 順序由 log 檢查：API 36 上每個 `key back` 都沒作用，執行仍讀作通過，最後擷圖是停在 Pears 的 sheet(CI 46549143072,2026-12-01)。
+# expect: log-contains sheet path -> depth 0
+# expect: log-contains sheet shown: false
+# expect: log-contains path -> depth 0: 1 0
 sleep,,,,,,1500000,let P114 settle,android
 taplabel,,,,,Open Fruits,,push Fruits in the window (depth 1),android
 sleep,,,,,,1200000,,android

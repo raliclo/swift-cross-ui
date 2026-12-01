@@ -932,6 +932,14 @@ extension AndroidSynthesiser {
                 Int32(0), // repeatCount
                 metaState
             )
+            // Back goes to the focused window's OnBackPressedDispatcher, not through
+            // dispatchKeyEvent, which no longer reaches it on targetSdk 36 (FrontWindows.dispatchBack).
+            // 返回交給有焦點視窗的 OnBackPressedDispatcher,不經 dispatchKeyEvent——targetSdk 36 上那條路到不了它(FrontWindows.dispatchBack)。
+            if code == 4, let frontWindows = try? JavaClass<FrontWindows>(),
+               frontWindows.dispatchBack(activity, event)
+            {
+                return true
+            }
             // A focused sheet takes the key, as from a keyboard; Escape there cancels it.
             // 有焦點的 sheet 接收按鍵，與實體鍵盤相同;在那裡按 Escape 會取消它。
             if let frontWindows = try? JavaClass<FrontWindows>(), frontWindows.dispatchKey(activity, event) {
@@ -1054,19 +1062,16 @@ extension AndroidSynthesiser {
             case .delete: 67 // KEYCODE_DEL, which is backspace
             case .forwardDelete: 112 // KEYCODE_FORWARD_DEL
             case .escape: 111
-            // KEYCODE_BACK, posted like every other key: a focused sheet first (a Dialog cancels on
-            // Back), then Activity.dispatchKeyEvent -> Activity.onKeyUp -> onBackPressed -> the
-            // OnBackPressedDispatcher, which is where a real Back key lands while the manifest leaves
-            // enableOnBackInvokedCallback unset (it does). Measured 2026-10-28 with
-            // actions/android/P113-back.actions against `adb shell input keyevent KEYCODE_BACK`
-            // (test_support/p113_back_android.zsh): the same "Back ignored" while not closable, and the
-            // same close once closable. With that attribute set, ViewRootImpl hands Back to
-            // OnBackInvokedCallback before the activity sees the key, and this row would not reach it.
-            // KEYCODE_BACK,與其他按鍵一樣投遞：先給有焦點的 sheet(Dialog 收到返回會取消),再經 Activity.dispatchKeyEvent ->
-            // Activity.onKeyUp -> onBackPressed -> OnBackPressedDispatcher;manifest 未設 enableOnBackInvokedCallback(現在就是)
-            // 時，真正的返回鍵也落在那裡。2026-10-28 以 actions/android/P113-back.actions 對照 `adb shell input keyevent
-            // KEYCODE_BACK`(test_support/p113_back_android.zsh)實測：不可關閉時同樣「Back ignored」,可關閉後同樣關閉。設了
-            // 該屬性時,ViewRootImpl 會在 activity 看到按鍵之前就把返回交給 OnBackInvokedCallback,這一列便到不了。
+            // KEYCODE_BACK. Not posted through dispatchKeyEvent: since targetSdk 36 the app uses
+            // predictive back, Activity.onKeyUp no longer calls onBackPressed, and a posted Back did
+            // nothing (P114 native-back, CI 46549143072, 2026-12-01). dispatchKey hands it to the
+            // focused window's OnBackPressedDispatcher (FrontWindows.dispatchBack), where a real Back
+            // lands through androidx's OnBackInvokedCallback; P114's actions match
+            // test_support/p114_back_android.zsh's `adb shell input keyevent KEYCODE_BACK` and swipe.
+            // KEYCODE_BACK。不經 dispatchKeyEvent 投遞:自 targetSdk 36 起 app 使用 predictive back,Activity.onKeyUp
+            // 不再呼叫 onBackPressed,投遞的返回什麼也不做(P114 native-back,CI 46549143072,2026-12-01)。dispatchKey
+            // 把它交給有焦點視窗的 OnBackPressedDispatcher(FrontWindows.dispatchBack),即真返回經 androidx 的
+            // OnBackInvokedCallback 落下之處;P114 的動作檔與 p114_back_android.zsh 的真返回鍵與滑動結果相同。
             case .back: 4
             case .leftBracket: 71 // KEYCODE_LEFT_BRACKET
             case .space: 62
@@ -1551,6 +1556,12 @@ extension JavaClass<FrontWindows> {
     /// 把按鍵交給有焦點的 sheet 或 popover;activity 自己的視窗有焦點時回傳 false。
     @JavaStaticMethod
     fileprivate func dispatchKey(_ activity: Activity?, _ event: AndroidKeyEvent?) -> Bool
+
+    /// Delivers Back to the focused window's OnBackPressedDispatcher, as the system's Back
+    /// does since targetSdk 36; false when that window has none. See FrontWindows.kt.
+    /// 把返回交給有焦點視窗的 OnBackPressedDispatcher,與 targetSdk 36 起系統的返回相同；該視窗沒有時回傳 false。見 FrontWindows.kt。
+    @JavaStaticMethod
+    fileprivate func dispatchBack(_ activity: Activity?, _ event: AndroidKeyEvent?) -> Bool
 }
 
 extension Activity {

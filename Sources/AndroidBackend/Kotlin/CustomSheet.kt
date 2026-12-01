@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcherOwner
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -242,7 +243,7 @@ class CustomSheet(var content: View?) : BottomSheetDialogFragment() {
     // 顯示期間登記，好讓 synthesiser 碰得到 sheet——見 FrontWindows。
     override fun onStart() {
         super.onStart()
-        dialog?.window?.decorView?.let { FrontWindows.add(it) }
+        dialog?.window?.decorView?.let { FrontWindows.add(it, dialog as? OnBackPressedDispatcherOwner) }
     }
 
     override fun onStop() {
