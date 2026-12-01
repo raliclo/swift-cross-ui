@@ -179,6 +179,10 @@ run_linux() {
     local id candidate best=0 size info
     offscreen=""
     for id in $(xdotool search --pid "$pid" 2>/dev/null); do
+        # Each window's depth and visual, for what a see-through pixel can be: a 24-bit window has no
+        # alpha, so a destinationOut hole in it can only be opaque (P132, 2026-12-01).
+        # 每個視窗的深度與 visual:24 位元的視窗沒有 alpha,destinationOut 的洞只能是不透明的(P132,2026-12-01)。
+        printf 'window %s: %s\n' "$id" "$(xwininfo -id "$id" 2>&1 | grep -E 'Depth|Visual' | tr -s ' ' | tr '\n' ';')" >> "$replay_log"
         candidate="$run_dir/.window-$id.png"
         # -frame: with a window manager in the session (openbox on CI since
         # 2026-11-17) GTK leaves the title bar to it, drawn on a frame window

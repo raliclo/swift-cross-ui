@@ -281,6 +281,40 @@ jobs:
           testapp/output/sweep-macos-gtk4/*.log
         if-no-files-found: warn
 
+    # Diagnostic, not a verdict: P132 once per GSK renderer, its renderer logged and plusDarker
+    # read from its own capture. On CI 46549143072 plusDarker, plusLighter and "op½ multiply"
+    # drew the plain square here, while the same GTK (4.24.2) drew them right on a local Mac
+    # with both the gl and cairo renderers (2026-12-01). This tells a renderer or GPU issue on
+    # the runner from a GtkBackend one.
+    # 診斷而非判定:P132 每個 GSK renderer 跑一次，記下 renderer,並從自己的擷圖讀 plusDarker。CI 46549143072 上這裡的
+    # plusDarker、plusLighter 與「op½ multiply」畫成未混合的方塊，而同一版 GTK(4.24.2)在本機 Mac 上以 gl 與 cairo 都畫對
+    # (2026-12-01)。藉此分辨是 runner 的 renderer/GPU 問題還是 GtkBackend 的問題。
+    - name: P132 by GSK renderer (diagnostic)
+      if: always()
+      continue-on-error: true
+      run: |
+        for r in default gl cairo; do
+          if [ "$r" = default ]; then GSK_DEBUG=renderer testapp/output/P132-gtk4 > "testapp/output/p132-gsk-$r.log" 2>&1 &
+          else GSK_RENDERER=$r GSK_DEBUG=renderer testapp/output/P132-gtk4 > "testapp/output/p132-gsk-$r.log" 2>&1 & fi
+          pid=$!
+          sleep 6
+          zsh testapp/screenshot.zsh -w 'P132 Blend mode' "p132-gsk-$r" || true
+          kill "$pid" 2>/dev/null || true
+          grep -m1 -i renderer "testapp/output/p132-gsk-$r.log" || true
+          f=$(ls -t testapp/output/screenshots/p132-gsk-$r-*.png 2>/dev/null | head -1)
+          python3 -I testapp/test_support/png_pixel.py --expect "355,519 26,0,78 10 P132 PLUSDARKER ($r)" "$f" || true
+        done
+
+    - name: Upload the GSK renderer diagnostic
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: macos-gtk4-gsk-renderers
+        path: |
+          testapp/output/p132-gsk-*.log
+          testapp/output/screenshots/p132-gsk-*.png
+        if-no-files-found: warn
+
   ios:
     # Xcode 27 (Swift 6.4) is only on the xcode-27 image; macos-26 still has Xcode 26.
     # Xcode 27(Swift 6.4)只在 xcode-27 映像上；macos-26 仍是 Xcode 26。
@@ -655,6 +689,33 @@ jobs:
           testapp/output/screenshots/*-linux-final-*.png
           testapp/output/sweep-linux/*.log
           testapp/output/sweep-linux/*-desktop.png
+        if-no-files-found: warn
+
+    # Diagnostic, not a verdict: P132 again with a compositing manager (xcompmgr) beside openbox.
+    # Under plain Xvfb + openbox the destinationOut hole is opaque black (CI 46549143072). The sweep
+    # logs each window's X depth and visual: a 24-bit window has no alpha to be see-through with,
+    # and GTK takes an RGBA visual only when a compositing manager runs. If the hole reads alpha 0
+    # here, GtkBackend is right and plain Xvfb is the limit.
+    # 診斷而非判定：在 openbox 旁加上合成管理員(xcompmgr)再跑一次 P132。純 Xvfb + openbox 下 destinationOut 的洞是不透明的
+    # 黑色(CI 46549143072)。sweep 會記下每個視窗的 X 深度與 visual:24 位元的視窗沒有 alpha 可以透明，而 GTK 只在有合成管理員時
+    # 才使用 RGBA visual。若這裡的洞讀到 alpha 0,GtkBackend 是對的，限制在純 Xvfb。
+    - name: Linux P132 under a compositing manager (diagnostic)
+      if: always()
+      continue-on-error: true
+      run: |
+        sudo apt-get install -y xcompmgr
+        xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" \
+          zsh -c 'openbox >/dev/null 2>&1 & xcompmgr >/dev/null 2>&1 & sleep 2; zsh testapp/sweep_desktop.zsh --linux P132' || true
+        grep -ah 'window \|expect' testapp/output/sweep-linux/P132-*.log || true
+
+    - name: Upload the compositing diagnostic
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: linux-composited
+        path: |
+          testapp/output/screenshots/p132-linux-final-*.png
+          testapp/output/sweep-linux/P132-*.log
         if-no-files-found: warn
 
   windows:
