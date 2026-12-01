@@ -67,8 +67,10 @@ extension View {
     ///
     /// - Important: `.destinationOut` with no group around it erases the window itself, so
     ///   what is behind the window shows through. That makes the whole window one
-    ///   offscreen group on WinUI, whose memory and GPU cost grow with the window's area
-    ///   (about 19 MB more at 420 x 760 points, 2026-12-01). If performance matters, do not
+    ///   offscreen group on WinUI, whose memory and GPU cost grow with the window's area:
+    ///   19 MB more at 420 x 760 points and 35 MB at 1521 x 778, GPU use 1.2 to 1.6 % and
+    ///   1.3 to 3.3 %, with one square moving (P132's bench, 2026-12-02). With no GPU it
+    ///   is CPU instead: 4 to 20 % of a core on CI. If performance matters, do not
     ///   use it that way: put the content in a small group, with `.opacity(0.999)` around
     ///   it, and the hole shows what is under the group.
     ///
@@ -77,8 +79,9 @@ extension View {
     /// 背景相遇的方式。
     ///
     /// - Important: 沒有群組的 `.destinationOut` 擦除的是視窗本身，因此露出視窗後方。在 WinUI 上，這會讓整個視窗成為一個
-    ///   離屏群組，其記憶體與 GPU 成本隨視窗面積增加(420 x 760 點時約多 19 MB,2026-12-01)。在意效能時不要這樣用:
-    ///   把內容放進小群組，外面加上 `.opacity(0.999)`,洞露出的就是群組底下的東西。
+    ///   離屏群組，其記憶體與 GPU 成本隨視窗面積增加:420 x 760 點多 19 MB、1521 x 778 點多 35 MB,GPU 使用率分別由 1.2 升到
+    ///   1.6 %、由 1.3 升到 3.3 %,只有一個方塊移動(P132 的 bench,2026-12-02)。沒有 GPU 時改由 CPU 負擔:CI 上由一個核心的
+    ///   4 % 升到 20 %。在意效能時不要這樣用：把內容放進小群組，外面加上 `.opacity(0.999)`,洞露出的就是群組底下的東西。
     public func blendMode(_ blendMode: BlendMode) -> some View {
         visualEffect(VisualEffect(blendMode: blendMode))
     }

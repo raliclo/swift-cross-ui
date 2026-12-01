@@ -81,6 +81,24 @@ The six new Swift regressions are in ModifierStateAndHitRegionTests.swift.
 Android device behavior and the new remote CI step were not executed locally.
 本機驗證：498 項 Swift 測試及五項 JVM 測試通過；Swift 含一項原有已知問題。Android 裝置與遠端 CI 本次未執行。
 
+### WinUI updates and lays out text slowly / WinUI 更新與文字排版很慢 (2026-12-02, Windows)
+
+Found while measuring P132's bench; nothing to do with blending. All of it is on the UI
+thread. One run each, no blend, WinUI against Windows GTK: 16 texts re-evaluated 47 ms
+against 16 ms an update, 64 texts 204 (344 in another run) against 110 ms, the first
+update of 800 texts 5.7 s against 2.0 s. Both grow faster than the number of texts
+(GTK 7 times for 4 times the texts). Again with
+`P132_BENCH=plain:8:busy:420x760 SCUI_UPDATE_STATS=1 P132-WinUI.exe --debug`. The user
+said yes to finding out why (2026-12-02).
+Suspected, not shown: `size(of:)` applies the whole environment to one TextBlock for
+every measurement and keeps no result. Done when the cause is measured, not guessed, and
+the user has decided on a fix.
+
+量 P132 的 bench 時發現，與混合無關，全部在 UI 執行緒上。各跑一次、沒有混合,WinUI 對 Windows GTK:重算 16 段文字，每次更新
+47 ms 對 16 ms;64 段為 204(另一次 344)對 110 ms;800 段文字的第一次更新 5.7 秒對 2.0 秒。兩者都比文字數量成長得快(GTK 文字
+4 倍、耗時 7 倍)。重跑指令如上。使用者同意找出原因(2026-12-02)。懷疑但未證實:`size(of:)` 每次量測都把整個環境套到同一個
+TextBlock,且不保留結果。原因是量出來的而非猜的、且使用者決定了修法時完成。
+
 ### WinUI blendMode(.destinationOut) inside a group / WinUI 群組內的 blendMode(.destinationOut) (2026-12-01, Windows)
 
 M4's request; the user said yes to starting it here (2026-12-01) and approves each
@@ -93,8 +111,8 @@ all five backends (the user's rule via M4: Pn verdict, action files for every
 platform with an expect line, in every SWEEP_APPS).
 Done on WinUI locally (2026-12-01): groups, the see-through window, sourceAtop and the
 plus modes with both sides translucent, blends over a hole. Left: the hole in a sheet or
-popover still shows the window colour; at 125% a hole's edge can be one pixel off; not
-run in the light theme or on CI; the cost of a whole-window group is not measured.
+popover still shows the window colour; at 125% a hole's edge can be one pixel off. All 11
+pixel lines met in the light theme on CI (run 46747790404); the cost is in blendMode(_:)'s doc.
 Done when P132 was seen to FAIL on WinUI before the fix, PASSes after it on every
 platform, and the commits are on develop.
 
@@ -103,7 +121,7 @@ M4 的要求；使用者同意在此開始(2026-12-01),每次推送、觸發 CI 
 不用 Win2D。P132 加上對應的一格——漸層，再疊上 opacity 0.99 的群組(不透明面板與 destinationOut 方塊)——並在五個 backend
 上自己檢查洞的「顏色」(使用者經由 M4 轉達的規則:Pn 判定、每個平台的動作檔都有 expect 行、列在每一份 SWEEP_APPS)。
 WinUI 已在本機完成(2026-12-01):群組、可看穿的視窗、sourceAtop 與兩邊都半透明的 plus 模式、洞上的混合。尚餘:sheet 或
-popover 中的洞仍露出視窗色;125% 下洞的邊緣可能差一個像素；尚未在淺色主題或 CI 上執行；整個視窗成為群組的成本未量測。
+popover 中的洞仍露出視窗色;125% 下洞的邊緣可能差一個像素。CI 的淺色主題下 11 項全部符合(run 46747790404);成本寫在 blendMode(_:) 的文件。
 P132 在修正前於 WinUI 上確實 FAIL、修正後在每個平台 PASS、且 commit 已在 develop 上時完成。
 
 ### WinUI focusEffectDisabled and focusDisabled; reruns of the focus and effect apps / WinUI 的 focusEffectDisabled 與 focusDisabled;重跑焦點與效果相關 app (2026-11-24, Windows)

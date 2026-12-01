@@ -27,7 +27,8 @@ typeset -a settings
 settings=(
     plain:4:anim:420x760 multiply:4:anim:420x760 hole:4:anim:420x760 small:4:anim:420x760
     plain:100:anim:420x760 hole:100:anim:420x760 plain:100:anim:420x760:list hole:100:anim:420x760:list
-    plain:2:busy:420x760 hole:2:busy:420x760
+    plain:4:anim:1200x700 hole:4:anim:1200x700 plain:4:anim:1521x778 hole:4:anim:1521x778
+    plain:2:busy:420x760 hole:2:busy:420x760 plain:8:busy:420x760
 )
 missing=0
 native="$events"; command -v cygpath >/dev/null 2>&1 && native="$(cygpath -m "$events")"
@@ -41,6 +42,13 @@ for setting in "${settings[@]}"; do
         kill -0 "$pid" 2>/dev/null || break
         perl -e "select(undef, undef, undef, 0.5)"
     done
+    # What the compositor spends on it, which no process sees of itself; Windows only. typeperf writes CSV:
+    # header, then one row a second. / 合成器為它花的 CPU,行程自己看不到；只有 Windows。typeperf 輸出 CSV:標頭之後每秒一列。
+    dwm=""
+    if command -v typeperf.exe >/dev/null 2>&1; then
+        MSYS2_ARG_CONV_EXCL='*' typeperf.exe -sc 3 '\Process(dwm)\% Processor Time' 2>/dev/null | tr -d '\r' | grep '^"' > "$events/dwm.csv"
+        dwm="$(csv2 -r --json -i "$events/dwm.csv" 2>/dev/null | grep -oE '"[0-9]+\.[0-9]+"' | tr -d '"' | awk '{s+=$1;n++} END{if(n) printf "%.1f", s/n}')"
+    fi
     alive=1; kill -0 "$pid" 2>/dev/null || alive=0
     kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
     line="$(grep -a 'P132 BENCH' "$events/p132-debug-events.log" 2>/dev/null | tail -1 | sed -E 's/^.*(P132 BENCH)/\1/' | tr -d '\r')"
@@ -49,9 +57,9 @@ for setting in "${settings[@]}"; do
         line="P132 BENCH $setting n/a (nothing logged in ${limit}s; still running: $alive)"
         (( missing++ ))
     fi
-    printf '%s%s\n' "$line" "${stats:+ | $stats}" | tee -a "$log"
+    printf '%s%s%s\n' "$line" "${dwm:+ dwmcpu%=$dwm}" "${stats:+ | $stats}" | tee -a "$log"
 done
-rm -f "$events/p132-debug-events.log" "$events/out"; rmdir "$events" 2>/dev/null
+rm -f "$events/p132-debug-events.log" "$events/out" "$events/dwm.csv"; rmdir "$events" 2>/dev/null
 printf '%s settings, %s without a number\n' "${#settings}" "$missing" | tee -a "$log"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     { printf '### P132 bench (a log, not a verdict)\n\n```\n'; cat "$log"; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
