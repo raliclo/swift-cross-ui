@@ -50,6 +50,24 @@ action,x,y,origin,button,key,micros,note,platform
 # (230, 53, 129)(2026-12-01)。
 # expect: pixel 698,1920 127,0,106 24 P132 HALF PLUSDARKER
 #
+# The destinationOut hole where the square covered the gradient. No group encloses the
+# cell, so the destination is the whole window and the hole shows the window background,
+# white, as on macOS (2026-11-25). Android showed black (0, 0, 0): the erase went
+# through the window surface (2026-12-01). W11's P132 DSTOUT covers the hole inside a group.
+# destinationOut 方塊覆蓋漸層處的洞。這一格外面沒有群組，所以目的地是整個視窗，洞露出視窗背景，即白色，
+# 與 macOS 相同(2026-11-25)。Android 曾顯示黑色 (0, 0, 0):擦除穿透了視窗 surface(2026-12-01)。
+# 群組內的洞由 W11 的 P132 DSTOUT 檢查。
+# expect: pixel 696,1458 255,255,255 24 P132 DESTINATIONOUT
+#
+# The window background is part of every cell's destination: where the square sticks
+# out past the gradient, difference over white is (25, 204, 127) and destinationOver
+# leaves the white on top. A first fix for the black hole drew the content in a layer
+# without the background, and both read the plain square, (230, 51, 128) (2026-12-01).
+# 視窗背景是每一格目的地的一部分：方塊超出漸層處,difference 疊在白色上為 (25, 204, 127),destinationOver
+# 讓白色留在上面。黑洞的第一版修正把內容畫進不含背景的 layer,兩者都讀到未混合的方塊 (230, 51, 128)(2026-12-01)。
+# expect: pixel 720,1032 25,204,127 24 P132 DIFFERENCE OVER WINDOW
+# expect: pixel 480,1488 255,255,255 24 P132 DESTINATIONOVER OVER WINDOW
+#
 # The last row (P132Extra). In the three "½" cells the gradient is half
 # transparent and the cell is drawn as a group, so the square blends with a
 # translucent backdrop; where the square sticks out past the gradient there is no

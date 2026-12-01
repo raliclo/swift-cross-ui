@@ -242,6 +242,7 @@ class VisualEffectContainer(activity: Activity) : FrameLayout(activity) {
         runtimeBlend = null
         if (mode != null) {
             paint.blendMode = mode
+            isolateWindowContentIfErasing()
         } else {
             runtimeBlend = Paint().apply { xfermode = RuntimeXfermode(PLUS_DARKER_BLENDER) }
             // A FrameLayout without a background is willNotDraw: View.draw is skipped
@@ -335,8 +336,41 @@ class VisualEffectContainer(activity: Activity) : FrameLayout(activity) {
         (parent as? ViewGroup)?.clipChildren = false
     }
 
+    // destinationOut erases what is behind the view. With no group around it, the
+    // destination is the whole window, so the hole must show the window background, as
+    // AppKit's does (white). Drawn inline, the erase went through the window surface and
+    // the hole was black (P132 DESTINATIONOUT read (0, 0, 0), 2026-12-01). The window's
+    // content is therefore drawn in a hardware layer of its own, over the DecorView that
+    // draws the window background: the hole is transparent in that layer and shows the
+    // background. A group below it (opacity < 1, an effect) still gets its own layer, so
+    // the hole there shows what is under the group.
+    // destinationOut 會擦除 view 後方的內容。外面沒有群組時，目的地是整個視窗，所以洞必須露出視窗背景，
+    // 與 AppKit 相同(白色)。直接繪製時擦除會穿透視窗 surface,洞成為黑色(P132 DESTINATIONOUT 讀到
+    // (0, 0, 0),2026-12-01)。因此視窗內容畫在自己的 hardware layer 裡，疊在繪製視窗背景的 DecorView
+    // 之上：洞在該 layer 中是透明的，露出背景。其下的群組(opacity < 1、效果)仍有自己的 layer,
+    // 那裡的洞露出群組底下的內容。
+    private fun isolateWindowContentIfErasing() {
+        if (!isAttachedToWindow || BLEND_MODES.getOrNull(blendModeOrdinal) != BlendMode.DST_OUT) {
+            return
+        }
+        val content = rootView.findViewById<View>(android.R.id.content) ?: return
+        if (content.layerType != View.LAYER_TYPE_HARDWARE) {
+            // The window background goes into the layer too, as its base: it is part of
+            // every blend's destination (difference over the white window is green, P132),
+            // and without it the layer started transparent and those squares read plain
+            // (2026-12-01). The hole erases this copy and shows the DecorView's own.
+            // 視窗背景也放進 layer 作為底：它是每種混合的目的地的一部分(P132 中 difference 疊在白色視窗上為綠色),
+            // 少了它 layer 一開始是透明的，那些方塊讀成未混合(2026-12-01)。洞擦掉的是這份複本，露出 DecorView 自己的背景。
+            if (content.background == null) {
+                content.background = rootView.background?.constantState?.newDrawable()?.mutate()
+            }
+            content.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        }
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        isolateWindowContentIfErasing()
         if (hasShadow) {
             allowShadowOutsideBounds()
         }
