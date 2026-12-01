@@ -68,6 +68,12 @@ action,x,y,origin,button,key,micros,note,platform
 # expect: pixel 549,660 49,19,103 10 P132 MULTIPLY
 # expect: pixel 291,1716 230,51,128 10 P132 SOURCEATOP
 # expect: pixel 549,1692 54,94,205 10 P132 DESTINATIONOVER
+# The window background is part of the destination where a square sticks out past its gradient:
+# difference over white is (25, 204, 127), and sourceAtop over it is the square. Without it
+# both read wrong (2026-12-01). / 方塊超出漸層處，視窗背景是目的地的一部分:difference 疊在白色上為
+# (25, 204, 127),sourceAtop 疊在其上為方塊本身。少了它兩者都錯(2026-12-01)。
+# expect: pixel 843,1230 25,204,127 10 P132 DIFFERENCE OVER WINDOW
+# expect: pixel 327,1770 230,51,128 10 P132 SOURCEATOP OVER WINDOW
 #
 # The last row (P132Extra). In the three "½" cells the gradient is half
 # transparent and the cell is drawn as a group, so the square blends with a
