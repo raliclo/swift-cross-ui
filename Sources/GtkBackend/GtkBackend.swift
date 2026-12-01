@@ -4549,6 +4549,7 @@ extension GtkBackend {
         // The on track in the tint. 開啟時的軌道用 tint。
         applyTint(of: environment, to: switchWidget, parts: [":checked:not(:disabled)"])
         switchWidget.notifyActive = { widget, _ in
+            GtkPressForwarding.trace("switch notify::active \(widget.active)")
             onChange(widget.active)
         }
     }
@@ -4556,6 +4557,7 @@ extension GtkBackend {
     public func setState(ofSwitch switchWidget: Widget, to state: Bool) {
         let switchWidget = switchWidget as! Gtk.Switch
 
+        GtkPressForwarding.trace("switch setState \(state) (was \(switchWidget.active))")
         switchWidget.withBlockedSignal(named: "notify::active") {
             switchWidget.active = state
         }

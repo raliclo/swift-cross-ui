@@ -256,6 +256,8 @@ jobs:
     # 與 iOS、Android sweep 相同的 app,從 actions/mac/ 重放並拍照(2026-11-15)。上面的啟動檢查只證明 app 能啟動，
     # 這一步實際操作它們。本機 8 份檔案全數通過(P2 P8 P12 P114 P116),每張擷圖都顯示預期的狀態。
     - name: macOS sweep (GtkBackend)
+      env:
+        SCUI_TRACE_PRESS_FORWARD: "1"
       run: if [ "$SWEEP_APPS" = all ]; then zsh testapp/sweep_apple.zsh --macos-gtk4; else zsh testapp/sweep_apple.zsh --macos-gtk4 $SWEEP_APPS; fi
 
     # The sweep exits 0 whatever happened; every row of its table has to be a pass.
@@ -268,6 +270,22 @@ jobs:
         passed=$(csv2 -r --json -i "$t" | grep -c '"result":"pass"' || true)
         echo "$passed of $total pass"
         test "$total" -gt 0 && test "$passed" -eq "$total"
+
+    # Diagnostic, not a verdict: P131 five more times with the press-forward trace, to catch the
+    # switch that sometimes never reports (CI 46657747192) and see where its press goes.
+    # 診斷而非判定:P131 再跑五次並開啟按壓轉交追蹤，抓偶爾始終不回報的開關(CI 46657747192),看它的按壓去了哪裡。
+    - name: P131 repeated with the press-forward trace (diagnostic)
+      if: always()
+      continue-on-error: true
+      env:
+        SCUI_TRACE_PRESS_FORWARD: "1"
+      run: |
+        d=testapp/output/sweep-macos-gtk4
+        for i in 1 2 3 4 5; do
+          zsh testapp/sweep_apple.zsh --macos-gtk4 P131 > /dev/null 2>&1 || true
+          for l in "$d"/P131-content-shape.log "$d"/P131-content-shape-actionfile.log; do cp "$l" "${l%.log}-repeat$i.log" 2>/dev/null; done
+          grep -ah "P131 PASS\|P131 FAIL\|press-forward.*switch\|P131 hit: switch" "$d"/P131-content-shape*-repeat$i.log | cut -c1-200 || true
+        done
 
     - name: Upload macOS GTK captures and logs
       if: always()

@@ -124,6 +124,23 @@ final class GtkPressForwarding {
 
     typealias Handler = (_ phase: Phase, _ button: UInt32, _ x: Double, _ y: Double) -> Void
 
+    /// SCUI_TRACE_PRESS_FORWARD=1 writes each forwarded press, and what it did to a
+    /// native control, to stderr with a timestamp (P131's switch, CI 46657747192).
+    /// SCUI_TRACE_PRESS_FORWARD=1 把每次轉交的按壓及其對原生控制項的作用，連同時間戳寫到 stderr
+    /// (P131 的開關,CI 46657747192)。
+    static let traces = ProcessInfo.processInfo.environment["SCUI_TRACE_PRESS_FORWARD"] != nil
+
+    static func trace(_ message: @autoclosure () -> String) {
+        guard traces else { return }
+        let stamp = String(format: "%.3f", Date().timeIntervalSince1970)
+        FileHandle.standardError.write(Data("[press-forward \(stamp)] \(message())\n".utf8))
+    }
+
+    static func typeName(_ widget: UnsafeMutablePointer<GtkWidget>) -> String {
+        let instance = UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GTypeInstance.self)
+        return String(cString: g_type_name(instance.pointee.g_class.pointee.g_type))
+    }
+
     private static let dataKey = "scui-forwarded-press"
     private static var installed = false
 
@@ -180,6 +197,9 @@ final class GtkPressForwarding {
         x: Double,
         y: Double
     ) {
+        trace(
+            "\(phase) button \(button) at \(x),\(y) target \(typeName(target))"
+                + " stale \(stale.map { typeName($0) } ?? "none")")
         var current: UnsafeMutablePointer<GtkWidget>? = target
         while let widget = current {
             // From here up, GTK's own delivery reaches the widget.
@@ -238,9 +258,12 @@ final class GtkPressForwarding {
             // 不用 activate:開關的 activate 要等滑塊動畫結束才確定變更，而在 macOS GTK runner 上那個結束曾經沒有到來
             // (P131,CI 46629979389:滑塊停在半途，開關始終沒有回報)。set_active 立即確定。
             let toggle = OpaquePointer(widget)
-            gtk_switch_set_active(toggle, gtk_switch_get_active(toggle) == 0 ? 1 : 0)
+            let before = gtk_switch_get_active(toggle)
+            gtk_switch_set_active(toggle, before == 0 ? 1 : 0)
+            trace("switch set_active \(before) -> \(gtk_switch_get_active(toggle))")
         } else if releasedInside, isA(gtk_check_button_get_type()) || isA(gtk_drop_down_get_type()) {
             _ = gtk_widget_activate(widget)
+            trace("activate \(typeName(widget))")
         } else if phase == .pressed, isA(gtk_editable_get_type()) {
             _ = gtk_widget_grab_focus(widget)
         } else if phase != .released, isA(gtk_range_get_type()) {
