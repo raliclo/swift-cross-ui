@@ -94,11 +94,14 @@ jobs:
 
     # compile.zsh records each executable in output/build-manifest.csv2 through csv2.
     # compile.zsh 經由 csv2 把每個執行檔記進 output/build-manifest.csv2。
+    # Every csv2 download retries on any error: one dropped connection (curl exit 56) failed a
+    # whole iOS job before it built anything (CI run 46558273495). The checksum still decides.
+    # 每個 csv2 下載遇到任何錯誤都會重試：一次斷線(curl 結束碼 56)曾讓整個 iOS job 在建置之前就失敗(CI run 46558273495)。是否正確仍由校驗和決定。
     - name: Install csv2
       run: |
         v=0.2.0; f=csv2-$v-macos-arm64.tar.zst
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f"
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
         shasum -a 256 -c "$f.sha256"
         mkdir -p "$RUNNER_TEMP/csv2" && zstd -dc "$f" | tar -x -C "$RUNNER_TEMP/csv2"
         bin=$(find "$RUNNER_TEMP/csv2" -type f -name csv2 -perm -u+x | head -1)
@@ -216,8 +219,8 @@ jobs:
     - name: Install csv2
       run: |
         v=0.2.0; f=csv2-$v-macos-arm64.tar.zst
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f"
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
         shasum -a 256 -c "$f.sha256"
         mkdir -p "$RUNNER_TEMP/csv2" && zstd -dc "$f" | tar -x -C "$RUNNER_TEMP/csv2"
         bin=$(find "$RUNNER_TEMP/csv2" -type f -name csv2 -perm -u+x | head -1)
@@ -296,8 +299,8 @@ jobs:
     - name: Install csv2
       run: |
         v=0.2.0; f=csv2-$v-macos-arm64.tar.zst
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f"
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
         cat "$f.sha256"
         shasum -a 256 -c "$f.sha256"
         mkdir -p "$RUNNER_TEMP/csv2" && zstd -dc "$f" | tar -x -C "$RUNNER_TEMP/csv2"
@@ -400,8 +403,8 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y zsh zstd rsync imagemagick
         v=0.2.0; f=csv2-$v-linux-x86_64-glibc.tar.zst
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f"
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
         sha256sum -c "$f.sha256"
         mkdir -p "$RUNNER_TEMP/csv2" && zstd -dc "$f" | tar -x -C "$RUNNER_TEMP/csv2"
         bin=$(find "$RUNNER_TEMP/csv2" -type f -name csv2 -perm -u+x | head -1)
@@ -540,8 +543,8 @@ jobs:
     - name: Install csv2
       run: |
         v=0.2.0; f=csv2-$v-linux-x86_64-glibc.tar.zst
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f"
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
         sha256sum -c "$f.sha256"
         mkdir -p "$RUNNER_TEMP/csv2" && zstd -dc "$f" | tar -x -C "$RUNNER_TEMP/csv2"
         bin=$(find "$RUNNER_TEMP/csv2" -type f -name csv2 -perm -u+x | head -1)
@@ -729,8 +732,8 @@ jobs:
       shell: bash
       run: |
         v=0.2.0; f=csv2-$v-windows-x86_64.tar.zst
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f"
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
         sha256sum -c "$f.sha256"
         dir="$(cygpath -u "$RUNNER_TEMP")/csv2"; mkdir -p "$dir" && zstd -dc "$f" | tar -x -C "$dir"
         bin=$(find "$dir" -type f -iname 'csv2.exe' | head -1)
@@ -987,8 +990,8 @@ jobs:
       shell: bash
       run: |
         v=0.2.0; f=csv2-$v-windows-x86_64.tar.zst
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f"
-        curl -fsSLO "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
         sha256sum -c "$f.sha256"
         dir="$(cygpath -u "$RUNNER_TEMP")/csv2"; mkdir -p "$dir" && zstd -dc "$f" | tar -x -C "$dir"
         bin=$(find "$dir" -type f -iname 'csv2.exe' | head -1)
