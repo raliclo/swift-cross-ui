@@ -2,13 +2,16 @@ package dev.swiftcrossui.androidbackend
 
 import android.app.Activity
 import android.graphics.BlendMode
+import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.RuntimeXfermode
 import android.graphics.Shader
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.Gravity
 import android.view.View
@@ -327,34 +330,39 @@ class VisualEffectContainer(activity: Activity) : FrameLayout(activity) {
     }
 
     // destinationOut erases what is behind the view. With no group around it, the
-    // destination is the whole window, so the hole must show the window background, as
-    // AppKit's does (white). Drawn inline, the erase went through the window surface and
-    // the hole was black (P132 DESTINATIONOUT read (0, 0, 0), 2026-12-01). The window's
-    // content is therefore drawn in a hardware layer of its own, over the DecorView that
-    // draws the window background: the hole is transparent in that layer and shows the
-    // background. A group below it (opacity < 1, an effect) still gets its own layer, so
-    // the hole there shows what is under the group.
-    // destinationOut 會擦除 view 後方的內容。外面沒有群組時，目的地是整個視窗，所以洞必須露出視窗背景，
-    // 與 AppKit 相同(白色)。直接繪製時擦除會穿透視窗 surface,洞成為黑色(P132 DESTINATIONOUT 讀到
-    // (0, 0, 0),2026-12-01)。因此視窗內容畫在自己的 hardware layer 裡，疊在繪製視窗背景的 DecorView
-    // 之上：洞在該 layer 中是透明的，露出背景。其下的群組(opacity < 1、效果)仍有自己的 layer,
-    // 那裡的洞露出群組底下的內容。
+    // destination is the whole window, and the window is see-through there: the user's
+    // decision (2026-12-01), as AppKit's window reads alpha 0 in the hole. Drawn inline,
+    // the erase went through to an opaque window surface and the hole was black (P132,
+    // 2026-12-01). So, once a destinationOut container is attached, the window is made
+    // translucent and its own background transparent, and the content view is drawn in a
+    // hardware layer whose base is a copy of the window background. Every blend still has
+    // that background as its destination (P132 DIFFERENCE / DESTINATIONOVER OVER WINDOW),
+    // and the hole erases the copy to nothing, so what is behind the window shows through
+    // (P132 DESTINATIONOUT: the home screen). A group below (opacity < 1, an effect) has a
+    // layer of its own, so a hole there shows what is under the group (P132 DSTOUT).
+    // destinationOut 擦除 view 後方的內容。外面沒有群組時目的地是整個視窗，而視窗在該處透明：使用者的決定
+    // (2026-12-01),與 AppKit 相同(洞中 alpha 為 0)。直接繪製時擦除穿透到不透明的視窗 surface,洞成為黑色。
+    // 因此一旦有 destinationOut 容器附加上來，視窗改為 translucent、其自身背景透明，內容 view 畫在 hardware layer
+    // 中，以視窗背景的複本為底。各種混合仍以該背景為目的地(P132 的兩個 OVER WINDOW 檢查),洞把複本擦成空無，
+    // 視窗後方便透出來(P132 DESTINATIONOUT:桌面)。其下的群組有自己的 layer,那裡的洞露出群組底下的內容(P132 DSTOUT)。
     private fun isolateWindowContentIfErasing() {
         if (!isAttachedToWindow || BLEND_MODES.getOrNull(blendModeOrdinal) != BlendMode.DST_OUT) {
             return
         }
         val content = rootView.findViewById<View>(android.R.id.content) ?: return
-        if (content.layerType != View.LAYER_TYPE_HARDWARE) {
-            // The window background goes into the layer too, as its base: it is part of
-            // every blend's destination (difference over the white window is green, P132),
-            // and without it the layer started transparent and those squares read plain
-            // (2026-12-01). The hole erases this copy and shows the DecorView's own.
-            // 視窗背景也放進 layer 作為底：它是每種混合的目的地的一部分(P132 中 difference 疊在白色視窗上為綠色),
-            // 少了它 layer 一開始是透明的，那些方塊讀成未混合(2026-12-01)。洞擦掉的是這份複本，露出 DecorView 自己的背景。
-            if (content.background == null) {
-                content.background = rootView.background?.constantState?.newDrawable()?.mutate()
-            }
-            content.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        if (content.layerType == View.LAYER_TYPE_HARDWARE) {
+            return
+        }
+        if (content.background == null) {
+            content.background = rootView.background?.constantState?.newDrawable()?.mutate()
+        }
+        content.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        val activity = context as? Activity ?: return
+        val window = activity.window ?: return
+        if (rootView === window.decorView) {
+            window.setFormat(PixelFormat.TRANSLUCENT)
+            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            activity.setTranslucent(true)
         }
     }
 
