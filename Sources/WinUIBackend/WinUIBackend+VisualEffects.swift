@@ -112,6 +112,11 @@ extension WinUIBackend: BackendFeatures.VisualEffects {
         widget.opacity = blends ? 1 : effect.opacity
 
         let key = winUIVisualEffectKey(widget)
+        // Whether this is a group with a blend inside, or a blend inside a group.
+        // 這是不是裡面有混合的群組，或在群組裡的混合。
+        WinUIBlendGroups.note(effect, of: widget, key: key, backend: self)
+        let isGroup = WinUIBlendGroups.container(key)?.isGroup ?? false
+        let inGroup = WinUIBlendGroups.container(key)?.isInside ?? false
         // shadow(color:radius:x:y:) is drawn by its own DropShadow beneath the child (see
         // applyShadow); the filter graph below never sees it. / shadow(color:radius:x:y:) 由它自己的
         // DropShadow 畫在子元件下方(見 applyShadow);下方的濾鏡圖不會看到它。
@@ -134,8 +139,8 @@ extension WinUIBackend: BackendFeatures.VisualEffects {
             filters.opacity = 1
         }
         let unchanged = visualEffectLastFilters.withLock { last in
-            let same = !filters.needsOnlyOpacity && last[key] == filters
-            last[key] = filters.needsOnlyOpacity ? nil : filters
+            let same = (isGroup || !filters.needsOnlyOpacity) && last[key] == filters
+            last[key] = filters.needsOnlyOpacity && !isGroup ? nil : filters
             return same
         }
         if unchanged, let state = visualEffectStates.withLock({ $0[key] }) {
@@ -145,7 +150,7 @@ extension WinUIBackend: BackendFeatures.VisualEffects {
             state.baseBrush?.color = winUIWindowBackgroundColor(of: widget)
             return
         }
-        if effect.needsOnlyOpacity {
+        if effect.needsOnlyOpacity && !isGroup {
             try? WinUIElementCompositionPreview.setElementChildVisual(of: widget, to: nil)
             visualEffectChildren.withLock { children in
                 children[key]?.widget.opacity = 1
@@ -176,13 +181,20 @@ extension WinUIBackend: BackendFeatures.VisualEffects {
             guard let sourceBrush = try compositor.createSurfaceBrush(sourceSurface) else {
                 throw WinUIVisualEffectError.emptyEffectGraph
             }
-            let graph = try D2DEffectGraph(effect: effect)
+            let mask = try WinUIBlendGroups.mask(for: key, compositor: compositor)
+            let behind = effect.blendMode == .destinationOut ? nil : WinUIBlendGroups.behind(for: key)
+            let graph = try D2DEffectGraph(
+                effect: effect, isGroup: isGroup, inGroup: inGroup, erases: mask != nil,
+                overErased: behind != nil
+            )
             guard let effectFactory = try compositor.createEffectFactory(graph.rootEffect),
                   let effectBrush = try effectFactory.createBrush()
             else {
                 throw WinUIVisualEffectError.emptyEffectGraph
             }
             try effectBrush.setSourceParameter("source", sourceBrush)
+            if let mask { try effectBrush.setSourceParameter("mask", mask.brush) }
+            if let behind { try effectBrush.setSourceParameter("behind", behind.brush) }
             // blendMode(_:)'s destination: what the compositor has drawn behind the
             // sprite. The child is at opacity 0 below, so it is not part of it.
             // blendMode(_:) 的目的地：合成器在 sprite 後方已畫好的內容。子元件在下方被設為 opacity 0,所以不在其中。
@@ -290,20 +302,14 @@ private extension SwiftCrossUI.BlendMode {
     /// elsewhere, so drawing it over the backdrop is exact wherever the backdrop is
     /// opaque, as a window is.
     ///
-    /// destinationOut erases: where the view is opaque, the backdrop -- every visual
-    /// under the sprite -- is gone. Composition cannot clear the pixels under a
-    /// sprite (Visual.CompositeMode has SourceOver, DestinationInvert and MinBlend,
-    /// none of which removes them), so the sprite draws what an erased window shows
-    /// instead: the erased backdrop, backdrop x (1 - view alpha), composited over
-    /// the "base" parameter, a CompositionColorBrush of the window's own background
-    /// (the window grid's ApplicationPageBackgroundThemeBrush, the one surface no
-    /// view can erase). Where the view is opaque the sprite is the base, so the
-    /// hole shows the window background, as on AppKit; where it is transparent the
-    /// sprite equals the backdrop it covers; in between it is the backdrop faded
-    /// towards the base by the view's alpha, which is the partial erasure. The
-    /// sprite is opaque wherever the backdrop is, so it hides the visuals it stands
-    /// for exactly. Before this the erased backdrop was drawn over the untouched
-    /// one and the cell looked as if nothing had been drawn.
+    /// destinationOut erases, and Composition cannot clear the pixels under a sprite
+    /// (Visual.CompositeMode has SourceOver, DestinationInvert and MinBlend, none of
+    /// which removes them). Inside a group -- and in a window with no group around it,
+    /// whose content then becomes the group -- the view is drawn black and the group
+    /// takes the alpha off: see `WinUIBlendGroups`, and WinUIBackend+WindowTransparency
+    /// for the window. Where there is neither (a sheet, a popover, or before the view
+    /// is in a window), the sprite draws the erased backdrop over the "base" parameter,
+    /// a CompositionColorBrush of the window's own background, so the hole shows that.
     ///
     /// 畫出此模式的 Direct2D 節點——效果種類、其模式屬性與模式值——normal 不需要節點，為 nil。
     ///
@@ -314,14 +320,11 @@ private extension SwiftCrossUI.BlendMode {
     /// 結果是一個畫在「用來計算它的背景」之上的 sprite。除了 destinationOut,每種模式的結果在 view 所在處覆蓋背景、
     /// 其餘處等於背景，因此只要背景不透明(視窗即是),畫在背景之上就完全精確。
     ///
-    /// destinationOut 是擦除：在 view 不透明處，背景——sprite 下方的每個 visual——消失。Composition 無法清除 sprite
-    /// 下方的像素(Visual.CompositeMode 只有 SourceOver、DestinationInvert 與 MinBlend,沒有一個能移除它們),所以
-    /// sprite 改為畫出「被擦除的視窗」會顯示的內容：擦除後的背景，即 背景 x (1 - view 的 alpha),合成在 "base" 參數
-    /// 之上——那是視窗自己背景(視窗 grid 的 ApplicationPageBackgroundThemeBrush,沒有任何 view 能擦除的那一層)的
-    /// CompositionColorBrush。view 不透明處 sprite 就是底色，所以洞裡露出視窗背景，與 AppKit 相同;view 透明處
-    /// sprite 等於它所覆蓋的背景；介於其間時是依 view 的 alpha 朝底色淡化的背景，也就是部分擦除。凡是背景不透明之處
-    /// sprite 也不透明，因此能精確遮住它所代表的那些 visual。在此之前，擦除後的背景被畫在未改動的背景上，該格看起來
-    /// 像什麼都沒畫。
+    /// destinationOut 是擦除，而 Composition 無法清除 sprite 下方的像素(Visual.CompositeMode 只有 SourceOver、
+    /// DestinationInvert 與 MinBlend,沒有一個能移除它們)。在群組內——以及沒有群組的視窗中，此時視窗內容就成為
+    /// 群組——view 畫成黑色，由群組扣掉 alpha:見 `WinUIBlendGroups`,視窗部分見 WinUIBackend+WindowTransparency。
+    /// 兩者皆無時(sheet、popover,或 view 尚未在視窗中),sprite 把擦除後的背景畫在 "base" 參數之上，即視窗自己背景的
+    /// CompositionColorBrush,洞因此露出該顏色。
     var direct2D: (kind: Int, property: Int, mode: Int)? {
         let blend = { (mode: Int) in (SCUI_EFFECT_BLEND, SCUI_D2DBLEND_MODE, mode) }
         let composite = { (mode: Int) in (SCUI_EFFECT_COMPOSITE, SCUI_D2DCOMPOSITE_MODE, mode) }
@@ -400,7 +403,87 @@ private struct D2DEffectGraph {
     /// 效果圖是否有需要繫結的 "base" 來源:destinationOut 的視窗背景。
     let usesBase: Bool
 
-    init(effect: VisualEffect) throws {
+    /// The source's shape in one grey, its alpha kept: `value` 1 is white, 0 black.
+    /// 來源的形狀，單一灰階、alpha 不變：`value` 為 1 是白色，0 是黑色。
+    init(silhouette value: Float) throws {
+        let parameter = WinAppSDK.CompositionEffectSourceParameter("source")
+        guard let wrapper = __ABI_Windows_Graphics_Effects.IGraphicsEffectSourceWrapper(parameter) else {
+            throw WinUIVisualEffectError.emptyEffectGraph
+        }
+        var source: D2DSource = nil
+        try wrapper.toABI { source = $0 }
+        let node = try D2DEffect(SCUI_EFFECT_COLOR_MATRIX, sources: [source])
+        try node.set(
+            SCUI_COLORMATRIX_MATRIX,
+            .singles([
+                0, 0, 0, 0,
+                0, 0, 0, 0,
+                0, 0, 0, 0,
+                0, 0, 0, 1,
+                value, value, value, 0,
+            ])
+        )
+        try node.set(SCUI_COLORMATRIX_ALPHA_MODE, .uint(SCUI_COLORMATRIX_ALPHA_PREMULTIPLIED))
+        try node.set(SCUI_COLORMATRIX_CLAMP, .boolean(true))
+        let graphicsEffect: __ABI_Windows_Graphics_Effects.IGraphicsEffect =
+            try node.object.QueryInterface()
+        guard let root = __IMPL_Windows_Graphics_Effects.IGraphicsEffectBridge.from(
+            abi: RawPointer(graphicsEffect)
+        ) else {
+            throw WinUIVisualEffectError.emptyEffectGraph
+        }
+        rootEffect = root
+        effectObjects = [wrapper, node.object]
+        usesBackdrop = false
+        usesBase = false
+    }
+
+    /// The source's alpha, in the grey 1 - A, A being the red of "alpha".
+    /// 來源的 alpha,灰階為 1 - A,A 是 "alpha" 的紅色。
+    init(silhouetteOutside: Void) throws {
+        var pointers: [D2DSource] = []
+        var kept: [Any] = []
+        for name in ["source", "alpha"] {
+            let parameter = WinAppSDK.CompositionEffectSourceParameter(name)
+            guard let wrapper = __ABI_Windows_Graphics_Effects.IGraphicsEffectSourceWrapper(parameter) else {
+                throw WinUIVisualEffectError.emptyEffectGraph
+            }
+            kept.append(wrapper)
+            try wrapper.toABI { pointers.append($0) }
+        }
+        func matrix(_ values: [Float], from source: D2DSource) throws -> D2DSource {
+            let node = try D2DEffect(SCUI_EFFECT_COLOR_MATRIX, sources: [source])
+            try node.set(SCUI_COLORMATRIX_MATRIX, .singles(values))
+            try node.set(SCUI_COLORMATRIX_ALPHA_MODE, .uint(SCUI_COLORMATRIX_ALPHA_PREMULTIPLIED))
+            try node.set(SCUI_COLORMATRIX_CLAMP, .boolean(true))
+            kept.append(node.object)
+            let source: __ABI_Windows_Graphics_Effects.IGraphicsEffectSource = try node.object.QueryInterface()
+            let pointer: UnsafeMutablePointer<__x_ABI_CWindows_CGraphics_CEffects_CIGraphicsEffectSource> = RawPointer(source)
+            return pointer
+        }
+        let white = try matrix(
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0], from: pointers[0]
+        )
+        let outside = try matrix(
+            [-1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1], from: pointers[1]
+        )
+        let node = try D2DEffect(SCUI_EFFECT_ARITHMETIC_COMPOSITE, sources: [white, outside])
+        try node.set(SCUI_ARITHMETIC_COEFFICIENTS, .singles([1, 0, 0, 0]))
+        try node.set(SCUI_ARITHMETIC_CLAMP, .boolean(true))
+        kept.append(node.object)
+        let graphicsEffect: __ABI_Windows_Graphics_Effects.IGraphicsEffect = try node.object.QueryInterface()
+        guard let root = __IMPL_Windows_Graphics_Effects.IGraphicsEffectBridge.from(abi: RawPointer(graphicsEffect)) else {
+            throw WinUIVisualEffectError.emptyEffectGraph
+        }
+        rootEffect = root
+        effectObjects = kept
+        usesBackdrop = false
+        usesBase = false
+    }
+    init(
+        effect: VisualEffect, isGroup: Bool = false, inGroup: Bool = false, erases: Bool = false,
+        overErased: Bool = false
+    ) throws {
         let sourceParameter = WinAppSDK.CompositionEffectSourceParameter("source")
         guard let sourceParameterWrapper =
             __ABI_Windows_Graphics_Effects.IGraphicsEffectSourceWrapper(sourceParameter)
@@ -444,6 +527,42 @@ private struct D2DEffectGraph {
             return currentSource
         }
 
+        /// A source parameter of its own, for one more use of "source" or "backdrop".
+        /// 一個獨立的來源參數，供 "source" 或 "backdrop" 再用一次。
+        func parameter(_ name: String) throws -> D2DSource {
+            let parameter = WinAppSDK.CompositionEffectSourceParameter(name)
+            guard let wrapper =
+                __ABI_Windows_Graphics_Effects.IGraphicsEffectSourceWrapper(parameter)
+            else {
+                throw WinUIVisualEffectError.emptyEffectGraph
+            }
+            objects.append(wrapper)
+            var pointer: D2DSource = nil
+            try wrapper.toABI { pointer = $0 }
+            return pointer
+        }
+
+        // `content` with a mask's red taken off its alpha, colour then held within alpha:
+        // at a soft edge the two need not agree to the pixel.
+        // `content` 的 alpha 扣掉遮罩的紅色，顏色再限制在 alpha 之內：在柔邊處兩者未必逐像素一致。
+        func subtract(_ mask: String, from content: D2DSource) throws -> D2DSource {
+            let amount = try colorMatrix(
+                [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                clamp: true, from: parameter(mask)
+            )
+            let node = try D2DEffect(SCUI_EFFECT_ARITHMETIC_COMPOSITE, sources: [content, amount])
+            try node.set(SCUI_ARITHMETIC_COEFFICIENTS, .singles([0, 1, -1, 0]))
+            try node.set(SCUI_ARITHMETIC_CLAMP, .boolean(true))
+            try append(node)
+            return try colorMatrix(
+                [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+                clamp: true, from: currentSource
+            )
+        }
+
+        // A group with something erased inside (WinUIBlendGroups).
+        // 裡面有東西被擦除的群組(WinUIBlendGroups)。
+        if erases { _ = try subtract("mask", from: currentSource) }
         if effect.blurRadius != 0 {
             let blur = try D2DEffect(SCUI_EFFECT_GAUSSIAN_BLUR, sources: [currentSource])
             try blur.set(SCUI_BLUR_DEVIATION, .single(Float(effect.blurRadius)))
@@ -594,7 +713,7 @@ private struct D2DEffectGraph {
                 prefix.hueRotation = .zero
                 prefix.colorInvert = false
                 prefix.blendMode = .normal
-                if prefix.needsOnlyOpacity {
+                if prefix.needsOnlyOpacity, !erases {
                     let parameter = WinAppSDK.CompositionEffectSourceParameter("source")
                     guard let wrapper =
                         __ABI_Windows_Graphics_Effects.IGraphicsEffectSourceWrapper(parameter)
@@ -606,7 +725,7 @@ private struct D2DEffectGraph {
                     try wrapper.toABI { pointer = $0 }
                     return pointer
                 }
-                let graph = try D2DEffectGraph(effect: prefix)
+                let graph = try D2DEffectGraph(effect: prefix, erases: erases)
                 objects.append(contentsOf: graph.effectObjects)
                 guard let last = graph.effectObjects.last as? WindowsFoundation.IInspectable else {
                     throw WinUIVisualEffectError.emptyEffectGraph
@@ -776,17 +895,174 @@ private struct D2DEffectGraph {
                     from: currentSource
                 )
             }
-            let inputs = blend.kind == SCUI_EFFECT_BLEND ? [currentSource, backdrop] : [backdrop, currentSource]
-            let node = try D2DEffect(blend.kind, sources: inputs)
-            try node.set(blend.property, .uint(blend.mode))
-            try append(node)
+            if inGroup {
+                try appendGroupedBlend()
+            } else {
+                let inputs = blend.kind == SCUI_EFFECT_BLEND ? [currentSource, backdrop] : [backdrop, currentSource]
+                let node = try D2DEffect(blend.kind, sources: inputs)
+                try node.set(blend.property, .uint(blend.mode))
+                try append(node)
+            }
+
+            // Inside a group the backdrop can be translucent. The sprite is drawn over
+            // it, so what it draws is X with X over D = R: R - D(1 - Sa), whose alpha is
+            // Sa for every mode whose result has source-over's alpha. Drawn as R, a
+            // translucent backdrop would count twice. plusLighter and plusDarker add on
+            // premultiplied colour, as Core Animation and GSK do: Blend's linear dodge
+            // and burn un-premultiply first. destinationOut is drawn black here and
+            // subtracted by the group (WinUIBlendGroups).
+            // 在群組內背景可能半透明。sprite 畫在它之上，所以畫的是使「X over D = R」成立的 X:R - D(1 - Sa);凡結果 alpha
+            // 與 source-over 相同的模式，X 的 alpha 就是 Sa。若直接畫 R,半透明的背景會被算兩次。plusLighter 與
+            // plusDarker 在預乘色彩上相加，與 Core Animation 及 GSK 相同;Blend 的 linear dodge 與 burn 會先解除預乘。
+            // destinationOut 在此畫成黑色，由群組扣掉(WinUIBlendGroups)。
+            func appendGroupedBlend() throws {
+                if effect.blendMode == .destinationOut {
+                    _ = try colorMatrix(
+                        [
+                            0, 0, 0, 0,
+                            0, 0, 0, 0,
+                            0, 0, 0, 0,
+                            0, 0, 0, 1,
+                            0, 0, 0, 0,
+                        ],
+                        clamp: true,
+                        from: currentSource
+                    )
+                    return
+                }
+                // A node feeds one input only, so each use of the view or the backdrop is
+                // built afresh, as freshPrefix does above.
+                // 一個節點只能接一個輸入，所以每次用到 view 或背景都重新建立，與上方的 freshPrefix 相同。
+                func freshBackdrop() throws -> D2DSource {
+                    overErased ? try subtract("behind", from: parameter("backdrop")) : try parameter("backdrop")
+                }
+                func freshView() throws -> D2DSource {
+                    var prefix = effect
+                    prefix.blendMode = .normal
+                    prefix.opacity = 1
+                    let opacity = Float(min(max(effect.opacity, 0), 1))
+                    var view: D2DSource
+                    if prefix.needsOnlyOpacity, !erases {
+                        view = try parameter("source")
+                    } else {
+                        let graph = try D2DEffectGraph(effect: prefix, erases: erases)
+                        objects.append(contentsOf: graph.effectObjects)
+                        guard let last = graph.effectObjects.last as? WindowsFoundation.IInspectable else {
+                            throw WinUIVisualEffectError.emptyEffectGraph
+                        }
+                        let source: __ABI_Windows_Graphics_Effects.IGraphicsEffectSource =
+                            try last.QueryInterface()
+                        let pointer: UnsafeMutablePointer<__x_ABI_CWindows_CGraphics_CEffects_CIGraphicsEffectSource> = RawPointer(source)
+                        view = pointer
+                    }
+                    if opacity != 1 {
+                        view = try colorMatrix(
+                            [
+                                1, 0, 0, 0,
+                                0, 1, 0, 0,
+                                0, 0, 1, 0,
+                                0, 0, 0, opacity,
+                                0, 0, 0, 0,
+                            ],
+                            clamp: true,
+                            from: view
+                        )
+                    }
+                    return view
+                }
+                func arithmetic(_ first: D2DSource, _ second: D2DSource, _ a: Float, _ b: Float) throws -> D2DSource {
+                    let node = try D2DEffect(SCUI_EFFECT_ARITHMETIC_COMPOSITE, sources: [first, second])
+                    try node.set(SCUI_ARITHMETIC_COEFFICIENTS, .singles([0, a, b, 0]))
+                    try node.set(SCUI_ARITHMETIC_CLAMP, .boolean(true))
+                    try append(node)
+                    return currentSource
+                }
+                // Colour replaced by alpha minus colour: un-premultiplied, 1 - c.
+                // 以「alpha 減顏色」取代顏色：未預乘即 1 - c。
+                func darkness(_ source: D2DSource) throws -> D2DSource {
+                    try colorMatrix(
+                        [
+                            -1, 0, 0, 0,
+                            0, -1, 0, 0,
+                            0, 0, -1, 0,
+                            0, 0, 0, 1,
+                            1, 1, 1, 0,
+                        ],
+                        clamp: true,
+                        from: source
+                    )
+                }
+                // How much of the backdrop the sprite covers. The view's own alpha, as in
+                // source-over, except where the alphas add: there the result's alpha Sa + Da is
+                // reached by covering Sa / (1 - Da), so the division is done by a colour
+                // matrix, which un-premultiplies: red Sa over alpha 1 - Da, Da a little short
+                // of 1 so that an opaque backdrop is covered whole rather than divided by 0.
+                // sprite 蓋住背景多少。與 source-over 相同，是 view 自己的 alpha;但在 alpha 相加的模式中，要得到
+                // Sa + Da 必須蓋住 Sa / (1 - Da)。除法由會解除預乘的色彩矩陣完成：紅色 Sa、alpha 1 - Da;Da 略小於 1,讓不透明的背景整個被蓋住，而不是除以 0。
+                func coverage() throws -> D2DSource {
+                    guard effect.blendMode == .plusLighter || effect.blendMode == .plusDarker else {
+                        return try freshView()
+                    }
+                    let view = try colorMatrix(
+                        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
+                        clamp: true, from: freshView()
+                    )
+                    let backdrop = try colorMatrix(
+                        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.995, 0, 0, 0, 0],
+                        clamp: true, from: freshBackdrop()
+                    )
+                    return try colorMatrix(
+                        [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                        clamp: true, from: arithmetic(view, backdrop, 1, -1)
+                    )
+                }
+                // sourceAtop keeps the backdrop's alpha, which a sprite over it cannot: it
+                // covers with the view's alpha, its colour weighted by the backdrop's alpha,
+                // and the group takes the excess off (WinUIBlendGroups).
+                // sourceAtop 保持背景的 alpha,疊在上面的 sprite 做不到：它以 view 的 alpha 覆蓋，顏色乘上背景的 alpha,
+                // 多出的由群組扣掉(WinUIBlendGroups)。
+                if effect.blendMode == .sourceAtop {
+                    let weight = try colorMatrix(
+                        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1],
+                        clamp: true, from: freshBackdrop()
+                    )
+                    let node = try D2DEffect(SCUI_EFFECT_ARITHMETIC_COMPOSITE, sources: [try freshView(), weight])
+                    try node.set(SCUI_ARITHMETIC_COEFFICIENTS, .singles([1, 0, 0, 0]))
+                    try node.set(SCUI_ARITHMETIC_CLAMP, .boolean(true))
+                    try append(node)
+                    return
+                }
+                let result: D2DSource
+                switch effect.blendMode {
+                    case .plusLighter:
+                        result = try arithmetic(freshView(), freshBackdrop(), 1, 1)
+                    case .plusDarker:
+                        result = try darkness(
+                            arithmetic(darkness(freshView()), darkness(freshBackdrop()), 1, 1)
+                        )
+                    default:
+                        let view = try freshView()
+                        let inputs = blend.kind == SCUI_EFFECT_BLEND
+                            ? [view, try freshBackdrop()] : [try freshBackdrop(), view]
+                        let node = try D2DEffect(blend.kind, sources: inputs)
+                        try node.set(blend.property, .uint(blend.mode))
+                        try append(node)
+                        result = currentSource
+                }
+                let kept = try D2DEffect(
+                    SCUI_EFFECT_COMPOSITE, sources: [try freshBackdrop(), try coverage()]
+                )
+                try kept.set(SCUI_D2DCOMPOSITE_MODE, .uint(SCUI_D2DCOMPOSITE_DESTINATION_OUT))
+                try append(kept)
+                _ = try arithmetic(result, currentSource, 1, -1)
+            }
 
             // destinationOut: the erased backdrop over the window background, the
             // "base" parameter, so the sprite shows the hole instead of the backdrop it
             // stands over. See `BlendMode.direct2D`.
             // destinationOut:把擦除後的背景合成在視窗背景("base" 參數)之上，讓 sprite 顯示出洞，而不是它所覆蓋的背景。
             // 見 `BlendMode.direct2D`。
-            if effect.blendMode == .destinationOut {
+            if effect.blendMode == .destinationOut, !inGroup {
                 let baseParameter = WinAppSDK.CompositionEffectSourceParameter("base")
                 guard let baseWrapper =
                     __ABI_Windows_Graphics_Effects.IGraphicsEffectSourceWrapper(baseParameter)
@@ -801,9 +1077,24 @@ private struct D2DEffectGraph {
                 try append(over)
             }
         }
-        usesBackdrop = effect.blendMode.direct2D != nil
-        usesBase = effect.blendMode == .destinationOut
+        usesBackdrop = effect.blendMode.direct2D != nil && !(inGroup && effect.blendMode == .destinationOut)
+        usesBase = effect.blendMode == .destinationOut && !inGroup
 
+        // A group whose only effect is opacity still needs a graph to draw its surface with.
+        // 唯一效果是 opacity 的群組，仍需要一個效果圖來畫它的 surface。
+        if isGroup, currentRoot == nil {
+            _ = try colorMatrix(
+                [
+                    1, 0, 0, 0,
+                    0, 1, 0, 0,
+                    0, 0, 1, 0,
+                    0, 0, 0, 1,
+                    0, 0, 0, 0,
+                ],
+                clamp: true,
+                from: currentSource
+            )
+        }
         guard let currentRoot else {
             throw WinUIVisualEffectError.emptyEffectGraph
         }
@@ -955,6 +1246,14 @@ private enum WinUIElementCompositionPreview {
 }
 
 private extension WinUI.FrameworkElement {
+    /// The size it was given, or the laid-out one: a Canvas this backend sizes can
+    /// report an actual size of zero. / 被設定的尺寸，否則為排版後的尺寸：本 backend 設定大小的 Canvas 可能回報實際尺寸為零。
+    var drawnSize: WindowsFoundation.Vector2 {
+        WindowsFoundation.Vector2(
+            x: Float(max(0, width.isNaN ? actualWidth : width)),
+            y: Float(max(0, height.isNaN ? actualHeight : height))
+        )
+    }
     var actualVectorSize: WindowsFoundation.Vector2 {
         WindowsFoundation.Vector2(
             x: Float(max(0, actualWidth)),
@@ -1062,5 +1361,483 @@ extension WinUIBackend {
         state.dropShadow.opacity = 1
         state.dropShadow.blurRadius = Float(2 * shadow.radius)
         state.dropShadow.offset = WindowsFoundation.Vector3(x: Float(shadow.x), y: Float(shadow.y), z: 0)
+    }
+}
+
+// MARK: Blending inside a group
+
+/// Which containers are groups with a blend inside, and the erase masks of those
+/// groups.
+///
+/// A blend's destination is a CompositionBackdropBrush. Under XAML's own opacity that
+/// brush reads through the group to the window, so nothing inside a group was isolated
+/// (measured on P132, 2026-12-01: ½ plusDarker (36, 1, 1) where the group gives
+/// (140, 0, 93)). Inside a CompositionVisualSurface it reads only what that surface has
+/// drawn, so a group -- opacity below 1, a filter, or a blend of its own -- with a blend
+/// inside is drawn through its own surface and sprite, which a filter's container does
+/// anyway. A group with no blend inside keeps the plain XAML opacity.
+///
+/// destinationOut also has to lower the group's alpha, which no sprite can do to what
+/// is under it. Inside a group its view is drawn black, which leaves the premultiplied
+/// colour exactly right and only the alpha too high, by the part of the view still
+/// visible. That part is drawn in a visual tree of its own -- the view's silhouette in
+/// white, everything drawn after it in black -- and the group's graph subtracts it.
+/// sourceAtop keeps the alpha it stands on, so where that is below 1 its excess goes
+/// into the same tree. A blend standing over something erased earlier has the excess so
+/// far taken off its backdrop first, from a tree of its own (`behind`).
+///
+/// 哪些容器是「裡面有混合的群組」，以及那些群組的擦除遮罩。
+///
+/// 混合的目的地是 CompositionBackdropBrush。在 XAML 自己的 opacity 之下，該筆刷會看穿群組、讀到視窗，所以群組內沒有
+/// 任何東西被隔離(2026-12-01 於 P132 量得:½ plusDarker 為 (36, 1, 1),群組應得 (140, 0, 93))。在
+/// CompositionVisualSurface 之內，它只讀到該 surface 已畫好的內容，所以裡面有混合的群組(opacity 小於 1、濾鏡，或自己
+/// 就有混合)改由自己的 surface 與 sprite 畫出，濾鏡的容器本來就是這樣。裡面沒有混合的群組維持一般的 XAML opacity。
+///
+/// destinationOut 還必須降低群組的 alpha,而沒有 sprite 能對它下方的東西這麼做。在群組內，它的 view 畫成黑色，預乘色彩
+/// 因此剛好正確，只有 alpha 偏高，高出的正是該 view 仍露出的部分。那個部分畫在自己的 visual 樹裡——view 的輪廓為白色，
+/// 在它之後畫的一切為黑色——再由群組的效果圖扣掉。
+/// sourceAtop 保持其下方的 alpha,所以在該 alpha 小於 1 之處，多出的也放進同一棵樹。站在先前被擦除之處的混合，其背景
+/// 會先扣掉到那時為止的多餘量，取自它自己的樹(`behind`)。
+@MainActor
+private enum WinUIBlendGroups {
+    final class Container {
+        weak var widget: WinUI.FrameworkElement?
+        weak var backend: WinUIBackend?
+        var effect: VisualEffect
+        /// A blend mode is inside this group. / 這個群組裡面有混合模式。
+        var isGroup = false
+        /// This blend mode is inside a group. / 這個混合模式在某個群組裡面。
+        var isInside = false
+        var mask: EraseMask?
+        /// See `WinUIBlendGroups.behind(for:)`. / 見 `WinUIBlendGroups.behind(for:)`。
+        var behind: EraseMask?
+        var watching = false
+        /// The window's content, when this is a window's group. / 這是視窗的群組時，該視窗的內容。
+        weak var windowRoot: WinUI.FrameworkElement?
+
+        init(widget: WinUI.FrameworkElement, backend: WinUIBackend, effect: VisualEffect) {
+            self.widget = widget
+            self.backend = backend
+            self.effect = effect
+        }
+    }
+
+    /// The offscreen tree a group's graph subtracts, and what it was built from.
+    /// 群組效果圖所扣掉的離屏樹，以及它的組成。
+    final class EraseMask {
+        let root: WinAppSDK.ContainerVisual
+        let surface: WinAppSDK.CompositionVisualSurface
+        let brush: WinAppSDK.CompositionSurfaceBrush
+        var signature: [String] = []
+        /// Keeps the silhouettes' effect objects alive. / 讓輪廓的效果物件存活。
+        var retained: [Any] = []
+
+        init(compositor: WinAppSDK.Compositor) throws {
+            guard let root = try compositor.createContainerVisual(),
+                let surface = try compositor.createVisualSurface()
+            else { throw WinUIVisualEffectError.emptyEffectGraph }
+            surface.sourceVisual = root
+            guard let brush = try compositor.createSurfaceBrush(surface) else {
+                throw WinUIVisualEffectError.emptyEffectGraph
+            }
+            self.root = root
+            self.surface = surface
+            self.brush = brush
+        }
+    }
+
+    static var containers: [UInt: Container] = [:]
+    /// The groups that are windows, by the key of the window's content. / 身為視窗的群組，以視窗內容的 key 索引。
+    static var windowGroups: [UInt: Container] = [:]
+    static var resolveScheduled = false
+
+    static func container(_ key: UInt) -> Container? {
+        guard let found = containers[key], found.widget != nil else { return nil }
+        return found
+    }
+
+    static func note(_ effect: VisualEffect, of widget: WinUI.FrameworkElement, key: UInt, backend: WinUIBackend) {
+        if let found = container(key) {
+            let changed =
+                found.effect.isGroup != effect.isGroup || found.effect.blendMode != effect.blendMode
+            found.effect = effect
+            if changed { schedule() }
+            return
+        }
+        guard effect.isGroup else { return }
+        containers = containers.filter { $0.value.widget != nil }
+        containers[key] = Container(widget: widget, backend: backend, effect: effect)
+        widget.loaded.addHandler { _, _ in schedule() }
+        schedule()
+    }
+
+    /// On the next main-queue turn: a child's effect is set before its container is in
+    /// the tree, so the group above it is only known once the commit is over.
+    /// 在主佇列的下一輪：子 view 的效果設定時，它的容器還不在樹中，所以要等 commit 結束才知道它上方的群組。
+    static func schedule() {
+        guard !resolveScheduled, containers.values.contains(where: { $0.effect.blendMode != .normal })
+        else { return }
+        resolveScheduled = true
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                resolveScheduled = false
+                resolve()
+            }
+        }
+    }
+
+    /// The nearest group above `widget`, the window's own last.
+    /// `widget` 上方最近的群組，最後才是視窗本身。
+    static func group(above widget: WinUI.FrameworkElement) -> Container? {
+        var top = widget
+        while let element = WinUIParentLinks.parent(of: top) {
+            if let found = container(winUIVisualEffectKey(element)), found.effect.isGroup {
+                return found
+            }
+            top = element
+        }
+        guard let found = windowGroups[winUIVisualEffectKey(top)], found.widget != nil else { return nil }
+        return found
+    }
+
+    /// Makes `widget`'s window see-through, with its content as a group. Not for a
+    /// sheet or popover, which is not a window root.
+    /// 讓 `widget` 所在的視窗可看穿，其內容成為群組。sheet 或 popover 不是視窗根，不在此列。
+    static func openWindow(above widget: WinUI.FrameworkElement, _ backend: WinUIBackend?) {
+        var top = widget
+        while let element = WinUIParentLinks.parent(of: top) { top = element }
+        guard WinUIParentLinks.isWindowRoot(top), let backend,
+            let window = backend.windows.first(where: { $0.child.map(winUIVisualEffectKey) == winUIVisualEffectKey(top) }),
+            let (container, content) = window.seeThroughContent()
+        else { return }
+        let key = winUIVisualEffectKey(container)
+        let entry = Container(widget: container, backend: backend, effect: VisualEffect())
+        entry.windowRoot = top
+        containers[key] = entry
+        windowGroups = windowGroups.filter { $0.value.widget != nil }
+        windowGroups[winUIVisualEffectKey(top)] = entry
+        visualEffectChildren.withLock { $0[key] = WinUIVisualEffectChild(widget: content) }
+        container.sizeChanged.addHandler { [weak container] _, _ in
+            MainActor.assumeIsolated {
+                guard let container, let state = visualEffectStates.withLock({ $0[key] }) else { return }
+                state.sourceSurface.sourceSize = container.actualVectorSize
+                state.spriteVisual.size = container.actualVectorSize
+            }
+        }
+        try? container.updateLayout()
+    }
+    static func resolve() {
+        // destinationOut with no group erases the window, which then becomes the group.
+        // 沒有群組的 destinationOut 擦除視窗，視窗於是成為那個群組。
+        for entry in containers.values where entry.effect.blendMode == .destinationOut {
+            if let widget = entry.widget, group(above: widget) == nil { openWindow(above: widget, entry.backend) }
+        }
+        var groups: Set<UInt> = []
+        var changed: [Container] = []
+        for entry in containers.values {
+            guard let widget = entry.widget else { continue }
+            let above = entry.effect.blendMode == .normal ? nil : group(above: widget)
+            if let groupWidget = above?.widget { groups.insert(winUIVisualEffectKey(groupWidget)) }
+            if entry.isInside != (above != nil) {
+                entry.isInside = above != nil
+                changed.append(entry)
+            }
+        }
+        for (key, entry) in containers where entry.isGroup != groups.contains(key) {
+            entry.isGroup = groups.contains(key)
+            if !changed.contains(where: { $0 === entry }) { changed.append(entry) }
+        }
+        for entry in containers.values where entry.isGroup {
+            let masked = needsMask(entry)
+            if masked != (entry.mask != nil), !changed.contains(where: { $0 === entry }) {
+                changed.append(entry)
+            }
+            if masked { watch(entry) }
+            let over = masked ? overErased(units(of: entry)).map(\.blend) : []
+            for blend in blends(in: entry) {
+                let needed = over.contains { $0 === blend }
+                guard needed != (blend.behind != nil), let compositor = try? blend.widget?.getVisualInternal()?.compositor
+                else { continue }
+                blend.behind = needed ? try? EraseMask(compositor: compositor) : nil
+                if !changed.contains(where: { $0 === blend }) { changed.append(blend) }
+            }
+        }
+        for entry in changed {
+            guard let widget = entry.widget, let backend = entry.backend else { continue }
+            visualEffectLastFilters.withLock { $0[winUIVisualEffectKey(widget)] = nil }
+            backend.setVisualEffect(entry.effect, ofWidget: widget)
+        }
+        for entry in containers.values where entry.isGroup { rebuild(entry) }
+    }
+
+    static func watch(_ entry: Container) {
+        guard !entry.watching, let widget = entry.widget else { return }
+        entry.watching = true
+        widget.layoutUpdated.addHandler { [weak entry] _, _ in
+            MainActor.assumeIsolated {
+                guard let entry, entry.isGroup else { return }
+                rebuild(entry)
+            }
+        }
+    }
+
+    /// The blends whose nearest group is `entry`. / 最近的群組為 `entry` 的混合。
+    static func blends(in entry: Container) -> [Container] {
+        containers.values.filter { candidate in
+            guard candidate.effect.blendMode != .normal, let widget = candidate.widget else { return false }
+            return group(above: widget) === entry
+        }
+    }
+
+    /// Whether something in the group leaves its alpha too high. A window is opaque
+    /// beneath everything, so sourceAtop changes nothing there.
+    /// 群組中是否有東西讓 alpha 偏高。視窗在一切之下都不透明，所以 sourceAtop 在那裡不改變什麼。
+    static func needsMask(_ entry: Container) -> Bool {
+        blends(in: entry).contains {
+            $0.effect.blendMode == .destinationOut
+                || ($0.effect.blendMode == .sourceAtop && entry.windowRoot == nil)
+        }
+    }
+
+    /// The group's erase mask, built if something in it needs one.
+    /// 群組的擦除遮罩；群組內有東西需要時才建立。
+    static func mask(for key: UInt, compositor: WinAppSDK.Compositor) throws -> EraseMask? {
+        guard let entry = container(key), entry.isGroup, needsMask(entry) else {
+            containers[key]?.mask = nil
+            return nil
+        }
+        if let mask = entry.mask { return mask }
+        let mask = try EraseMask(compositor: compositor)
+        entry.mask = mask
+        rebuild(entry)
+        return mask
+    }
+
+    /// What has to come off the backdrop's alpha for the blend `key`, which stands over
+    /// something erased earlier in its group.
+    /// 混合 `key` 站在其群組中先前被擦除的東西之上時，背景的 alpha 必須扣掉的量。
+    static func behind(for key: UInt) -> EraseMask? {
+        guard let entry = container(key), entry.isInside else { return nil }
+        return entry.behind
+    }
+
+    /// One thing the group draws. `alpha` is its effect on the group's alpha: `cover` as
+    /// source-over, `erase` as destinationOut, `atop` none at all.
+    /// 群組所畫的一樣東西。`kind` 是它對群組 alpha 的影響:`cover` 如 source-over、`erase` 如 destinationOut、
+    /// `atop` 完全不影響。
+    struct Unit {
+        enum Kind { case cover, erase, atop }
+        var element: WinUI.FrameworkElement
+        var kind: Kind
+        var opacity: Double
+        var blend: Container?
+        var x: Float = 0
+        var y: Float = 0
+        /// In the group; nil when the element has no size of its own. / 在群組中的位置；元素沒有自己的尺寸時為 nil。
+        var bounds: (x: Float, y: Float, width: Float, height: Float)?
+
+        func meets(_ other: Unit) -> Bool {
+            guard let a = bounds, let b = other.bounds else { return true }
+            return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+        }
+    }
+
+    /// What the group draws, in drawing order; each blend is a unit of its own.
+    /// 群組依繪製順序所畫的東西；每個混合自成一個單元。
+    static func units(of entry: Container) -> [Unit] {
+        guard let widget = entry.widget,
+            let content = entry.windowRoot ?? visualEffectChildren.withLock({ $0[winUIVisualEffectKey(widget)] })?.widget
+        else { return [] }
+        let inside = blends(in: entry)
+        var onPath: Set<UInt> = []
+        for blend in inside {
+            var current = blend.widget
+            while let element = current, element !== widget {
+                onPath.insert(winUIVisualEffectKey(element))
+                current = WinUIParentLinks.parent(of: element)
+            }
+        }
+        var result: [Unit] = []
+        func add(_ element: WinUI.FrameworkElement, _ kind: Unit.Kind, _ opacity: Double, _ blend: Container? = nil) {
+            var unit = Unit(element: element, kind: kind, opacity: opacity, blend: blend)
+            func origin(_ of: WinUI.FrameworkElement) -> WindowsFoundation.Point? {
+                try? of.transformToVisual(widget).transformPoint(WindowsFoundation.Point(x: 0, y: 0))
+            }
+            let place = origin(element)
+            unit.x = place?.x ?? 0
+            unit.y = place?.y ?? 0
+            let box = blend?.widget ?? element
+            let size = box.drawnSize
+            if size.x > 0, size.y > 0, let corner = origin(box) {
+                unit.bounds = (corner.x, corner.y, size.x, size.y)
+            }
+            result.append(unit)
+        }
+        func visit(_ element: WinUI.FrameworkElement) {
+            let key = winUIVisualEffectKey(element)
+            if let blend = inside.first(where: { $0.widget.map(winUIVisualEffectKey) == key }) {
+                guard let child = visualEffectChildren.withLock({ $0[key] })?.widget else { return }
+                let kind: Unit.Kind = switch blend.effect.blendMode {
+                    case .destinationOut: .erase
+                    case .sourceAtop: .atop
+                    default: .cover
+                }
+                add(child, kind, blend.effect.opacity, blend)
+                return
+            }
+            guard onPath.contains(key) else {
+                add(element, .cover, element.opacity)
+                return
+            }
+            let children = scuiChildren(of: element).compactMap { $0 as? WinUI.FrameworkElement }
+            let ordered = children.enumerated().sorted { first, second in
+                let a = (try? WinUI.Canvas.getZIndex(first.element)) ?? 0
+                let b = (try? WinUI.Canvas.getZIndex(second.element)) ?? 0
+                return a == b ? first.offset < second.offset : a < b
+            }
+            for child in ordered { visit(child.element) }
+        }
+        visit(content)
+        // Over a window, sourceAtop covers as usual unless something was erased there.
+        // 在視窗之上，除非該處先前被擦除過，否則 sourceAtop 就是一般的覆蓋。
+        if entry.windowRoot != nil {
+            for index in result.indices where result[index].kind == .atop {
+                let unit = result[index]
+                if !result[..<index].contains(where: { $0.kind == .erase && $0.meets(unit) }) {
+                    result[index].kind = .cover
+                }
+            }
+        }
+        return result
+    }
+
+    /// The blends that stand over something erased before them. / 站在先前被擦除之處的混合。
+    static func overErased(_ units: [Unit]) -> [(index: Int, blend: Container)] {
+        units.indices.compactMap { index in
+            let unit = units[index]
+            guard let blend = unit.blend, unit.kind != .erase,
+                units[..<index].contains(where: { $0.kind != .cover && $0.meets(unit) })
+            else { return nil }
+            return (index, blend)
+        }
+    }
+
+    static func rebuild(_ entry: Container) {
+        guard let mask = entry.mask, let widget = entry.widget, let compositor = mask.root.compositor else { return }
+        let size = widget.drawnSize
+        let units = units(of: entry)
+        let signature = ["\(size.x)x\(size.y)"] + units.map {
+            let s = $0.element.drawnSize
+            return "\(winUIVisualEffectKey($0.element)) \($0.kind) \($0.opacity) \($0.x),\($0.y) \(s.x)x\(s.y) \($0.blend?.behind == nil)"
+        }
+        guard signature != mask.signature else { return }
+        mask.signature = signature
+        mask.retained = []
+        // The colours a silhouette is drawn in, made once per unit. / 輪廓所用的顏色，每個單元只建立一次。
+        var brushes: [String: WinAppSDK.CompositionBrush] = [:]
+
+        /// A sprite of unit `index` in one grey, its alpha kept. / 單元 `index` 的單一灰階 sprite,alpha 不變。
+        func sprite(_ index: Int, _ grey: Float) throws -> WinAppSDK.SpriteVisual? {
+            let unit = units[index]
+            let name = "\(index) \(grey)"
+            if brushes[name] == nil {
+                guard let source = try surface(of: unit) else { return nil }
+                let graph = try D2DEffectGraph(silhouette: grey)
+                guard let factory = try compositor.createEffectFactory(graph.rootEffect),
+                    let brush = try factory.createBrush()
+                else { return nil }
+                try brush.setSourceParameter("source", source)
+                brushes[name] = brush
+                mask.retained.append(contentsOf: [graph.effectObjects, factory, brush] as [Any])
+            }
+            return try sprite(unit, brushes[name])
+        }
+        func surface(of unit: Unit) throws -> WinAppSDK.CompositionSurfaceBrush? {
+            guard let visual = try unit.element.getVisualInternal(),
+                let surface = try compositor.createVisualSurface()
+            else { return nil }
+            // As large as the group: a wrapper here can be zero-sized with its content
+            // reaching past it (P132: 0x0). / 與群組一樣大：此處的包裝可能尺寸為零而內容超出它(P132 為 0x0)。
+            surface.sourceVisual = visual
+            surface.sourceSize = size
+            mask.retained.append(surface)
+            return try compositor.createSurfaceBrush(surface)
+        }
+        func sprite(_ unit: Unit, _ brush: WinAppSDK.CompositionBrush?) throws -> WinAppSDK.SpriteVisual? {
+            guard let sprite = try compositor.createSpriteVisual() else { return nil }
+            sprite.brush = brush
+            sprite.size = size
+            sprite.offset = WindowsFoundation.Vector3(x: unit.x, y: unit.y, z: 0)
+            sprite.opacity = Float(unit.opacity)
+            return sprite
+        }
+        func fill(_ root: WinAppSDK.ContainerVisual, _ base: UInt8, _ sprites: [WinAppSDK.SpriteVisual?]) throws {
+            try root.children.removeAll()
+            root.size = size
+            guard let backing = try compositor.createSpriteVisual() else { return }
+            backing.size = size
+            backing.brush = try compositor.createColorBrush(UWP.Color(a: 255, r: base, g: base, b: base))
+            try root.children.insertAtTop(backing)
+            for case let sprite? in sprites { try root.children.insertAtTop(sprite) }
+        }
+        /// The group's true alpha before unit `end`, as grey. / 單元 `end` 之前群組真正的 alpha,以灰階表示。
+        func trueAlpha(before end: Int) throws -> [WinAppSDK.SpriteVisual?] {
+            try units[..<end].indices.compactMap { index in
+                switch units[index].kind {
+                    case .cover: try sprite(index, 1)
+                    case .erase: try sprite(index, 0)
+                    case .atop: nil
+                }
+            }
+        }
+        /// How much the drawn alpha is too high before unit `end`, as grey.
+        /// 單元 `end` 之前，畫出的 alpha 高出多少，以灰階表示。
+        func excess(before end: Int) throws -> [WinAppSDK.SpriteVisual?] {
+            guard let first = units[..<end].firstIndex(where: { $0.kind != .cover }) else { return [] }
+            return try (first..<end).map { index in
+                switch units[index].kind {
+                    case .cover: return try sprite(index, 0)
+                    case .erase: return try sprite(index, 1)
+                    // Drawn as the view's alpha where there was only A of it: 1 - A too much.
+                    // 以 view 的 alpha 畫出，而該處原本只有 A:高出 1 - A。
+                    case .atop:
+                        let unit = units[index]
+                        let alpha = try EraseMask(compositor: compositor)
+                        try fill(alpha.root, entry.windowRoot == nil ? 0 : 255, trueAlpha(before: index))
+                        alpha.surface.sourceSize = size
+                        alpha.surface.sourceOffset = WindowsFoundation.Vector2(x: unit.x, y: unit.y)
+                        let graph = try D2DEffectGraph(silhouetteOutside: ())
+                        guard let source = try surface(of: unit),
+                            let factory = try compositor.createEffectFactory(graph.rootEffect),
+                            let brush = try factory.createBrush()
+                        else { return nil }
+                        try brush.setSourceParameter("source", source)
+                        try brush.setSourceParameter("alpha", alpha.brush)
+                        mask.retained.append(contentsOf: [graph.effectObjects, factory, brush, alpha] as [Any])
+                        return try sprite(unit, brush)
+                }
+            }
+        }
+        do {
+            mask.surface.sourceSize = size
+            try fill(mask.root, 0, excess(before: units.count))
+            for (index, blend) in overErased(units) {
+                guard let behind = blend.behind, let box = blend.widget else { continue }
+                let corner = try? box.transformToVisual(widget).transformPoint(WindowsFoundation.Point(x: 0, y: 0))
+                behind.surface.sourceOffset = WindowsFoundation.Vector2(x: corner?.x ?? 0, y: corner?.y ?? 0)
+                behind.surface.sourceSize = box.actualVectorSize
+                try fill(behind.root, 0, excess(before: index))
+            }
+        } catch {
+            winUIVisualEffectDebug("erase mask failed: \(error)")
+        }
+    }
+}
+
+private extension VisualEffect {
+    /// Draws its content as one unit, so a blend inside blends with that unit only.
+    /// 把內容畫成一個整體，裡面的混合因此只與這個整體混合。
+    var isGroup: Bool {
+        opacity < 1 || !needsOnlyOpacity
     }
 }

@@ -622,7 +622,7 @@ extension WinUIBackend {
             case .dark: .dark
         }
 
-        window.grid.background = windowBackgroundBrush(for: environment)
+        window.applyBackground(windowBackgroundBrush(for: environment))
 
         applyTitleBarColors(to: window, environment: environment)
     }
@@ -4003,6 +4003,8 @@ public class CustomWindow: WinUI.Window {
     var toolbar = WinUI.StackPanel()
 
     var child: WinUIBackend.Widget?
+    /// See WinUIBackend+WindowTransparency.swift. / 見 WinUIBackend+WindowTransparency.swift。
+    var seeThrough: (container: WinUI.Grid, content: WinUI.Grid)?
     var grid: WinUI.Grid
     var cachedAppWindow: WinAppSDK.AppWindow!
     var isActive = false

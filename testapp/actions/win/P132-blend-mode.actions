@@ -49,7 +49,7 @@ action,x,y,origin,button,key,micros,note,platform
 # 超出漸層處(OUTSIDE)只有方塊本身——plusDarker 疊在空無上為 S,½ multiply 方塊半透明疊在視窗上。沒有群組的
 # destinationOut 讓視窗在該處透明(使用者的決定,2026-12-01),以 alpha 判讀。DSTOUT 的位置是由版面**算出**的，不是量的:P132GroupCell 的漸層在 plusLighter 漸層
 # 右方 86 點、下方 5 點，取樣點在其中 30、80、130 點處、往下 20 點；那次執行還沒有這一格。
-# WinUI at 125%, window capture. Today HALF PLUSDARKER OUTSIDE reads 218,42,118, 12 off, and the destinationOut hole is the opaque window colour (243,243,243), so both fail. / WinUI,125%,視窗擷圖。目前 HALF PLUSDARKER OUTSIDE 讀到 218,42,118(差 12),destinationOut 的洞是不透明的視窗色 (243,243,243),兩者都失敗。
+# WinUI at 125%, window capture. Before the group and see-through window work (2026-12-01) HALF PLUSDARKER OUTSIDE read 218,42,118 and the destinationOut hole was the opaque window colour. The HALF MULTIPLY lines are for the light window; over a dark one (32) they come to (90,48,117) and (131,42,80). / WinUI,125%,視窗擷圖。群組與可看穿視窗的修正(2026-12-01)之前,HALF PLUSDARKER OUTSIDE 讀到 218,42,118,destinationOut 的洞是不透明的視窗色。HALF MULTIPLY 兩行以淺色視窗計算；在深色視窗(32)上為 (90,48,117) 與 (131,42,80)。
 # expect: pixel 445,646 26,0,78 10 P132 PLUSDARKER
 # expect: pixel 338,854 128,0,102 10 P132 HALF PLUSDARKER
 # expect: pixel 123,854 143,101,170 10 P132 HALF MULTIPLY
@@ -95,5 +95,5 @@ action,x,y,origin,button,key,micros,note,platform
 # 即方塊加上一半的漸層並箝制;½ plusDarker 不透明，約 (140, 0, 93);op½ multiply 為同一容器中的 opacity 0.5 與
 # multiply,畫在不透明的漸層上：介於漸層與 multiply 之間，約 (72, 64, 139)——而不是單純半透明的粉紅方塊。
 #
-# WinUI: destinationOut's hole shows the window background (ApplicationPageBackgroundThemeBrush), which the sprite draws in place of the erased visuals (WinUIBackend+VisualEffects.swift, BlendMode.direct2D). / WinUI:destinationOut 的洞露出視窗背景(ApplicationPageBackgroundThemeBrush),由 sprite 代替被擦除的 visual 畫出(WinUIBackend+VisualEffects.swift 的 BlendMode.direct2D)。
+# WinUI: destinationOut with no group makes the window see-through (WinUIBackend+WindowTransparency.swift): the hole has alpha 0. / WinUI:沒有群組的 destinationOut 讓視窗可看穿(WinUIBackend+WindowTransparency.swift):洞的 alpha 為 0。
 sleep,,,,,,4000000,let the measurement and the verdict show,windows

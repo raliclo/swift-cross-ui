@@ -81,6 +81,31 @@ The six new Swift regressions are in ModifierStateAndHitRegionTests.swift.
 Android device behavior and the new remote CI step were not executed locally.
 本機驗證：498 項 Swift 測試及五項 JVM 測試通過；Swift 含一項原有已知問題。Android 裝置與遠端 CI 本次未執行。
 
+### WinUI blendMode(.destinationOut) inside a group / WinUI 群組內的 blendMode(.destinationOut) (2026-12-01, Windows)
+
+M4's request; the user said yes to starting it here (2026-12-01) and approves each
+push, CI dispatch and develop move separately. With no group the hole makes the
+window see-through, as on AppKit (the user, 2026-12-01). Inside a group (opacity < 1 or a filter)
+the hole must show what is beneath the GROUP; WinUI paints the window colour there.
+No Win2D. P132 gets a cell for it -- a gradient, then an opacity-0.99 group of an
+opaque panel and a destinationOut square -- and checks the hole's COLOUR itself on
+all five backends (the user's rule via M4: Pn verdict, action files for every
+platform with an expect line, in every SWEEP_APPS).
+Done on WinUI locally (2026-12-01): groups, the see-through window, sourceAtop and the
+plus modes with both sides translucent, blends over a hole. Left: the hole in a sheet or
+popover still shows the window colour; at 125% a hole's edge can be one pixel off; not
+run in the light theme or on CI; the cost of a whole-window group is not measured.
+Done when P132 was seen to FAIL on WinUI before the fix, PASSes after it on every
+platform, and the commits are on develop.
+
+M4 的要求；使用者同意在此開始(2026-12-01),每次推送、觸發 CI 與移動 develop 都另外核准。沒有群組時，洞讓視窗可看穿，
+與 AppKit 相同(使用者,2026-12-01)。在群組內(opacity < 1 或濾鏡),洞必須露出「群組底下」的東西;WinUI 現在在那裡畫上視窗顏色。
+不用 Win2D。P132 加上對應的一格——漸層，再疊上 opacity 0.99 的群組(不透明面板與 destinationOut 方塊)——並在五個 backend
+上自己檢查洞的「顏色」(使用者經由 M4 轉達的規則:Pn 判定、每個平台的動作檔都有 expect 行、列在每一份 SWEEP_APPS)。
+WinUI 已在本機完成(2026-12-01):群組、可看穿的視窗、sourceAtop 與兩邊都半透明的 plus 模式、洞上的混合。尚餘:sheet 或
+popover 中的洞仍露出視窗色;125% 下洞的邊緣可能差一個像素；尚未在淺色主題或 CI 上執行；整個視窗成為群組的成本未量測。
+P132 在修正前於 WinUI 上確實 FAIL、修正後在每個平台 PASS、且 commit 已在 develop 上時完成。
+
 ### WinUI focusEffectDisabled and focusDisabled; reruns of the focus and effect apps / WinUI 的 focusEffectDisabled 與 focusDisabled;重跑焦點與效果相關 app (2026-11-24, Windows)
 
 M4's request, accepted by the user (2026-11-24): BackendFeatures.FocusEffects and
