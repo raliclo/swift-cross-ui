@@ -271,14 +271,18 @@ jobs:
         echo "$passed of $total pass"
         test "$total" -gt 0 && test "$passed" -eq "$total"
 
-    # Diagnostic, not a verdict: P131 five more times with the press-forward trace, to catch the
-    # switch that sometimes never reports (CI 46657747192) and see where its press goes.
+    # Diagnostic, not a verdict: P131 five more times with the press-forward trace and GDK frames,
+    # to catch the switch that sometimes never reports (CI 46657747192) and see where its press goes.
     # 診斷而非判定:P131 再跑五次並開啟按壓轉交追蹤，抓偶爾始終不回報的開關(CI 46657747192),看它的按壓去了哪裡。
     - name: P131 repeated with the press-forward trace (diagnostic)
       if: always()
       continue-on-error: true
       env:
         SCUI_TRACE_PRESS_FORWARD: "1"
+        # Each painted frame, to see whether the frame clock runs on its own after the switch
+        # press or only when the next input comes (CI 46745981163: no press was forwarded; the
+        # switch reported at the next press, or never). / 每個畫出的 frame:看開關按下後畫面時鐘是否自己跑，或只在下一個輸入時才動。
+        GDK_DEBUG: frames
       run: |
         d=testapp/output/sweep-macos-gtk4
         for i in 1 2 3 4 5; do
