@@ -136,6 +136,19 @@ run_linux() {
     fi
     # `${=launch_args}` splits the file's `# launch-args:` into words.
     # `${=launch_args}` 把檔案的 `# launch-args:` 拆成多個詞。
+    # A file with see-through lines needs a compositing manager: without one GTK takes a 24-bit
+    # visual and a hole can only be opaque. The screen before the launch is what must show
+    # through. / 有看穿行的檔案需要合成管理員：沒有的話 GTK 用 24 位元 visual,洞只能是不透明的。啟動前的畫面就是必須透出的東西。
+    local behind_before="" compositor=""
+    if grep -qE '^# expect: pixel [0-9]+,[0-9]+ behind ' "$f"; then
+        if ! pgrep -x xcompmgr >/dev/null 2>&1 && command -v xcompmgr >/dev/null 2>&1; then
+            xcompmgr >/dev/null 2>&1 &
+            compositor=$!
+            sleep 2
+        fi
+        behind_before="$run_dir/.root-before-$stem.png"
+        import -window root "$behind_before" 2>>"$replay_log" || behind_before=""
+    fi
     env SCUI_DEBUG_EVENTS_DIR="$events" GDK_BACKEND=x11 GTK_CSD=1 \
         SCUI_GTK_APP_ID="dev.scui.sweep.${stem//[^A-Za-z0-9]/_}" \
         "$exe" --debug ${=launch_args} -actionfile "$f" > "$replay_log" 2>&1 &
@@ -176,7 +189,7 @@ run_linux() {
     # 幾次啟動中有一次 P2 開在 (-32736, -32736) 並停在那裡，而放置輔助函式已把它移到 (32, 32),讀到的工作區是 0,0 1920x1080
     # (以 scui_window_place_in_work_area 中的探針量得)。-32736 是 -32768 + 32,也就是視窗管理員把視窗外框放在 -32768。這時
     # xdotool 的點擊點不到視窗，重放卻照樣回報 `replayed`,所以不重試：該列失敗並說明原因。CI 上的 Xvfb 沒有視窗管理員。
-    local id candidate best=0 size info
+    local id candidate best=0 best_id="" size info
     offscreen=""
     for id in $(xdotool search --pid "$pid" 2>/dev/null); do
         # Each window's depth and visual, for what a see-through pixel can be: a 24-bit window has no
@@ -202,6 +215,7 @@ run_linux() {
         if [ "$size" -gt "$best" ]; then
             best=$size
             mv -f "$candidate" "$shot"
+            best_id=$id
         else
             rm -f "$candidate"
         fi
@@ -217,8 +231,33 @@ run_linux() {
             fi
         fi
     fi
+    # See-through lines (`X,Y behind TOL NAME`, P132, 2026-12-01): import drops a 32-bit
+    # window's alpha (every pixel read 255 under xcompmgr in CI 46607691257), so the
+    # proof is what the screen shows. The final capture becomes the screen's pixels over
+    # the window's frame, and the behind capture the same rectangle before the launch.
+    # 看穿行(`X,Y behind TOL NAME`,P132,2026-12-01):import 會丟掉 32 位元視窗的 alpha(CI 46607691257 在 xcompmgr 下
+    # 每個像素都讀到 255),所以證據是螢幕上顯示的東西。最後擷圖改為視窗外框範圍內的螢幕像素，behind 擷圖則是啟動前的同一個矩形。
+    if [ -n "$behind_before" ] && [ -n "$best_id" ]; then
+        local geo fx fy fw fh after="$run_dir/.root-after-$stem.png"
+        geo="$(xwininfo -frame -id "$best_id" 2>/dev/null)"
+        fx="$(print -r -- "$geo" | sed -nE 's/^ *Absolute upper-left X: *(-?[0-9]+)$/\1/p')"
+        fy="$(print -r -- "$geo" | sed -nE 's/^ *Absolute upper-left Y: *(-?[0-9]+)$/\1/p')"
+        fw="$(print -r -- "$geo" | sed -nE 's/^ *Width: *([0-9]+)$/\1/p')"
+        fh="$(print -r -- "$geo" | sed -nE 's/^ *Height: *([0-9]+)$/\1/p')"
+        printf 'frame of window %s: %sx%s+%s+%s\n' "$best_id" "$fw" "$fh" "$fx" "$fy" >> "$replay_log"
+        if [ -n "$fx" ] && [ -n "$fy" ] && [ -n "$fw" ] && [ -n "$fh" ] \
+            && import -window root "$after" 2>>"$replay_log" \
+            && convert "$after" -crop "${fw}x${fh}+${fx}+${fy}" +repage "$shot" 2>>"$replay_log"; then
+            behind_shot="$run_dir/$stem-behind.png"
+            convert "$behind_before" -crop "${fw}x${fh}+${fx}+${fy}" +repage "$behind_shot" 2>>"$replay_log" \
+                || behind_shot=""
+        else
+            printf 'no screen capture over the frame; behind lines are UNMET\n' >> "$replay_log"
+        fi
+    fi
     kill "$pid" 2>/dev/null
     wait "$pid" 2>/dev/null
+    [ -n "$compositor" ] && kill "$compositor" 2>/dev/null
     local -a event_logs=("$events"/*.log(N))
     if (( ${#event_logs} )); then
         cat "${event_logs[@]}" >> "$replay_log"
@@ -238,6 +277,7 @@ for f in "${files[@]}"; do
     replay_log=""
     offscreen=""
     rc=0
+    behind_shot=""
 
     if [ "$platform" != linux ]; then
         # TEST_BACKEND=WinUI: with a -gtk4 build beside the WinUI one, test.zsh
@@ -290,7 +330,7 @@ for f in "${files[@]}"; do
         while IFS= read -r pixel_line; do
             pixel_status=0
             pixel_result="$(python3 -I "$script_dir/test_support/png_pixel.py" --expect \
-                "${pixel_line#\# expect: pixel }" "${shot:-}" 2>&1)" || pixel_status=$?
+                "${pixel_line#\# expect: pixel }" "${shot:-}" ${behind_shot:+"$behind_shot"} 2>&1)" || pixel_status=$?
             if [ "$pixel_status" -eq 0 ]; then
                 print -r -- "==> expect: MET -- $pixel_result" >> "$log"
             else
