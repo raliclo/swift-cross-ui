@@ -461,6 +461,21 @@ jobs:
         echo "black=$black white=$white"
         test "$black" = 0 && test "$white" = 256
 
+    # Gradle's downloads, so a run does not fetch every dependency again: Maven Central answered 429 and
+    # each app took 4.5 min to fail, until the 2 h limit (CI run 46570906405). A cache saved on develop, the
+    # default branch, serves every branch.
+    # Gradle 的下載內容，讓每次執行不必重新抓取全部依賴:Maven Central 曾回應 429,每支 app 要 4.5 分鐘才失敗，直到 2 小時上限(CI run
+    # 46570906405)。在預設分支 develop 上存下的快取，每個分支都能使用。
+    - name: Restore the Gradle downloads
+      id: gradle-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+        key: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**') }}
+        restore-keys: gradle-android-
+
     # Builds, packages and installs each app, then replays its action files
     # (testapp/sweep_android.zsh), on an emulator this step starts.
     # 建置、打包並安裝每支 app,再重放它的動作檔(sweep_android.zsh),在這一步啟動的 emulator 上。
@@ -476,6 +491,19 @@ jobs:
         script: |
           mkdir -p testapp/output && zsh testapp/sweep_android.zsh $([ "$SWEEP_APPS" = all ] || echo $SWEEP_APPS) 2>&1 | tee testapp/output/android-sweep-stdout.txt
           zsh testapp/test_support/ci_p119_mobile.zsh --android
+
+    # Saved even when a row fails, but only once P2 was packaged: a cache from a failed download would
+    # be incomplete, and its key is never written again.
+    # 即使有列失敗也會存，但只在 P2 已打包時：下載失敗時存下的快取不完整，而同一個 key 不會再寫入。
+    - name: Save the Gradle downloads
+      if: always() && steps.gradle-cache.outputs.cache-hit != 'true' && hashFiles('testapp/.androidApk/P2.apk') != ''
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+        key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
     # The sweep exits 0 whatever happened. Its last count line is the verdict: a row passes
     # when test.zsh exited 0 and the app launched (sweep_android.zsh), and none may fail.
