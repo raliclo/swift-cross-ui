@@ -49,7 +49,7 @@ action,x,y,origin,button,key,micros,note,platform
 # 超出漸層處(OUTSIDE)只有方塊本身——plusDarker 疊在空無上為 S,½ multiply 方塊半透明疊在視窗上。沒有群組的
 # destinationOut 讓視窗在該處透明(使用者的決定,2026-12-01),以 alpha 判讀。DSTOUT 的位置是由版面**算出**的，不是量的:P132GroupCell 的漸層在 plusLighter 漸層
 # 右方 86 點、下方 5 點，取樣點在其中 30、80、130 點處、往下 20 點；那次執行還沒有這一格。
-# UIKit on the simulator, scale 3. Today no blend mode shows in the capture (plain squares; destinationOut shows the gradient), so most lines fail. / 模擬器上的 UIKit,scale 3。目前擷圖中看不到任何混合模式(方塊未混合;destinationOut 露出漸層),多數行失敗。
+# UIKit on the simulator, scale 3. Until UIKitBackend drew blend modes itself (2026-12-01) no blend mode showed here: Core Animation blended each square against nothing. / 模擬器上的 UIKit,scale 3。在 UIKitBackend 自己繪製混合模式之前(2026-12-01),這裡看不到任何混合模式:Core Animation 讓每個方塊對空無混合。
 # expect: pixel 1065,1716 28,0,78 10 P132 PLUSDARKER
 # expect: pixel 807,2256 129,0,102 10 P132 HALF PLUSDARKER
 # expect: pixel 291,2256 147,105,172 10 P132 HALF MULTIPLY
@@ -59,6 +59,15 @@ action,x,y,origin,button,key,micros,note,platform
 # expect: pixel 471,1995 207,48,0 10 P132 DSTOUT LEFT
 # expect: pixel 621,1995 128,128,0 10 P132 DSTOUT CENTRE
 # expect: pixel 771,1995 48,207,0 10 P132 DSTOUT RIGHT
+# Three plain cells over the opaque gradient, (54, 94, 205) at the spot, from the formulas:
+# multiply S x D = (49, 19, 103); sourceAtop over an opaque backdrop is S; destinationOver
+# leaves the backdrop on top, D. Before UIKitBackend drew blend modes itself (2026-12-01)
+# all three read wrong here: the plain square, the gradient, the plain square.
+# 三個疊在不透明漸層上的一般格，該處漸層為 (54, 94, 205),依公式:multiply S x D = (49, 19, 103);sourceAtop
+# 疊在不透明背景上為 S;destinationOver 讓背景留在上面，為 D。UIKitBackend 自己繪製混合模式之前(2026-12-01)三者都錯。
+# expect: pixel 549,660 49,19,103 10 P132 MULTIPLY
+# expect: pixel 291,1716 230,51,128 10 P132 SOURCEATOP
+# expect: pixel 549,1692 54,94,205 10 P132 DESTINATIONOVER
 #
 # The last row (P132Extra). In the three "½" cells the gradient is half
 # transparent and the cell is drawn as a group, so the square blends with a

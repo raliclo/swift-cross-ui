@@ -110,11 +110,36 @@ final class VisualEffectWidget: BaseViewWidget {
 
     private var hasImageEffects: Bool { blurRadius != 0 || !colorFilters.isEmpty }
 
+    /// The mode the window's BlendCompositor draws this container with; nil for normal.
+    /// 視窗的 BlendCompositor 繪製此容器時使用的模式;normal 為 nil。
+    private(set) var cgBlendMode: CGBlendMode?
+    private weak var compositorWindow: UIWindow?
+
+    /// Tells this window's compositor whether this container blends, and the previous
+    /// window's that it no longer does. / 告訴目前視窗的 compositor 此容器是否混合，並告訴先前視窗的 compositor 它已不在。
+    private func joinCompositor() {
+        if let old = compositorWindow, old !== window {
+            BlendCompositor.of(old).update(self, blending: false)
+            compositorWindow = nil
+        }
+        guard let window else { return }
+        if cgBlendMode != nil || compositorWindow === window {
+            BlendCompositor.of(window).update(self, blending: cgBlendMode != nil)
+            compositorWindow = cgBlendMode != nil ? window : nil
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        joinCompositor()
+    }
+
     override init() {
         super.init()
 
         output.contentsGravity = .resize
         output.contentsScale = UIScreen.main.scale
+        hidingMask.name = BlendCompositor.hidingMaskName
         layer.addSublayer(output)
     }
 
@@ -148,17 +173,15 @@ final class VisualEffectWidget: BaseViewWidget {
             layer.shadowOpacity = 0
         }
 
-        // blendMode(_:) as this view's layer compositingFilter, set before the early
-        // return below, which compares the filters only. Unlike `layer.filters`, which
-        // iOS ignores (see the type's comment), Core Animation reads a compositing
-        // filter named by one of its own filter names on iOS, and it composites the
-        // live layer -- the child or the filtered image standing in for it -- onto
-        // what is drawn behind. The names are AppKitBackend's; nil is normal.
-        // blendMode(_:) 以此 view 的 layer compositingFilter 實作，設定在下方只比較濾鏡的提前返回之前。與 iOS
-        // 會忽略的 `layer.filters`(見本型別的註解)不同,iOS 上的 Core Animation 會讀取以其自身濾鏡名稱指定的
-        // compositing filter,並把活的 layer(子 view,或代替它的濾鏡影像)合成到後方已畫好的內容上。名稱與
-        // AppKitBackend 相同;nil 即 normal。
-        layer.compositingFilter = effect.blendMode.coreAnimationFilterName
+        // blendMode(_:) is drawn by the window's BlendCompositor with Core Graphics blend
+        // modes, not by Core Animation: a layer's compositingFilter on iOS blends against
+        // nothing (see BlendCompositor). Set before the early return below, which compares
+        // the filters only.
+        // blendMode(_:) 由視窗的 BlendCompositor 以 Core Graphics 的混合模式繪製，而不是由 Core Animation
+        // 合成:iOS 上 layer 的 compositingFilter 是對空無混合(見 BlendCompositor)。設定在下方只比較濾鏡的提前返回之前。
+        layer.compositingFilter = nil
+        cgBlendMode = effect.blendMode.cgBlendMode
+        joinCompositor()
 
         // The direct path sets the effect every frame while opacity animates
         // (EffectAnimation.swift). When nothing but the opacity changed, the
@@ -242,6 +265,7 @@ final class VisualEffectWidget: BaseViewWidget {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if cgBlendMode != nil, let window { BlendCompositor.of(window).setNeedsRender() }
         refresh()
     }
 
@@ -353,34 +377,32 @@ extension UIKitBackend: BackendFeatures.VisualEffects {
 }
 
 extension BlendMode {
-    /// The name of Core Animation's compositing filter for this mode, or nil for
-    /// `.normal` -- the names AppKitBackend uses. Every one of SwiftUI's modes has
-    /// one, so none is approximated.
-    /// 此模式對應的 Core Animation 合成濾鏡名稱,`.normal` 為 nil——與 AppKitBackend 使用的名稱相同。SwiftUI 的每一種
-    /// 模式都有對應，因此沒有近似。
-    var coreAnimationFilterName: String? {
+    /// Core Graphics' mode for this one, or nil for `.normal`. Every SwiftUI mode has one,
+    /// Porter-Duff and separable alike, so none is approximated.
+    /// 此模式對應的 Core Graphics 模式,`.normal` 為 nil。SwiftUI 的每種模式都有對應(Porter-Duff 與可分離的皆然),沒有近似。
+    var cgBlendMode: CGBlendMode? {
         switch self {
             case .normal: nil
-            case .multiply: "multiplyBlendMode"
-            case .screen: "screenBlendMode"
-            case .overlay: "overlayBlendMode"
-            case .darken: "darkenBlendMode"
-            case .lighten: "lightenBlendMode"
-            case .colorDodge: "colorDodgeBlendMode"
-            case .colorBurn: "colorBurnBlendMode"
-            case .softLight: "softLightBlendMode"
-            case .hardLight: "hardLightBlendMode"
-            case .difference: "differenceBlendMode"
-            case .exclusion: "exclusionBlendMode"
-            case .hue: "hueBlendMode"
-            case .saturation: "saturationBlendMode"
-            case .color: "colorBlendMode"
-            case .luminosity: "luminosityBlendMode"
-            case .sourceAtop: "sourceAtop"
-            case .destinationOver: "destOver"
-            case .destinationOut: "destOut"
-            case .plusDarker: "plusD"
-            case .plusLighter: "plusL"
+            case .multiply: .multiply
+            case .screen: .screen
+            case .overlay: .overlay
+            case .darken: .darken
+            case .lighten: .lighten
+            case .colorDodge: .colorDodge
+            case .colorBurn: .colorBurn
+            case .softLight: .softLight
+            case .hardLight: .hardLight
+            case .difference: .difference
+            case .exclusion: .exclusion
+            case .hue: .hue
+            case .saturation: .saturation
+            case .color: .color
+            case .luminosity: .luminosity
+            case .sourceAtop: .sourceAtop
+            case .destinationOver: .destinationOver
+            case .destinationOut: .destinationOut
+            case .plusDarker: .plusDarker
+            case .plusLighter: .plusLighter
         }
     }
 }

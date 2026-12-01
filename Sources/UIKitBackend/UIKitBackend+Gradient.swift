@@ -111,6 +111,11 @@ final class LinearGradientView: BaseViewWidget {
         super.didMoveToWindow()
         self.layer.drawsAsynchronously = true
         self.contentMode = .redraw
+        // Not opaque: UIView is by default, so the backing store starts black and a
+        // translucent stop was drawn over black -- P132's "½" gradients came out olive
+        // rather than pale (2026-12-01). / 不是不透明的:UIView 預設為不透明，backing store 一開始是黑色，
+        // 半透明的色標被畫在黑色上——P132 的「½」漸層成了橄欖色而不是淡色(2026-12-01)。
+        self.isOpaque = false
     }
 }
 
@@ -172,6 +177,11 @@ final class RadialGradientView: BaseViewWidget {
         super.didMoveToWindow()
         self.layer.drawsAsynchronously = true
         self.contentMode = .redraw
+        // Not opaque: UIView is by default, so the backing store starts black and a
+        // translucent stop was drawn over black -- P132's "½" gradients came out olive
+        // rather than pale (2026-12-01). / 不是不透明的:UIView 預設為不透明，backing store 一開始是黑色，
+        // 半透明的色標被畫在黑色上——P132 的「½」漸層成了橄欖色而不是淡色(2026-12-01)。
+        self.isOpaque = false
     }
 }
 
