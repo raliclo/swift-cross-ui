@@ -34,6 +34,32 @@ action,x,y,origin,button,key,micros,note,platform
 #
 # expect: log-contains P132 PASS
 #
+# Colours read from the final screenshot (`# expect: pixel X,Y R,G,B TOL NAME`), in that screenshot's
+# own pixels, measured on CI run 46549143072 (2026-12-01). Expected colours come from the blend
+# formulas over the gradient's colour at the spot, not from what this backend drew: plusDarker
+# S + D - 1 per channel; "½ plusDarker" S - (Da - D·Da) with Da = 0.5; "½ multiply" the separable
+# multiply with Sa = Da = 0.5, over the window; where a ½ square leaves the gradient (OUTSIDE), the
+# square alone -- plusDarker over nothing is S, the ½ multiply square is half transparent over the
+# window. destinationOut with no group shows the window background. The DSTOUT spots are COMPUTED
+# from the layout, not measured: P132GroupCell's gradient is 86 points right of plusLighter's and
+# 5 down, and the spots are 30, 80 and 130 points into it, 20 down; the cell was not in that run.
+# 從最後一張截圖讀取的顏色(`# expect: pixel X,Y R,G,B TOL 名稱`),座標為該截圖自己的像素，量自 CI run 46549143072
+# (2026-12-01)。預期顏色由混合公式對該處漸層顏色算出，而不是取自此 backend 畫出的結果:plusDarker 逐通道 S + D - 1;
+# 「½ plusDarker」S - (Da - D·Da),Da = 0.5;「½ multiply」為 Sa = Da = 0.5 的可分離 multiply,再疊在視窗上;½ 方塊
+# 超出漸層處(OUTSIDE)只有方塊本身——plusDarker 疊在空無上為 S,½ multiply 方塊半透明疊在視窗上。沒有群組的
+# destinationOut 露出視窗背景。DSTOUT 的位置是由版面**算出**的，不是量的:P132GroupCell 的漸層在 plusLighter 漸層
+# 右方 86 點、下方 5 點，取樣點在其中 30、80、130 點處、往下 20 點；那次執行還沒有這一格。
+# Measured on the CI linux job (Xvfb, GtkBackend, window 246,245,244); not yet checked under WSLg. Today destinationOut is black (0,0,0), so DESTINATIONOUT fails. / 量自 CI 的 linux 工作(Xvfb、GtkBackend,視窗 246,245,244);尚未在 WSLg 下確認。目前 destinationOut 為黑色,DESTINATIONOUT 失敗。
+# expect: pixel 356,507 26,0,78 10 P132 PLUSDARKER
+# expect: pixel 270,677 128,0,103 10 P132 HALF PLUSDARKER
+# expect: pixel 98,677 144,102,170 10 P132 HALF MULTIPLY
+# expect: pixel 282,695 230,51,128 10 P132 HALF PLUSDARKER OUTSIDE
+# expect: pixel 110,695 238,148,186 10 P132 HALF MULTIPLY OUTSIDE
+# expect: pixel 270,507 246,245,244 10 P132 DESTINATIONOUT
+# expect: pixel 158,594 207,48,0 10 P132 DSTOUT LEFT
+# expect: pixel 208,594 128,128,0 10 P132 DSTOUT CENTRE
+# expect: pixel 258,594 48,207,0 10 P132 DSTOUT RIGHT
+#
 # The last row (P132Extra). In the three "½" cells the gradient is half
 # transparent and the cell is drawn as a group, so the square blends with a
 # translucent backdrop; where the square sticks out past the gradient there is no
