@@ -1,6 +1,9 @@
 import DefaultBackend
 import Foundation
 import SwiftCrossUI
+#if os(Windows)
+    import WinSDK
+#endif
 
 // P132 blendMode(_:): how a view's pixels combine with what is drawn behind it.
 //
@@ -87,9 +90,9 @@ enum P132 {
 struct P132App: App {
     var body: some Scene {
         WindowGroup(P132.title) {
-            P132View()
+            if P132BenchSpec.isManual || P132BenchSpec.current != nil { P132BenchView() } else { P132View() }
         }
-        .defaultSize(width: 420, height: 760)
+        .defaultSize(width: P132BenchSpec.current?.width ?? 420, height: P132BenchSpec.current?.height ?? 760)
     }
 }
 
@@ -293,5 +296,203 @@ struct P132View: View {
                 verdict = result
             }
         }
+    }
+}
+
+// The cost of blending over the window, for P132's `--bench` mode and CI's log; it judges
+// nothing. P132_BENCH=KIND:ROWS:MODE:WxH[:list] runs one setting, for a script that samples
+// the process; `--bench` shows buttons that switch between them by hand. KIND: plain,
+// multiply, hole (destinationOut with no group, so on WinUI the window becomes one group),
+// small (the same hole inside a group of its own). MODE: anim (only a square moves) or busy
+// (everything is re-evaluated). Switching by hand stays in one process: a window once made
+// see-through keeps that tree, so only a fresh run of one setting is comparable.
+// 在視窗之上混合的成本，供 P132 的 `--bench` 模式與 CI 的 log 使用，不判定任何東西。P132_BENCH=KIND:ROWS:MODE:WxH[:list]
+// 只跑一個設定，供腳本取樣該行程;`--bench` 顯示按鈕，以手動切換。KIND:plain、multiply、hole(沒有群組的 destinationOut,
+// WinUI 上整個視窗成為一個群組)、small(同一個洞放在自己的群組裡)。MODE:anim(只有小方塊移動)或 busy(整個畫面重算)。
+// 手動切換都在同一個行程：視窗一旦變成可看穿就保留那棵樹，因此只有全新執行的單一設定可以互相比較。
+struct P132BenchSpec {
+    var kind = "plain"
+    var rows = 4
+    var busy = false
+    var list = false
+    var width = 420
+    var height = 760
+
+    init() {}
+
+    var name: String {
+        "\(kind)/\(rows)/\(list ? "List" : "VStack")/\(busy ? "busy" : "anim")/\(width)x\(height)"
+    }
+
+    init?(_ text: String?) {
+        guard let parts = text?.split(separator: ":").map(String.init), parts.count >= 4,
+            let rows = Int(parts[1])
+        else { return nil }
+        let size = parts[3].split(separator: "x").compactMap { Int($0) }
+        guard size.count == 2 else { return nil }
+        kind = parts[0]
+        self.rows = rows
+        busy = parts[2] == "busy"
+        list = parts.count > 4 && parts[4] == "list"
+        width = size[0]
+        height = size[1]
+    }
+
+    static let current = P132BenchSpec(ProcessInfo.processInfo.environment["P132_BENCH"])
+    static let isManual = CommandLine.arguments.contains("--bench")
+}
+
+/// The CPU seconds this process has used and its memory in MB, or nil where the platform
+/// has no way to ask. / 此行程已用的 CPU 秒數與記憶體(MB);平台無法查詢時為 nil。
+enum P132Usage {
+    static func cpuSeconds() -> Double? {
+        #if os(Windows)
+            var created = FILETIME(), exited = FILETIME(), kernel = FILETIME(), user = FILETIME()
+            guard GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user) else { return nil }
+            func seconds(_ time: FILETIME) -> Double {
+                Double(UInt64(time.dwHighDateTime) << 32 | UInt64(time.dwLowDateTime)) / 10_000_000
+            }
+            return seconds(kernel) + seconds(user)
+        #else
+            var time = timespec()
+            guard clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &time) == 0 else { return nil }
+            return Double(time.tv_sec) + Double(time.tv_nsec) / 1_000_000_000
+        #endif
+    }
+
+    static func memoryMegabytes() -> Double? {
+        #if os(Windows)
+            var counters = PROCESS_MEMORY_COUNTERS()
+            let size = DWORD(MemoryLayout<PROCESS_MEMORY_COUNTERS>.size)
+            guard K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, size) else { return nil }
+            return Double(counters.WorkingSetSize) / 1_048_576
+        #elseif os(Linux) || os(Android)
+            guard let text = try? String(contentsOfFile: "/proc/self/statm", encoding: .utf8),
+                let pages = text.split(separator: " ").dropFirst().first.flatMap({ Double($0) })
+            else { return nil }
+            return pages * Double(sysconf(Int32(_SC_PAGESIZE))) / 1_048_576
+        #else
+            return nil
+        #endif
+    }
+
+    static func text(_ value: Double?) -> String {
+        value.map { "\(($0 * 10).rounded() / 10)" } ?? "n/a"
+    }
+}
+
+/// Steps until cancelled, and logs a line every 3 s: what this process did itself, so every
+/// platform reports the same way. / 一直執行到取消，每 3 秒記一行本行程自己的用量，各平台回報方式相同。
+@MainActor
+func p132Run(_ name: String, _ pause: UInt64, _ step: @escaping @MainActor () -> Void) async {
+    var start = Date()
+    var cpu = P132Usage.cpuSeconds()
+    var count = 0
+    while !Task.isCancelled {
+        try? await Task.sleep(nanoseconds: pause)
+        step()
+        count += 1
+        let elapsed = Date().timeIntervalSince(start)
+        guard elapsed >= 3 else { continue }
+        let now = P132Usage.cpuSeconds()
+        let percent = now.flatMap { end in cpu.map { (end - $0) / elapsed * 100 } }
+        P132.log(
+            "P132 BENCH \(name) ticks/s=\(P132Usage.text(Double(count) / elapsed)) "
+                + "cpu%=\(P132Usage.text(percent)) memMB=\(P132Usage.text(P132Usage.memoryMegabytes()))"
+        )
+        start = Date()
+        cpu = now
+        count = 0
+    }
+}
+
+struct P132Mover: View {
+    var name: String
+    @State var tick = 0
+
+    var body: some View {
+        Color(red: 1, green: 1, blue: 1).frame(width: 20, height: 20)
+            .offset(x: Double(tick % 200), y: 4)
+            .task { await p132Run(name, 50_000_000) { tick += 1 } }
+    }
+}
+
+struct P132BenchContent: View {
+    var spec: P132BenchSpec
+    @State var tick = 0
+    @State var selected: Int?
+
+    var mode: BlendMode {
+        switch spec.kind {
+            case "multiply": .multiply
+            case "hole", "small": .destinationOut
+            default: .normal
+        }
+    }
+
+    func rowText(_ row: Int, _ column: Int) -> String {
+        "r\(row)c\(column) \(spec.busy ? (tick + column) % 10 : 0)"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ZStack(alignment: .topLeading) {
+                Color(red: 0.2, green: 0.4, blue: 0.8).frame(width: 300, height: 60)
+                if spec.busy {
+                    Color(red: 1, green: 1, blue: 1).frame(width: 20, height: 20)
+                        .offset(x: Double(tick % 200), y: 4)
+                } else {
+                    P132Mover(name: spec.name)
+                }
+                Color(red: 0.9, green: 0.2, blue: 0.5).frame(width: 60, height: 20)
+                    .blendMode(mode)
+                    .padding(.leading, 40)
+                    .padding(.top, 34)
+            }
+            .frame(width: 300, height: 60, alignment: .topLeading)
+            .opacity(spec.kind == "small" ? 0.999 : 1)
+            if spec.list {
+                List(Array(0..<spec.rows), id: \.self, selection: $selected) { row in
+                    Text((0..<8).map { rowText(row, $0) }.joined(separator: "  ")).font(.caption)
+                }
+                .frame(height: 400)
+            } else {
+                ForEach(Array(0..<spec.rows), id: \.self) { row in
+                    HStack(spacing: 4) {
+                        ForEach(Array(0..<8), id: \.self) { column in
+                            Text(rowText(row, column)).font(.caption)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .task { if spec.busy { await p132Run(spec.name, 1_000_000) { tick += 1 } } }
+    }
+}
+
+struct P132BenchView: View {
+    @State var spec = P132BenchSpec.current ?? P132BenchSpec()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if P132BenchSpec.isManual {
+                Text("P132 bench: \(spec.name)")
+                HStack(spacing: 4) {
+                    ForEach(["plain", "multiply", "hole", "small"], id: \.self) { kind in
+                        Button(kind) { spec.kind = kind }
+                    }
+                }
+                HStack(spacing: 4) {
+                    ForEach([4, 20, 100], id: \.self) { rows in
+                        Button("\(rows)") { spec.rows = rows }
+                    }
+                    Button(spec.list ? "VStack" : "List") { spec.list.toggle() }
+                    Button(spec.busy ? "anim" : "busy") { spec.busy.toggle() }
+                }
+            }
+            P132BenchContent(spec: spec).id(spec.name)
+        }
+        .padding(P132BenchSpec.isManual ? 10 : 0)
     }
 }

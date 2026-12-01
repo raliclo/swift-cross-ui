@@ -295,7 +295,8 @@ int wmain(int argc, wchar_t** argv) {
     std::optional<Image> image;
     char const* method = "WindowsGraphicsCapture";
     try {
-        image = captureWithWGC(captureItemForWindow(target), std::chrono::milliseconds(750));
+        // Returns on the first frame that is not all but black; 3 s is only for none at all, since PrintWindow has no alpha (2026-12-01). / 第一張不是近乎全黑的畫面一到就回傳;3 秒只用於完全沒有畫面，因為 PrintWindow 沒有 alpha。
+        image = captureWithWGC(captureItemForWindow(target), std::chrono::milliseconds(3000));
     } catch (hresult_error const& error) {
         std::printf("WindowsGraphicsCapture failed: 0x%08lx\n", static_cast<unsigned long>(error.code().value));
     }

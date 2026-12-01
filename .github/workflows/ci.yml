@@ -963,6 +963,14 @@ jobs:
         python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
         python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
 
+    # A log, not a verdict: what blending over the window costs on this runner (2026-12-01).
+    # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-01)。
+    - name: P132 bench (log only)
+      if: always()
+      continue-on-error: true
+      shell: bash
+      run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-windows.log 12 testapp/output/P132-WinUI.exe
+
     - name: Upload Windows captures and logs
       if: always()
       uses: actions/upload-artifact@v4
@@ -972,6 +980,7 @@ jobs:
           testapp/output/windows-sweep.csv2
           testapp/output/screenshots/*-windows-final-*.png
           testapp/output/sweep-windows/*.log
+          testapp/output/p132-bench-windows.log
         if-no-files-found: warn
 
     - name: Disk space after the app
@@ -1160,6 +1169,14 @@ jobs:
         python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
         python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
 
+    # A log, not a verdict: what blending over the window costs on this runner (2026-12-01).
+    # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-01)。
+    - name: P132 bench (log only)
+      if: always()
+      continue-on-error: true
+      shell: bash
+      run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-windows-gtk4.log 12 testapp/output/P132-gtk4.exe
+
     - name: Upload Windows GTK captures and logs
       if: always()
       uses: actions/upload-artifact@v4
@@ -1169,6 +1186,7 @@ jobs:
           testapp/output/windows-gtk4-sweep.csv2
           testapp/output/screenshots/*-windows*-final-*.png
           testapp/output/sweep-windows-gtk4/*.log
+          testapp/output/p132-bench-windows-gtk4.log
         if-no-files-found: warn
 
   lint:
