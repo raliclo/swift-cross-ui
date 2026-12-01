@@ -1,16 +1,25 @@
 #!/usr/bin/env zsh
 # Logs what blending over the window costs: P132 once per setting, its own ticks/s, CPU and
-# memory read from its debug log. A log, not a verdict: the runner has no GPU and its numbers
-# compare only with the same job's earlier runs. Always exits 0; a setting that logged nothing says so.
+# memory read from its debug log, and how long one update takes. A log, not a verdict: the
+# runner has no GPU and its numbers compare only with the same job's earlier runs. Always
+# exits 0; a setting that logged nothing within SECONDS says so.
 #   zsh testapp/test_support/ci_p132_bench.zsh LOG SECONDS COMMAND [ARGS...]
 #   zsh testapp/test_support/ci_p132_bench.zsh --help
-# 記錄在視窗之上混合的成本:P132 每個設定跑一次，從它自己的 debug log 讀取每秒更新次數、CPU 與記憶體。只是紀錄，不是判定:
-# runner 沒有 GPU,數字只能和同一個工作先前的執行比較。一律以 0 結束；沒有記到數字的設定會寫明。
+# SECONDS is a limit, not a wait: a 100-row VStack took 29 s to its first line on WinUI
+# (2026-12-02) and a fixed 12 s read nothing, the others are done in about 10.
+# 記錄在視窗之上混合的成本:P132 每個設定跑一次，從它自己的 debug log 讀取每秒更新次數、CPU 與記憶體，以及一次更新的耗時。
+# 只是紀錄，不是判定:runner 沒有 GPU,數字只能和同一個工作先前的執行比較。一律以 0 結束；SECONDS 內沒有記到數字的設定會寫明。
+# SECONDS 是上限而不是固定等待：WinUI 上 100 列的 VStack 要 29 秒才有第一行(2026-12-02),固定等 12 秒什麼都讀不到，其他約 10 秒。
 set -uo pipefail
 script_path="${0:A}"
-if [[ "${1:-}" == --help || $# -lt 3 ]]; then sed -n '2,8p' "$script_path" | sed 's/^# \{0,1\}//'; exit 0; fi
-log="$1" seconds=$2
+if [[ "${1:-}" == --help || $# -lt 3 ]]; then sed -n '2,12p' "$script_path" | sed 's/^# \{0,1\}//'; exit 0; fi
+log="$1" limit=$2
 shift 2
+# A -gtk4 exe needs GTK's bin directory to start at all. / -gtk4 的 exe 要有 GTK 的 bin 目錄才能啟動。
+if [[ "$1" == *-gtk4.exe ]]; then
+    source "${script_path:h}/gtk_runtime.zsh"
+    export PATH="$(scui_gtk_runtime_path):$PATH"
+fi
 events="${TMPDIR:-/tmp}/p132-bench.$$"
 mkdir -p "$events" "${log:h}"
 : > "$log"
@@ -21,24 +30,30 @@ settings=(
     plain:2:busy:420x760 hole:2:busy:420x760
 )
 missing=0
+native="$events"; command -v cygpath >/dev/null 2>&1 && native="$(cygpath -m "$events")"
 for setting in "${settings[@]}"; do
     rm -f "$events/p132-debug-events.log"
-    native="$events"; command -v cygpath >/dev/null 2>&1 && native="$(cygpath -m "$events")"
-    P132_BENCH="$setting" SCUI_DEBUG_EVENTS_DIR="$native" "$@" --debug >/dev/null 2>&1 &
+    P132_BENCH="$setting" SCUI_UPDATE_STATS=1 SCUI_DEBUG_EVENTS_DIR="$native" "$@" --debug >"$events/out" 2>&1 &
     pid=$!
-    perl -e "select(undef, undef, undef, $seconds)"
+    # Two lines: the first covers the start. / 兩行：第一行含啟動。
+    for (( i = 0; i < limit * 2; i++ )); do
+        lines=0; [[ -f "$events/p132-debug-events.log" ]] && lines=$(grep -ac 'P132 BENCH' "$events/p132-debug-events.log"); (( lines >= 2 )) && break
+        kill -0 "$pid" 2>/dev/null || break
+        perl -e "select(undef, undef, undef, 0.5)"
+    done
     alive=1; kill -0 "$pid" 2>/dev/null || alive=0
     kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
-    # The last line: the app has settled by then. / 最後一行：此時 app 已穩定。
     line="$(grep -a 'P132 BENCH' "$events/p132-debug-events.log" 2>/dev/null | tail -1 | sed -E 's/^.*(P132 BENCH)/\1/' | tr -d '\r')"
+    stats="$(grep -a 'update-stats:' "$events/out" 2>/dev/null | tail -1 | sed -E 's/.*update-stats: //' | tr -d '\r')"
     if [[ -z "$line" ]]; then
-        line="P132 BENCH $setting n/a (nothing logged in ${seconds}s; still running: $alive)"
+        line="P132 BENCH $setting n/a (nothing logged in ${limit}s; still running: $alive)"
         (( missing++ ))
     fi
-    printf '%s\n' "$line" | tee -a "$log"
+    printf '%s%s\n' "$line" "${stats:+ | $stats}" | tee -a "$log"
 done
-rm -f "$events/p132-debug-events.log"; rmdir "$events" 2>/dev/null
+rm -f "$events/p132-debug-events.log" "$events/out"; rmdir "$events" 2>/dev/null
 printf '%s settings, %s without a number\n' "${#settings}" "$missing" | tee -a "$log"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     { printf '### P132 bench (a log, not a verdict)\n\n```\n'; cat "$log"; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
 fi
+exit 0
