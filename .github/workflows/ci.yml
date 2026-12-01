@@ -289,15 +289,22 @@ jobs:
     # 診斷而非判定:P132 每個 GSK renderer 跑一次，記下 renderer,並從自己的擷圖讀 plusDarker。CI 46549143072 上這裡的
     # plusDarker、plusLighter 與「op½ multiply」畫成未混合的方塊，而同一版 GTK(4.24.2)在本機 Mac 上以 gl 與 cairo 都畫對
     # (2026-12-01)。藉此分辨是 runner 的 renderer/GPU 問題還是 GtkBackend 的問題。
+    # CI 46577714773: under GL every full-strength blend cell pastes a backdrop of plain window colour,
+    # while the ones inside an opacity group are right; the GL shots had been taken before the first
+    # frame. Now each run waits for the verdict, and blit (then everything) is turned off in GSK.
+    # CI 46577714773:GL 下每個全強度混合格 paste 到的背景都只是視窗底色，而在 opacity 群組裡的格子是對的；GL 的擷圖
+    # 先前是在第一個畫面前拍的。現在每次都等到判定才拍，並在 GSK 中關掉 blit(再關掉全部)。
     - name: P132 by GSK renderer (diagnostic)
       if: always()
       continue-on-error: true
       run: |
-        for r in default gl cairo; do
-          if [ "$r" = default ]; then GSK_DEBUG=renderer testapp/output/P132-gtk4 > "testapp/output/p132-gsk-$r.log" 2>&1 &
-          else GSK_RENDERER=$r GSK_DEBUG=renderer testapp/output/P132-gtk4 > "testapp/output/p132-gsk-$r.log" 2>&1 & fi
+        for v in default GSK_RENDERER=cairo GSK_GPU_DISABLE=blit GSK_GPU_DISABLE=all; do
+          r=$(printf %s "$v" | tr 'A-Z_=' 'a-z--')
+          if [ "$v" = default ]; then e=SCUI_DIAG=1; else e=$v; fi
+          env "$e" GSK_DEBUG=renderer testapp/output/P132-gtk4 > "testapp/output/p132-gsk-$r.log" 2>&1 &
           pid=$!
-          sleep 6
+          for i in $(seq 40); do grep -q 'P132 PASS\|P132 FAIL' "testapp/output/p132-gsk-$r.log" && break; sleep 1; done
+          sleep 3
           zsh testapp/screenshot.zsh -w 'P132 Blend mode' "p132-gsk-$r" || true
           kill "$pid" 2>/dev/null || true
           grep -m1 -i renderer "testapp/output/p132-gsk-$r.log" || true
