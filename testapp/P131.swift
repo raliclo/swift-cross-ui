@@ -95,16 +95,42 @@ enum P131 {
         "switch", "check", "slider", "picker", "field",
     ]
     static let choices = ["Alpha", "Beta"]
+    /// The native controls of (e). / (e) 的原生控制項。
+    static let native: Set<String> = ["switch", "check", "slider", "picker", "field"]
     static let hoverExpected = ["mark", "hover-in"]
 
-    /// The verdict on `hits` against `expected`, or nil while they are still a
-    /// prefix of it. / `hits` 對照 `expected` 的結果；仍是其前綴時為 nil。
-    static func verdict(_ hits: [String], _ expected: [String], pass: String) -> String? {
-        if hits == expected { return pass }
-        for (index, hit) in hits.enumerated() where index >= expected.count || hit != expected[index] {
-            return "P131 FAIL (hits \(hits.joined(separator: ", ")), expected \(expected.joined(separator: ", ")))"
+    /// The verdict on `hits` against `expected`, or nil while they can still
+    /// become it. A run of names in `unordered` may come in any order: a
+    /// GtkSwitch reports its change when its animation ends, which on a slow
+    /// runner is after the checkbox press that follows (CI 46581321065).
+    /// `hits` 對照 `expected` 的結果；仍可能成為它時為 nil。`unordered` 中連續的名稱可以任意順序到達：GtkSwitch
+    /// 在動畫結束時才回報變化，在慢的 runner 上會落在下一個勾選框按壓之後(CI 46581321065)。
+    static func verdict(
+        _ hits: [String], _ expected: [String], unordered: Set<String> = [], pass: String
+    ) -> String? {
+        let fail = "P131 FAIL (hits \(hits.joined(separator: ", ")), expected \(expected.joined(separator: ", ")))"
+        var h = 0
+        var e = 0
+        while e < expected.count {
+            if h == hits.count { return nil }
+            if unordered.contains(expected[e]) {
+                var run = Set<String>()
+                while e < expected.count, unordered.contains(expected[e]) {
+                    run.insert(expected[e])
+                    e += 1
+                }
+                while !run.isEmpty {
+                    if h == hits.count { return nil }
+                    guard run.remove(hits[h]) != nil else { return fail }
+                    h += 1
+                }
+            } else {
+                guard hits[h] == expected[e] else { return fail }
+                h += 1
+                e += 1
+            }
         }
-        return nil
+        return h == hits.count ? pass : fail
     }
 }
 
@@ -156,7 +182,7 @@ struct P131View: View {
         // 觸控檢查完成之前的懸停不屬於它們：視窗開啟時指標可能停在任何地方。
         if name == "hover-in" { return }
         hits.append(name)
-        if let result = P131.verdict(hits, P131.expected, pass: "P131 PASS") {
+        if let result = P131.verdict(hits, P131.expected, unordered: P131.native, pass: "P131 PASS") {
             P131.log(result)
             verdict = result
             passed = result == "P131 PASS"
