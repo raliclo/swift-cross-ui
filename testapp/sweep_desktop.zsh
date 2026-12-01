@@ -277,6 +277,40 @@ for f in "${files[@]}"; do
         fi
     fi
 
+    # `# expect: pixel X,Y R,G,B TOL NAME` lines on Linux, against this run's final capture, as
+    # test_common.zsh does on Windows (2026-12-01). No capture is UNMET. Each result goes to the
+    # log; a failure fails the row with 8 and is named in its note.
+    # Linux 上的 `# expect: pixel` 行，對這次的最後擷圖檢查，與 test_common.zsh 在 Windows 上相同(2026-12-01)。
+    # 沒有擷圖算 UNMET。每個結果寫進 log;失敗時該列以 8 判失敗，並在 note 中點名。
+    if [ "$platform" = linux ]; then
+        while IFS= read -r pixel_line; do
+            spec=(${=${pixel_line#\# expect: pixel }})
+            pixel_name="${(j: :)spec[4,-1]}"
+            xy=(${(s:,:)spec[1]})
+            want=(${(s:,:)spec[2]})
+            got=()
+            if [ -n "$shot" ] && [ -s "$shot" ]; then
+                got=(${=$(python3 -I "$script_dir/test_support/png_pixel.py" "$shot" "$xy[1]" "$xy[2]" 2>&1 || true)})
+            fi
+            pixel_ok=0
+            if [ "${#got}" -ge 4 ] && [[ "$got[1]" == <-> ]]; then
+                pixel_ok=1
+                for k in 1 2 3; do
+                    d=$(( got[k] - want[k] ))
+                    if [ "$d" -lt 0 ]; then d=$(( -d )); fi
+                    if [ "$d" -gt "$spec[3]" ]; then pixel_ok=0; fi
+                done
+            fi
+            if [ "$pixel_ok" = 1 ]; then
+                print -r -- "==> expect: MET -- $pixel_name PASS rgb=$got[1],$got[2],$got[3] at $spec[1], want $spec[2] within $spec[3]" >> "$log"
+            else
+                print -r -- "!! expect: UNMET -- $pixel_name FAIL rgb=${got[1,3]:-none} at $spec[1], want $spec[2] within $spec[3]" >> "$log"
+                rc=8
+                note="pixel UNMET: $pixel_name${note:+; $note}"
+            fi
+        done < <(grep -E '^# expect: pixel ' "$f" || true)
+    fi
+
     result=fail
     [ "$rc" -eq 0 ] && [ "$replay" = ok ] && [ "$capture" = ok ] && result=pass
     [ "$rc" -eq 124 ] && result=timeout
