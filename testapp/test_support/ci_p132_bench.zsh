@@ -23,6 +23,14 @@ fi
 events="${TMPDIR:-/tmp}/p132-bench.$$"
 mkdir -p "$events" "${log:h}"
 : > "$log"
+# macOS: every other app is hidden while P132 runs and shown again at exit, so its window is
+# on screen for a recording (a bare launch opens behind the active app; 2026-12-02).
+# macOS:P132 執行期間隱藏其他所有 app,結束時再顯示，讓它的視窗在錄影中看得到(直接啟動會開在作用中 app 的後面;2026-12-02)。
+if [[ "$OSTYPE" == darwin* ]]; then
+    hide_state="${TMPDIR:-/tmp}/p132-bench-hidden.$$"
+    xcrun swift "${script_path:h}/mac_hide_others.swift" hide "$hide_state" || true
+    trap 'xcrun swift "${script_path:h}/mac_hide_others.swift" unhide "$hide_state"; rm -f "$hide_state"' EXIT
+fi
 typeset -a settings
 settings=(
     plain:4:anim:420x760 multiply:4:anim:420x760 hole:4:anim:420x760 small:4:anim:420x760
