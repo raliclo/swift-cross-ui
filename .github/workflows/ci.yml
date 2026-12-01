@@ -163,6 +163,13 @@ jobs:
         python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
         python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
 
+    # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
+    # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
+    - name: P132 bench (log only)
+      if: always()
+      continue-on-error: true
+      run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-macos.log 60 testapp/output/P132
+
     - name: Upload macOS captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test.zsh writes them; the per-file logs are in output/sweep-macos/.
@@ -300,6 +307,13 @@ jobs:
         TEST_BACKEND: gtk4
       run: zsh testapp/test.zsh P132 --macos --no-build --showtime 2 --actionfile testapp/actions/mac/P132-blend-mode.actions
 
+    # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
+    # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
+    - name: P132 bench (log only)
+      if: always()
+      continue-on-error: true
+      run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-macos-gtk4.log 60 testapp/output/P132-gtk4
+
     - name: Upload macOS GTK captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test.zsh writes them; the per-file logs are in output/sweep-macos/.
@@ -398,6 +412,13 @@ jobs:
       run: |
         python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
         python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+
+    # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
+    # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
+    - name: P132 bench (log only)
+      if: always()
+      continue-on-error: true
+      run: zsh testapp/test_support/ci_p132_bench_mobile.zsh --ios testapp/output/p132-bench-ios.log 12
 
     - name: Upload captures and logs
       if: always()
@@ -562,6 +583,7 @@ jobs:
         script: |
           mkdir -p testapp/output && zsh testapp/sweep_android.zsh $PART_APPS 2>&1 | tee testapp/output/android-sweep-stdout.txt
           [ "$SWEEP_PART" != 1 ] || zsh testapp/test_support/ci_p119_mobile.zsh --android
+          case " $PART_APPS " in *" P132 "*) zsh testapp/test_support/ci_p132_bench_mobile.zsh --android testapp/output/p132-bench-android.log 12 || echo "P132 bench failed (log only)" ;; esac
 
     # Saved even when a row fails, but only once P2 was packaged: a cache from a failed download would
     # be incomplete, and its key is never written again.
@@ -730,6 +752,13 @@ jobs:
       run: |
         python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
         python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+
+    # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
+    # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
+    - name: P132 bench (log only)
+      if: always()
+      continue-on-error: true
+      run: xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh -c 'openbox >/dev/null 2>&1 & sleep 2; GDK_BACKEND=x11 zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-linux.log 60 testapp/output/P132'
 
     - name: Upload Linux captures and logs
       if: always()

@@ -340,7 +340,18 @@ struct P132BenchSpec {
         height = size[1]
     }
 
-    static let current = P132BenchSpec(ProcessInfo.processInfo.environment["P132_BENCH"])
+    /// From the environment, or from `-bench SPEC` where the harness passes only arguments
+    /// (iOS through simctl, Android through the scui_args extra).
+    /// 取自環境變數，或在 harness 只傳參數的地方取自 `-bench SPEC`(iOS 經 simctl,Android 經 scui_args extra)。
+    static let current = P132BenchSpec(
+        ProcessInfo.processInfo.environment["P132_BENCH"] ?? argument(after: "-bench"))
+
+    static func argument(after flag: String) -> String? {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }
+
     static let isManual = CommandLine.arguments.contains("--bench")
 }
 
@@ -373,6 +384,18 @@ enum P132Usage {
                 let pages = text.split(separator: " ").dropFirst().first.flatMap({ Double($0) })
             else { return nil }
             return pages * Double(sysconf(Int32(_SC_PAGESIZE))) / 1_048_576
+        #elseif canImport(Darwin)
+            // The footprint Activity Monitor and Xcode show. / 活動監視器與 Xcode 顯示的 footprint。
+            var info = task_vm_info_data_t()
+            var count = mach_msg_type_number_t(
+                MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+            let result = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+                }
+            }
+            guard result == KERN_SUCCESS else { return nil }
+            return Double(info.phys_footprint) / 1_048_576
         #else
             return nil
         #endif
