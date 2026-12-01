@@ -304,7 +304,7 @@ jobs:
         for v in default GSK_RENDERER=cairo GSK_GPU_DISABLE=blit GSK_GPU_DISABLE=all; do
           r=$(printf %s "$v" | tr 'A-Z_=' 'a-z--')
           if [ "$v" = default ]; then e=SCUI_DIAG=1; else e=$v; fi
-          env "$e" GSK_DEBUG=renderer TEST_BACKEND=gtk4 TEST_APP_ARGS=--debug timeout 300 \
+          env "$e" GSK_DEBUG=renderer TEST_BACKEND=gtk4 TEST_APP_ARGS=--debug \
             zsh testapp/test.zsh P132 -win -n --showtime 2 --actionfile testapp/actions/mac/P132-blend-mode-gtk4.actions > "testapp/output/p132-gsk-$r.log" 2>&1 || true
           grep -a -m1 -i 'using renderer' testapp/output/p132-actionfile.log || true
           grep -a 'PLUSDARKER' "testapp/output/p132-gsk-$r.log" || true
@@ -711,17 +711,21 @@ jobs:
       if: always()
       continue-on-error: true
       run: |
-        sudo apt-get install -y xcompmgr
+        sudo apt-get install -y xcompmgr x11-xserver-utils
         xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" \
           zsh -c 'openbox >/dev/null 2>&1 & xcompmgr >/dev/null 2>&1 & sleep 2; zsh testapp/sweep_desktop.zsh --linux P132
             # The sweep takes the openbox frame (import -frame), a 24-bit window with no alpha.
             # Here the windows of the app itself, without the frame, as 32-bit PNGs, with their X depth.
             # sweep 拍的是 openbox 的外框(import -frame),那是沒有 alpha 的 24 位元視窗。這裡改拍 app 自己的視窗(不含外框),存成 32 位元 PNG,並記下 X 深度。
+            # Import drops a 32-bit window’s alpha (the corner read 255), so the screen is also taken
+            # before and after, over a known root colour: the hole must show that colour.
+            # import 會丟掉 32 位元視窗的 alpha(角落讀到 255),所以也在已知的 root 顏色上拍啟動前後的整個畫面：洞裡必須是該顏色。
+            xsetroot -solid "#3060a0"; sleep 1; import -window root png32:testapp/output/screenshots/p132-linux-raw-root-before.png
             testapp/output/P132 > testapp/output/p132-linux-raw-app.log 2>&1 & app=$!; sleep 10
             for id in $(xdotool search --name "P132 Blend mode"); do
-              xwininfo -id $id | grep -E "Depth|Visual|Width|Height"
+              xwininfo -id $id | grep -E "Absolute|Depth|Visual|Width|Height"
               import -window $id png32:testapp/output/screenshots/p132-linux-raw-$id.png
-            done; kill $app' || true
+            done; import -window root png32:testapp/output/screenshots/p132-linux-raw-root-after.png; kill $app' || true
         grep -ah 'window \|expect' testapp/output/sweep-linux/P132-*.log || true
 
     - name: Upload the compositing diagnostic
