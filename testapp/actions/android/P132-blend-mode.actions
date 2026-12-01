@@ -49,6 +49,9 @@ action,x,y,origin,button,key,micros,note,platform
 # (152, 173, 233)),因此 Ra = 1、Rc = S - (Da - D·Da) 得 (127, 0, 106)。API 36 在此處同樣畫出
 # (230, 53, 129)(2026-12-01)。
 # expect: pixel 698,1920 127,0,106 24 P132 HALF PLUSDARKER
+# "½ plusLighter" (W11, 2026-12-01): over the half-transparent gradient min(1, S + D·Da) with Da = 0.5, and outside it the square alone, S. WinUI drew (254,229,254) and (255,255,255) on develop's CI 45905684404. / 「½ plusLighter」:疊在半透明漸層上為 min(1, S + D·Da),Da = 0.5;漸層外只有方塊本身 S。WinUI 在 develop 的 CI 45905684404 畫出 (254,229,254) 與 (255,255,255)。
+# expect: pixel 467,1936 255,98,230 24 P132 HALF PLUSLIGHTER
+# expect: pixel 498,1984 230,51,128 24 P132 HALF PLUSLIGHTER OUTSIDE
 #
 # The destinationOut hole where the square covered the gradient. No group encloses the
 # cell, so the destination is the whole window, and the window is see-through there: the

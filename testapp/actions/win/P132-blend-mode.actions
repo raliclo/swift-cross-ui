@@ -55,6 +55,9 @@ action,x,y,origin,button,key,micros,note,platform
 # expect: pixel 123,854 143,101,170 10 P132 HALF MULTIPLY
 # expect: pixel 353,877 230,51,128 10 P132 HALF PLUSDARKER OUTSIDE
 # expect: pixel 138,877 236,147,185 10 P132 HALF MULTIPLY OUTSIDE
+# "½ plusLighter" (W11, 2026-12-01): over the half-transparent gradient min(1, S + D·Da) with Da = 0.5, and outside it the square alone, S. WinUI drew (254,229,254) and (255,255,255) on develop's CI 45905684404. / 「½ plusLighter」:疊在半透明漸層上為 min(1, S + D·Da),Da = 0.5;漸層外只有方塊本身 S。WinUI 在 develop 的 CI 45905684404 畫出 (254,229,254) 與 (255,255,255)。
+# expect: pixel 230,854 255,97,230 10 P132 HALF PLUSLIGHTER
+# expect: pixel 245,877 230,51,128 10 P132 HALF PLUSLIGHTER OUTSIDE
 # expect: pixel 338,646 alpha<=16 P132 DESTINATIONOUT
 # expect: pixel 197,749 207,48,0 10 P132 DSTOUT LEFT
 # expect: pixel 260,749 128,128,0 10 P132 DSTOUT CENTRE
