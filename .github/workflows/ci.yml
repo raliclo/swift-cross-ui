@@ -585,11 +585,22 @@ jobs:
     # 自 2026-11-17 起 Xvfb 工作階段裡執行視窗管理員(openbox),使用者的決定：沒有它時 GTK 不畫標題列,P2 的 #401 檢查(最大化鈕
     # 回來)在擷圖裡看不到。它也能分辨 P8-scroll-strip-sideways 第 6 步在純 Xvfb 上失敗的成因(todo.md);外層不動時，該檔現在
     # 經由 `# expect:` 讓該列失敗。
+    # The sweep starts once openbox announces itself on the root window, and the step
+    # fails if it has not within 30 s: a fixed 2 s wait let P101, the first app, start
+    # with no window manager, and its window was never mapped (CI run 46517132332).
+    # openbox 在根視窗上宣告自己之後 sweep 才開始,30 秒內沒有宣告則此步驟失敗：固定等 2 秒曾讓第一支 app(P101)在沒有視窗管理員時
+    # 啟動，其視窗從未映射(CI run 46517132332)。
     - name: Linux sweep (GtkBackend, openbox on Xvfb)
       run: |
         if [ "$SWEEP_APPS" = all ]; then set --; else set -- $SWEEP_APPS; fi
         xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" \
-          zsh -c 'openbox >/dev/null 2>&1 & sleep 2; xprop -root _NET_SUPPORTING_WM_CHECK; zsh testapp/sweep_desktop.zsh --linux "$@"' sweep "$@"
+          zsh -c 'openbox >/dev/null 2>&1 & for i in {1..60}; do
+              xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id" && break; sleep 0.5
+            done
+            if ! xprop -root _NET_SUPPORTING_WM_CHECK | grep "window id"; then
+              echo "openbox did not start within 30 s" >&2; exit 1
+            fi
+            zsh testapp/sweep_desktop.zsh --linux "$@"' sweep "$@"
 
     # The sweep exits 0 whatever happened; every row of its table has to be a pass.
     # sweep 無論結果都以 0 結束；結果表的每一列都必須是 pass。
