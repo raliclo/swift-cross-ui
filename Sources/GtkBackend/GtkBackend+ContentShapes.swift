@@ -217,7 +217,8 @@ final class GtkPressForwarding {
 
     /// The native GTK widgets a forwarded press must also reach, besides GtkButton:
     /// their own gestures are internal, so the press is turned into what it does to
-    /// them -- a check button, switch or drop-down acts at a release inside, an
+    /// them -- a check button, switch or drop-down acts at a release inside (a switch
+    /// set directly, not through its animation), an
     /// editable takes the focus at the press, a range follows the press and drags.
     /// 被轉交的按壓除了 GtkButton 也必須抵達的原生 GTK widget:它們的手勢是內部的，所以把按壓轉成它對這些 widget
     /// 的作用——勾選鈕、開關、下拉選單在範圍內放開時動作，可編輯欄位在按下時取得焦點，range 跟著按下與拖曳。
@@ -228,10 +229,17 @@ final class GtkPressForwarding {
     ) {
         guard button == UInt32(GDK_BUTTON_PRIMARY) else { return }
         func isA(_ type: GType) -> Bool { g_type_check_instance_is_a(instance, type) != 0 }
-        if phase == .released, gtk_widget_contains(widget, x, y) != 0,
-            isA(gtk_check_button_get_type()) || isA(gtk_switch_get_type())
-                || isA(gtk_drop_down_get_type())
-        {
+        let releasedInside = phase == .released && gtk_widget_contains(widget, x, y) != 0
+        if releasedInside, isA(gtk_switch_get_type()) {
+            // Not activate: a switch's activate commits the change only when its knob
+            // animation ends, and on the macOS GTK runner that end once never came (P131, CI
+            // 46629979389: the knob stopped part-way and the switch never reported).
+            // set_active commits at once.
+            // 不用 activate:開關的 activate 要等滑塊動畫結束才確定變更，而在 macOS GTK runner 上那個結束曾經沒有到來
+            // (P131,CI 46629979389:滑塊停在半途，開關始終沒有回報)。set_active 立即確定。
+            let toggle = OpaquePointer(widget)
+            gtk_switch_set_active(toggle, gtk_switch_get_active(toggle) == 0 ? 1 : 0)
+        } else if releasedInside, isA(gtk_check_button_get_type()) || isA(gtk_drop_down_get_type()) {
             _ = gtk_widget_activate(widget)
         } else if phase == .pressed, isA(gtk_editable_get_type()) {
             _ = gtk_widget_grab_focus(widget)
