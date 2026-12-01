@@ -34,6 +34,22 @@ action,x,y,origin,button,key,micros,note,platform
 #
 # expect: log-contains P132 PASS
 #
+# The plusDarker square where it covers the gradient, read from the final screenshot
+# (test_android.zsh, png_pixel.py): S + D - 1 per channel over the gradient there, (47, 90,
+# 211), is (22, 0, 84). API 36 drew the plain square, (230, 51, 128), and the layout
+# verdict above still said PASS (2026-12-01).
+# plusDarker 方塊覆蓋漸層處，從最後一張截圖讀取：漸層在該處為 (47, 90, 211),逐通道 S + D - 1 得
+# (22, 0, 84)。API 36 曾畫出未混合的方塊 (230, 51, 128),上面的版面判定卻仍是 PASS(2026-12-01)。
+# expect: pixel 924,1458 22,0,84 24 P132 PLUSDARKER
+#
+# "½ plusDarker": the backdrop is the gradient at alpha 0.5, (49, 91, 211) there (it shows
+# as (152, 173, 233) over the white window), so Ra = 1 and Rc = S - (Da - D·Da) gives
+# (127, 0, 106). API 36 drew (230, 53, 129) here as well (2026-12-01).
+# 「½ plusDarker」:背景是 alpha 0.5 的漸層，該處為 (49, 91, 211)(疊在白色視窗上顯示為
+# (152, 173, 233)),因此 Ra = 1、Rc = S - (Da - D·Da) 得 (127, 0, 106)。API 36 在此處同樣畫出
+# (230, 53, 129)(2026-12-01)。
+# expect: pixel 698,1920 127,0,106 24 P132 HALF PLUSDARKER
+#
 # The last row (P132Extra). In the three "½" cells the gradient is half
 # transparent and the cell is drawn as a group, so the square blends with a
 # translucent backdrop; where the square sticks out past the gradient there is no

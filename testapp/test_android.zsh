@@ -457,6 +457,8 @@ fi
 #
 # 失敗會被回報並計數，不會被吞掉，也絕不中止執行：截圖是證據，而非斷言。
 screenshot_failures=0
+# The final screenshot, for `# expect: pixel` lines. / 最後一張截圖，供 `# expect: pixel` 行使用。
+last_shot=""
 
 # How many of 256 sampled pixels are not black: the capture reduced to 16x16 by sips, read
 # as an uncompressed BMP. A pixel counts when at least two of its four bytes exceed 8,
@@ -509,6 +511,7 @@ capture() {
     if ANDROID_SERIAL="$serial" "$adb" exec-out screencap -p > "$shot" 2>/dev/null \
         && [ -s "$shot" ]; then
         print "==> Screenshot: ${shot:t}"
+        last_shot="$shot"
         # An all-black frame is a framebuffer nobody drew into, and on Android the screen is
         # the app, so it is the one way a capture of the screen can show nothing. Said and
         # counted, not dropped: the file is kept to look at.
@@ -871,6 +874,46 @@ if [ -n "$action_file" ] && [ -f "$action_file" ]; then
             expect_unmet=$((expect_unmet + 1))
         fi
     done < <(grep -E '^# expect: log-contains ' "$action_file" || true)
+fi
+# `# expect: pixel X,Y R,G,B TOL NAME` lines: the final screenshot's colour at (X, Y), in
+# screen pixels, averaged over 5x5 by test_support/png_pixel.py, must be within TOL of R,G,B
+# on every channel; NAME is printed with PASS or FAIL and the colour read. For what only
+# colour shows: on API 36 plusDarker kept the square's own colour (230, 51, 128) while
+# P132's layout verdict said PASS (2026-12-01).
+# 動作檔的 `# expect: pixel X,Y R,G,B TOL 名稱` 行：最後一張截圖在 (X, Y)(螢幕像素)的顏色，經
+# test_support/png_pixel.py 取 5x5 平均，每個通道都要在 R,G,B 的 TOL 之內；名稱連同 PASS 或 FAIL
+# 與讀到的顏色一起印出。用於只有顏色看得出的錯誤：API 36 上 plusDarker 保留了方塊本身的顏色
+# (230, 51, 128),P132 的版面判定卻是 PASS(2026-12-01)。
+if [ -n "$action_file" ] && [ -f "$action_file" ]; then
+    while IFS= read -r expectation; do
+        spec=(${=${expectation#\# expect: pixel }})
+        pixel_name="${(j: :)spec[4,-1]}"
+        xy=(${(s:,:)spec[1]})
+        want=(${(s:,:)spec[2]})
+        tol="${spec[3]}"
+        got=()
+        if [ -n "$last_shot" ] && [ -f "$last_shot" ]; then
+            got=(${=$(python3 -I "$script_dir/test_support/png_pixel.py" "$last_shot" "$xy[1]" "$xy[2]" 2>&1 || true)})
+        fi
+        if [ "${#got}" -lt 4 ] || [[ "$got[1]" != <-> ]]; then
+            print -u2 -r -- "!! expect: UNMET -- $pixel_name: no colour read at ${spec[1]} (${got[*]:-no final screenshot})"
+            expect_unmet=$((expect_unmet + 1))
+            continue
+        fi
+        pixel_ok=1
+        for k in 1 2 3; do
+            d=$(( got[k] - want[k] ))
+            if [ "$d" -lt 0 ]; then d=$(( -d )); fi
+            if [ "$d" -gt "$tol" ]; then pixel_ok=0; fi
+        done
+        verdict_text="$pixel_name rgb=$got[1],$got[2],$got[3] at ${spec[1]}, want ${spec[2]} within $tol"
+        if [ "$pixel_ok" = 1 ]; then
+            print -r -- "==> expect: MET -- ${verdict_text/ rgb=/ PASS rgb=}"
+        else
+            print -u2 -r -- "!! expect: UNMET -- ${verdict_text/ rgb=/ FAIL rgb=}"
+            expect_unmet=$((expect_unmet + 1))
+        fi
+    done < <(grep -E '^# expect: pixel ' "$action_file" || true)
 fi
 if [ "$expect_unmet" -gt 0 ]; then
     exit 8
