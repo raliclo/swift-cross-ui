@@ -4,6 +4,8 @@ import WinAppSDK
 import WinUI
 import WinUIInterop
 
+// swiftlint:disable force_try
+
 // A window that can be see-through: destinationOut with no group around it erases the
 // window itself, as on AppKit, so what is behind the window shows in the hole.
 //
