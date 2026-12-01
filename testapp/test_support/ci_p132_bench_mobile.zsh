@@ -1,12 +1,12 @@
 #!/usr/bin/env zsh
-# P132's bench log on the iOS Simulator or an Android emulator: the ten settings of
-# ci_p132_bench.zsh, passed as `-bench SPEC` (neither harness hands the app an environment),
+# P132's bench log on the iOS Simulator or an Android emulator: eleven of the settings of
+# ci_p132_bench.zsh (the window sizes mean nothing on a phone), passed as `-bench SPEC` (neither harness hands the app an environment),
 # each launched through test_ios.zsh or test_android.zsh for SECONDS, and the last
 # `P132 BENCH` line read from the app's stdout (iOS) or logcat (Android). A log, not a
 # verdict: the runners have no GPU, so compare only with the same job's earlier runs.
 # Always exits 0; a setting that logged nothing says so. P132 must already be built.
 #   zsh testapp/test_support/ci_p132_bench_mobile.zsh --ios|--android LOG SECONDS
-# P132 在 iOS 模擬器或 Android 模擬器上的 bench 紀錄:ci_p132_bench.zsh 的十個設定，以 `-bench SPEC` 傳入(兩個 harness
+# P132 在 iOS 模擬器或 Android 模擬器上的 bench 紀錄:ci_p132_bench.zsh 設定中的十一個(視窗尺寸在手機上沒有意義),以 `-bench SPEC` 傳入(兩個 harness
 # 都不把環境變數交給 app),各經 test_ios.zsh 或 test_android.zsh 執行 SECONDS 秒，從 app 的 stdout(iOS)或 logcat
 # (Android)讀最後一行 `P132 BENCH`。只是紀錄，不是判定。一律以 0 結束。P132 必須已經建好。
 set -uo pipefail
@@ -24,7 +24,7 @@ typeset -a settings
 settings=(
     plain:4:anim:420x760 multiply:4:anim:420x760 hole:4:anim:420x760 small:4:anim:420x760
     plain:100:anim:420x760 hole:100:anim:420x760 plain:100:anim:420x760:list hole:100:anim:420x760:list
-    plain:2:busy:420x760 hole:2:busy:420x760
+    plain:2:busy:420x760 hole:2:busy:420x760 plain:8:busy:420x760
 )
 missing=0
 for setting in "${settings[@]}"; do
