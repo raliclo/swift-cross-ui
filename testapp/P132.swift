@@ -3,6 +3,8 @@ import Foundation
 import SwiftCrossUI
 #if os(Windows)
     import WinSDK
+#elseif canImport(Android)
+    import Android
 #endif
 
 // P132 blendMode(_:): how a view's pixels combine with what is drawn behind it.
