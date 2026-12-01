@@ -1,0 +1,94 @@
+action,x,y,origin,button,key,micros,note,platform
+# P132 measures every blended square against the plain one a second after it
+# appears and logs its verdict; nothing is pressed. A blend mode must not change
+# any size.
+#
+# The screenshot shows the colours. Each cell is a yellow-to-blue gradient with a
+# pink square (230, 51, 128) over its right part; the square's right and bottom
+# edges stick out onto the window background. Where the square covers the bluish
+# part of the gradient, about (76, 107, 185):
+#   normal           the plain pink square (the control)
+#   multiply         dark purple, about (68, 21, 92); never lighter than either
+#   screen           light pink-violet, about (237, 137, 220)
+#   overlay          purple, about (137, 43, 185)
+#   darken           dull violet, about (76, 51, 128)
+#   lighten          pink-violet, about (230, 107, 185)
+#   colorDodge       very light, towards white
+#   colorBurn        dark, towards black and blue
+#   softLight        the gradient slightly tinted pink
+#   hardLight        a mid pink-purple, closer to the square than overlay
+#   difference       brick red, about (154, 56, 57)
+#   exclusion        greyish mauve, about (169, 116, 128)
+#   hue              the gradient's lightness with a pink hue
+#   saturation       the gradient's hue, as saturated as the square
+#   color            pink with the gradient's lightness
+#   luminosity       the gradient's hue with the square's lightness
+#   sourceAtop       the plain square, as normal: everything behind it is opaque,
+#                    the window background included, so it is drawn everywhere
+#   destinationOver  no square at all: the gradient and the opaque window
+#                    background both stay on top of it
+#   destinationOut   a hole where the square is -- gradient and window background
+#                    erased (white on macOS, 2026-11-25); the square is not drawn
+#   plusDarker       near black, about (50, 0, 57)
+#   plusLighter      light pink-magenta, about (255, 158, 255)
+#
+# expect: log-contains P132 PASS
+#
+# Colours read from the final screenshot (`# expect: pixel X,Y R,G,B TOL NAME`), in that screenshot's
+# own pixels, measured on CI run 46549143072 (2026-12-01). Expected colours come from the blend
+# formulas over the gradient's colour at the spot, not from what this backend drew: plusDarker
+# S + D - 1 per channel; "½ plusDarker" S - (Da - D·Da) with Da = 0.5; "½ multiply" the separable
+# multiply with Sa = Da = 0.5, over the window; where a ½ square leaves the gradient (OUTSIDE), the
+# square alone -- plusDarker over nothing is S, the ½ multiply square is half transparent over the
+# window. destinationOut with no group shows the window background. The DSTOUT spots are COMPUTED
+# from the layout, not measured: P132GroupCell's gradient is 86 points right of plusLighter's and
+# 5 down, and the spots are 30, 80 and 130 points into it, 20 down; the cell was not in that run.
+# 從最後一張截圖讀取的顏色(`# expect: pixel X,Y R,G,B TOL 名稱`),座標為該截圖自己的像素，量自 CI run 46549143072
+# (2026-12-01)。預期顏色由混合公式對該處漸層顏色算出，而不是取自此 backend 畫出的結果:plusDarker 逐通道 S + D - 1;
+# 「½ plusDarker」S - (Da - D·Da),Da = 0.5;「½ multiply」為 Sa = Da = 0.5 的可分離 multiply,再疊在視窗上;½ 方塊
+# 超出漸層處(OUTSIDE)只有方塊本身——plusDarker 疊在空無上為 S,½ multiply 方塊半透明疊在視窗上。沒有群組的
+# destinationOut 露出視窗背景。DSTOUT 的位置是由版面**算出**的，不是量的:P132GroupCell 的漸層在 plusLighter 漸層
+# 右方 86 點、下方 5 點，取樣點在其中 30、80、130 點處、往下 20 點；那次執行還沒有這一格。
+# GtkBackend on macOS (the -gtk4 twin; its window is 53,53,53 on CI). Today plusDarker draws the plain square and destinationOut reads alpha 0, so both fail. / macOS 上的 GtkBackend(-gtk4 版本;CI 上視窗為 53,53,53)。目前 plusDarker 畫出未混合的方塊、destinationOut 的 alpha 為 0,兩者都失敗。
+# expect: pixel 355,519 26,0,78 10 P132 PLUSDARKER
+# expect: pixel 269,683 128,0,103 10 P132 HALF PLUSDARKER
+# expect: pixel 97,683 95,54,122 10 P132 HALF MULTIPLY
+# expect: pixel 281,701 230,51,128 10 P132 HALF PLUSDARKER OUTSIDE
+# expect: pixel 109,701 141,52,90 10 P132 HALF MULTIPLY OUTSIDE
+# expect: pixel 269,519 53,53,53 10 P132 DESTINATIONOUT
+# expect: pixel 157,600 207,48,0 10 P132 DSTOUT LEFT
+# expect: pixel 207,600 128,128,0 10 P132 DSTOUT CENTRE
+# expect: pixel 257,600 48,207,0 10 P132 DSTOUT RIGHT
+#
+# The last row (P132Extra). In the three "½" cells the gradient is half
+# transparent and the cell is drawn as a group, so the square blends with a
+# translucent backdrop; where the square sticks out past the gradient there is no
+# backdrop and it is drawn as it is. Where it covers the bluish part:
+#   ½ multiply       the square is half transparent too: about three quarters
+#                    opaque, a mix of pink, the gradient and their product, with
+#                    a quarter of the window background showing through -- not
+#                    the almost opaque patch a backdrop counted twice gives
+#   ½ plusLighter    opaque, about (255, 105, 221): the square plus half the
+#                    gradient, clamped
+#   ½ plusDarker     opaque, about (140, 0, 93)
+#   op½ multiply     opacity 0.5 and multiply in one container over the opaque
+#                    gradient: halfway between the gradient and multiply, about
+#                    (72, 64, 139) -- not a plain half-transparent pink square
+#
+# P132 在出現一秒後把每個混合後的方塊與一般方塊比較尺寸並記下結果，不按任何東西。混合模式不可改變任何尺寸。
+# 截圖顯示顏色：每格是黃到藍的漸層，其右半部上方有一個粉紅方塊(230, 51, 128),方塊的右緣與下緣超出漸層，落在
+# 視窗背景上。方塊覆蓋漸層偏藍處(約 (76, 107, 185))時：normal 為原樣的粉紅方塊(對照組);multiply 深紫約
+# (68, 21, 92);screen 淡粉紫約 (237, 137, 220);overlay 紫約 (137, 43, 185);darken 暗紫約 (76, 51, 128);
+# lighten 粉紫約 (230, 107, 185);colorDodge 很亮、趨近白;colorBurn 暗、趨近黑與藍;softLight 漸層略帶粉紅;
+# hardLight 中等粉紫，比 overlay 更接近方塊;difference 磚紅約 (154, 56, 57);exclusion 灰紫約 (169, 116, 128);
+# hue 漸層的亮度配粉紅色相;saturation 漸層的色相配方塊的飽和度;color 粉紅配漸層的亮度;luminosity 漸層的
+# 色相配方塊的亮度;sourceAtop 與 normal 相同(後方包括視窗背景都不透明，所以處處畫出);destinationOver 完全看不到方塊
+# (漸層與不透明的視窗背景都在它上面);destinationOut 方塊處挖出一個洞(macOS 上為白色，2026-11-25),方塊本身不畫;plusDarker 近黑約 (50, 0, 57);plusLighter
+# 淡粉洋紅約 (255, 158, 255)。
+#
+# 最後一列(P132Extra):三個「½」格的漸層半透明，且整格以群組繪製，所以方塊與半透明的背景混合；方塊超出漸層的部分
+# 沒有背景，照原樣畫出。方塊覆蓋偏藍處時:½ multiply 的方塊本身也半透明，約四分之三不透明，為粉紅、漸層與兩者乘積的
+# 混合，透出四分之一的視窗背景——而不是背景被算兩次時那種幾乎不透明的色塊;½ plusLighter 不透明，約 (255, 105, 221),
+# 即方塊加上一半的漸層並箝制;½ plusDarker 不透明，約 (140, 0, 93);op½ multiply 為同一容器中的 opacity 0.5 與
+# multiply,畫在不透明的漸層上：介於漸層與 multiply 之間，約 (72, 64, 139)——而不是單純半透明的粉紅方塊。
+sleep,,,,,,4000000,let the measurement and the verdict show,macos
