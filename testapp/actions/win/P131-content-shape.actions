@@ -42,6 +42,27 @@ mousedown,,,,left,,,press and hold there,windows
 sleep,,,,,,1200000,,windows
 mouseup,,,,left,,,the long press at the centre must reach the circle,windows
 sleep,,,,,,800000,,windows
+# (e) Native controls in the strips either side of the 340x150 orange cover, outside its circle:
+# offsets from the "Native cover" label, its centre: x -122 / +122, rows y -50, 0, +50. Each
+# press must reach the control under it, not the cover. Hits: switch, check, slider, picker, field.
+# (e) 340x150 橘色覆蓋層兩側條帶裡、圓外的原生控制項：相對「Native cover」標籤(即中心)x -122 / +122、
+# 各列 y -50、0、+50。每次按壓都必須抵達底下的控制項，而不是覆蓋層。
+taplabel,-122,-50,,,Native cover,,the switch under the cover's left strip must turn on,windows
+sleep,,,,,,800000,,windows
+taplabel,-122,0,,,Native cover,,the checkbox under it must tick,windows
+sleep,,,,,,800000,,windows
+taplabel,122,-50,,,Native cover,,a press on the slider's track must move its value,windows
+sleep,,,,,,800000,,windows
+taplabel,122,0,,,Native cover,,the picker under it must open,windows
+sleep,,,,,,1200000,let the options show,windows
+key,,,,,downArrow,,from Alpha to Beta,windows
+sleep,,,,,,300000,,windows
+key,,,,,return,,choose it: the selection must change,windows
+sleep,,,,,,800000,,windows
+taplabel,-122,50,,,Native cover,,the text field under it must take the focus,windows
+sleep,,,,,,800000,,windows
+key,,,,,z,,and the typing: the text must change,windows
+sleep,,,,,,800000,,windows
 move,211,4,,,,,up from the hold target along x 211: the straight line to the corner would cross the circle,windows
 move,8,4,,,,,left along y 4 above the green square,windows
 move,22,22,,,,,corner of the green square: outside its circle,windows

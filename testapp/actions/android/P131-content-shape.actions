@@ -33,4 +33,23 @@ taplabel,,,,,Hold target,,put the finger there; a tap does nothing,android
 sleep,,,,,,800000,,android
 longpress,,,,,,1200000,the long press at the centre must reach the circle,android
 sleep,,,,,,800000,,android
+# (e) Native controls in the strips either side of the 340x150 orange cover, outside its circle:
+# offsets from the "Native cover" label, its centre: x -122 / +122, rows y -50, 0, +50. Each
+# press must reach the control under it, not the cover. Hits: switch, check, slider, picker, field.
+# (e) 340x150 橘色覆蓋層兩側條帶裡、圓外的原生控制項：相對「Native cover」標籤(即中心)x -122 / +122、
+# 各列 y -50、0、+50。每次按壓都必須抵達底下的控制項，而不是覆蓋層。
+taplabel,-122,-50,,,Native cover,,the switch under the cover's left strip must turn on,android
+sleep,,,,,,800000,,android
+taplabel,-122,0,,,Native cover,,the checkbox under it must tick,android
+sleep,,,,,,800000,,android
+taplabel,122,-50,,,Native cover,,a press on the slider's track must move its value,android
+sleep,,,,,,800000,,android
+taplabel,122,0,,,Native cover,,the picker under it must open,android
+sleep,,,,,,1200000,let the options show,android
+taplabel,,,,,Beta,,choose Beta: the selection must change,android
+sleep,,,,,,800000,,android
+taplabel,-122,50,,,Native cover,,the text field under it must take the focus,android
+sleep,,,,,,800000,,android
+key,,,,,z,,and the typing: the text must change,android
+sleep,,,,,,800000,,android
 sleep,,,,,,2000000,let the verdict show,android

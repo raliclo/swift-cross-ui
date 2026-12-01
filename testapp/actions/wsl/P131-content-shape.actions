@@ -40,6 +40,27 @@ mousedown,,,,left,,,press and hold there,gtk
 sleep,,,,,,1200000,,gtk
 mouseup,,,,left,,,the long press at the centre must reach the circle,gtk
 sleep,,,,,,800000,,gtk
+# (e) Native controls in the strips either side of the 340x150 orange cover, outside its circle:
+# offsets from the "Native cover" label, its centre: x -122 / +122, rows y -50, 0, +50. Each
+# press must reach the control under it, not the cover. Hits: switch, check, slider, picker, field.
+# (e) 340x150 橘色覆蓋層兩側條帶裡、圓外的原生控制項：相對「Native cover」標籤(即中心)x -122 / +122、
+# 各列 y -50、0、+50。每次按壓都必須抵達底下的控制項，而不是覆蓋層。
+taplabel,-122,-50,,,Native cover,,the switch under the cover's left strip must turn on,gtk
+sleep,,,,,,800000,,gtk
+taplabel,-122,0,,,Native cover,,the checkbox under it must tick,gtk
+sleep,,,,,,800000,,gtk
+taplabel,122,-50,,,Native cover,,a press on the slider's track must move its value,gtk
+sleep,,,,,,800000,,gtk
+taplabel,122,0,,,Native cover,,the picker under it must open,gtk
+sleep,,,,,,1200000,let the options show,gtk
+key,,,,,downArrow,,from Alpha to Beta,gtk
+sleep,,,,,,300000,,gtk
+key,,,,,return,,choose it: the selection must change,gtk
+sleep,,,,,,800000,,gtk
+taplabel,-122,50,,,Native cover,,the text field under it must take the focus,gtk
+sleep,,,,,,800000,,gtk
+key,,,,,z,,and the typing: the text must change,gtk
+sleep,,,,,,800000,,gtk
 move,22,22,,,,,corner of the green square: outside its circle,gtk
 sleep,,,,,,600000,,gtk
 taplabel,,,,,Hover mark,,mark: hover must not have started yet,gtk

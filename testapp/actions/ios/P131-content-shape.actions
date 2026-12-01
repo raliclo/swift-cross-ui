@@ -33,4 +33,27 @@ taplabel,,,,,Hold target,,put the finger there; a tap does nothing,ios
 sleep,,,,,,800000,,ios
 longpress,,,,,,1200000,the long press at the centre must reach the circle,ios
 sleep,,,,,,800000,,ios
+# (e) Native controls in the strips either side of the 340x150 orange cover, outside its circle:
+# offsets from the "Native cover" label, its centre: x -122 / +122, rows y -50, 0, +50. Each
+# press must reach the control under it, not the cover. Hits: switch, check, slider, picker, field.
+# (e) 340x150 橘色覆蓋層兩側條帶裡、圓外的原生控制項：相對「Native cover」標籤(即中心)x -122 / +122、
+# 各列 y -50、0、+50。每次按壓都必須抵達底下的控制項，而不是覆蓋層。
+taplabel,-122,-50,,,Native cover,,the switch under the cover's left strip must turn on,ios
+sleep,,,,,,800000,,ios
+taplabel,-122,0,,,Native cover,,the checkbox under it must tick,ios
+sleep,,,,,,800000,,ios
+# UISlider does not move on a tap, so its thumb (value 0, at the left end) is dragged. COMPUTED, not
+# measured: the cover's top is 16+100+12+20+12+120+12 = 292 pt, row 1 centre 317; the right strip
+# starts at x 261 and the thumb's centre is about 14 pt in. / UISlider 點擊不會動，所以拖曳其滑塊；座標是算的。
+mousedown,276,317,client,left,,,the slider's thumb at value 0,ios
+mouseup,330,317,client,left,,,drag it right: the value must change,ios
+sleep,,,,,,800000,,ios
+taplabel,122,0,,,Native cover,,the picker under it must open,ios
+sleep,,,,,,1200000,let the options show,ios
+taplabel,,,,,Beta,,choose Beta: the selection must change,ios
+sleep,,,,,,800000,,ios
+taplabel,-122,50,,,Native cover,,the text field under it must take the focus,ios
+sleep,,,,,,800000,,ios
+key,,,,,z,,and the typing: the text must change,ios
+sleep,,,,,,800000,,ios
 sleep,,,,,,2000000,let the verdict show,ios

@@ -52,6 +52,23 @@ import SwiftCrossUI
 // 正方形放在最前面，內容釘在左上角，讓它的 client 座標在每個桌面上都相同；狀態文字放在最後，長的結果訊息就推不動
 // 動作檔所指的任何東西。
 //
+// (e) Native controls -- a switch, a checkbox, a text field, a slider and a
+// picker -- in the strips either side of a 340x150 orange cover with
+// `.contentShape(Circle())` and a tap gesture. The circle is 150 across, so
+// the strips are outside it: each press there must reach the control
+// underneath and none the cover ("cover" would fail). The files press the
+// switch, the checkbox, the slider and the picker (and choose "Beta"), then
+// the field, and type "z". The control under a press that arrives with no
+// pointer motion before it is the case GtkPressForwarding.deliverNatively
+// covers. Each control logs its hit once at its first change: switch, check,
+// slider, picker, field, after lp-circle and before PASS.
+//
+// (e) 原生控制項——開關、勾選框、文字欄位、滑桿與下拉選單——位於 340x150 橘色覆蓋層兩側的條帶，覆蓋層有
+// `.contentShape(Circle())` 與點擊手勢。圓的直徑是 150,所以條帶在圓外：那裡的每次按壓都必須抵達下方的控制項，
+// 而不是覆蓋層(「cover」會失敗)。動作檔依序按開關、勾選框、滑桿、下拉選單(並選「Beta」),最後按文字欄位並
+// 輸入「z」。按壓之前指標沒有移動、而底下是原生控制項，正是 GtkPressForwarding.deliverNatively 處理的情況。
+// 每個控制項在第一次改變時記下一次命中:switch、check、slider、picker、field,排在 lp-circle 之後、PASS 之前。
+//
 // Build this file as a standalone app target.
 
 enum P131 {
@@ -73,7 +90,11 @@ enum P131 {
         }
     }
 
-    static let expected = ["gap", "under", "circle", "lp-under", "lp-circle"]
+    static let expected = [
+        "gap", "under", "circle", "lp-under", "lp-circle",
+        "switch", "check", "slider", "picker", "field",
+    ]
+    static let choices = ["Alpha", "Beta"]
     static let hoverExpected = ["mark", "hover-in"]
 
     /// The verdict on `hits` against `expected`, or nil while they are still a
@@ -93,7 +114,7 @@ struct P131App: App {
         WindowGroup(P131.title) {
             P131View()
         }
-        .defaultSize(width: 380, height: 640)
+        .defaultSize(width: 380, height: 760)
     }
 }
 
@@ -104,6 +125,21 @@ struct P131View: View {
     @State var hoverHits: [String] = []
     @State var passed = false
     @State var verdict = "Waiting for taps"
+    // (e) The native controls under the wide cover. / (e) 寬覆蓋層底下的原生控制項。
+    @State var switchOn = false
+    @State var checkOn = false
+    @State var sliderValue = 0.0
+    @State var choice: String? = "Alpha"
+    @State var fieldText = ""
+    @State var nativeHits: Set<String> = []
+
+    /// `hit(_:)` once per name: a slider reports every step of a drag.
+    /// 每個名稱只 `hit(_:)` 一次：滑桿在拖曳中每一步都會回報。
+    func hitOnce(_ name: String) {
+        guard !nativeHits.contains(name) else { return }
+        nativeHits.insert(name)
+        hit(name)
+    }
 
     func hit(_ name: String) {
         P131.log("P131 hit: \(name)")
@@ -186,6 +222,45 @@ struct P131View: View {
                     .onTapAndLongPressGesture(onTap: {}, onLongPress: { hit("lp-circle") })
                 }
             }
+
+            // (e) Native controls under a cover that does not take them: the
+            // circle of a 340x150 frame is 150 across, so the 95-point strips at
+            // either side are outside it and every press there must reach the
+            // control underneath.
+            // (e) 覆蓋層不接手的原生控制項:340x150 框的圓直徑 150,兩側 95 點寬的條帶都在圓外，那裡的每一次按壓
+            // 都必須抵達下方的控制項。
+            ZStack {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        Toggle("", isOn: $switchOn).toggleStyle(.switch).labelsHidden()
+                            .frame(width: 95, height: 50)
+                        Toggle("", isOn: $checkOn).toggleStyle(.checkbox).labelsHidden()
+                            .frame(width: 95, height: 50)
+                        TextField("", text: $fieldText)
+                            .frame(width: 95, height: 50)
+                    }
+                    Spacer()
+                    VStack(spacing: 0) {
+                        Slider(value: $sliderValue, in: 0...1)
+                            .frame(width: 95, height: 50)
+                        Picker(of: P131.choices, selection: $choice)
+                            .frame(width: 95, height: 50)
+                        Color.clear.frame(width: 95, height: 50)
+                    }
+                }
+                ZStack {
+                    Color.orange.opacity(0.3)
+                    Text("Native cover")
+                }
+                .contentShape(Circle())
+                .onTapGesture { hit("cover") }
+            }
+            .frame(width: 340, height: 150)
+            .onChange(of: switchOn) { hitOnce("switch") }
+            .onChange(of: checkOn) { hitOnce("check") }
+            .onChange(of: sliderValue) { hitOnce("slider") }
+            .onChange(of: choice) { hitOnce("picker") }
+            .onChange(of: fieldText) { hitOnce("field") }
 
             Text("Blue and purple squares: only their inscribed circles take taps and long presses")
                 .frame(width: 300, alignment: .leading)

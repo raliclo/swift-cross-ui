@@ -40,6 +40,27 @@ mousedown,,,,left,,,press and hold there,macos
 sleep,,,,,,1200000,,macos
 mouseup,,,,left,,,the long press at the centre must reach the circle,macos
 sleep,,,,,,800000,,macos
+# (e) Native controls in the strips either side of the 340x150 orange cover, outside its circle:
+# offsets from the "Native cover" label, its centre: x -122 / +122, rows y -50, 0, +50. Each
+# press must reach the control under it, not the cover. Hits: switch, check, slider, picker, field.
+# (e) 340x150 橘色覆蓋層兩側條帶裡、圓外的原生控制項：相對「Native cover」標籤(即中心)x -122 / +122、
+# 各列 y -50、0、+50。每次按壓都必須抵達底下的控制項，而不是覆蓋層。
+taplabel,-122,-50,,,Native cover,,the switch under the cover's left strip must turn on,macos
+sleep,,,,,,800000,,macos
+taplabel,-122,0,,,Native cover,,the checkbox under it must tick,macos
+sleep,,,,,,800000,,macos
+taplabel,122,-50,,,Native cover,,a press on the slider's track must move its value,macos
+sleep,,,,,,800000,,macos
+taplabel,122,0,,,Native cover,,the picker under it must open,macos
+sleep,,,,,,1200000,let the options show,macos
+key,,,,,downArrow,,from Alpha to Beta,macos
+sleep,,,,,,300000,,macos
+key,,,,,return,,choose it: the selection must change,macos
+sleep,,,,,,800000,,macos
+taplabel,-122,50,,,Native cover,,the text field under it must take the focus,macos
+sleep,,,,,,800000,,macos
+key,,,,,z,,and the typing: the text must change,macos
+sleep,,,,,,800000,,macos
 move,22,22,,,,,corner of the green square: outside its circle,macos
 sleep,,,,,,600000,,macos
 taplabel,,,,,Hover mark,,mark: hover must not have started yet,macos
