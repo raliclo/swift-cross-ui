@@ -40,22 +40,22 @@ action,x,y,origin,button,key,micros,note,platform
 # S + D - 1 per channel; "½ plusDarker" S - (Da - D·Da) with Da = 0.5; "½ multiply" the separable
 # multiply with Sa = Da = 0.5, over the window; where a ½ square leaves the gradient (OUTSIDE), the
 # square alone -- plusDarker over nothing is S, the ½ multiply square is half transparent over the
-# window. destinationOut with no group shows the window background. The DSTOUT spots are COMPUTED
+# window. destinationOut with no group leaves the window see-through there (the user's decision, 2026-12-01), read as its alpha. The DSTOUT spots are COMPUTED
 # from the layout, not measured: P132GroupCell's gradient is 86 points right of plusLighter's and
 # 5 down, and the spots are 30, 80 and 130 points into it, 20 down; the cell was not in that run.
 # 從最後一張截圖讀取的顏色(`# expect: pixel X,Y R,G,B TOL 名稱`),座標為該截圖自己的像素，量自 CI run 46549143072
 # (2026-12-01)。預期顏色由混合公式對該處漸層顏色算出，而不是取自此 backend 畫出的結果:plusDarker 逐通道 S + D - 1;
 # 「½ plusDarker」S - (Da - D·Da),Da = 0.5;「½ multiply」為 Sa = Da = 0.5 的可分離 multiply,再疊在視窗上;½ 方塊
 # 超出漸層處(OUTSIDE)只有方塊本身——plusDarker 疊在空無上為 S,½ multiply 方塊半透明疊在視窗上。沒有群組的
-# destinationOut 露出視窗背景。DSTOUT 的位置是由版面**算出**的，不是量的:P132GroupCell 的漸層在 plusLighter 漸層
+# destinationOut 讓視窗在該處透明(使用者的決定,2026-12-01),以 alpha 判讀。DSTOUT 的位置是由版面**算出**的，不是量的:P132GroupCell 的漸層在 plusLighter 漸層
 # 右方 86 點、下方 5 點，取樣點在其中 30、80、130 點處、往下 20 點；那次執行還沒有這一格。
-# GtkBackend on macOS (the -gtk4 twin; its window is 53,53,53 on CI). Today plusDarker draws the plain square and destinationOut reads alpha 0, so both fail. / macOS 上的 GtkBackend(-gtk4 版本;CI 上視窗為 53,53,53)。目前 plusDarker 畫出未混合的方塊、destinationOut 的 alpha 為 0,兩者都失敗。
+# GtkBackend on macOS (the -gtk4 twin; its window is 53,53,53 on CI). Today plusDarker draws the plain square, so PLUSDARKER fails; the destinationOut hole reads alpha 0. / macOS 上的 GtkBackend(-gtk4 版本;CI 上視窗為 53,53,53)。目前 plusDarker 畫出未混合的方塊,PLUSDARKER 失敗;destinationOut 的洞 alpha 為 0。
 # expect: pixel 355,519 26,0,78 10 P132 PLUSDARKER
 # expect: pixel 269,683 128,0,103 10 P132 HALF PLUSDARKER
 # expect: pixel 97,683 95,54,122 10 P132 HALF MULTIPLY
 # expect: pixel 281,701 230,51,128 10 P132 HALF PLUSDARKER OUTSIDE
 # expect: pixel 109,701 141,52,90 10 P132 HALF MULTIPLY OUTSIDE
-# expect: pixel 269,519 53,53,53 10 P132 DESTINATIONOUT
+# expect: pixel 269,519 alpha<=16 P132 DESTINATIONOUT
 # expect: pixel 157,600 207,48,0 10 P132 DSTOUT LEFT
 # expect: pixel 207,600 128,128,0 10 P132 DSTOUT CENTRE
 # expect: pixel 257,600 48,207,0 10 P132 DSTOUT RIGHT
