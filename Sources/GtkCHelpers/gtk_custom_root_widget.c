@@ -18,12 +18,59 @@ static void gtk_custom_root_widget_dispose(GObject *object) {
     G_OBJECT_CLASS(gtk_custom_root_widget_parent_class)->dispose(object);
 }
 
+// See isolates_backdrop in the header. The window's background is drawn inside the
+// offscreen first, clipped to the root, so blends over it see it as before; the offscreen
+// then replaces (SOURCE) what is under the root, so its alpha -- a destinationOut hole
+// with no group -- reaches the window as it did when drawn directly.
+// 見標頭中的 isolates_backdrop。視窗背景先畫進離屏畫面並裁到 root 範圍，讓其上的混合照舊看到它；離屏畫面再以 SOURCE
+// 取代 root 下方的東西，讓它的 alpha——沒有群組的 destinationOut 洞——如同直接繪製時一樣抵達視窗。
+static void gtk_custom_root_widget_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    GtkCustomRootWidget *self = GTK_CUSTOM_ROOT_WIDGET(widget);
+    if (!self->isolates_backdrop) {
+        GTK_WIDGET_CLASS(gtk_custom_root_widget_parent_class)->snapshot(widget, snapshot);
+        return;
+    }
+    graphene_rect_t bounds = GRAPHENE_RECT_INIT(
+        0, 0, (float)gtk_widget_get_width(widget), (float)gtk_widget_get_height(widget)
+    );
+    const GdkRGBA mask = {1, 1, 1, 1};
+    gtk_snapshot_push_composite(snapshot, GSK_PORTER_DUFF_SOURCE);
+    gtk_snapshot_append_color(snapshot, &mask, &bounds);
+    gtk_snapshot_pop(snapshot);
+    gtk_snapshot_push_isolation(snapshot, GSK_ISOLATION_ALL);
+    GtkWidget *window = gtk_widget_get_ancestor(widget, GTK_TYPE_WINDOW);
+    graphene_point_t origin = GRAPHENE_POINT_INIT(0, 0);
+    if (window != NULL && gtk_widget_compute_point(window, widget, &origin, &origin)) {
+        gtk_snapshot_push_clip(snapshot, &bounds);
+        G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+        gtk_snapshot_render_background(
+            snapshot, gtk_widget_get_style_context(window), origin.x, origin.y,
+            gtk_widget_get_width(window), gtk_widget_get_height(window)
+        );
+        G_GNUC_END_IGNORE_DEPRECATIONS
+        gtk_snapshot_pop(snapshot);
+    }
+    GTK_WIDGET_CLASS(gtk_custom_root_widget_parent_class)->snapshot(widget, snapshot);
+    gtk_snapshot_pop(snapshot);
+    gtk_snapshot_pop(snapshot);
+}
+
+GtkWidget *gtk_custom_root_widget_isolate_backdrop(GtkWidget *descendant) {
+    GtkWidget *root = gtk_widget_get_ancestor(descendant, GTK_CUSTOM_ROOT_WIDGET_TYPE);
+    if (root == NULL || GTK_CUSTOM_ROOT_WIDGET(root)->isolates_backdrop) {
+        return NULL;
+    }
+    GTK_CUSTOM_ROOT_WIDGET(root)->isolates_backdrop = TRUE;
+    return root;
+}
+
 static void gtk_custom_root_widget_class_init(GtkCustomRootWidgetClass *klass) {
     GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
     G_OBJECT_CLASS(klass)->dispose = gtk_custom_root_widget_dispose;
     widget_class->measure = gtk_custom_root_widget_measure;
     widget_class->size_allocate = gtk_custom_root_widget_allocate;
     widget_class->get_request_mode = gtk_custom_root_widget_size_request_mode;
+    widget_class->snapshot = gtk_custom_root_widget_snapshot;
 }
 
 GtkSizeRequestMode gtk_custom_root_widget_size_request_mode(GtkWidget *widget) {
