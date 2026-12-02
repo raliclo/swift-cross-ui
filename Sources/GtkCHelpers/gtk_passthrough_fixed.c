@@ -2,6 +2,7 @@
 // in a header of its own.
 // 宣告位於 gtk_helpers.h；不另立標頭檔的理由記於該處。
 #include "gtk_helpers.h"
+#include "gtk_custom_root_widget.h"
 
 #include <math.h>
 
@@ -504,8 +505,20 @@ static GskRenderNode *scui_plus_node(
     return result;
 }
 
+static void scui_queue_draw_and_unref(gpointer widget) {
+    gtk_widget_queue_draw(GTK_WIDGET(widget));
+    g_object_unref(widget);
+}
+
 static void scui_snapshot_blended(GtkWidget *widget, GtkSnapshot *snapshot, int mode) {
     GtkPassthroughFixed *self = (GtkPassthroughFixed *)widget;
+    // Not parented yet when the mode was set: mark the root now and draw it again after
+    // this frame (a redraw cannot be queued while snapshotting). See isolates_backdrop.
+    // 設定模式時尚未有父元件：現在標記 root,並在這一幀之後再畫一次(snapshot 期間不能排入重畫)。見 isolates_backdrop。
+    GtkWidget *unmarked_root = gtk_custom_root_widget_isolate_backdrop(widget);
+    if (unmarked_root != NULL) {
+        g_idle_add_once(scui_queue_draw_and_unref, g_object_ref(unmarked_root));
+    }
 
     // The content as one node: the effect chain, then the container's opacity.
     // 內容成為一個節點：效果鏈，再乘上容器的 opacity。
@@ -523,6 +536,21 @@ static void scui_snapshot_blended(GtkWidget *widget, GtkSnapshot *snapshot, int 
         // Nothing drawn: every mode leaves the backdrop as it is. / 什麼都沒畫：每種模式都讓背景維持原樣。
         return;
     }
+
+    // The content as an offscreen of its own. On the macOS CI runner's GL renderer a blend
+    // whose content was drawn straight in (a colour node, a full-strength cell) came out as
+    // the unblended content, while content inside an opacity node (the half-strength cells)
+    // blended right. Measured in CI 46857964355 and 46869407283: only with this AND the window
+    // root's offscreen (isolates_backdrop) does every P132 line pass; either alone, or an
+    // isolation node here instead, does not. GSK drops an opacity of 1, hence 0.9999: at most a fraction of one 8-bit
+    // level of alpha. The M4's GL and cairo were right either way.
+    // 內容自成一個離屏畫面。在 macOS CI runner 的 GL renderer 上，內容直接畫入的混合(顏色節點、全強度的格子)畫出的是未混合的
+    // 內容，而內容在 opacity 節點內的(½ 強度的格子)混合正確。CI 46857964355 與 46869407283 實測：只有這個「加上」視窗 root 的離屏畫面
+    // (isolates_backdrop)時 P132 每一行才通過；只用其一，或在此改用 isolation 節點，都不行。GSK 會丟掉 opacity 1,所以用 0.9999:alpha 最多差 8 位元一個
+    // 色階的一小部分。M4 的 GL 與 cairo 兩種都對。
+    GskRenderNode *offscreen = gsk_opacity_node_new(content, 0.9999f);
+    gsk_render_node_unref(content);
+    content = offscreen;
 
     // The widget's bounds, grown to the content's (a shadow reaches past them).
     // widget 的範圍，擴大到內容的範圍(陰影會超出)。
@@ -605,6 +633,12 @@ void gtk_passthrough_fixed_set_blend_mode(GtkWidget *widget, int mode, float opa
     if (self->blend_mode != mode || self->blend_opacity != opacity) {
         self->blend_mode = mode;
         self->blend_opacity = opacity;
+        if (mode > SCUI_BLEND_NORMAL) {
+            GtkWidget *root = gtk_custom_root_widget_isolate_backdrop(widget);
+            if (root != NULL) {
+                gtk_widget_queue_draw(root);
+            }
+        }
         gtk_widget_queue_draw(widget);
     }
 }
