@@ -301,7 +301,7 @@ jobs:
         # Launched as the sweep launches it, from the .app: run bare from this shell, the GL builds
         # never drew a frame in 40 s (CI 46592429880), only cairo did.
         # 以掃描相同的方式從 .app 啟動：從這個 shell 直接執行時，GL 版 40 秒內一個畫面都沒畫出(CI 46592429880),只有 cairo 有。
-        for v in default GSK_RENDERER=cairo GSK_GPU_DISABLE=blit GSK_GPU_DISABLE=all; do
+        for v in default GSK_DEBUG=full-redraw GSK_DEBUG=fallback GSK_DEBUG=cairo GSK_DEBUG=verbose GSK_RENDERER=cairo; do
           r=$(printf %s "$v" | tr 'A-Z_=' 'a-z--')
           if [ "$v" = default ]; then e=SCUI_DIAG=1; else e=$v; fi
           env "$e" GSK_DEBUG=renderer TEST_BACKEND=gtk4 TEST_APP_ARGS=--debug \
