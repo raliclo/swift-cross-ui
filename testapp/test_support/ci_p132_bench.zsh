@@ -37,6 +37,7 @@ settings=(
     plain:100:anim:420x760 hole:100:anim:420x760 plain:100:anim:420x760:list hole:100:anim:420x760:list
     plain:4:anim:1200x700 hole:4:anim:1200x700 plain:4:anim:1521x778 hole:4:anim:1521x778
     plain:2:busy:420x760 hole:2:busy:420x760 plain:8:busy:420x760
+    plain:2:busy:420x760:c128 plain:2:busy:420x760:c256 plain:8:busy:420x760:c128 plain:8:busy:420x760:c256
 )
 missing=0
 native="$events"; command -v cygpath >/dev/null 2>&1 && native="$(cygpath -m "$events")"
