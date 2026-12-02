@@ -279,16 +279,22 @@ jobs:
       continue-on-error: true
       env:
         SCUI_TRACE_PRESS_FORWARD: "1"
-        # Each painted frame, to see whether the frame clock runs on its own after the switch
-        # press or only when the next input comes (CI 46745981163: no press was forwarded; the
-        # switch reported at the next press, or never). / 每個畫出的 frame:看開關按下後畫面時鐘是否自己跑，或只在下一個輸入時才動。
-        GDK_DEBUG: frames
       run: |
+        # CI 46767252692 showed the stall: after the switch press GDK painted one frame and then
+        # none for 1.8 s, until the next press, and that frame reported frame_end=1337 ms -- the
+        # frame clock waits for a presentation the runner's display gives late. Ten replays as they
+        # are, then ten with GDK_DEBUG=no-vsync (GTK's own "repaint instantly"), to see whether the
+        # switch then always reports. / CI 46767252692 顯示了停頓：開關按下後 GDK 畫了一個 frame,之後 1.8 秒一個都沒有，直到下一次
+        # 按壓，而那個 frame 回報 frame_end=1337 ms——畫面時鐘在等 runner 的顯示遲遲給出的 presentation。先照原樣重放十次，再以
+        # GDK_DEBUG=no-vsync(GTK 自己的「立即重畫」)重放十次，看開關是否每次都回報。
         d=testapp/output/sweep-macos-gtk4
-        for i in 1 2 3 4 5; do
-          zsh testapp/sweep_apple.zsh --macos-gtk4 P131 > /dev/null 2>&1 || true
-          for l in "$d"/P131-content-shape.log "$d"/P131-content-shape-actionfile.log; do cp "$l" "${l%.log}-repeat$i.log" 2>/dev/null; done
-          grep -ah "P131 PASS\|P131 FAIL\|press-forward.*switch\|P131 hit: switch" "$d"/P131-content-shape*-repeat$i.log | cut -c1-200 || true
+        for mode in plain novsync; do
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if [ $mode = novsync ]; then export GDK_DEBUG=no-vsync; else unset GDK_DEBUG; fi
+            zsh testapp/sweep_apple.zsh --macos-gtk4 P131 > /dev/null 2>&1 || true
+            for l in "$d"/P131-content-shape.log "$d"/P131-content-shape-actionfile.log; do cp "$l" "${l%.log}-$mode$i.log" 2>/dev/null; done
+            echo "$mode $i: $(grep -aho "P131 PASS\|P131 FAIL" "$d"/P131-content-shape-$mode$i.log | tail -1)"
+          done
         done
 
     - name: Upload macOS GTK captures and logs
