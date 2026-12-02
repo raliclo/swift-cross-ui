@@ -319,11 +319,13 @@ struct P132BenchSpec {
     var list = false
     var width = 420
     var height = 760
+    /// Characters per text, from `cN`; 0 keeps the short texts. / 每段文字的字元數，取自 `cN`;0 為短文字。
+    var chars = 0
 
     init() {}
 
     var name: String {
-        "\(kind)/\(rows)/\(list ? "List" : "VStack")/\(busy ? "busy" : "anim")/\(width)x\(height)"
+        "\(kind)/\(rows)/\(list ? "List" : "VStack")/\(busy ? "busy" : "anim")/\(width)x\(height)" + (chars > 0 ? "/c\(chars)" : "")
     }
 
     init?(_ text: String?) {
@@ -335,7 +337,8 @@ struct P132BenchSpec {
         kind = parts[0]
         self.rows = rows
         busy = parts[2] == "busy"
-        list = parts.count > 4 && parts[4] == "list"
+        list = parts.dropFirst(4).contains("list")
+        chars = parts.dropFirst(4).first { $0.hasPrefix("c") }.flatMap { Int($0.dropFirst()) } ?? 0
         width = size[0]
         height = size[1]
     }
@@ -456,7 +459,12 @@ struct P132BenchContent: View {
     }
 
     func rowText(_ row: Int, _ column: Int) -> String {
-        "r\(row)c\(column) \(spec.busy ? (tick + column) % 10 : 0)"
+        let base = "r\(row)c\(column) \(spec.busy ? (tick + column) % 10 : 0)"
+        // `cN` in the spec: each text padded with words to N characters, the changing digit
+        // kept in front, so long texts are measured and wrapped (2026-12-02). / 規格中的 `cN`:每段文字以單字補到 N 個字元，變動的數字留在前面，讓長文字被量測與換行。
+        guard spec.chars > base.count else { return base }
+        let filler = String(repeating: " lorem ipsum dolor", count: spec.chars / 18 + 1)
+        return String((base + filler).prefix(spec.chars))
     }
 
     var body: some View {
