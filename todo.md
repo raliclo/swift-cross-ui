@@ -37,9 +37,18 @@ update of 800 texts 5.7 s against 2.0 s. Both grow faster than the number of tex
 (GTK 7 times for 4 times the texts). Again with
 `P132_BENCH=plain:8:busy:420x760 SCUI_UPDATE_STATS=1 P132-WinUI.exe --debug`. The user
 said yes to finding out why (2026-12-02).
-Suspected, not shown: `size(of:)` applies the whole environment to one TextBlock for
-every measurement and keeps no result. Done when the cause is measured, not guessed, and
-the user has decided on a fix.
+Measured (2026-12-02, temporary counters): each Text is measured about 14 times an update,
+9 of them different; measuring was 56 % of an update of 64 texts and setting the block's
+style 10 %. Done on WinUI in WinUITextSizes, as GtkBackend and AndroidBackend already
+had: 8 interleaved rounds, an update of 16, 32 and 64 texts 47 -> 16, 172 -> 47 and
+328 -> 94 ms, the first of 800 texts 4766 -> 1148 ms. SCUI_TEXT_CACHE_CHECK=1 found
+nothing different in P2, P22, P39, P46, P47, P99, P102, P125 and P132, and found 6 in
+P22 with the font size left out of the key. Left: AppKit and UIKit (M4); what GTK still
+spends (110 ms for 64 texts) is the framework's own.
+實測(2026-12-02,暫時計數器):每個 Text 每次更新約被量 14 次，其中 9 次不同；64 段文字的一次更新中量測占 56%、設定區塊樣式
+占 10%。WinUI 已在 WinUITextSizes 中完成，與 GtkBackend、AndroidBackend 既有的做法相同：交錯 8 輪,16、32、64 段文字
+的一次更新 47 -> 16、172 -> 47、328 -> 94 ms,800 段文字的第一次 4766 -> 1148 ms。SCUI_TEXT_CACHE_CHECK=1 在上列 app
+沒有發現任何不同；把字型大小拿出鍵時,P22 發現 6 次。尚餘:AppKit 與 UIKit(M4);GTK 仍花的時間(64 段 110 ms)是框架本身的。
 
 量 P132 的 bench 時發現，與混合無關，全部在 UI 執行緒上。各跑一次、沒有混合,WinUI 對 Windows GTK:重算 16 段文字，每次更新
 47 ms 對 16 ms;64 段為 204(另一次 344)對 110 ms;800 段文字的第一次更新 5.7 秒對 2.0 秒。兩者都比文字數量成長得快(GTK 文字

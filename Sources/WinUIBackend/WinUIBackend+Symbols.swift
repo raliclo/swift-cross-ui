@@ -63,6 +63,10 @@ extension WinUIBackend {
             proposedWidth: nil,
             proposedHeight: nil
         )
+        // The block is shared with text, which never set its family back: text measured
+        // after a symbol was measured in the icon font (2026-12-02).
+        // 這個區塊與文字共用，而文字從不把字型設回來：在符號之後量的文字，量的是圖示字型(2026-12-02)。
+        try! measurementTextBlock.clearValue(TextBlock.fontFamilyProperty)
         size.y = max(size.y, Int(environment.resolvedFont.lineHeight))
         return size
     }

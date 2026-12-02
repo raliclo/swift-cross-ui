@@ -1810,15 +1810,17 @@ extension WinUIBackend {
         proposedHeight: Int?,
         environment: EnvironmentValues
     ) -> SIMD2<Int> {
-        // Update the text view's environment and measure its desired line height
-        updateTextView(measurementTextBlock, content: text, environment: environment)
-
-        // Measure the text's size
-        var size = Self.measure(
-            measurementTextBlock,
-            proposedWidth: proposedWidth,
-            proposedHeight: proposedHeight
-        )
+        // See WinUITextSizes. / 見 WinUITextSizes。
+        var size = WinUITextSizes.size(
+            WinUITextSizes.Key(text, proposedWidth, proposedHeight, environment)
+        ) {
+            updateTextView(measurementTextBlock, content: text, environment: environment)
+            return Self.measure(
+                measurementTextBlock,
+                proposedWidth: proposedWidth,
+                proposedHeight: proposedHeight
+            )
+        }
 
         var usedHeight = size.y
         let lineHeight = environment.resolvedFont.lineHeight + environment.lineSpacing
@@ -4288,6 +4290,7 @@ public class CustomWindow: WinUI.Window {
             let key = Int(bitPattern: hwnd)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
+                    WinUITextSizes.empty()
                     CustomWindow.windowsByHWND[key]?.scaleFactorChangeHandler?()
                 }
             }
