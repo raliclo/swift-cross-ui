@@ -356,6 +356,7 @@ struct P132BenchSpec {
     }
 
     static let isManual = CommandLine.arguments.contains("--bench")
+    static let flipsFonts = ProcessInfo.processInfo.environment["P132_BENCH_FONTS"] == "1"
 }
 
 /// The CPU seconds this process has used and its memory in MB, or nil where the platform
@@ -458,6 +459,13 @@ struct P132BenchContent: View {
         }
     }
 
+    /// With P132_BENCH_FONTS=1 the rows alternate between two font sizes each tick, so every
+    /// label's font changes: what a text size cache must notice (SCUI_TEXT_CACHE_CHECK, 2026-12-02).
+    /// P132_BENCH_FONTS=1 時各列每個 tick 在兩種字級間交替，讓每個 label 的字型都會改變：文字尺寸快取必須察覺這一點。
+    var rowFont: Font {
+        P132BenchSpec.flipsFonts ? .system(size: tick % 2 == 0 ? 11 : 15) : .caption
+    }
+
     func rowText(_ row: Int, _ column: Int) -> String {
         let base = "r\(row)c\(column) \(spec.busy ? (tick + column) % 10 : 0)"
         // `cN` in the spec: each text padded with words to N characters, the changing digit
@@ -486,14 +494,14 @@ struct P132BenchContent: View {
             .opacity(spec.kind == "small" ? 0.999 : 1)
             if spec.list {
                 List(Array(0..<spec.rows), id: \.self, selection: $selected) { row in
-                    Text((0..<8).map { rowText(row, $0) }.joined(separator: "  ")).font(.caption)
+                    Text((0..<8).map { rowText(row, $0) }.joined(separator: "  ")).font(rowFont)
                 }
                 .frame(height: 400)
             } else {
                 ForEach(Array(0..<spec.rows), id: \.self) { row in
                     HStack(spacing: 4) {
                         ForEach(Array(0..<8), id: \.self) { column in
-                            Text(rowText(row, column)).font(.caption)
+                            Text(rowText(row, column)).font(rowFont)
                         }
                     }
                 }
