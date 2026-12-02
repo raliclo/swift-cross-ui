@@ -1021,23 +1021,28 @@ extension AppKitBackend {
         // 僅限 `NSTextField`。`TextEditor` 是一個 container inset 為零、fragment padding 為零的
         // `NSTextView`，那是另一套度量；在沒有於該處量測的情況下就換過去，等於拿一個已知的落差去換
         // 一個未知的落差。
-        let rect: NSRect
-        if widget is NSTextField {
+        // Measured once per attributed string and proposal: AppKitTextSizes.
+        // 每個帶屬性字串與提議尺寸只量一次:AppKitTextSizes。
+        let isField = widget is NSTextField
+        let attributes = isField ? nil : Self.attributes(forTextIn: environment)
+        let attributed =
+            attributes.map { NSAttributedString(string: text, attributes: $0) }
+            ?? Self.attributedString(for: text, in: environment)
+        let key = AppKitTextSizes.Key(
+            string: attributed, width: proposedWidth, height: proposedHeight, method: isField ? 1 : 0)
+        let measured = AppKitTextSizes.size(key) {
+            if let attributes {
+                return NSString(string: text).boundingRect(
+                    with: proposedSize,
+                    options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                    attributes: attributes
+                ).size
+            }
             let field = textMeasurementField
-            field.attributedStringValue = Self.attributedString(for: text, in: environment)
-            rect = NSRect(
-                origin: .zero,
-                size: field.cell!.cellSize(
-                    forBounds: NSRect(origin: .zero, size: proposedSize)
-                )
-            )
-        } else {
-            rect = NSString(string: text).boundingRect(
-                with: proposedSize,
-                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
-                attributes: Self.attributes(forTextIn: environment)
-            )
+            field.attributedStringValue = attributed
+            return field.cell!.cellSize(forBounds: NSRect(origin: .zero, size: proposedSize))
         }
+        let rect = NSRect(origin: .zero, size: measured)
 
         var height = rect.size.height
 
