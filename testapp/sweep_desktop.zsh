@@ -243,9 +243,10 @@ run_linux() {
         printf 'frame of window %s: %sx%s+%s+%s\n' "$best_id" "$fw" "$fh" "$fx" "$fy" >> "$replay_log"
         if [ -n "$fx" ] && [ -n "$fy" ] && [ -n "$fw" ] && [ -n "$fh" ] \
             && import -window root "$after" 2>>"$replay_log" \
-            && convert "$after" -crop "${fw}x${fh}+${fx}+${fy}" +repage "$shot" 2>>"$replay_log"; then
+            && convert "$after" -crop "${fw}x${fh}+${fx}+${fy}" +repage "png32:$shot" 2>>"$replay_log"; then
+            # png32: an all-grey crop is otherwise written as a greyscale PNG, which png_pixel.py does not read (CI 46767247539).
             behind_shot="$run_dir/$stem-behind.png"
-            convert "$behind_before" -crop "${fw}x${fh}+${fx}+${fy}" +repage "$behind_shot" 2>>"$replay_log" \
+            convert "$behind_before" -crop "${fw}x${fh}+${fx}+${fy}" +repage "png32:$behind_shot" 2>>"$replay_log" \
                 || behind_shot=""
         else
             printf 'no screen capture over the frame; behind lines are UNMET\n' >> "$replay_log"
