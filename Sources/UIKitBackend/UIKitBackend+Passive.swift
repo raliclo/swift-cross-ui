@@ -124,15 +124,21 @@ extension UIKitBackend {
         proposedHeight: Int?,
         environment: EnvironmentValues
     ) -> SIMD2<Int> {
+        // Measured once per attributed string and proposal: UIKitTextSizes.
+        // 每個帶屬性字串與提議尺寸只量一次:UIKitTextSizes。
         let attributedString = UIKitBackend.attributedString(text: text, environment: environment)
-        let size = attributedString.boundingRect(
-            with: CGSize(
-                width: proposedWidth.map(Double.init) ?? .greatestFiniteMagnitude,
-                height: proposedHeight.map(Double.init) ?? .greatestFiniteMagnitude
-            ),
-            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
-            context: nil
-        )
+        let key = UIKitTextSizes.Key(
+            string: attributedString, width: proposedWidth, height: proposedHeight, method: 0)
+        let size = UIKitTextSizes.size(key) {
+            attributedString.boundingRect(
+                with: CGSize(
+                    width: proposedWidth.map(Double.init) ?? .greatestFiniteMagnitude,
+                    height: proposedHeight.map(Double.init) ?? .greatestFiniteMagnitude
+                ),
+                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                context: nil
+            ).size
+        }
 
         var height = size.height
 
