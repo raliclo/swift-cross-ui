@@ -28,6 +28,41 @@ Mac 與 Windows 兩端工作之間唯一共享的紀錄，而一項量測結果�
 
 ## Now / 現在
 
+### Observation tracking costs about a quarter of every update / Observation 追蹤約占每次更新的四分之一 (2026-12-02, Mac)
+
+Measured, not assumed: `sample` for 6 s of macOS GTK P132 with `P132_BENCH=plain:8:busy:420x760`
+(64 texts changing every tick, update median 39 ms). Main-thread self time: 28 % text sizing
+(being reduced on branch gtk-text-key), 28 % observation tracking, 13 % LayoutSystem, 25 % idle;
+GTK measure, allocate and snapshot together about 1 %. Inside the tracking share the leaves are
+`Hasher._hash`, `Set.insert`/`remove` in libswiftObservation, retain and release.
+
+Why, as read in Sources/SwiftCrossUI/State/ModelObserver.swift: every `ViewGraphNode.computeLayout`
+runs inside `ModelObserver.observe`, which installs a `withObservationTracking`, and Observation
+merges what a nested tracking read into the enclosing one. A Text about ten levels deep has every
+property it reads inserted into the access set of each ancestor's tracking, and each tracking also
+registers with every model it read. `retrack: false` already skips this for a pass that reuses
+the body; P132's busy rows change state every tick, so their bodies are re-evaluated.
+
+Work: on branch observation-per-layout (the layout core; the user said to start, 2026-12-02).
+First count trackings installed and access-set inserts per update, then try keeping layout
+passes out of trackings that only bodies need, without losing an update: upstream #818 and the
+bounded-memory rule (P121) must still hold, and the existing ModelObserver tests must pass.
+Done when P132's busy update is measured faster on GTK and AppKit, with P121 and the tests green.
+
+量到的、不是假設的:macOS GTK 的 P132 以 `P132_BENCH=plain:8:busy:420x760`(64 段文字每 tick 都變，每次更新中位數
+39 ms)用 `sample` 取樣 6 秒。主執行緒自身時間：文字量測 28%(在 gtk-text-key 分支上減少中)、observation 追蹤 28%、
+LayoutSystem 13%、閒置 25%;GTK 的 measure、allocate 與 snapshot 合計約 1%。追蹤那一份的葉節點是 `Hasher._hash`、
+libswiftObservation 中的 `Set.insert`/`remove`,以及 retain 與 release。
+
+原因(讀 ModelObserver.swift 所得):每個 `ViewGraphNode.computeLayout` 都在 `ModelObserver.observe` 中執行，後者安裝一個
+`withObservationTracking`,而 Observation 會把巢狀追蹤讀過的東西併入外層。約十層深的 Text 讀到的每個屬性，都被插入每個
+祖先追蹤的存取集合，每個追蹤也向它讀過的每個模型登記。`retrack: false` 已讓重用 body 的趟次略過這些；P132 的 busy
+列每 tick 都改變狀態，所以 body 都會重新求值。
+
+工作:在 observation-per-layout 分支(排版核心；使用者已說開始,2026-12-02)。先數出每次更新安裝的追蹤數與存取集合的插入數，
+再嘗試讓排版趟次不進入只有 body 才需要的追蹤，且不得漏掉任何更新：上游 #818 與記憶體有界的規則(P121)必須仍成立，現有的
+ModelObserver 測試必須通過。完成條件:GTK 與 AppKit 上 P132 busy 的更新量測變快，且 P121 與測試皆綠。
+
 ### WinUI focusEffectDisabled and focusDisabled; reruns of the focus and effect apps / WinUI 的 focusEffectDisabled 與 focusDisabled;重跑焦點與效果相關 app (2026-11-24, Windows)
 
 M4's request, accepted by the user (2026-11-24): BackendFeatures.FocusEffects and
