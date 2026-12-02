@@ -4262,15 +4262,12 @@ extension GtkBackend {
     ) -> String {
         let layout = gtk_label_get_layout(label.opaquePointer)
         let context = pango_layout_get_context(layout)
-        func owned(_ string: UnsafeMutablePointer<CChar>?) -> String {
-            defer { g_free(string) }
-            return string.map { String(cString: $0) } ?? ""
-        }
-        let contextFont = owned(pango_font_description_to_string(pango_context_get_font_description(context)))
-        let layoutFont = pango_layout_get_font_description(layout)
-            .map { owned(pango_font_description_to_string($0)) } ?? ""
-        let attributes = pango_layout_get_attributes(layout)
-            .map { owned(pango_attr_list_to_string($0)) } ?? ""
+        // The font and attribute part is the label's own, rebuilt only when they change.
+        // 字型與屬性的部分由 label 自己保留，只在它們改變時重建。
+        let style = label.measurementStyle(
+            contextFont: pango_context_get_font_description(context),
+            layoutFont: pango_layout_get_font_description(layout),
+            attributes: pango_layout_get_attributes(layout))
         let resolution = pango_cairo_context_get_resolution(context)
         let scale = gtk_widget_get_scale_factor(label.widgetPointer)
         // The rest of the layout `Pango(likeLabel:)` copies, which shapes the
@@ -4278,15 +4275,17 @@ extension GtkBackend {
         // two labels must not differ in anything the key leaves out.
         // `Pango(likeLabel:)` 複製的 layout 中其餘會影響斷行的部分。自 2026-11-13 快取由所有 label 共用後必須加入：
         // 兩個 label 不可在鍵以外的任何地方不同。
+        // Raw values: interpolating a C enum goes through runtime reflection, which showed in
+        // the profile beside the string conversions. / 用原始值：內插 C 列舉會經過執行期反射，在 profile 中與字串轉換並列。
         let shape = [
-            "\(pango_layout_get_alignment(layout))", "\(pango_layout_get_justify(layout))",
-            "\(pango_layout_get_wrap(layout))", "\(pango_layout_get_spacing(layout))",
+            "\(pango_layout_get_alignment(layout).rawValue)", "\(pango_layout_get_justify(layout))",
+            "\(pango_layout_get_wrap(layout).rawValue)", "\(pango_layout_get_spacing(layout))",
             "\(pango_layout_get_line_spacing(layout))", "\(pango_layout_get_single_paragraph_mode(layout))",
             "\(pango_layout_get_indent(layout))",
         ].joined(separator: " ")
         return [
             text, proposedWidth.map(String.init) ?? "-", proposedHeight.map(String.init) ?? "-",
-            "\(label.ellipsize)", contextFont, layoutFont, attributes, "\(resolution)", "\(scale)", shape,
+            "\(gtk_label_get_ellipsize(label.opaquePointer).rawValue)", style, "\(resolution)", "\(scale)", shape,
         ].joined(separator: "\u{1F}")
     }
 
@@ -6792,6 +6791,92 @@ class CustomLabel: Gtk.Label {
     /// 時，每個新 label 都重新量測，在 Windows GTK 上約占每次翻頁排版的 400 毫秒。鍵包含量測讀取的一切，所以本來就與是哪個
     /// label 來問無關。
     @MainActor static var measuredSizes: [String: (size: SIMD2<Int>, xalign: Float)] = [:]
+
+    /// `textMeasurementKey`'s font and attribute part, kept with copies of what it was built
+    /// from and rebuilt only when one of them is no longer equal (Pango's own equality, not
+    /// pointer identity). Turning them into strings on every call was about half of
+    /// `size(of:)` with 64 changing texts (P132 bench, macOS GTK, 2026-12-02).
+    /// SCUI_TEXT_CACHE_CHECK=1 builds the part again on every reuse and logs a difference.
+    /// `textMeasurementKey` 中字型與屬性的部分，連同建立它所用之物的副本一起保留，只有其中之一不再相等時才重建(用 Pango
+    /// 自己的相等比較，不是指標)。每次呼叫都轉成字串，在 64 段變動文字時約占 `size(of:)` 的一半(P132 bench,macOS GTK,
+    /// 2026-12-02)。SCUI_TEXT_CACHE_CHECK=1 在每次沿用時重建並記下差異。
+    private var styleSource: (contextFont: OpaquePointer?, layoutFont: OpaquePointer?, attributes: OpaquePointer?)?
+    private var style = ""
+    private static let checksStyle = ProcessInfo.processInfo.environment["SCUI_TEXT_CACHE_CHECK"] == "1"
+    /// Reuses compared while checking, and how many differed; written every 5000.
+    /// 檢查期間比較過的沿用次數與其中不同的次數；每 5000 次寫出一次。
+    @MainActor private static var styleChecks = 0
+    @MainActor private static var styleDifferences = 0
+
+    @MainActor
+    func measurementStyle(
+        contextFont: OpaquePointer?, layoutFont: OpaquePointer?, attributes: OpaquePointer?
+    ) -> String {
+        if let source = styleSource,
+            Self.sameFont(source.contextFont, contextFont),
+            Self.sameFont(source.layoutFont, layoutFont),
+            Self.sameAttributes(source.attributes, attributes)
+        {
+            if Self.checksStyle {
+                let fresh = Self.styleString(contextFont, layoutFont, attributes)
+                if fresh != style {
+                    Self.styleDifferences += 1
+                    FileHandle.standardError.write(
+                        Data("text-cache: DIFFERENT style kept \(style) built \(fresh)\n".utf8))
+                }
+                Self.styleChecks += 1
+                if Self.styleChecks % 5000 == 0 {
+                    FileHandle.standardError.write(
+                        Data("text-cache: style checks \(Self.styleChecks) different \(Self.styleDifferences)\n".utf8))
+                }
+            }
+            return style
+        }
+        freeStyleSource()
+        styleSource = (
+            contextFont.map { pango_font_description_copy($0) },
+            layoutFont.map { pango_font_description_copy($0) },
+            attributes.map { pango_attr_list_copy($0) }
+        )
+        style = Self.styleString(contextFont, layoutFont, attributes)
+        return style
+    }
+
+    private static func sameFont(_ a: OpaquePointer?, _ b: OpaquePointer?) -> Bool {
+        guard let a, let b else { return a == nil && b == nil }
+        return pango_font_description_equal(a, b) != 0
+    }
+
+    private static func sameAttributes(_ a: OpaquePointer?, _ b: OpaquePointer?) -> Bool {
+        guard let a, let b else { return a == nil && b == nil }
+        return pango_attr_list_equal(a, b) != 0
+    }
+
+    private static func styleString(
+        _ contextFont: OpaquePointer?, _ layoutFont: OpaquePointer?, _ attributes: OpaquePointer?
+    ) -> String {
+        func owned(_ string: UnsafeMutablePointer<CChar>?) -> String {
+            defer { g_free(string) }
+            return string.map { String(cString: $0) } ?? ""
+        }
+        return [
+            contextFont.map { owned(pango_font_description_to_string($0)) } ?? "",
+            layoutFont.map { owned(pango_font_description_to_string($0)) } ?? "",
+            attributes.map { owned(pango_attr_list_to_string($0)) } ?? "",
+        ].joined(separator: "\u{1F}")
+    }
+
+    private func freeStyleSource() {
+        guard let source = styleSource else { return }
+        source.contextFont.map { pango_font_description_free($0) }
+        source.layoutFont.map { pango_font_description_free($0) }
+        source.attributes.map { pango_attr_list_unref($0) }
+        styleSource = nil
+    }
+
+    deinit {
+        freeStyleSource()
+    }
 
     override func setSizeRequest(width: Int, height: Int) {
         super.setSizeRequest(width: width, height: height)

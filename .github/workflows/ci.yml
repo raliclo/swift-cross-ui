@@ -169,7 +169,7 @@ jobs:
     - name: Text size cache matches a fresh measurement (AppKit)
       run: |
         t=testapp/output/text-cache-macos.txt
-        SCUI_TEXT_CACHE_CHECK=1 P132_BENCH=plain:8:busy:420x760 testapp/output/P132 > "$t" 2>&1 &
+        SCUI_TEXT_CACHE_CHECK=1 P132_BENCH=plain:8:busy:420x760 P132_BENCH_FONTS=1 testapp/output/P132 > "$t" 2>&1 &
         pid=$!; sleep 8; kill "$pid"
         grep -a "text-cache: DIFFERENT" "$t" | head -5 || true
         grep -a "text-cache: hits" "$t" | tail -1
@@ -319,6 +319,19 @@ jobs:
         TEST_BACKEND: gtk4
       run: zsh testapp/test.zsh P132 --macos --no-build --showtime 2 --actionfile testapp/actions/mac/P132-blend-mode.actions
 
+    # GtkBackend keeps the font and attribute part of its text key per label; with the rows' fonts
+    # flipping every tick, SCUI_TEXT_CACHE_CHECK=1 rebuilds it on each reuse. Equality forced true
+    # reported 46592 differences (2026-12-02). / GtkBackend 依 label 保留文字鍵中的字型與屬性部分；各列字型每個 tick 交替時，
+    # SCUI_TEXT_CACHE_CHECK=1 在每次沿用時重建。把相等比較強制為真時回報了 46592 處不同(2026-12-02)。
+    - name: Text key style matches a fresh build (GtkBackend, macOS)
+      run: |
+        t=testapp/output/text-cache-macos-gtk4.txt
+        SCUI_TEXT_CACHE_CHECK=1 P132_BENCH=plain:8:busy:420x760 P132_BENCH_FONTS=1 testapp/output/P132-gtk4 > "$t" 2>&1 &
+        pid=$!; sleep 10; kill "$pid"
+        grep -a "text-cache: DIFFERENT" "$t" | head -5 || true
+        grep -a "text-cache: style checks" "$t" | tail -1
+        grep -a "text-cache: style checks" "$t" | tail -1 | grep -qE "style checks [1-9][0-9]* different 0$"
+
     # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
     # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
     - name: P132 bench (log only)
@@ -430,7 +443,7 @@ jobs:
     # SCUI_TEXT_CACHE_CHECK=1 讓每次命中都重量；弱化的鍵在 P22 中回報了 30 處不同(2026-12-02)。
     - name: Text size cache matches a fresh measurement (UIKit)
       run: |
-        SIMCTL_CHILD_SCUI_TEXT_CACHE_CHECK=1 zsh testapp/test_ios.zsh P132 --no-build --stdout --showtime 8 -- -bench plain:8:busy:420x760
+        SIMCTL_CHILD_SCUI_TEXT_CACHE_CHECK=1 SIMCTL_CHILD_P132_BENCH_FONTS=1 zsh testapp/test_ios.zsh P132 --no-build --stdout --showtime 8 -- -bench plain:8:busy:420x760
         t=testapp/output/p132-ios-stdout.log
         grep -a "text-cache: DIFFERENT" "$t" | head -5 || true
         grep -a "text-cache: hits" "$t" | tail -1
@@ -775,6 +788,18 @@ jobs:
       run: |
         python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
         python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+
+    # GtkBackend keeps the font and attribute part of its text key per label; with the rows' fonts
+    # flipping every tick, SCUI_TEXT_CACHE_CHECK=1 rebuilds it on each reuse. Equality forced true
+    # reported 46592 differences (2026-12-02). / GtkBackend 依 label 保留文字鍵中的字型與屬性部分；各列字型每個 tick 交替時，
+    # SCUI_TEXT_CACHE_CHECK=1 在每次沿用時重建。把相等比較強制為真時回報了 46592 處不同(2026-12-02)。
+    - name: Text key style matches a fresh build (GtkBackend, Linux)
+      run: |
+        t=testapp/output/text-cache-linux.txt
+        xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh -c 'GDK_BACKEND=x11 SCUI_TEXT_CACHE_CHECK=1 P132_BENCH=plain:8:busy:420x760 P132_BENCH_FONTS=1 timeout 10 testapp/output/P132' > "$t" 2>&1 || true
+        grep -a "text-cache: DIFFERENT" "$t" | head -5 || true
+        grep -a "text-cache: style checks" "$t" | tail -1
+        grep -a "text-cache: style checks" "$t" | tail -1 | grep -qE "style checks [1-9][0-9]* different 0$"
 
     # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
     # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
