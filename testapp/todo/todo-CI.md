@@ -1,98 +1,65 @@
-# CI TODO: Android build
+# Android CI status and checks
 
-Tracks what the Android opt-in change (`0c90f3fc`) requires from CI, and what
-still needs verifying there. None of the items below could be checked locally,
-because the CI environment differs from the local development Mac in ways that matter.
+Updated 2026-12-04 from the tracked configuration, not from an assumed CI result.
+Source of truth: `.github/workflows/ci.yml`, `testapp/androidContainer/Bundler.android.toml`,
+`testapp/compile.zsh` and `testapp/package_android.zsh`.
 
-## Environment gap
+## Current configuration
 
-The Android job runs on `macos-15` with Xcode 16.4 (Swift 6.1.2), while local
-verification was done on macOS 27 with Xcode 27 (Swift 6.4). Failures seen
-locally do not automatically apply to CI, and vice versa.
+| Setting | Tracked value |
+| --- | --- |
+| Runner | Ubuntu 24.04, x86_64, KVM |
+| Swift and Swift Android SDK | 6.4.3 release, matching versions |
+| Swift Android target | x86_64-unknown-linux-android31 |
+| Android NDK | 30.0.16248370 |
+| JDK | Temurin 17 |
+| App SDK levels | minimum 31, target 35, compile 35 |
+| CI emulator | API 34, google_apis, x86_64, Pixel 6 profile |
+| Build/package path | compile.zsh + package_android.zsh; existing Swift products are packaged with Gradle |
+| Gradle | 8.13 wrapper; Kotlin 2.3.10; Android Gradle Plugin 8.13.0 |
 
-| | CI | Local |
-| --- | --- | --- |
-| Runner / host | macos-15 | macOS 27 |
-| Xcode | 16.4 (Swift 6.1.2) | 27 (Swift 6.4) |
-| Cross-compile toolchain | swift-6.3-DEVELOPMENT-SNAPSHOT-2026-05-01-a | ...-2026-06-07-a |
-| Swift Bundler | `Vendor/swift-bundler` | same submodule |
+The Android job installs its NDK and matching Swift Android SDK, enables KVM,
+restores Gradle downloads, runs JVM regression tests, then builds/packages/replays
+the apps with `sweep_android.zsh`. Its emulator uses software graphics. A failed
+sweep still uploads diagnostics. The cache key covers both the APK project and
+the JVM test project's Gradle configuration.
 
-## Done
+## Regression checks
 
-- [x] `SCUI_ANDROID: "1"` added to the android job's `env` block. Without it the
-      package no longer contains AndroidBackend or AndroidBackendShim, so the
-      examples would fail to link against the backend.
+- Staged-save JVM tests compile the production `StagedFileCopy.kt`, with no
+  Android SDK or emulator. They cover equal-length saves at an identical
+  modification time, explicit saves after an external edit, failed writes or
+  missing output streams followed by retries, and bounded-chunk copying.
+- Command from the repository root:
 
-- [x] The job checks out submodules recursively and builds Swift Bundler from
-      `Vendor/` instead of cloning it, so CI exercises the commits this
-      repository pins. `SWIFT_BUNDLER_REVISION` is gone; the cache key is now
-      derived from the two Vendor commits.
+  ```sh
+  testapp/androidContainer/gradleProject/gradlew --project-dir testapp/androidUnitTests --no-daemon test
+  ```
 
-- [x] Package.resolved no longer drifts. The Android dependencies are declared
-      unconditionally in Package.swift, so resolving with or without
-      SCUI_ANDROID leaves the same 24 pins. Only the targets stay gated, which
-      is what keeps non-Android builds off AndroidBackendShim's
-      `<android/log.h>`.
+- Set `JAVA_HOME` to JDK 17 when needed. Local results on 2026-12-04:
+  all five JVM tests passed. Device ContentResolver integration remains covered
+  by the P75 test app; these JVM results do not claim an emulator run.
+- The new CI step must run after this change is pushed. Merely reading the
+  workflow does not establish that the remote job passed.
 
-## Needs verifying on CI
+## Dependency and example-package notes
 
-- [ ] **Android platform 36 must be available.** Every app in
-      `Examples/Bundler.toml` now sets `compile_sdk = 36`, because
-      `AndroidBackendHelpers.kt` calls `TimeZone.getIanaID` (API 36). The
-      `macos-15` runner's preinstalled Android SDK may not include
-      `platforms;android-36`. If the gradle step fails with
-      `Unresolved reference 'getIanaID'`, add an install step before
-      `Build examples`:
+Android backend targets remain opt-in through `SCUI_ANDROID`. Root package
+dependencies are declared unconditionally, keeping root resolution independent
+of whether those targets are enabled. The known `swift-java` fork-identity
+warnings are separate from the old runner/toolchain concerns.
 
-      ```sh
-      $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36"
-      ```
+`Examples/` is a separate package with its own lockfile and is outside this
+workflow's test-app sweep. Review any lockfile changes in that package normally;
+do not discard them automatically after a resolve.
 
-- [ ] **Swift Bundler build.** Its `ZIPFoundationModern` dependency fails to
-      compile under Swift 6.3+ (`data.append(contentsOf: .init(repeating:count:))`
-      can no longer have its type inferred; still broken in upstream 0.0.9).
-      `Vendor/ZIPFoundationModern` tracks a fork carrying the one-line fix, and
-      the job now injects it with `swift package edit`. CI builds the bundler
-      with Swift 6.1.2, where even the unpatched version compiles, so the fork
-      should be harmless there — but no run has confirmed it.
+## Superseded checklist
 
-- [ ] **The remaining examples.** Only CounterExample, WebViewExample and
-      ControlsExample were bundled locally. CI builds 11. The other 8 received
-      the same mechanical `Bundler.toml` edit and are unverified.
+The old macos-15/Xcode 16.4 runner, development-snapshot Android SDK, eleven
+Swift Bundler examples, ZIPFoundationModern injection, and API 36 installation
+checklist described an earlier workflow. They no longer describe this Android
+job. Current SDK levels come from the tracked test-app configuration above;
+the job no longer builds Swift Bundler to package these apps.
 
-## Examples/Package.resolved still drifts
-
-The unconditional Android dependencies fixed the root `Package.resolved`, but
-not `Examples/`, which is a separate package with its own lockfile. Resolving
-there without `SCUI_ANDROID=1` still prunes the same Android pins:
-
-```
-androidkit, swift-android-native, swift-java, swift-java-jni-core,
-swift-subprocess, ...
-```
-
-The root package keeps its 24 pins because the dependencies are declared there
-directly. Examples reaches them transitively through `.package(path: "..")`, and
-without the variable no target in the graph uses them, so they are dropped.
-
-- [ ] Decide whether Examples should declare the Android dependencies itself, or
-      whether its lockfile is simply expected to differ by build mode.
-- [ ] Until then: `git checkout -- Examples/Package.resolved` after building or
-      resolving there without `SCUI_ANDROID=1`. Observed while running
-      `xcodebuild -list` in that directory.
-
-## Cleanups
-
-- [ ] The comment above `SWIFT_RELEASE` points at the API level 24 SDK, but the
-      Swift Android SDK exposes **28** (`aarch64-unknown-linux-android28`). The
-      triple is chosen by Swift Bundler rather than that comment, so this is
-      documentation drift rather than a build failure.
-
-- [ ] Consider moving the android job to a newer Xcode. It is pinned to 16.4
-      across every macOS job, which is now several releases behind and is the
-      reason the CI and local toolchains diverge.
-
-## Reference
-
-Full local setup and verification steps:
-`Scripts/build-tool-install-android-on-Mac.zsh`
+See `testapp/install_tools_android.zsh` for local tool installation and
+`testapp/androidUnitTests/README.md` for JVM test instructions.

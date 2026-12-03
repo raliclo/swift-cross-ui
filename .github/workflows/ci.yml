@@ -473,8 +473,11 @@ jobs:
         path: |
           ~/.gradle/caches/modules-2
           ~/.gradle/wrapper
-        key: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**') }}
+        key: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**', 'testapp/androidUnitTests/*.gradle.kts') }}
         restore-keys: gradle-android-
+
+    - name: Android staged-save JVM regression tests
+      run: testapp/androidContainer/gradleProject/gradlew --project-dir testapp/androidUnitTests --no-daemon test
 
     # Builds, packages and installs each app, then replays its action files
     # (testapp/sweep_android.zsh), on an emulator this step starts.

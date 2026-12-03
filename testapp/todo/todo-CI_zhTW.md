@@ -1,59 +1,54 @@
-# CI TODO：Android build
+# Android CI 現況與檢查
 
-此文件追蹤 Android opt-in 變更（`0c90f3fc`）對 CI 的需求，以及仍需在 CI 上確認的事項。以下項目無法在本機完整驗證，因為 CI 環境和本地開發用的 Mac 之間的差異會影響結果。
+2026-12-04 依版本庫內設定更新；以下區分工作流程設定與實際執行結果。
+依據：`.github/workflows/ci.yml`、`testapp/androidContainer/Bundler.android.toml`、
+`testapp/compile.zsh` 與 `testapp/package_android.zsh`。
 
-## 環境差距
+## 目前設定
 
-Android job 跑在 `macos-15`，Xcode 16.4（Swift 6.1.2）；本機驗證是在 macOS 27，Xcode 27（Swift 6.4）。本機看到的失敗不會自動套用到 CI，反過來也一樣。
+| 項目 | 版本庫內設定 |
+| --- | --- |
+| Runner | Ubuntu 24.04、x86_64、KVM |
+| Swift 與 Swift Android SDK | 同為 6.4.3 release |
+| Swift Android target | x86_64-unknown-linux-android31 |
+| Android NDK | 30.0.16248370 |
+| JDK | Temurin 17 |
+| App SDK level | minimum 31、target 35、compile 35 |
+| CI emulator | API 34、google_apis、x86_64、Pixel 6 profile |
+| 建置與打包 | compile.zsh + package_android.zsh，以 Gradle 打包已建好的 Swift product |
+| Gradle | 8.13 wrapper；Kotlin 2.3.10；Android Gradle Plugin 8.13.0 |
 
-| | CI | Local |
-| --- | --- | --- |
-| Runner / host | macos-15 | macOS 27 |
-| Xcode | 16.4 (Swift 6.1.2) | 27 (Swift 6.4) |
-| Cross-compile toolchain | swift-6.3-DEVELOPMENT-SNAPSHOT-2026-05-01-a | ...-2026-06-07-a |
-| Swift Bundler | `Vendor/swift-bundler` | same submodule |
+Android job 會安裝 NDK 與配對的 Swift Android SDK、啟用 KVM、還原 Gradle 下載快取、
+執行 JVM 回歸測試，再透過 `sweep_android.zsh` 建置、打包與重放測試 app。
+模擬器使用軟體繪圖；sweep 失敗時仍會上傳診斷資料。快取鍵同時涵蓋 APK 與 JVM 測試專案的 Gradle 設定。
 
-## 已完成
+## 回歸檢查
 
-- [x] 在 android job 的 `env` block 加入 `SCUI_ANDROID: "1"`。沒有它時 package 不再包含 AndroidBackend 或 AndroidBackendShim，因此 examples 無法 link 到 backend。
+- 代用存檔 JVM 測試直接編譯正式使用的 `StagedFileCopy.kt`，不需要 Android SDK 或模擬器。
+  涵蓋相同長度與修改時間的連續存檔、外部修改後的明確存檔、開啟或寫入失敗後重試，以及固定大小分塊複製。
+- 從專案根目錄執行：
 
-- [x] Job 會 recursive checkout submodules，並從 `Vendor/` 建 Swift Bundler，而不是重新 clone。這讓 CI 測到此 repository pin 住的 commit。`SWIFT_BUNDLER_REVISION` 已移除；cache key 現在由兩個 Vendor commit 推導。
+  ```sh
+  testapp/androidContainer/gradleProject/gradlew --project-dir testapp/androidUnitTests --no-daemon test
+  ```
 
-- [x] `Package.resolved` 不再漂移。Android dependencies 已在 `Package.swift` 無條件宣告，所以不論有沒有 `SCUI_ANDROID`，resolve 都保留同樣 24 個 pin。只有 targets 仍被 gate，這才是避免非 Android build碰到 AndroidBackendShim `<android/log.h>` 的部分。
+- 必要時將 `JAVA_HOME` 指向 JDK 17。2026-12-04 本機五項 JVM 測試全部通過。
+  ContentResolver 的裝置整合仍由 P75 測試 app 驗證；JVM 通過不代表本次已執行模擬器。
+- 新增的 CI 步驟需在推送後由遠端執行；單憑閱讀 workflow 不能宣稱遠端 job 已通過。
 
-## 需要在 CI 驗證
+## 相依套件與 Examples
 
-- [ ] **Android platform 36 必須可用。** `Examples/Bundler.toml` 裡每個 app 現在都設定 `compile_sdk = 36`，因為 `AndroidBackendHelpers.kt` 呼叫 `TimeZone.getIanaID`（API 36）。`macos-15` runner 預裝 Android SDK 可能沒有 `platforms;android-36`。如果 gradle step 因 `Unresolved reference 'getIanaID'` 失敗，請在 `Build examples` 前加入：
+Android backend target 仍由 `SCUI_ANDROID` 選擇是否啟用。根套件的相依套件無條件宣告，
+使根目錄的解析不隨 target 是否啟用而改變。已知的 `swift-java` fork 識別警告與舊 runner／工具鏈問題分開處理。
 
-      ```sh
-      $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36"
-      ```
+`Examples/` 是另一個套件，具有自己的 lockfile，不屬於此 workflow 的測試 app sweep。
+該套件 resolve 後的 lockfile 差異應正常審查，不應自動丟棄。
 
-- [ ] **Swift Bundler build。** 它的 `ZIPFoundationModern` dependency 在 Swift 6.3+ 下無法編譯（`data.append(contentsOf: .init(repeating:count:))` 已無法推斷型別；upstream 0.0.9 仍壞）。`Vendor/ZIPFoundationModern` 指向帶有 one-line fix 的 fork，job 現在用 `swift package edit` 注入它。CI 用 Swift 6.1.2 建 bundler，即使未修版也能編譯，所以該 fork 在 CI 上應該無害，但尚未跑過確認。
+## 已被取代的舊清單
 
-- [ ] **其餘 examples。** 本機只 bundle 了 CounterExample、WebViewExample、ControlsExample。CI 會建 11 個。其他 8 個只做了相同的 mechanical `Bundler.toml` 編輯，尚未驗證。
+舊文件中的 macos-15／Xcode 16.4 runner、開發快照 Android SDK、十一個 Swift Bundler examples、
+ZIPFoundationModern 注入與 API 36 安裝檢查，描述的是先前工作流程，已不適用於目前 Android job。
+目前 SDK level 由上方列出的測試 app 設定決定；此 job 不再建置 Swift Bundler 來打包這些 app。
 
-## Examples/Package.resolved 仍會漂移
-
-無條件 Android dependencies 修好了 root `Package.resolved`，但沒有修 `Examples/`。那是另一個 package，有自己的 lockfile。若在沒有 `SCUI_ANDROID=1` 的情況下 resolve，仍會 prune 同一批 Android pins：
-
-```text
-androidkit, swift-android-native, swift-java, swift-java-jni-core,
-swift-subprocess, ...
-```
-
-Root package 會保留 24 個 pin，因為 dependencies 在那裡直接宣告。Examples 是透過 `.package(path: "..")` 間接取得，而沒有該環境變數時 graph 內沒有 target 使用它們，所以它們會被移除。
-
-- [ ] 決定 Examples 是否也應該自行宣告 Android dependencies，或 lockfile 是否預期會依 build mode 不同。
-- [ ] 在決定前：若在沒有 `SCUI_ANDROID=1` 的情況下於該目錄 build 或 resolve，請之後執行 `git checkout -- Examples/Package.resolved`。這是在該目錄跑 `xcodebuild -list` 時觀察到的。
-
-## 清理事項
-
-- [ ] `SWIFT_RELEASE` 上方註解指向 API level 24 SDK，但 Swift Android SDK 暴露的是 **28**（`aarch64-unknown-linux-android28`）。實際 triple 由 Swift Bundler 選，不是由註解決定，所以這是文件漂移，不是 build failure。
-
-- [ ] 考慮把 android job 移到較新的 Xcode。它和所有 macOS job 一樣 pin 在 16.4，現在已經落後好幾版，也是 CI 與本機 toolchain 分歧的原因。
-
-## 參考
-
-完整本機設定與驗證步驟：
-`Scripts/build-tool-install-android-on-Mac.zsh`
+本機工具安裝見 `testapp/install_tools_android.zsh`；JVM 測試說明見
+`testapp/androidUnitTests/README.md`。

@@ -28,6 +28,26 @@ Mac 與 Windows 兩端工作之間唯一共享的紀錄，而一項量測結果�
 
 ## Now / 現在
 
+### Code review fixes / 程式碼審查修正 (2026-12-04, Mac)
+
+- [x] Badge visibility preserves the list row's content node and its state.
+  徽章顯示或隱藏不再重建清單列內容，保留其狀態與未存檔輸入。
+- [x] Content shapes keep their original size through padding and frames, with
+  the same rounded offsets as drawing; geometric-container coordinates are identified explicitly.
+  命中形狀保留原尺寸，padding 與 frame 使用和繪製一致的位移，幾何容器則明確辨識座標系。
+- [x] Android controls created at regular size accept direct scale/translation
+  updates and reset correctly when returning to regular.
+  Android 原生控制項建立後可直接套用縮放與位移，回到 regular 時還原。
+- [x] Production staged-save copying has five JVM regressions, invoked by the
+  Android CI workflow. Both CI status documents now describe the tracked workflow.
+  正式存檔複製實作有五項 JVM 回歸測試，已加入 Android CI；中英文 CI 文件已與目前設定同步。
+
+Local validation: 498 Swift tests passed (one pre-existing known GridLayoutTests
+issue), five JVM tests passed, CI YAML parsed, and git diff --check was clean.
+The six new Swift regressions are in ModifierStateAndHitRegionTests.swift.
+Android device behavior and the new remote CI step were not executed locally.
+本機驗證：498 項 Swift 測試及五項 JVM 測試通過；Swift 含一項原有已知問題。Android 裝置與遠端 CI 本次未執行。
+
 ### WinUI focusEffectDisabled and focusDisabled; reruns of the focus and effect apps / WinUI 的 focusEffectDisabled 與 focusDisabled;重跑焦點與效果相關 app (2026-11-24, Windows)
 
 M4's request, accepted by the user (2026-11-24): BackendFeatures.FocusEffects and
@@ -1422,19 +1442,14 @@ issue(指令同上)。已建置:WinUI 的 P6、P41、P86;Windows GTK 的 P41;WSL
 
 ### Code review follow-up / 程式碼審查待辦 (2026-10-22, Windows)
 
-Four review findings. Items 2-4 are reproduced and their fixes verified by a
-regression test that fails on the old code; item 1 compiles and saves on
-Android but its exact case has no test yet. SwiftCrossUITests on WSL: 381 tests
-in 53 suites passed, 1 known issue (GridLayoutTests), with
-`swift test --scratch-path .build-hosttest --test-product
-swift-cross-uiPackageTests --filter SwiftCrossUITests`. Plain `swift test`
-does not build on WSL (WinUIBackend's CWinRT needs `wtypesbase.h`); a first run
-of it piped through `tail` printed `exit=0` for a build that had failed.
-
-四項審查發現。第 2-4 項已重現，修正由「在舊程式上會失敗」的回歸測試驗證；第 1 項在 Android 上可編譯並能存檔，但其確切
-情境尚無測試。WSL 上的 SwiftCrossUITests:53 個 suite 共 381 個測試通過，1 個 known issue(GridLayoutTests)。
-裸的 `swift test` 在 WSL 上建不起來(WinUIBackend 的 CWinRT 需要 `wtypesbase.h`);第一次執行經 `tail` 管線，
-對一個失敗的建置印出了 `exit=0`。
+Four review findings. Items 2-4 were reproduced and verified by regression
+tests in October; item 1's equal-length-save case is now covered by the JVM
+tests added on 2026-12-04. Details and commands are recorded with each item.
+The original WSL verification on 2026-10-22 ran 381 tests in 53 suites, with
+one known GridLayoutTests issue. Host tests now use SCUI_HOST_BACKENDS_ONLY=1.
+四項審查發現。第 2-4 項在十月已有回歸測試；第 1 項相同長度存檔的情境已於 2026-12-04 補上 JVM 測試。
+2026-10-22 原始 WSL 驗證為 53 個 suite、381 項測試及一項已知 GridLayoutTests 問題；
+目前主機測試使用 SCUI_HOST_BACKENDS_ONLY=1。
 
 - [x] **4. check_action_files.zsh read the device column as the note.** It read
   `row[8]`; f1f8fbb0 put `device` at position 9, so a missing action file
@@ -1442,19 +1457,19 @@ of it piped through `tail` printed `exit=0` for a build that had failed.
   an invented citation returns 1 (the old script 0), the real tree 0.
   check_action_files.zsh 把 device 欄當成備註讀：改以表頭名稱找 `note`。驗證：加入捏造引用的樹副本回傳 1(舊版 0),
   實際的樹回傳 0。
-- [ ] **1. Android: a save could be skipped as already copied.** `copyStaged`
-  marked a copy by length and modification time, so a same-length save in the
-  same millisecond, or one keeping its mtime, was not copied and still reported
-  success. Now a SHA-256 of the bytes written, and an explicit save
-  (`commitStagedSave`) always writes. **Compiled and run
-  2026-10-22 on the M4 Mac**: compileDebugKotlin, BUILD SUCCESSFUL; P75's save
-  went through the staged path into the document ("read back: saved by P75").
-  Still open: two saves of equal length within one millisecond, which no action
-  file drives. (Two later P75 runs never pressed Save: the root scroll host was
-  still moving and the fixed point (195,305) missed -- the action file, not this
-  change; `taplabel Save...` would fix it.)
-  Android:存檔可能被當成已複製而略過。改為以寫入位元組的 SHA-256 標記，明確存檔一律寫入。2026-10-22 已在 M4 Mac 上
-  編譯並執行：P75 的存檔經代用路徑寫進文件。仍待：同一毫秒內兩次相同長度的存檔，目前沒有動作檔能驅動。
+- [x] **1. Android: a save could be skipped as already copied.** The staged
+  copy uses SHA-256, and explicit saves always write. The implementation is
+  shared with `StagedFileCopyTest` in `testapp/androidUnitTests`.
+  **Regression tests added and passed 2026-12-04:** three different equal-length
+  contents with an identical modification timestamp all reach the document;
+  an explicit save restores a document edited elsewhere; failed writes and
+  missing output streams can be retried; large files copy in bounded chunks.
+  The Android CI job runs these five JVM tests before its emulator sweep.
+  P75's ContentResolver integration was exercised on the M4 Mac on 2026-10-22;
+  the new JVM results do not claim another device run.
+  Android：存檔去重使用 SHA-256，明確存檔一律寫入。2026-12-04 新增五項直接測試正式實作的 JVM 回歸測試，
+  驗證相同長度與修改時間的連續存檔、外部修改後重寫、失敗後重試及固定大小分塊複製，全部通過。
+  Android CI 在 emulator sweep 之前執行；ContentResolver 的裝置整合仍由 P75 驗證。
 - [x] **2. Cancelling an animation could delete the one its completion started.**
   `AnimationDriver.cancel` ended the group (which can run the completion
   synchronously) before removing the key. Now removed first; `start` places the

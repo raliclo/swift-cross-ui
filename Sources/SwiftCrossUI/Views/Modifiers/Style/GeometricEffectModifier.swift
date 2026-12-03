@@ -241,7 +241,7 @@ struct GeometricEffectModifier<Content: View>: View, TypeSafeView {
         // 的位置命中它。
         if var shape = result.preferences.contentShape {
             let size = SIMD2(Double(result.size.vector.x), Double(result.size.vector.y))
-            shape.apply(effect.resolved(in: size))
+            shape.apply(effect.resolved(in: size), on: widget as AnyObject)
             result.preferences.contentShape = shape
         }
         return result

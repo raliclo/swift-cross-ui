@@ -57,6 +57,9 @@ public final class DummyBackend:
         /// The region `setContentShape` last gave this widget; nil for its whole frame.
         /// `setContentShape` 最後給此 widget 的區域;nil 表示整個 frame。
         public var contentShape: HitRegion?
+        /// The last geometric transform, including transforms applied directly to native controls.
+        /// 最後一次幾何變換，包含直接套在原生控制項上的變換。
+        public var appliedGeometricEffect = SwiftCrossUI.AffineTransform.identity
         public var naturalSize: SIMD2<Int> {
             SIMD2<Int>.zero
         }

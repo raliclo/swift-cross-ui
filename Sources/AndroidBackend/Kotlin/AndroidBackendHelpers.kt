@@ -1637,16 +1637,7 @@ class AndroidBackendHelpers {
         val uri: Uri,
         val resolver: android.content.ContentResolver,
     ) {
-        // A SHA-256 of the bytes last copied, so the observer does not copy again
-        // what commitStagedSave already did. Not the file's length and
-        // modification time: a save of the same length within the same
-        // millisecond, or one that keeps the modification time, would match
-        // the mark, so the copy would be skipped and the save would report
-        // success while the document kept the old bytes.
-        // 上一次複製之位元組的 SHA-256,好讓 observer 不再重複 commitStagedSave 已做過的複製。不用檔案
-        // 的長度與修改時間：同長度且在同一毫秒內的存檔，或保留了修改時間的存檔，會與該記號相符：複製會被略過，
-        // 存檔回報成功，文件卻仍是舊內容。
-        var copied: ByteArray? = null
+        val copy = StagedFileCopy(file) { resolver.openOutputStream(uri, "wt") }
     }
 
     // Copies `file` into the document at `uri` each time the app finishes writing it.
@@ -1722,42 +1713,12 @@ class AndroidBackendHelpers {
     // `force` 用於明確的存檔：一律寫入，即使上次複製之後文件被別的東西改過，文件也會與檔案一致。沒有 `force` 時
     // 先雜湊檔案，內容沒變就不寫。
     private fun copyStaged(staged: StagedSave, force: Boolean = false): String? =
-        synchronized(staged) {
-            try {
-                if (!force) {
-                    val current = sha256(staged.file)
-                    if (staged.copied?.contentEquals(current) == true) return@synchronized null
-                }
-                val output =
-                    staged.resolver.openOutputStream(staged.uri, "wt")
-                        ?: return@synchronized "could not open ${staged.uri} for writing"
-                val digest = java.security.MessageDigest.getInstance("SHA-256")
-                output.use { sink ->
-                    java.security.DigestInputStream(staged.file.inputStream(), digest).use {
-                        it.copyTo(sink, copyChunkBytes)
-                    }
-                }
-                staged.copied = digest.digest()
-                null
-            } catch (error: Exception) {
-                "could not copy the save to ${staged.uri}: $error"
-            }
+        try {
+            staged.copy.copy(force)
+            null
+        } catch (error: Exception) {
+            "could not copy the save to ${staged.uri}: $error"
         }
-
-    private val copyChunkBytes = 1 shl 16
-
-    private fun sha256(file: File): ByteArray {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(copyChunkBytes)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count)
-            }
-        }
-        return digest.digest()
-    }
 
     // Both return null on success and a sentence on failure, so the Swift side
     // can throw something a person can read instead of a bare `false`.

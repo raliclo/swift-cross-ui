@@ -175,10 +175,10 @@ struct StrictFrameView<Child: View>: TypeSafeView {
             height ?? childSize.height
         )
 
-        return ViewLayoutResult(
-            size: frameSize,
-            childResults: [childResult]
-        )
+        var result = ViewLayoutResult(size: frameSize, childResults: [childResult])
+        let position = alignment.position(ofChild: childSize.vector, in: frameSize.vector)
+        result.preferences.contentShape = childResult.preferences.contentShape?.positioned(at: position)
+        return result
     }
 
     func commit<Backend: BaseAppBackend>(
@@ -371,10 +371,10 @@ struct FlexibleFrameView<Child: View>: TypeSafeView {
             )
         )
 
-        return ViewLayoutResult(
-            size: frameSize,
-            childResults: [childResult]
-        )
+        var result = ViewLayoutResult(size: frameSize, childResults: [childResult])
+        let position = alignment.position(ofChild: childSize.vector, in: frameSize.vector)
+        result.preferences.contentShape = childResult.preferences.contentShape?.positioned(at: position)
+        return result
     }
 
     func commit<Backend: BaseAppBackend>(

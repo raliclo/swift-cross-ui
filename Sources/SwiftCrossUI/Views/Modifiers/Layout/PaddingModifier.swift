@@ -181,10 +181,10 @@ struct PaddingModifierView<Child: View>: TypeSafeView {
         size.width += horizontalPadding
         size.height += verticalPadding
 
-        return ViewLayoutResult(
-            size: size,
-            childResults: [childResult]
-        )
+        var result = ViewLayoutResult(size: size, childResults: [childResult])
+        let position = Position(insets.leading, insets.top).vector
+        result.preferences.contentShape = childResult.preferences.contentShape?.positioned(at: position)
+        return result
     }
 
     func commit<Backend: BaseAppBackend>(

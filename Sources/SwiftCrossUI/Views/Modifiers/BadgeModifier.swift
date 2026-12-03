@@ -121,11 +121,15 @@ struct BadgeModifierView<Content: View>: View {
     @Environment(\.isListRowContent) var isListRowContent
 
     var body: some View {
-        if isListRowContent, let label {
-            HStack(spacing: 8) {
+        if isListRowContent {
+            HStack(spacing: label == nil ? 0 : 8) {
+                // Keep content in the same slot when the badge appears or disappears.
+                // 徽章顯示或隱藏時，內容始終位於同一個位置，保留其狀態。
                 content
-                Spacer()
-                BadgePill(label: label, background: .gray)
+                if let label {
+                    Spacer()
+                    BadgePill(label: label, background: .gray)
+                }
             }
         } else {
             content

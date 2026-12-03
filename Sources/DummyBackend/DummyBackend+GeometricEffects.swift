@@ -26,6 +26,7 @@ extension DummyBackend: BackendFeatures.GeometricEffects {
     }
 
     public func setGeometricEffect(_ transform: AffineTransform, ofWidget widget: Widget) {
+        widget.appliedGeometricEffect = transform
         (widget as? GeometricEffectContainer)?.transform = transform
     }
 }

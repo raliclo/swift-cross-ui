@@ -78,7 +78,7 @@ extension BackendFeatures.Core {
     /// `.contentShape(Circle()).onLongPressGesture { ... }` is hit only inside
     /// the circle even where the backend puts that wrapper beside or over the
     /// content. The shape travels up as ``PreferenceValues/contentShape`` and is
-    /// resolved again in the wrapper's own size, with every geometric effect it
+    /// kept at its original size, with every layout offset and geometric effect it
     /// passed through applied; `nil` keeps the whole frame, and clears a shape
     /// a previous update set.
     ///
@@ -95,20 +95,20 @@ extension BackendFeatures.Core {
     /// context menu、懸停、連續懸停、游標、捲動與拖放——都在 commit 內容之後呼叫此方法，讓
     /// `.contentShape(Circle()).onLongPressGesture { ... }` 即使在 backend 把該包裝層放在內容旁邊
     /// 或上方時，也只在圓內被命中。形狀以 ``PreferenceValues/contentShape`` 向上傳遞，並在包裝層自己
-    /// 的尺寸中重新解析，途經的每個幾何效果都會套用;`nil` 保留整個 frame,並清除先前更新所設的形狀。
+    /// 的座標系中保留原始尺寸，途經的位移與幾何效果都會套用;`nil` 保留整個 frame,並清除先前更新所設的形狀。
     ///
     /// 有些 backend 把輸入控制器直接加在內容自己的 widget 上，而不是包裝層(GtkBackend),因此
     /// `widget` 與 `content` 是同一個物件。當該內容是幾何效果容器時，容器自身的 transform 由其父元件
     /// 套用，其座標是未經變換的座標，因此最外層的效果不予套用
     /// (``ContentShape/region(in:outermostEffectApplied:)``)。
     @MainActor
-    func adoptContentShape(of committed: ViewLayoutResult, for widget: Widget, wrapping content: Widget) {
-        let isContentItself = (widget as AnyObject) === (content as AnyObject)
+    func adoptContentShape(of committed: ViewLayoutResult, for widget: Widget, wrapping _: Widget) {
+        let appliesOutermost = committed.preferences.contentShape?.outermostEffectWidget != ObjectIdentifier(widget as AnyObject)
         setContentShapeIfSupported(
             of: widget,
             to: committed.preferences.contentShape?.region(
                 in: committed.size,
-                outermostEffectApplied: !isContentItself
+                outermostEffectApplied: appliesOutermost
             )
         )
     }

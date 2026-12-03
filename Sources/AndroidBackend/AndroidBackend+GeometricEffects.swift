@@ -54,7 +54,21 @@ extension AndroidBackend: BackendFeatures.GeometricEffects {
         _ transform: SwiftCrossUI.AffineTransform,
         ofWidget widget: Widget
     ) {
-        guard let container = widget.as(GeometricEffectContainer.self) else { return }
+        // Native controls created at regular size have no effect container.
+        // Named scale/translation properties participate in Android's normal hit testing.
+        // regular 尺寸建立的原生控制項沒有效果容器；具名縮放與位移會參與 Android 原生的命中判斷。
+        guard let container = widget.as(GeometricEffectContainer.self) else {
+            let m = transform.linearTransform
+            guard m.y == 0, m.z == 0 else { return }
+            let density = AndroidBackend.density { widget.getResources().getDisplayMetrics().density }
+            widget.setPivotX(0)
+            widget.setPivotY(0)
+            widget.setScaleX(Float(m.x))
+            widget.setScaleY(Float(m.w))
+            widget.setTranslationX(Float(transform.translation.x) * density)
+            widget.setTranslationY(Float(transform.translation.y) * density)
+            return
+        }
 
         guard transform != .identity else {
             container.clearAffineTransform()
