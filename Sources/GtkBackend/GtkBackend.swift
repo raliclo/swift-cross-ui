@@ -4555,7 +4555,9 @@ extension GtkBackend {
 
     public func setState(ofSwitch switchWidget: Widget, to state: Bool) {
         let switchWidget = switchWidget as! Gtk.Switch
-
+        // An unchanged write cancels GTK's pending toggle animation before it
+        // publishes the user's new value. / 寫入相同值會在 GTK 回報使用者的新值前取消切換動畫。
+        guard switchWidget.active != state else { return }
         switchWidget.withBlockedSignal(named: "notify::active") {
             switchWidget.active = state
         }
