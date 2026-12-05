@@ -1,0 +1,96 @@
+# Focused renderer diagnostics; the full CI retains the screenshot-pixel gate.
+# 專門比較 renderer；完整 CI 仍保留截圖像素關卡。
+name: GTK blend diagnostics
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/gtk-blend-diagnostics.yml'
+      - 'testapp/test_support/gtk_blend_probe.c'
+      - 'Sources/GtkCHelpers/gtk_passthrough_fixed.c'
+concurrency:
+  group: gtk-blend-diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GTK and csv2
+        run: |
+          brew install pkg-config gtk4 displayplacer
+          v=0.2.4; f=csv2-$v-macos-arm64.tar.zst
+          curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
+          curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
+          shasum -a 256 -c "$f.sha256"
+          mkdir -p "$RUNNER_TEMP/csv2"
+          zstd -dc "$f" | tar -x -C "$RUNNER_TEMP/csv2"
+          bin=$(find "$RUNNER_TEMP/csv2" -type f -name csv2 -perm -u+x)
+          test -n "$bin"
+          echo "${bin%/*}" >> "$GITHUB_PATH"
+      - name: Compare offscreen renderers and record the driver
+        run: |
+          mkdir -p testapp/output/gtk-blend
+          clang -O2 -ffunction-sections -fdata-sections testapp/test_support/gtk_blend_probe.c \
+            -I Sources/GtkCHelpers/include $(pkg-config --cflags --libs gtk4 epoxy) \
+            -Wl,-dead_strip -o "$RUNNER_TEMP/gtk-blend-probe"
+          for mode in default cairo no-occlusion no-to-image; do
+            unset GSK_RENDERER GSK_GPU_DISABLE
+            case "$mode" in
+              cairo) export GSK_RENDERER=cairo ;;
+              no-occlusion) export GSK_GPU_DISABLE=occlusion ;;
+              no-to-image) export GSK_GPU_DISABLE=to-image ;;
+            esac
+            if "$RUNNER_TEMP/gtk-blend-probe" "testapp/output/gtk-blend/$mode" \
+              > "testapp/output/gtk-blend/$mode.log" 2>&1; then
+              csv2 --headers 0 -r -i "testapp/output/gtk-blend/$mode.log"
+            else
+              csv2 --headers 0 -r -i "testapp/output/gtk-blend/$mode.log"
+              touch testapp/output/gtk-blend/probe-failed
+            fi
+          done
+      - name: Upload early driver and pixel evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtk-blend-probe
+          path: testapp/output/gtk-blend/
+      - uses: SwiftyLab/setup-swift@v1
+        with:
+          swift-version: '6.4.3'
+      - name: Prepare build and screen
+        run: |
+          case "$DEVELOPER_DIR" in *.app) echo "DEVELOPER_DIR=$DEVELOPER_DIR/Contents/Developer" >> "$GITHUB_ENV" ;; esac
+          git submodule update --init --depth 1 Vendor/swift-winui
+          line=$(displayplacer list | csv2 -si --headers 0 -contains 'Persistent screen id:' --filter | csv2 -si --headers 0 -r -head 1)
+          id="${line##* }"
+          displayplacer "id:$id res:1920x1080 scaling:off origin:(0,0) degree:0"
+      - name: Build P132
+        run: zsh testapp/compile.zsh -gtk4 P132
+      - name: Capture each renderer path
+        env:
+          TEST_BACKEND: gtk4
+        run: |
+          for mode in default cairo no-occlusion no-to-image; do
+            unset GSK_RENDERER GSK_GPU_DISABLE
+            case "$mode" in
+              cairo) export GSK_RENDERER=cairo ;;
+              no-occlusion) export GSK_GPU_DISABLE=occlusion ;;
+              no-to-image) export GSK_GPU_DISABLE=to-image ;;
+            esac
+            zsh testapp/test.zsh P132 --macos --no-build --showtime 2 \
+              --actionfile testapp/actions/mac/P132-blend-mode.actions \
+              > "testapp/output/gtk-blend/replay-$mode.log" 2>&1
+          done
+      - name: Upload window captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtk-blend-windows
+          path: |
+            testapp/output/gtk-blend/
+            testapp/output/screenshots/*-macos-gtk4-*.png
+      - name: Offscreen probe verdict
+        run: test ! -f testapp/output/gtk-blend/probe-failed
