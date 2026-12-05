@@ -117,6 +117,12 @@ struct P129Recorder: View {
 /// phone (at 200 the large column ran off an Android screen, CI run 45505727478).
 /// 一種控制項的三種尺寸，各放在 90 點寬的欄中，讓三欄都放得進手機(200 點時 Android 的 large 欄超出畫面，CI run 45505727478)。
 struct P129Row<Content: View>: View {
+    #if os(iOS) || os(Android)
+    static var columnWidth: Double { 90 }
+    #else
+    static var columnWidth: Double { 120 }
+    #endif
+
     var name: String
     var content: Content
 
@@ -126,7 +132,7 @@ struct P129Row<Content: View>: View {
             ForEach(P129.sizes.map(\.0), id: \.self) { sizeName in
                 P129Measured(name: "\(name) \(sizeName)", content: content)
                     .controlSize(P129.sizes.first { $0.0 == sizeName }!.1)
-                    .frame(width: 90, alignment: .leading)
+                    .frame(width: Self.columnWidth, alignment: .leading)
             }
         }
     }
@@ -149,7 +155,7 @@ struct P129View: View {
             HStack(spacing: 12) {
                 Text("").frame(width: 64, alignment: .leading)
                 ForEach(P129.sizes.map(\.0), id: \.self) { sizeName in
-                    Text(sizeName).frame(width: 90, alignment: .leading)
+                    Text(sizeName).frame(width: P129Row<Text>.columnWidth, alignment: .leading)
                 }
             }
             P129Row(name: "button", content: Button("Button") {})

@@ -157,6 +157,7 @@ struct P131View: View {
     @State var sliderValue = 0.0
     @State var choice: String? = "Alpha"
     @State var fieldText = ""
+    @FocusState var fieldFocused = false
     @State var nativeHits: Set<String> = []
 
     /// `hit(_:)` once per name: a slider reports every step of a drag.
@@ -203,6 +204,9 @@ struct P131View: View {
                     }
                 Text("Hover mark")
                     .onTapGesture { hit("mark") }
+                #if os(iOS) || os(Android)
+                Button("Show result") { fieldFocused = false }
+                #endif
             }
             .frame(height: 100)
 
@@ -263,6 +267,7 @@ struct P131View: View {
                         Toggle("", isOn: $checkOn).toggleStyle(.checkbox).labelsHidden()
                             .frame(width: 95, height: 50)
                         TextField("", text: $fieldText)
+                            .focused($fieldFocused)
                             .frame(width: 95, height: 50)
                     }
                     Spacer()

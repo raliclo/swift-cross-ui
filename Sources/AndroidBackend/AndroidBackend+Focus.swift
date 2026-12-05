@@ -15,6 +15,11 @@ class SwiftFocusChangeListener: JavaObject {
     func install(_ view: AndroidKit.View?)
 }
 
+extension JavaClass<SwiftFocusChangeListener> {
+    @JavaStaticMethod
+    func unfocus(_ view: AndroidKit.View?)
+}
+
 @JavaImplementation("dev.swiftcrossui.androidbackend.SwiftFocusChangeListener")
 extension SwiftFocusChangeListener {
     /// `false` tells the listener its id is gone, and it takes itself off.
@@ -200,7 +205,7 @@ extension AndroidBackend: BackendFeatures.FocusableViews {
 
     public func unfocus(_ widget: Widget) {
         guard widget.hasFocus() else { return }
-        widget.clearFocus()
+        (try? JavaClass<SwiftFocusChangeListener>())?.unfocus(widget)
     }
 
     /// Whether this view or something inside it has the focus.

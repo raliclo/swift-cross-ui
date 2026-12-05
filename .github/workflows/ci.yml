@@ -155,6 +155,14 @@ jobs:
         echo "$passed of $total pass"
         test "$total" -gt 0 && test "$passed" -eq "$total"
 
+    # Geometry PASS does not prove that blending changed the pixels.
+    # 尺寸 PASS 無法證明混色確實改變像素。
+    - name: Verify visual screenshot pixels
+      shell: bash
+      run: |
+        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
+        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+
     - name: Upload macOS captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test.zsh writes them; the per-file logs are in output/sweep-macos/.
@@ -212,7 +220,13 @@ jobs:
       run: swift --version
 
     - name: Install GTK
-      run: brew install pkg-config gtk4 || true
+      # Include upstream copy/paste replay fixes before checking blend screenshots.
+      # 檢查混色截圖前，先取得上游 copy/paste replay 修正。
+      run: |
+        brew update
+        brew install pkg-config gtk4
+        brew upgrade gtk4
+        pkg-config --modversion gtk4
 
     # compile.zsh records each executable in output/build-manifest.csv2 through csv2.
     # compile.zsh 經由 csv2 把每個執行檔記進 output/build-manifest.csv2。
@@ -268,6 +282,14 @@ jobs:
         passed=$(csv2 -r --json -i "$t" | grep -c '"result":"pass"' || true)
         echo "$passed of $total pass"
         test "$total" -gt 0 && test "$passed" -eq "$total"
+
+    # Geometry PASS does not prove that blending changed the pixels.
+    # 尺寸 PASS 無法證明混色確實改變像素。
+    - name: Verify visual screenshot pixels
+      shell: bash
+      run: |
+        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
+        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
 
     - name: Upload macOS GTK captures and logs
       if: always()
@@ -359,6 +381,14 @@ jobs:
     # P119 在這裡自己跑完步驟，不重放動作檔：必須印出 SKIP、自己結束且不當掉。Android 工作在 emulator 步驟裡做同樣的檢查(2026-11-19)。
     - name: P119 ends cleanly
       run: zsh testapp/test_support/ci_p119_mobile.zsh --ios
+
+    # Geometry PASS does not prove that blending changed the pixels.
+    # 尺寸 PASS 無法證明混色確實改變像素。
+    - name: Verify visual screenshot pixels
+      shell: bash
+      run: |
+        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
+        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
 
     - name: Upload captures and logs
       if: always()
@@ -518,6 +548,14 @@ jobs:
         echo "$line"
         echo "$line" | grep -qE '^[1-9][0-9]* launched, 0 did not'
 
+    # Geometry PASS does not prove that blending changed the pixels.
+    # 尺寸 PASS 無法證明混色確實改變像素。
+    - name: Verify visual screenshot pixels
+      shell: bash
+      run: |
+        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
+        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+
     - name: Upload captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test_android.zsh writes them. No trailing comment on a path line: inside the | block it is part of the path, and 88471f7d's matched nothing (2026-11-14).
@@ -646,6 +684,14 @@ jobs:
         passed=$(csv2 -r --json -i "$t" | grep -c '"result":"pass"' || true)
         echo "$passed of $total pass"
         test "$total" -gt 0 && test "$passed" -eq "$total"
+
+    # Geometry PASS does not prove that blending changed the pixels.
+    # 尺寸 PASS 無法證明混色確實改變像素。
+    - name: Verify visual screenshot pixels
+      shell: bash
+      run: |
+        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
+        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
 
     - name: Upload Linux captures and logs
       if: always()
@@ -898,6 +944,14 @@ jobs:
         echo "$passed of $total pass"
         test "$total" -gt 0 && test "$passed" -eq "$total"
 
+    # Geometry PASS does not prove that blending changed the pixels.
+    # 尺寸 PASS 無法證明混色確實改變像素。
+    - name: Verify visual screenshot pixels
+      shell: bash
+      run: |
+        python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
+        python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+
     - name: Upload Windows captures and logs
       if: always()
       uses: actions/upload-artifact@v4
@@ -1086,6 +1140,14 @@ jobs:
         passed=$(csv2 -r --json -i "$t" | grep -c "\"result\":\"pass\"" || true)
         echo "$passed of $total pass"
         test "$total" -gt 0 && test "$passed" -eq "$total"
+
+    # Geometry PASS does not prove that blending changed the pixels.
+    # 尺寸 PASS 無法證明混色確實改變像素。
+    - name: Verify visual screenshot pixels
+      shell: bash
+      run: |
+        python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
+        python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
 
     - name: Upload Windows GTK captures and logs
       if: always()

@@ -764,6 +764,11 @@ struct P119View: SwiftCrossUI.View {
         }
 
         if P119.runsSequence {
+            // Keep the completed verdict visible until CI captures it.
+            // 保留完成判定的畫面，讓 CI 能在結束前截圖。
+            if CommandLine.arguments.contains("--capture-verdict") {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
             #if os(Android)
                 // exit() runs the static destructors while the HWUI render threads are
                 // still using them: SIGABRT, "pthread_mutex_lock called on a destroyed

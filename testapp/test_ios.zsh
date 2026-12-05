@@ -384,7 +384,17 @@ capture() {
     local staged
     staged="$(mktemp -t scui-shot)" || return 0
 
-    if xcrun simctl io "$device_name" screenshot "$staged" >/dev/null 2>&1 \
+    local ready=0
+    for attempt in {1..20}; do
+        if xcrun simctl io "$device_name" screenshot "$staged" >/dev/null 2>&1 && [ -s "$staged" ]; then
+            if [[ "$label" != *-1s ]] || zsh "$script_dir/test_support/image_has_content.zsh" "$staged"; then
+                ready=1
+                break
+            fi
+        fi
+        sleep 0.5
+    done
+    if [ "$ready" -eq 1 ] \
         && [ -s "$staged" ] \
         && mv "$staged" "$shot"; then
         # mktemp creates 0600; the other platforms' screenshots are 0644 and

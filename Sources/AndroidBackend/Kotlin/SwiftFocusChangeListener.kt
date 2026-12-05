@@ -2,6 +2,7 @@ package dev.swiftcrossui.androidbackend
 
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.WindowInsets
 
 /**
  * Reports every focus move in the window, back into Swift.
@@ -50,6 +51,16 @@ import android.view.ViewTreeObserver
  */
 class SwiftFocusChangeListener(private val id: Int) :
     ViewTreeObserver.OnGlobalFocusChangeListener, View.OnAttachStateChangeListener {
+
+    companion object {
+        // Clearing the editor focus must also dismiss its input method.
+        // 清除編輯器焦點時，也必須關閉它的輸入法。
+        @JvmStatic
+        fun unfocus(view: View) {
+            view.clearFocus()
+            view.windowInsetsController?.hide(WindowInsets.Type.ime())
+        }
+    }
 
     private var observer: ViewTreeObserver? = null
 

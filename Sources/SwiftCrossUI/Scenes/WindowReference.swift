@@ -207,13 +207,15 @@ final class WindowReference<SceneType: WindowingScene> {
 
         let proposedWindowSize: SIMD2<Int>
         let usedDefaultSize: Bool
-        if isFirstUpdate && isProgramaticallyResizable && !backend.restoresWindowFrames {
+        if isFirstUpdate && isProgramaticallyResizable && !backend.restoresWindowFrames,
+            let defaultSize = environment.defaultWindowSize
+        {
             // The default size is a request, not a promise to run off the
             // screen: capped at the room the window has there (2026-10-29).
             // 預設尺寸是請求，不是保證可以超出螢幕：以視窗在螢幕上的空間為上限(2026-10-29)。
             let screen = backend.maximumSizeOnScreen(ofWindow: window)
-            proposedWindowSize = screen.map { pointwiseMin(environment.defaultWindowSize, $0) }
-                ?? environment.defaultWindowSize
+            proposedWindowSize = screen.map { pointwiseMin(defaultSize, $0) }
+                ?? defaultSize
             usedDefaultSize = true
         } else {
             proposedWindowSize = cachedWindowSize ?? backend.size(ofWindow: window)

@@ -2561,6 +2561,11 @@ extension WinUIBackend {
         _ = textEditor.resources.insert("TextControlBackgroundPointerOver", brush)
         _ = textEditor.resources.insert("TextControlBackgroundFocused", brush)
 
+        // Hide idle and hover borders; keep the focused accent underline.
+        // 隱藏未聚焦與懸停的外框，保留聚焦時的強調底線。
+        _ = textEditor.resources.insert("TextControlBorderBrush", brush)
+        _ = textEditor.resources.insert("TextControlBorderBrushPointerOver", brush)
+
         // TextControlBorderBrushFocused is deliberately NOT blanked here: it is
         // not a decoration but the accent underline that shows which control
         // has the keyboard, and there is no second indicator behind it.
@@ -2571,9 +2576,6 @@ extension WinUIBackend {
         // editor. The control was a TextField in P9 under the same backend and
         // theme, which createTextField leaves alone -- it drew rgb(76,194,255),
         // two rows, 163 px wide.
-        //
-        // Not the same as #471, the thin border on the *unfocused* editor: that
-        // is TextControlBorderBrush, which this has never set.
 
         return textEditor
     }

@@ -35,16 +35,31 @@ check_ios() {
     local log="$output/p119-ios-sequence.log"
     local marker="$output/p119-ios-sequence.marker"
 
+    local setup_marker="$output/p119-ios-setup.marker"
+    touch "$setup_marker"
     zsh "$testapp/test_ios.zsh" P119 --no-showtime || fail "build or install failed"
+    for shot in "$shots"/p119-ios-final-*.png(N); do
+        if [[ "$shot" -nt "$setup_marker" ]]; then
+            mv "$shot" "${shot/-final-/-setup-}"
+        fi
+    done
     touch "$marker"
 
     # simctl stays until the app ends, so its leaving is the app's leaving.
     # simctl 會留到 app 結束，所以它離開就代表 app 結束。
     xcrun simctl launch --console-pty --terminate-running-process \
-        "$device" "$bundle" --sequence > "$log" 2>&1 < /dev/null &
+        "$device" "$bundle" --sequence --capture-verdict > "$log" 2>&1 < /dev/null &
     local launcher=$!
-    sleep 4
-    xcrun simctl io "$device" screenshot "$shots/p119-ios-sequence.png" || fail "no screenshot"
+    SECONDS=0
+    until grep -aqE -- "$verdict" "$log"; do
+        kill -0 "$launcher" 2>/dev/null || fail "ended before the verdict"
+        [ "$SECONDS" -lt "$deadline" ] || fail "no verdict after $deadline s"
+        sleep 1
+    done
+    local staged="$(mktemp /tmp/p119-verdict.XXXXXX)"
+    xcrun simctl io "$device" screenshot --type=png "$staged" || fail "no screenshot"
+    mv "$staged" "$shots/p119-ios-sequence.png" || fail "cannot save screenshot"
+    cp "$shots/p119-ios-sequence.png" "$shots/p119-ios-final-$(date +%Y%m%d-%H%M%S).png"
 
     SECONDS=0
     while kill -0 "$launcher" 2>/dev/null; do
@@ -82,13 +97,18 @@ check_android() {
     local log="$output/p119-android-sequence.log"
     [ -x "$adb" ] || fail "adb not found at $adb"
 
+    local setup_marker="$output/p119-android-setup.marker"
+    touch "$setup_marker"
     zsh "$testapp/test_android.zsh" P119 --no-showtime || fail "build or install failed"
+    for shot in "$shots"/p119-android-final-*.png(N); do
+        if [[ "$shot" -nt "$setup_marker" ]]; then
+            mv "$shot" "${shot/-final-/-setup-}"
+        fi
+    done
     "$adb" -s "$serial" shell am force-stop "$package"
     "$adb" -s "$serial" logcat -b all -c
     "$adb" -s "$serial" shell am start -W -n "$package/dev.swiftcrossui.testapp.MainActivity" \
-        --es scui_args "'--sequence'" > /dev/null || fail "am start failed"
-    sleep 4
-    "$adb" -s "$serial" exec-out screencap -p > "$shots/p119-android-sequence.png" || fail "no screenshot"
+        --es scui_args "'--sequence --capture-verdict'" > /dev/null || fail "am start failed"
 
     SECONDS=0
     # No -q: grep leaving early would SIGPIPE adb, and under pipefail the verdict would read as
@@ -99,6 +119,8 @@ check_android() {
         sleep 1
     done
     SECONDS=0
+    "$adb" -s "$serial" exec-out screencap -p > "$shots/p119-android-sequence.png" || fail "no screenshot"
+    cp "$shots/p119-android-sequence.png" "$shots/p119-android-final-$(date +%Y%m%d-%H%M%S).png"
     while [ -n "$("$adb" -s "$serial" shell pidof "$package" | tr -d '\r')" ]; do
         [ "$SECONDS" -lt 30 ] || fail "the app did not end by itself"
         sleep 1

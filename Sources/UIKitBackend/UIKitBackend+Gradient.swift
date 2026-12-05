@@ -52,6 +52,13 @@ extension UIKitBackend {
 }
 
 final class LinearGradientView: BaseViewWidget {
+    override init() {
+        super.init()
+        // Translucent gradient stops need an alpha backing store.
+        // 半透明的漸層色階需要保留 backing store 的 alpha。
+        isOpaque = false
+    }
+
     /// A new gradient redraws the view: the size alone did not, so a gradient
     /// changed at the same size (P109's tween, measured on AppKit's copy of
     /// this view) stayed drawn as before.
@@ -115,6 +122,13 @@ final class LinearGradientView: BaseViewWidget {
 }
 
 final class RadialGradientView: BaseViewWidget {
+    override init() {
+        super.init()
+        // Translucent gradient stops need an alpha backing store.
+        // 半透明的漸層色階需要保留 backing store 的 alpha。
+        isOpaque = false
+    }
+
     /// A new gradient redraws the view: the size alone did not, so a gradient
     /// changed at the same size (P109's tween, measured on AppKit's copy of
     /// this view) stayed drawn as before.

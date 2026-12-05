@@ -393,7 +393,13 @@ JXA
     captured_from=""
     resolved=""
     if [ -n "$window" ]; then
-        resolved="$(mac_resolve "$window" || true)"
+        # A cold GTK launch may not have a window after the caller's first second.
+        # GTK 冷啟動在呼叫端等候一秒後仍可能尚未建立視窗。
+        for attempt in {1..40}; do
+            resolved="$(mac_resolve "$window" || true)"
+            [ -n "$resolved" ] && break
+            sleep 0.25
+        done
         if [ -z "$resolved" ]; then
             printf '!! screenshot.zsh: 優先序 1 略過——沒有任何視窗的標題或程式名稱包含\n' >&2
             printf '!!「%s」。改用優先序 2（整個螢幕），該圖僅在此視窗位於最上層時才會包含它。\n' "$window" >&2
@@ -432,7 +438,14 @@ JXA
             # -o 去掉視窗陰影：陰影是一圈半透明邊框，留著會讓兩張圖的像素邊界對不齊。
             # -o drops the window shadow, a translucent border that otherwise misaligns the pixel
             # edges between two captures.
-            screencapture -x -o -l "$window_id" "${wait_args[@]}" "$target" 2>/dev/null || true
+            for render_attempt in {1..20}; do
+                screencapture -x -o -l "$window_id" "${wait_args[@]}" "$target" 2>/dev/null || true
+                if [[ "$label" != *-1s ]] || zsh "$script_dir/test_support/image_has_content.zsh" "$target"; then
+                    break
+                fi
+                rm -f "$target"
+                sleep 0.5
+            done
             if [ -f "$target" ] && [ "$(mac_size "$target")" -gt 5000 ]; then
                 captured_from="priority 1: window $window_id (\"${window_title:-$window_owner}\")"
             else
@@ -446,6 +459,10 @@ JXA
     fi
 
     if [ -z "$captured_from" ]; then
+        if [[ -n "$window" && "$label" == *-1s ]]; then
+            print -u2 "!! initial window content unavailable / 尚未取得初始視窗內容"
+            exit 1
+        fi
         if [ -n "$resolved" ]; then
             # 帶到前景只有優先序 2 需要：它拍的是螢幕，視窗不在最上層就等於拍到別的東西，而
             # 那張圖一樣是有效的 PNG、結束碼一樣是 0。這正是本檔開頭記載的那個「拍到鎖定畫面

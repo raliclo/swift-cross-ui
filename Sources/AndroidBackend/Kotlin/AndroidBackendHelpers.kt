@@ -182,15 +182,15 @@ class AndroidBackendHelpers {
 
     // RootScrollHost.reveal for the host `view` sits in, or 0,0 when it is in
     // none. 取 `view` 所在宿主的 RootScrollHost.reveal,沒有宿主時為 0,0。
-    // For the action file's `taplabel`: where the first shown TextView (a Button is
-    // one) with exactly this text is, as the middle of it on screen. Empty when
-    // nothing shows it. Scrolled into view first (bringIntoView); the caller's root reveal adds a margin.
-    // 供動作檔的 `taplabel` 使用：第一個顯示中、文字完全相同的 TextView(Button 也是)在哪裡，以它在螢幕上的中心表示。
+    // For taplabel: find visible text or an accessibility label, including an unlabeled native switch.
+    // taplabel 依可見文字或無障礙標籤定位，也能找到沒有顯示文字的原生開關。
     // 沒有 view 顯示它時為空。會先把它捲進畫面(bringIntoView);呼叫端的根 reveal 再補上邊界。
     fun centreOfLabel(activity: Activity, label: String, dx: Int, dy: Int): IntArray {
         fun find(view: View): View? {
             if (view.visibility != View.VISIBLE) return null
-            if (view is android.widget.TextView && view.text?.toString() == label) return view
+            if (view.contentDescription?.toString() == label ||
+                view is android.widget.TextView && view.text?.toString() == label
+            ) return view
             if (view is android.view.ViewGroup) {
                 for (i in 0 until view.childCount) {
                     find(view.getChildAt(i))?.let {

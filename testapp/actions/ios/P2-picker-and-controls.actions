@@ -1,38 +1,20 @@
 action,x,y,origin,button,key,micros,note,platform
-# Measured 2026-09-02 from testapp/output/screenshots/<pn>-ios-final-20260902-*.png
-# Device: iPhone 16 simulator (IOS_SIM_DEVICE=swift-cross-ui) -- window 393 x 852 pt.
-# Capture was 1179 x 2556 px, i.e. 3:1. Every coordinate below is px/3, in points,
-# which is what the XCUITest runner normalises against window.frame.
-# UNVERIFIED: coordinates were read off a capture of the running app; no row here
-# has been replayed and seen to have the effect it predicts.
-#
-# P2: the switch-style Toggles do render on UIKitBackend (createSwitch is
-# implemented; createToggle is not -- that is what kills P12 P13 P16 P21 P23 P26).
-# This file presses the ones that exist.
-#
-# Note the app is clipped horizontally on this screen: the TextEditor block and
-# its "border check" heading start left of x=0. Nothing below is measured from
-# the clipped region.
-#
-# RE-MEASURED 2026-10-01 at native size (440x956; until 2026-09-30 the app ran
-# zoomed at 428x926 -- see testapp/iosContainer/link-sdk.xcconfig). The file no
-# longer switches to rwdView: the tap on the mode control did not switch it at
-# native size, and in actualView every control used here stays put -- after
-# Chocolate the capture still shows Reset at (408,187). Centres from the
-# accessibility tree (testapp/test_support/ios_aim_check.py); the Switches run
-# past x=440, so their taps are on the visible part.
-sleep,,,,,,1500000,let P2 render,ios
-move,220,478,client,,,,"the middle of the window, where the drag that brings the next row's target on screen starts (added by the 2026-10-12 re-aim)",ios
-scroll,4,0,,,,,"the next row's target is off this 440 x 956 screen now that the app is laid out at its own default size; this many notches bring it in (added by the 2026-10-12 re-aim)",ios
-click,370,171,client,left,,,"Use expanded Picker options switch -- ""options: 2"" must become 5",ios
-sleep,,,,,,600000,let the picker rebuild,ios
-click,28,209,client,left,,,"open the Flavor picker -- the menu lists Vanilla, Chocolate, Strawberry, Mint, Coffee",ios
-sleep,,,,,,1200000,let the menu open,ios
-click,90,271,client,left,,,"Chocolate -- Selected: Chocolate, options: 5, changes: 1 (VERIFIED 2026-10-01 at native size)",ios
-sleep,,,,,,1000000,let the menu close,ios
-click,168,210,client,left,,,"Reset -- the capture must read Selected: Vanilla, changes: 1. Not 0: Reset writes pickerChangeCount = 0 and selectedFlavor = Vanilla, and the second write fires onChange(of: selectedFlavor), which counts it -- as SwiftUI's onChange does for any change, programmatic included. Each miss reads differently: a missed Reset leaves Chocolate, 1; a missed Chocolate leaves Vanilla, 0. (A version that picked Strawberry afterwards ended at changes: 2 whether Reset landed or not, p2-ios-final-20260928-074239.png.)",ios
-sleep,,,,,,400000,let the label redraw,ios
-click,370,571,client,left,,,Enable button row switch -- the row below must become enabled,ios
-sleep,,,,,,400000,let the row redraw,ios
-click,41,607,client,left,,,"Always enabled -- its label must read Always enabled (1). P2 counts presses in the label from 2026-09-28; the action was empty before, so nothing could show it acted (VERIFIED 2026-09-28: Selected: Vanilla, options: 5, changes: 1; Always enabled (1); the row enabled -- p2-ios-final-20260928-074332.png)",ios
-sleep,,,,,,500000,let the last state settle,ios
+# Locate controls by their text/accessibility labels after each layout change.
+# 每次版面更新後，依文字或無障礙標籤重新定位控制項。
+# expect: log-contains P2 options: 5
+sleep,,,,,,1500000,wait for layout,ios
+taplabel,,,,,Picker options switch,,expand to five options,ios
+sleep,,,,,,500000,,ios
+taplabel,,,,,Vanilla,,open the picker,ios
+sleep,,,,,,800000,,ios
+taplabel,,,,,Chocolate,,choose Chocolate,ios
+sleep,,,,,,500000,,ios
+taplabel,,,,,Reset,,restore Vanilla,ios
+sleep,,,,,,500000,,ios
+move,200,400,client,,,,point inside the scrollable content,ios
+scroll,0,8,,,,,reach the action controls,ios
+sleep,,,,,,500000,,ios
+taplabel,,,,,Always enabled (0),,the enabled action must respond,ios
+sleep,,,,,,500000,,ios
+taplabel,,,,,Enable actions switch,,enable the action group,ios
+sleep,,,,,,1000000,hold final control state for capture,ios

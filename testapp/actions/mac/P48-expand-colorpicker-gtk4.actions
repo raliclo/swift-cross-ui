@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# Scroll to the picker, resolve Edit after scrolling, then reveal all three sliders.
+# 先捲到選色器，再依文字定位 Edit，展開後將三條色版滑桿完整顯示。
+sleep,,,,,,900000,wait for layout,macos
+move,300,300,client,,,,point inside the scroll view,macos
+scroll,0,30,,,,,scroll to the ColorPicker at the bottom,macos
+sleep,,,,,,500000,,macos
+taplabel,,,,,Edit,,expand the ColorPicker using its current location,macos
+sleep,,,,,,500000,,macos
+move,300,300,client,,,,point inside the scroll view,macos
+scroll,0,6,,,,,show all three RGB sliders,macos
+sleep,,,,,,1500000,hold the completed picker for capture,macos

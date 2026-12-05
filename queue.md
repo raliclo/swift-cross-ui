@@ -1,5 +1,10 @@
 # queue
 
+## Visual regression follow-up / 視覺回歸後續（2026-12-05）
+
+Source fixes cover the screenshot findings from CI 47126943664; remaining platform validation is tracked at the top of [todo.md](todo.md). P132’s geometry PASS is now supplemented by a PNG pixel gate. The macOS GTK CI blend discrepancy remains open until a fresh CI capture passes.
+CI 47126943664 截圖發現的問題已進行程式修正；待完成的平台驗證列於 [todo.md](todo.md) 頂端。P132 的尺寸 PASS 已另加 PNG 像素檢查。macOS GTK 的 CI 混色差異仍待新一輪截圖確認，尚未結案。
+
 ## Open items at a glance / 待辦一覽 (2026-10-13; rows re-checked 2026-10-30)
 
 Kept at the top so open items stay in view. One row per open

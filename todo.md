@@ -1,5 +1,23 @@
 # todo
 
+## Screenshot follow-up / 截圖修正後續（2026-12-05）
+
+The visual review of CI run 47126943664 found defects despite passing geometry/log checks. Source fixes have local screenshot evidence; these platform checks remain open.
+CI 47126943664 的尺寸／日誌判定雖通過，截圖仍有缺陷。修正已有本機截圖證據；以下平台驗證仍未結案。
+
+Local captures checked: iOS P132 blend pixels, P2/P30/P39 phone layouts and P119 cycle 20/20; Android API 34 P2/P30/P39/P48 and P119 cycle 20/20, API 36 P131 with the keyboard dismissed; macOS GTK P12/P122/P129 and P48 with all RGB sliders.
+已檢查本機截圖：iOS P132 混色像素、P2/P30/P39 手機版面、P119 20/20；Android API 34 的 P2/P30/P39/P48 與 P119 20/20，以及 API 36 的 P131 關閉鍵盤後完整判定；macOS GTK 的 P12/P122/P129 與展開全部 RGB 滑桿的 P48。
+
+- [ ] Re-run Windows, Windows GTK and Linux CI: P2 idle editor border, P12 final state, P122 spacing/truncation, P129 large button and P48 expanded RGB sliders.
+  重跑 Windows、Windows GTK 與 Linux CI：P2 未聚焦外框、P12 最終狀態、P122 字距／截斷、P129 large 按鈕、P48 展開的 RGB 滑桿。
+- [ ] Confirm macOS GTK P132 on CI after refreshing GTK. The old capture fails the new PNG pixel check; local GTK 4.24.1/4.24.2 captures pass, so the CI-specific cause is not yet confirmed.
+  更新 GTK 後確認 macOS GTK P132 的 CI 截圖。舊圖會被新增的 PNG 像素檢查拒絕；本機 GTK 4.24.1／4.24.2 皆通過，尚未確認 CI 專屬原因。
+- [ ] Run the changed iOS interactive actions with matching Xcode/CoreSimulator: local CoreSimulator 1171.7 is older than Xcode’s required 1174.21. Compilation and direct simulator screenshots do not replace an XCUITest replay.
+  使用相容的 Xcode／CoreSimulator 重跑已變更的 iOS 互動動作。本機 CoreSimulator 1171.7 舊於 Xcode 所需的 1174.21；編譯與直接擷取模擬器畫面不能替代 XCUITest 重放。
+
+P132 now has a separate screenshot-pixel gate in all seven platform/backend CI jobs (`testapp/test_support/check_p132_screenshot.py`). UIKit popover.onDismiss remains completed.
+七組平台／backend CI 已另加 P132 截圖像素關卡（`testapp/test_support/check_p132_screenshot.py`）。UIKit popover.onDismiss 仍為已完成項目。
+
 Work that is known, sized and not done. Started 2026-08-27 from a task list
 that was not recorded anywhere else.
 

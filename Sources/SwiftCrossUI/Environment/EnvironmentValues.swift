@@ -835,10 +835,17 @@ extension EnvironmentValues {
 
     /// The default size of windows.
     ///
-    /// Defaults to 900x450.
+    /// Defaults to 900x450 on desktop and the native viewport on phones.
+    /// 桌面預設為 900x450；手機未指定尺寸時採原生視口。
     ///
     /// Set by ``Window/defaultSize(width:height:)->Scene``.
-    @Entry internal var defaultWindowSize: SIMD2<Int> = SIMD2(900, 450)
+    @Entry internal var defaultWindowSize: SIMD2<Int>? = {
+        #if os(iOS) || os(Android)
+        return nil
+        #else
+        return SIMD2(900, 450)
+        #endif
+    }()
 
     /// The id of the window this view is being displayed in.
     ///

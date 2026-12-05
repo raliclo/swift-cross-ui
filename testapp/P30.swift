@@ -49,14 +49,34 @@ struct P30EffectsAnimationApp: App {
                 P30RootView()
             }
         }
+        // Test builds honor defaultSize in actualView; phones must use their viewport.
+        // 測試建置的 actualView 會採用 defaultSize；手機應依自身視口排版。
+        #if !os(iOS) && !os(Android)
         .defaultSize(width: 860, height: 620)
+        #endif
     }
 }
 
 struct P30RootView: View {
     @State var wide = false
 
+    #if os(iOS) || os(Android)
+    static let sampleWidth: Double = 72
+    #else
+    static let sampleWidth: Double = 120
+    #endif
+
     var body: some View {
+        #if os(iOS) || os(Android)
+        GeometryReader { proxy in
+            content(availableWidth: Double(proxy.size.width))
+        }
+        #else
+        content(availableWidth: nil)
+        #endif
+    }
+
+    private func content(availableWidth: Double?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("P30: effects and animation")
                 .font(.system(size: 20))
@@ -95,9 +115,12 @@ struct P30RootView: View {
             Text("Missing animation APIs: Animation, withAnimation, .animation(_:value:), .transition, Namespace")
                 .font(.system(size: 13))
         }
+        .fixedSize(horizontal: false, vertical: availableWidth != nil)
+        .frame(width: availableWidth.map { max(0, $0 - 36) }, alignment: .leading)
         .padding(18)
         .onAppear {
             P30Diagnostics.write("backend \(String(describing: DefaultBackend.self))")
+            P30Diagnostics.write("viewport width=\(availableWidth ?? -1)")
             P30Diagnostics.renderComplete()
         }
     }
@@ -116,7 +139,7 @@ struct P30Sample<Content: View>: View {
         VStack(spacing: 4) {
             Text(label).font(.system(size: 12))
             content()
-                .frame(width: 120, height: 70)
+                .frame(width: P30RootView.sampleWidth, height: 70)
         }
     }
 }

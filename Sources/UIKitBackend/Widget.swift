@@ -244,6 +244,7 @@ class BaseViewWidget: UIView, WidgetProtocolHelpers {
         }
     }
 
+    var blendCompositor: UIKitBlendCompositor?
     var childWidgets: [any WidgetProtocol] = []
     weak var parentWidget: (any WidgetProtocol)?
 
@@ -276,6 +277,7 @@ class BaseViewWidget: UIView, WidgetProtocolHelpers {
     public override func didMoveToSuperview() {
         super.didMoveToSuperview()
 
+        if superview == nil { blendCompositor?.detach() }
         updateLeftConstraint()
         updateTopConstraint()
     }
@@ -299,6 +301,7 @@ class BaseViewWidget: UIView, WidgetProtocolHelpers {
     public override func layoutSubviews() {
         super.layoutSubviews()
         RootScrollHost.invalidate(containing: self)
+        UIKitBlendCompositor.invalidate(containing: self)
     }
 
     func add(childWidget: some WidgetProtocol) {

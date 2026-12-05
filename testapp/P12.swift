@@ -179,6 +179,7 @@ struct P12RootView: View {
                         toggleOn = true
                         toggleOff = false
                         status = "Opposite states: they must look different."
+                        P12Diagnostics.write("opposite tab=\(tab.rawValue) counter=\(counter) on=\(toggleOn) off=\(toggleOff)")
                     }
                 }
 

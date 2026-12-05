@@ -52,4 +52,5 @@ taplabel,-122,50,,,Native cover,,the text field under it must take the focus,and
 sleep,,,,,,800000,,android
 key,,,,,z,,and the typing: the text must change,android
 sleep,,,,,,800000,,android
+taplabel,,,,,Show result,,dismiss the keyboard so the completed verdict is visible,android
 sleep,,,,,,2000000,let the verdict show,android

@@ -21,7 +21,11 @@ struct P2ControlsAndStylingWinUIApp: App {
                     .windowResizeBehavior(windowResizable ? .enabled : .disabled)
             }
         }
+        // Test builds honor defaultSize in actualView; phones must use their viewport.
+        // 測試建置的 actualView 會採用 defaultSize；手機應依自身視口排版。
+        #if !os(iOS) && !os(Android)
         .defaultSize(width: 620, height: 520)
+        #endif
     }
 }
 
@@ -52,13 +56,47 @@ struct P2ControlsAndStylingView: View {
         }
     }
 
+    private var buttonControls: some View {
+        Group {
+            Button("Disabled action") {}
+                .disabled(!enabled)
+
+            Button("Always enabled (\(alwaysEnabledPresses))") {
+                alwaysEnabledPresses += 1
+            }
+
+            Toggle("Disabled toggle", isOn: $enabled)
+                .disabled(true)
+        }
+    }
+
     var body: some View {
+        #if os(iOS) || os(Android)
+        GeometryReader { proxy in
+            content(availableWidth: Double(proxy.size.width))
+        }
+        #else
+        content(availableWidth: nil)
+        #endif
+    }
+
+    private func content(availableWidth: Double?) -> some View {
         VStack(spacing: 16) {
             Text("P2: control updates and visual states")
                 .font(.system(size: 18))
 
             VStack(alignment: .leading, spacing: 8) {
+                #if os(iOS) || os(Android)
+                HStack {
+                    Text("Expanded Picker options")
+                    Spacer()
+                    Toggle("", isOn: $useExpandedPickerOptions)
+                        .labelsHidden()
+                        .accessibilityLabel("Picker options switch")
+                }
+                #else
                 Toggle("Use expanded Picker options", isOn: $useExpandedPickerOptions)
+                #endif
 
                 HStack(spacing: 8) {
                     Text("Flavor")
@@ -80,6 +118,9 @@ struct P2ControlsAndStylingView: View {
                 Text("Expected: dropdown stays open, selected flavor changes, and options update after toggling.")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .onChange(of: useExpandedPickerOptions) {
+                print("P2 options: \(pickerOptions.count)")
+            }
             .onChange(of: selectedFlavor) {
                 pickerChangeCount += 1
             }
@@ -100,25 +141,34 @@ struct P2ControlsAndStylingView: View {
                 }
 
                 TextEditor(text: $text)
+                    #if os(iOS) || os(Android)
+                    .frame(height: 150, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    #else
                     .frame(width: 560, height: 150, alignment: .leading)
+                    #endif
                 Text("Expected: no thin border when unfocused, no missed keystrokes, caret remains usable.")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 8) {
-                Toggle("Enable button row", isOn: $enabled)
-
+                #if os(iOS) || os(Android)
                 HStack {
-                    Button("Disabled action") {}
-                        .disabled(!enabled)
-
-                    Button("Always enabled (\(alwaysEnabledPresses))") {
-                        alwaysEnabledPresses += 1
-                    }
-
-                    Toggle("Disabled toggle", isOn: $enabled)
-                        .disabled(true)
+                    Text("Enable button row")
+                    Spacer()
+                    Toggle("", isOn: $enabled)
+                        .labelsHidden()
+                        .accessibilityLabel("Enable actions switch")
                 }
+                #else
+                Toggle("Enable button row", isOn: $enabled)
+                #endif
+
+                #if os(iOS) || os(Android)
+                VStack(alignment: .leading) { buttonControls }
+                #else
+                HStack { buttonControls }
+                #endif
 
                 Text("Expected: disabled controls should be visibly distinct.")
 
@@ -155,6 +205,8 @@ struct P2ControlsAndStylingView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .fixedSize(horizontal: false, vertical: availableWidth != nil)
+        .frame(width: availableWidth.map { max(0, $0 - 40) }, alignment: .leading)
         .padding(20)
     }
 }

@@ -69,7 +69,11 @@ struct P39VisualEffectsApp: App {
         // 之外、從未被配置——未被配置的格子不會套用它的效果，於是 `hueRotation 120` 就這樣
         // 從 backend 的記錄中消失，而可見的九格看起來全都正確。沒有任何東西回報這件事：
         // 視窗並沒有被裁切，它只是不夠高。
+        // Test builds honor defaultSize in actualView; phones must use their viewport.
+        // 測試建置的 actualView 會採用 defaultSize；手機應依自身視口排版。
+        #if !os(iOS) && !os(Android)
         .defaultSize(width: 860, height: 780)
+        #endif
     }
 }
 
@@ -115,6 +119,16 @@ struct P39RootView: View {
     }
 
     var body: some View {
+        #if os(iOS) || os(Android)
+        GeometryReader { proxy in
+            content(availableWidth: Double(proxy.size.width))
+        }
+        #else
+        content(availableWidth: nil)
+        #endif
+    }
+
+    private func content(availableWidth: Double?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("P39: visual effects")
                 .font(.system(size: 20))
@@ -142,6 +156,8 @@ struct P39RootView: View {
                 }
             }
         }
+        .fixedSize(horizontal: false, vertical: availableWidth != nil)
+        .frame(width: availableWidth.map { max(0, $0 - 36) }, alignment: .leading)
         .padding(18)
         .onAppear {
             P39Diagnostics.report("backend \(String(describing: DefaultBackend.self))")
@@ -166,6 +182,14 @@ struct P39Cell: View {
     var label: String
     var effect: VisualEffect
 
+    #if os(iOS) || os(Android)
+    private let sampleWidth: Double = 100
+    private let sampleFont: Double = 9
+    #else
+    private let sampleWidth: Double = 200
+    private let sampleFont: Double = 15
+    #endif
+
     var body: some View {
         VStack(spacing: 4) {
             // The label sits outside the effect on purpose. Blurring or fading
@@ -182,10 +206,10 @@ struct P39Cell: View {
                     center: UnitPoint(x: 0.5, y: 0.5),
                     angle: .degrees(0)
                 )
-                .frame(width: 200, height: 90)
+                .frame(width: sampleWidth, height: 90)
 
                 Text("Hamburgefonstiv 123")
-                    .font(.system(size: 15))
+                    .font(.system(size: sampleFont))
             }
             .visualEffect(effect)
         }

@@ -76,7 +76,11 @@ struct P48GridApp: App {
                 P48RootView()
             }
         }
+        // Test builds honor defaultSize in actualView; phones must use their viewport.
+        // 測試建置的 actualView 會採用 defaultSize；手機應依自身視口排版。
+        #if !os(iOS) && !os(Android)
         .defaultSize(width: 820, height: 900)
+        #endif
     }
 }
 
@@ -89,6 +93,16 @@ struct P48RootView: View {
     @State var chosen = Color(red: 0.85, green: 0.45, blue: 0.20)
 
     var body: some View {
+        #if os(iOS) || os(Android)
+        GeometryReader { proxy in
+            content(availableWidth: Double(proxy.size.width))
+        }
+        #else
+        content(availableWidth: nil)
+        #endif
+    }
+
+    private func content(availableWidth: Double?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("P48: LazyVGrid")
@@ -239,6 +253,7 @@ struct P48RootView: View {
                 Text("chosen -> rgb")
                 ColorPickerReadout(color: chosen)
             }
+            .frame(width: availableWidth.map { max(0, $0 - 32) }, alignment: .leading)
             .padding(16)
         }
         // The root scroll view takes whatever height the window has: on a phone that is the

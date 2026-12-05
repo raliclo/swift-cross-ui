@@ -4361,7 +4361,12 @@ extension GtkBackend {
             }
             gtk_label_set_xalign(label.opaquePointer, 0.5)
         }
-        return SIMD2(width, height)
+        // Pango trims one letter-spacing from its logical width, but uses it when
+        // deciding whether a line fits. Reserve it to avoid ellipsizing measured text.
+        // Pango 的邏輯寬度少算一份字距，判斷能否容納整行時卻會計入；預留它以免量完仍被省略。
+        let spacing = Int(max(0, environment.resolvedLetterSpacing).rounded(.up))
+        let allocatedWidth = proposedWidth.map { min($0, width + spacing) } ?? (width + spacing)
+        return SIMD2(allocatedWidth, height)
     }
 
     /// The size of a single line whose drawing runs past its logical box, sized

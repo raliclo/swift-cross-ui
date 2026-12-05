@@ -62,6 +62,12 @@ class VisualEffectContainer(activity: Activity) : FrameLayout(activity) {
     /// The non-opacity values the current RenderEffect was built from; null before the first.
     /// 目前的 RenderEffect 所依據的、opacity 以外的數值;第一次之前為 null。
     private var lastFilters: FloatArray? = null
+    private var rebuildEffect: (() -> RenderEffect?)? = null
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        applyContentEffect(rebuildEffect?.invoke())
+    }
 
     fun setVisualEffect(
         opacity: Float,
@@ -135,77 +141,81 @@ class VisualEffectContainer(activity: Activity) : FrameLayout(activity) {
         // 更暗——以 AppKit 為準(P39,2026-10-16)。ColorMatrix 對 sRGB 數值是線性的，畫不出
         // 那條曲線，因此在 API 31 與 32 上灰階仍是下方矩陣中的去飽和，與 saturation 0 同一種灰。色相旋轉
         // 必須在 shader 之後(與 AppKit 相同),所以改用它自己的矩陣。
-        val greyShader =
-            if (grayscale != 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-                RuntimeShader(GREY_SHADER).apply { setFloatUniform("amount", grayscale) }
-            else null
-        val matrix =
-            if (greyShader == null)
-                colourMatrix(saturation, brightness, contrast, grayscale, hueRotationDegrees)
-            else colourMatrix(saturation, brightness, contrast, 0f, 0f)
-        var colourEffect =
-            if (matrix == null) null
-            else RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix))
-        if (greyShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val grey = RenderEffect.createRuntimeShaderEffect(greyShader, "content")
-            colourEffect =
-                if (colourEffect == null) grey
-                else RenderEffect.createChainEffect(grey, colourEffect)
-            if (hueRotationDegrees != 0f) {
+        rebuildEffect = {
+            val greyShader =
+                if (grayscale != 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                    RuntimeShader(GREY_SHADER).apply {
+                        setFloatUniform("amount", grayscale)
+                        setFloatUniform("size", width.toFloat(), height.toFloat())
+                    }
+                else null
+            val matrix =
+                if (greyShader == null)
+                    colourMatrix(saturation, brightness, contrast, grayscale, hueRotationDegrees)
+                else colourMatrix(saturation, brightness, contrast, 0f, 0f)
+            var colourEffect =
+                if (matrix == null) null
+                else RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix))
+            if (greyShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val grey = RenderEffect.createRuntimeShaderEffect(greyShader, "content")
                 colourEffect =
-                    RenderEffect.createChainEffect(
-                        RenderEffect.createColorFilterEffect(
-                            ColorMatrixColorFilter(hueRotationMatrix(hueRotationDegrees))
-                        ),
-                        colourEffect,
-                    )
+                    if (colourEffect == null) grey
+                    else RenderEffect.createChainEffect(grey, colourEffect)
+                if (hueRotationDegrees != 0f) {
+                    colourEffect =
+                        RenderEffect.createChainEffect(
+                            RenderEffect.createColorFilterEffect(
+                                ColorMatrixColorFilter(hueRotationMatrix(hueRotationDegrees))
+                            ),
+                            colourEffect,
+                        )
+                }
             }
-        }
 
-        // colorInvert() after every other colour adjustment, as on AppKit: 255 minus
-        // each of red, green and blue on unpremultiplied colour; alpha is kept.
-        // colorInvert() 在其他所有色彩調整之後(同 AppKit):在未預乘的顏色上，紅綠藍各自變為 255 減原值;alpha 不變。
-        if (invert) {
-            val inversion =
-                RenderEffect.createColorFilterEffect(
-                    ColorMatrixColorFilter(
-                        ColorMatrix(
-                            floatArrayOf(
-                                -1f, 0f, 0f, 0f, 255f,
-                                0f, -1f, 0f, 0f, 255f,
-                                0f, 0f, -1f, 0f, 255f,
-                                0f, 0f, 0f, 1f, 0f,
+            // colorInvert() after every other colour adjustment, as on AppKit: 255 minus
+            // each of red, green and blue on unpremultiplied colour; alpha is kept.
+            // colorInvert() 在其他所有色彩調整之後(同 AppKit):在未預乘的顏色上，紅綠藍各自變為 255 減原值;alpha 不變。
+            if (invert) {
+                val inversion =
+                    RenderEffect.createColorFilterEffect(
+                        ColorMatrixColorFilter(
+                            ColorMatrix(
+                                floatArrayOf(
+                                    -1f, 0f, 0f, 0f, 255f,
+                                    0f, -1f, 0f, 0f, 255f,
+                                    0f, 0f, -1f, 0f, 255f,
+                                    0f, 0f, 0f, 1f, 0f,
+                                )
                             )
                         )
                     )
-                )
-            colourEffect =
-                if (colourEffect == null) inversion
-                else RenderEffect.createChainEffect(inversion, colourEffect)
-        }
-
-        // Blur before colour, so the blur reads the original pixels rather than
-        // recoloured ones -- the order SwiftUI's .blur(radius:).saturation(0)
-        // produces by nesting. createChainEffect(outer, inner) runs inner
-        // first, so the blur is the inner one.
-        //
-        // 模糊排在色彩之前，使模糊讀到的是原始像素而非已重新上色的像素——那正是 SwiftUI 的
-        // .blur(radius:).saturation(0) 透過巢狀所產生的順序。createChainEffect(outer, inner) 會先
-        // 執行 inner，因此模糊是 inner 的那一個。
-        val blurEffect =
-            if (blurRadius <= 0f) null
-            else RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP)
-
-        val content =
-            when {
-                blurEffect != null && colourEffect != null ->
-                    RenderEffect.createChainEffect(colourEffect, blurEffect)
-                blurEffect != null -> blurEffect
-                else -> colourEffect
+                colourEffect =
+                    if (colourEffect == null) inversion
+                    else RenderEffect.createChainEffect(inversion, colourEffect)
             }
-        applyContentEffect(
+
+            // Blur before colour, so the blur reads the original pixels rather than
+            // recoloured ones -- the order SwiftUI's .blur(radius:).saturation(0)
+            // produces by nesting. createChainEffect(outer, inner) runs inner
+            // first, so the blur is the inner one.
+            //
+            // 模糊排在色彩之前，使模糊讀到的是原始像素而非已重新上色的像素——那正是 SwiftUI 的
+            // .blur(radius:).saturation(0) 透過巢狀所產生的順序。createChainEffect(outer, inner) 會先
+            // 執行 inner，因此模糊是 inner 的那一個。
+            val blurEffect =
+                if (blurRadius <= 0f) null
+                else RenderEffect.createBlurEffect(blurRadius, blurRadius, Shader.TileMode.CLAMP)
+
+            val content =
+                when {
+                    blurEffect != null && colourEffect != null ->
+                        RenderEffect.createChainEffect(colourEffect, blurEffect)
+                    blurEffect != null -> blurEffect
+                    else -> colourEffect
+                }
             withShadow(content, shadowRed, shadowGreen, shadowBlue, shadowAlpha, shadowX, shadowY, shadowRadius)
-        )
+        }
+        applyContentEffect(rebuildEffect?.invoke())
     }
 
     /// The blend mode ordinal applied last; 0 (normal) before the first.
@@ -674,7 +684,13 @@ class VisualEffectContainer(activity: Activity) : FrameLayout(activity) {
                 return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1.0 / 2.4) - 0.055;
             }
 
+            uniform float2 size;
             half4 main(float2 position) {
+                // API 33/34 may evaluate beyond the input instead of returning transparent.
+                // API 33/34 可能在輸入範圍之外繼續求值，必須明確輸出透明。
+                if (position.x < 0.0 || position.y < 0.0 || position.x >= size.x || position.y >= size.y) {
+                    return half4(0.0);
+                }
                 half4 colour = content.eval(position);
                 if (colour.a == 0.0) {
                     return colour;
