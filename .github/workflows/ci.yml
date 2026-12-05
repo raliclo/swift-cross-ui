@@ -291,6 +291,15 @@ jobs:
         python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
         python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
 
+    # Keep the default-renderer failure; capture Cairo separately to isolate the driver path.
+    # 保留預設 renderer 的失敗；另拍 Cairo 畫面以隔離驅動路徑。
+    - name: Diagnose macOS GTK blend failure with Cairo
+      if: failure()
+      env:
+        GSK_RENDERER: cairo
+        TEST_BACKEND: gtk4
+      run: zsh testapp/test.zsh P132 --macos --no-build --showtime 2 --actionfile testapp/actions/mac/P132-blend-mode.actions
+
     - name: Upload macOS GTK captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test.zsh writes them; the per-file logs are in output/sweep-macos/.

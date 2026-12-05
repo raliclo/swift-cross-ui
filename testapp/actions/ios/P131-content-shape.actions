@@ -42,11 +42,11 @@ taplabel,-122,-50,,,Native cover,,the switch under the cover's left strip must t
 sleep,,,,,,800000,,ios
 taplabel,-122,0,,,Native cover,,the checkbox under it must tick,ios
 sleep,,,,,,800000,,ios
-# UISlider does not move on a tap, so its thumb (value 0, at the left end) is dragged. COMPUTED, not
-# measured: the cover's top is 16+100+12+20+12+120+12 = 292 pt, row 1 centre 317; the right strip
-# starts at x 261 and the thumb's centre is about 14 pt in. / UISlider 點擊不會動，所以拖曳其滑塊；座標是算的。
-mousedown,276,317,client,left,,,the slider's thumb at value 0,ios
-mouseup,330,317,client,left,,,drag it right: the value must change,ios
+# Anchor the thumb to Native cover; the old y=317 omitted the safe area and debug toolbar.
+# 以 Native cover 定位滑塊；舊 y=317 漏算安全區與 debug 工具列。
+taplabel,90,-50,,,Native cover,,locate the slider thumb in the right strip,ios
+mousedown,,,,left,,,press at the thumb located by the preceding label,ios
+mouseup,330,417,client,left,,,drag right on the CI iPhone 17 Pro Max screen,ios
 sleep,,,,,,800000,,ios
 taplabel,122,0,,,Native cover,,the picker under it must open,ios
 sleep,,,,,,1200000,let the options show,ios
@@ -58,3 +58,4 @@ key,,,,,z,,and the typing: the text must change,ios
 sleep,,,,,,800000,,ios
 taplabel,,,,,Show result,,dismiss the keyboard so the completed verdict is visible,ios
 sleep,,,,,,2000000,let the verdict show,ios
+taplabel,,,,,P131 PASS,,require the completed verdict in the actual UI,ios

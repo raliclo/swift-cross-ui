@@ -134,6 +134,9 @@ def check(filename):
 
 
 if __name__ == "__main__":
+    # Windows consoles can use a legacy code page. / Windows 主控台可能使用舊編碼。
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     if len(sys.argv) < 2:
         sys.exit("usage / 用法: check_p132_screenshot.py PNG ...")
     for filename in sys.argv[1:]:

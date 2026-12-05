@@ -18,6 +18,9 @@ Local captures checked: iOS P132 blend pixels, P2/P30/P39 phone layouts and P119
 P132 now has a separate screenshot-pixel gate in all seven platform/backend CI jobs (`testapp/test_support/check_p132_screenshot.py`). UIKit popover.onDismiss remains completed.
 七組平台／backend CI 已另加 P132 截圖像素關卡（`testapp/test_support/check_p132_screenshot.py`）。UIKit popover.onDismiss 仍為已完成項目。
 
+CI 47512403572 follow-up: iOS, Android, Linux and AppKit jobs passed, but screenshot review found that iOS P131 missed the slider and still displayed Waiting for taps. Its drag now starts at the Native cover label and the replay must find P131 PASS in the UI. Windows pixel checks passed locally after fixing their UTF-8 output. macOS GTK still fails plusDarker, plusLighter and opacity multiply; a separate Cairo diagnostic capture preserves the default-renderer failure.
+CI 47512403572 後續：iOS、Android、Linux 與 AppKit 工作通過，但人工看圖發現 iOS P131 漏掉 slider，仍顯示 Waiting for taps。拖曳現以 Native cover 標籤定位，並要求重放找到畫面中的 P131 PASS。Windows 像素檢查修正 UTF-8 輸出後已在本機通過。macOS GTK 的 plusDarker、plusLighter 與 opacity multiply 仍失敗；新增獨立 Cairo 診斷截圖，保留預設 renderer 的失敗狀態。
+
 Work that is known, sized and not done. Started 2026-08-27 from a task list
 that was not recorded anywhere else.
 
