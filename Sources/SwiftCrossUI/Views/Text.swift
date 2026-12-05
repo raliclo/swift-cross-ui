@@ -115,7 +115,20 @@ extension Text: ElementaryView {
             if let proposedWidth, size.x > proposedWidth {
                 return false
             }
-            if let limit = Self.heightLimit(proposedSize, scaledEnvironment), Double(size.y) > limit + 0.5 {
+            // Native glyph metrics can exceed the logical line height without wrapping.
+            // 原生字形可能高於邏輯行高，不能因此把每個非空截斷候選都判為放不下。
+            var metricAllowance = 0.0
+            if let lineLimit = scaledEnvironment.lineLimitSettings {
+                let nativeLine = backend.size(
+                    of: "M", whenDisplayedIn: widget,
+                    proposedWidth: nil, proposedHeight: nil, environment: measuring
+                )
+                metricAllowance = max(0, Double(nativeLine.y) - scaledEnvironment.resolvedFont.lineHeight)
+                    * Double(max(lineLimit.limit, 1))
+            }
+            if let limit = Self.heightLimit(proposedSize, scaledEnvironment),
+                Double(size.y) > limit + metricAllowance + 0.5
+            {
                 return false
             }
             return true

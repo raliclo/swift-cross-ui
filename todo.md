@@ -21,6 +21,9 @@ P132 now has a separate screenshot-pixel gate in all seven platform/backend CI j
 CI 47512403572 follow-up: iOS, Android, Linux and AppKit jobs passed, but screenshot review found that iOS P131 missed the slider and still displayed Waiting for taps. Its drag now starts at the Native cover label and the replay must find P131 PASS in the UI. Windows pixel checks passed locally after fixing their UTF-8 output. macOS GTK still fails plusDarker, plusLighter and opacity multiply; a separate Cairo diagnostic capture preserves the default-renderer failure.
 CI 47512403572 後續：iOS、Android、Linux 與 AppKit 工作通過，但人工看圖發現 iOS P131 漏掉 slider，仍顯示 Waiting for taps。拖曳現以 Native cover 標籤定位，並要求重放找到畫面中的 P131 PASS。Windows 像素檢查修正 UTF-8 輸出後已在本機通過。macOS GTK 的 plusDarker、plusLighter 與 opacity multiply 仍失敗；新增獨立 Cairo 診斷截圖，保留預設 renderer 的失敗狀態。
 
+Windows GTK P122 head/middle truncation was still only an ellipsis in CI 47512403572. A native-font versus logical-line-height mismatch was reproduced locally; Text now compensates this difference during the fit search. The taller-font P122 screenshot retains letters. A Linux GTK regression test runs under CI Xvfb; the Windows screenshot must still be rechecked.
+CI 47512403572 的 Windows GTK P122 head／middle 仍只剩省略號。已在本機重現原生字型與邏輯行高不一致的問題；Text 搜尋能容納的字串時改為補償此差異。較高字型的 P122 截圖已保留文字。另加 Linux GTK 回歸測試，由 CI Xvfb 執行；Windows 截圖仍須複驗。
+
 Work that is known, sized and not done. Started 2026-08-27 from a task list
 that was not recorded anywhere else.
 
