@@ -2,18 +2,18 @@
 
 ## Screenshot follow-up / 截圖修正後續（2026-12-05）
 
-The visual review of CI run 47126943664 found defects despite passing geometry/log checks. Source fixes have local screenshot evidence; these platform checks remain open.
-CI 47126943664 的尺寸／日誌判定雖通過，截圖仍有缺陷。修正已有本機截圖證據；以下平台驗證仍未結案。
+The visual review of CI run 47126943664 found defects despite passing geometry/log checks. The current target-platform validation status follows.
+CI 47126943664 的尺寸／日誌判定雖通過，截圖仍有缺陷。以下列出目前各平台的驗證狀態。
 
 Local captures checked: iOS P132 blend pixels, P2/P30/P39 phone layouts and P119 cycle 20/20; Android API 34 P2/P30/P39/P48 and P119 cycle 20/20, API 36 P131 with the keyboard dismissed; macOS GTK P12/P122/P129 and P48 with all RGB sliders.
 已檢查本機截圖：iOS P132 混色像素、P2/P30/P39 手機版面、P119 20/20；Android API 34 的 P2/P30/P39/P48 與 P119 20/20，以及 API 36 的 P131 關閉鍵盤後完整判定；macOS GTK 的 P12/P122/P129 與展開全部 RGB 滑桿的 P48。
 
-- [ ] Re-run Windows, Windows GTK and Linux CI: P2 idle editor border, P12 final state, P122 spacing/truncation, P129 large button and P48 expanded RGB sliders.
-  重跑 Windows、Windows GTK 與 Linux CI：P2 未聚焦外框、P12 最終狀態、P122 字距／截斷、P129 large 按鈕、P48 展開的 RGB 滑桿。
-- [ ] Confirm macOS GTK P132 on CI after refreshing GTK. The old capture fails the new PNG pixel check; local GTK 4.24.1/4.24.2 captures pass, so the CI-specific cause is not yet confirmed.
-  更新 GTK 後確認 macOS GTK P132 的 CI 截圖。舊圖會被新增的 PNG 像素檢查拒絕；本機 GTK 4.24.1／4.24.2 皆通過，尚未確認 CI 專屬原因。
-- [ ] Run the changed iOS interactive actions with matching Xcode/CoreSimulator: local CoreSimulator 1171.7 is older than Xcode’s required 1174.21. Compilation and direct simulator screenshots do not replace an XCUITest replay.
-  使用相容的 Xcode／CoreSimulator 重跑已變更的 iOS 互動動作。本機 CoreSimulator 1171.7 舊於 Xcode 所需的 1174.21；編譯與直接擷取模擬器畫面不能替代 XCUITest 重放。
+- [x] Windows, Windows GTK and Linux CI passed in 47539335453. Screenshots confirm the P2 idle editor border, P12 final state, P122 spacing/truncation, P129 large button and expanded P48 RGB sliders.
+  Windows、Windows GTK 與 Linux 的 CI 47539335453 通過；截圖已確認 P2 未聚焦外框、P12 最終狀態、P122 字距／截斷、P129 large 按鈕與 P48 展開的 RGB 滑桿。
+- [ ] Confirm the macOS GTK P132 fix on CI. Apple Software Renderer produces correct offscreen pixels and Cairo captures, but incorrect window pixels. A backdrop-preserving offscreen root is implemented for that driver; target CI confirmation remains pending.
+  在 CI 確認 macOS GTK P132 修正。Apple Software Renderer 的離屏像素與 Cairo 截圖正確，視窗像素卻錯誤。已針對該驅動實作保留背景的離屏根節點，仍待目標 CI 確認。
+- [x] Changed iOS actions passed in CI 47539335453 with matching Xcode/CoreSimulator. The P131 screenshot shows PASS with all native hits and the keyboard dismissed. The local CoreSimulator version limitation remains local only.
+  已變更的 iOS 動作在相容 Xcode／CoreSimulator 的 CI 47539335453 通過；P131 截圖顯示完整 PASS、所有原生命中且鍵盤已關閉。本機 CoreSimulator 版本限制仍只影響本機。
 
 P132 now has a separate screenshot-pixel gate in all seven platform/backend CI jobs (`testapp/test_support/check_p132_screenshot.py`). UIKit popover.onDismiss remains completed.
 七組平台／backend CI 已另加 P132 截圖像素關卡（`testapp/test_support/check_p132_screenshot.py`）。UIKit popover.onDismiss 仍為已完成項目。
@@ -21,8 +21,11 @@ P132 now has a separate screenshot-pixel gate in all seven platform/backend CI j
 CI 47512403572 follow-up: iOS, Android, Linux and AppKit jobs passed, but screenshot review found that iOS P131 missed the slider and still displayed Waiting for taps. Its drag now starts at the Native cover label and the replay must find P131 PASS in the UI. Windows pixel checks passed locally after fixing their UTF-8 output. macOS GTK still fails plusDarker, plusLighter and opacity multiply; a separate Cairo diagnostic capture preserves the default-renderer failure.
 CI 47512403572 後續：iOS、Android、Linux 與 AppKit 工作通過，但人工看圖發現 iOS P131 漏掉 slider，仍顯示 Waiting for taps。拖曳現以 Native cover 標籤定位，並要求重放找到畫面中的 P131 PASS。Windows 像素檢查修正 UTF-8 輸出後已在本機通過。macOS GTK 的 plusDarker、plusLighter 與 opacity multiply 仍失敗；新增獨立 Cairo 診斷截圖，保留預設 renderer 的失敗狀態。
 
-Windows GTK P122 head/middle truncation was still only an ellipsis in CI 47512403572. A native-font versus logical-line-height mismatch was reproduced locally; Text now compensates this difference during the fit search. The taller-font P122 screenshot retains letters. A Linux GTK regression test runs under CI Xvfb; the Windows screenshot must still be rechecked.
-CI 47512403572 的 Windows GTK P122 head／middle 仍只剩省略號。已在本機重現原生字型與邏輯行高不一致的問題；Text 搜尋能容納的字串時改為補償此差異。較高字型的 P122 截圖已保留文字。另加 Linux GTK 回歸測試，由 CI Xvfb 執行；Windows 截圖仍須複驗。
+Windows GTK P122 head/middle truncation was still only an ellipsis in CI 47512403572. The native-font versus logical-line-height mismatch was reproduced and fixed. CI 47539335453 passed the Linux GTK regression test, and its Windows GTK screenshot now retains letters for both truncation modes.
+CI 47512403572 的 Windows GTK P122 head／middle 原本只剩省略號。原生字型與邏輯行高不一致的問題已重現並修正。CI 47539335453 的 Linux GTK 回歸測試通過，Windows GTK 截圖的兩種截斷模式也都已保留文字。
+
+2026-12-06: CI probe 47575171503 identified Apple Software Renderer (local hardware is Apple M4). The offscreen-root path passes opaque/translucent RGB and alpha checks on GL and Cairo; a forced-path P132 screenshot (p132-macos-gtk4-final-20261206-061802.png) was inspected. The normal hardware renderer is retained, and the software-driver fix is awaiting a fresh CI capture.
+2026-12-06：CI 小型測試 47575171503 確認使用 Apple Software Renderer（本機硬體為 Apple M4）。離屏根節點已通過 GL 與 Cairo 的不透明／半透明 RGB 及 alpha 檢查，並已人工查看強制該路徑的 P132 截圖（p132-macos-gtk4-final-20261206-061802.png）。一般硬體 renderer 保持原路徑；軟體驅動修正仍待新 CI 截圖。
 
 Work that is known, sized and not done. Started 2026-08-27 from a task list
 that was not recorded anywhere else.

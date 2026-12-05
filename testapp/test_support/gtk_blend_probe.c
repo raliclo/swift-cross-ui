@@ -27,11 +27,14 @@ int main(int argc, char **argv) {
     g_clear_error(&error);
     g_clear_object(&context);
     const graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, 16, 16);
-    const GdkRGBA d = {0.3, 0.42, 0.72, 1}, s = {0.9, 0.2, 0.5, 1}, white = {1, 1, 1, 1};
+    GdkRGBA d = {0.3, 0.42, 0.72, 1};
+    const GdkRGBA s = {0.9, 0.2, 0.5, 1}, white = {1, 1, 1, 1};
     const char *names[] = {"plusDarker", "plusLighter", "opacityMultiply"};
-    const int expected[3][3] = {{51, 0, 56}, {255, 158, 255}, {73, 64, 138}};
+    const double source_rgb[] = {0.9, 0.2, 0.5}, backdrop_rgb[] = {0.3, 0.42, 0.72};
     int failed = 0;
-    for (int i = 0; i < 3; i++) {
+    for (int sample = 0; sample < 12; sample++) {
+        int i = sample % 3, isolated = (sample / 3) % 2;
+        d.alpha = sample < 6 ? 1.0f : 0.5f;
         GskRenderNode *back = gsk_color_node_new(&d, &bounds);
         GskRenderNode *source = gsk_color_node_new(&s, &bounds);
         GskRenderNode *result;
@@ -47,21 +50,34 @@ int main(int argc, char **argv) {
         GskRenderNode *mask = gsk_color_node_new(&white, &bounds);
         GskRenderNode *replace = gsk_composite_node_new(result, mask, GSK_PORTER_DUFF_SOURCE);
         GskRenderNode *copy = gsk_copy_node_new(replace);
-        GskRenderNode *children[] = {back, copy};
+        GskRenderNode *foreground = isolated ? scui_offscreen_blend_node(copy, &bounds) : gsk_render_node_ref(copy);
+        GskRenderNode *children[] = {back, foreground};
         GskRenderNode *root = gsk_container_node_new(children, 2);
         GdkTexture *texture = gsk_renderer_render_texture(renderer, root, &bounds);
         unsigned char pixels[16 * 16 * 4];
         gdk_texture_download(texture, pixels, 16 * 4);
-        printf("%s RGB=(%u,%u,%u), expected=(%d,%d,%d)\n", names[i], pixels[2], pixels[1],
-               pixels[0], expected[i][0], expected[i][1], expected[i][2]);
-        for (int c = 0; c < 3; c++) failed |= abs(pixels[2 - c] - expected[i][c]) > 8;
-        char *png = g_strdup_printf("%s-%s.png", argv[1], names[i]);
-        char *node = g_strdup_printf("%s-%s.node", argv[1], names[i]);
+        int expected[3];
+        for (int c = 0; c < 3; c++) {
+            double a = i == 2 ? 0.5 : 1.0, b = d.alpha;
+            double x = source_rgb[c], y = backdrop_rgb[c];
+            double value = i == 0 ? fmax(0, fmin(1, a + b) - a * (1 - x) - b * (1 - y))
+                         : i == 1 ? fmin(1, a * x + b * y)
+                                  : a * (1 - b) * x + a * b * x * y + (1 - a) * b * y;
+            expected[c] = (int)lround(value * 255);
+        }
+        printf("%s alpha=%.1f isolated=%d RGB=(%u,%u,%u), expected=(%d,%d,%d)\n", names[i], d.alpha, isolated,
+               pixels[2], pixels[1], pixels[0], expected[0], expected[1], expected[2]);
+        for (int c = 0; c < 3; c++) failed |= abs(pixels[2 - c] - expected[c]) > 8;
+        int expected_alpha = (int)lround(255 * (i == 2 ? 0.5 + 0.5 * d.alpha : 1.0));
+        failed |= abs(pixels[3] - expected_alpha) > 2;
+        char *png = g_strdup_printf("%s-%s-%d.png", argv[1], names[i], sample);
+        char *node = g_strdup_printf("%s-%s-%d.node", argv[1], names[i], sample);
         if (!gdk_texture_save_to_png(texture, png) || !gsk_render_node_write_to_file(root, node, NULL)) failed = 1;
         g_free(png);
         g_free(node);
         g_object_unref(texture);
         gsk_render_node_unref(root);
+        gsk_render_node_unref(foreground);
         gsk_render_node_unref(copy);
         gsk_render_node_unref(replace);
         gsk_render_node_unref(mask);
