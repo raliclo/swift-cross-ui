@@ -1566,8 +1566,14 @@ run_windows() {
     # "close handler" line -- was lost on Windows. See the WSL launch below.
     # stdout 與 stderr 都寫進動作檔 log,不論有沒有動作檔，與 macOS 相同(2026-10-22)。在那之前兩個分支都把 stdout
     # 丟到 /dev/null,沒有動作檔時連 stderr 也丟，所以 print() 的輸出——P75 的 close handler 那一行——在 Windows 上消失。
-    ( cd "$out" && env SCUI_DEBUG_EVENTS_DIR="$events_dir_win" ${(z)app_env} \
-        "./$win_exe" ${(z)args} >"$actionfile_log" 2>&1 & )
+    # Preserve an early process exit even when no window or replay log exists.
+    # 即使尚無視窗或重放輸出，仍記錄行程提早結束的退出碼。
+    ( cd "$out" || exit 1
+      win_result=0
+      env SCUI_DEBUG_EVENTS_DIR="$events_dir_win" ${(z)app_env} \
+          "./$win_exe" ${(z)args} >"$actionfile_log" 2>&1 || win_result=$?
+      printf "launch: %s exited %d / 行程結束碼 %d\n" "$win_exe" "$win_result" "$win_result" >>"$actionfile_log"
+      exit "$win_result" ) &
 
     capture -d 1 -w "$title" "$label-1s"
     if wait_for_marker_windows; then
