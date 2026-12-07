@@ -8,8 +8,8 @@ CI 47126943664 的尺寸／日誌判定雖通過，截圖仍有缺陷。以下�
 Local captures checked: iOS P132 blend pixels, P2/P30/P39 phone layouts and P119 cycle 20/20; Android API 34 P2/P30/P39/P48 and P119 cycle 20/20, API 36 P131 with the keyboard dismissed; macOS GTK P12/P122/P129 and P48 with all RGB sliders.
 已檢查本機截圖：iOS P132 混色像素、P2/P30/P39 手機版面、P119 20/20；Android API 34 的 P2/P30/P39/P48 與 P119 20/20，以及 API 36 的 P131 關閉鍵盤後完整判定；macOS GTK 的 P12/P122/P129 與展開全部 RGB 滑桿的 P48。
 
-- [x] Windows, Windows GTK and Linux CI passed in 47539335453. Screenshots confirm the P2 idle editor border, P12 final state, P122 spacing/truncation, P129 large button and expanded P48 RGB sliders.
-  Windows、Windows GTK 與 Linux 的 CI 47539335453 通過；截圖已確認 P2 未聚焦外框、P12 最終狀態、P122 字距／截斷、P129 large 按鈕與 P48 展開的 RGB 滑桿。
+- [x] Windows, Windows GTK and Linux CI passed in 47539335453. Screenshots confirm the P2 idle editor border, P12 final state, P122 spacing/truncation and P129 large button. Windows and Windows GTK show all P48 RGB sliders; Linux still needs a post-expansion scroll (below).
+  Windows、Windows GTK 與 Linux 的 CI 47539335453 通過；截圖確認 P2 未聚焦外框、P12 最終狀態、P122 字距／截斷與 P129 large 按鈕。Windows 兩種 backend 顯示全部 P48 RGB 滑桿；Linux 仍需展開後捲動（如下）。
 - [ ] Confirm automatic Cairo selection on macOS Apple Software Renderer with fresh CI window captures. Explicit renderer overrides and hardware GL remain unchanged.
   以新 CI 視窗截圖確認 macOS Apple Software Renderer 自動選用 Cairo。明確指定的 renderer 與硬體 GL 保持原選擇。
 - [x] Changed iOS actions passed in CI 47539335453 with matching Xcode/CoreSimulator. The P131 screenshot shows PASS with all native hits and the keyboard dismissed. The local CoreSimulator version limitation remains local only.
@@ -26,6 +26,12 @@ CI 47512403572 的 Windows GTK P122 head／middle 原本只剩省略號。原生
 
 2026-12-07: CI 47576915636 disproved the offscreen-root workaround: offscreen math passed while window pixels remained incorrect. That wrapper was removed. Startup now selects Cairo only for Apple Software Renderer, preserving every blend mode; target screenshots are pending. The focused workflow now checks actual captured pixels too.
 2026-12-07：CI 47576915636 證明離屏根節點修正無效：離屏數值通過，視窗像素仍錯誤。已移除該包裝，改為啟動時只針對 Apple Software Renderer 選用 Cairo，保留全部混色模式；仍待目標截圖確認。專用 workflow 也加入實際截圖像素檢查。
+
+2026-12-07: All 334 PNGs from CI 47539335453 were manually reviewed through 59 contact sheets. This is visual inspection, not a blanket pass. The iOS P114 initial image was the Home Screen; initial iOS captures now require the target app name via native Vision OCR. The Linux P48 image omitted B; its action now scrolls after expanding. Both changes await fresh target screenshots. Windows P30 in CI 47576915630 had no window or replay; its cause remains unconfirmed, and early process exits are now logged.
+2026-12-07：已透過 59 張總覽逐張人工複查 CI 47539335453 的全部 334 張 PNG；這代表看過畫面，並非全部判為通過。iOS P114 初始圖其實是主畫面，現要求以原生 Vision OCR 找到目標 app 名稱；Linux P48 圖漏掉 B，動作已補上展開後捲動。兩項均待新目標截圖。CI 47576915630 的 Windows P30 沒有視窗或重放，原因仍未確認，現已補記行程提早結束碼。
+2026-12-07: Linux CI 47722409358 exposed a test-order leak: GtkTextTruncationTests left AnimationDriver.shared.backend pointing to GtkBackend. The test now restores the previous backend with defer, so clockless inertia and transition tests keep their intended environment. Linux confirmation is pending.
+2026-12-07：Linux CI 47722409358 揭露測試順序污染：GtkTextTruncationTests 留下指向 GtkBackend 的 AnimationDriver.shared.backend。現已用 defer 還原原值，讓無 frame clock 的慣性與轉場測試保持原環境；仍待 Linux 確認。
+
 
 Work that is known, sized and not done. Started 2026-08-27 from a task list
 that was not recorded anywhere else.

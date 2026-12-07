@@ -24,6 +24,10 @@
             gtk_window_set_child(window, widget.widgetPointer)
             defer { gtk_window_destroy(window) }
             let font = Font.system(size: 13).pointSize(20)
+            // Environment construction installs a global animation backend; restore it.
+            // 環境建構會設定全域動畫 backend；測試結束時還原，避免污染其他測試。
+            let previousBackend = AnimationDriver.shared.backend
+            defer { AnimationDriver.shared.backend = previousBackend }
             let environment = EnvironmentValues(backend: backend)
                 .with(\.font, font)
                 .with(\.lineLimitSettings, LineLimit(limit: 1, reservesSpace: false))
