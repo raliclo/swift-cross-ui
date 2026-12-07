@@ -10,8 +10,8 @@ Local captures checked: iOS P132 blend pixels, P2/P30/P39 phone layouts and P119
 
 - [x] Windows, Windows GTK and Linux CI passed in 47539335453. Screenshots confirm the P2 idle editor border, P12 final state, P122 spacing/truncation and P129 large button. Windows and Windows GTK show all P48 RGB sliders; Linux still needs a post-expansion scroll (below).
   Windows、Windows GTK 與 Linux 的 CI 47539335453 通過；截圖確認 P2 未聚焦外框、P12 最終狀態、P122 字距／截斷與 P129 large 按鈕。Windows 兩種 backend 顯示全部 P48 RGB 滑桿；Linux 仍需展開後捲動（如下）。
-- [ ] Confirm automatic Cairo selection on macOS Apple Software Renderer with fresh CI window captures. Explicit renderer overrides and hardware GL remain unchanged.
-  以新 CI 視窗截圖確認 macOS Apple Software Renderer 自動選用 Cairo。明確指定的 renderer 與硬體 GL 保持原選擇。
+- [x] Automatic Cairo selection is confirmed on Apple Software Renderer in CI 47721997838. All four window PNGs pass independent local pixel checks and visual review. Its final CI checker compilation failed because the selected Swift clang had no SDK; the workflow now supplies an explicit macOS sysroot and awaits rerun.
+  CI 47721997838 已確認 Apple Software Renderer 自動選用 Cairo；四張視窗 PNG 均通過獨立本機像素檢查與人工看圖。最後的 CI 檢查器編譯因 Swift clang 缺少 SDK 而失敗；workflow 已補明確 macOS sysroot，仍待重跑。
 - [x] Changed iOS actions passed in CI 47539335453 with matching Xcode/CoreSimulator. The P131 screenshot shows PASS with all native hits and the keyboard dismissed. The local CoreSimulator version limitation remains local only.
   已變更的 iOS 動作在相容 Xcode／CoreSimulator 的 CI 47539335453 通過；P131 截圖顯示完整 PASS、所有原生命中且鍵盤已關閉。本機 CoreSimulator 版本限制仍只影響本機。
 

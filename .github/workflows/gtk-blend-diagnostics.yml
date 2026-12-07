@@ -96,7 +96,7 @@ jobs:
             testapp/output/screenshots/*-macos-gtk4-*.png
       - name: Verify actual window pixels
         run: |
-          clang -O2 testapp/test_support/check_p132_gtk_pixels.c $(pkg-config --cflags --libs gtk4) -o "$RUNNER_TEMP/check-p132"
+          xcrun --sdk macosx clang -isysroot "$(xcrun --sdk macosx --show-sdk-path)" -O2 testapp/test_support/check_p132_gtk_pixels.c $(pkg-config --cflags --libs gtk4) -o "$RUNNER_TEMP/check-p132"
           files=(testapp/output/screenshots/*-macos-gtk4-final-*.png)
           test "${#files[@]}" -eq 4
           for file in "${files[@]}"; do "$RUNNER_TEMP/check-p132" "$file"; done
