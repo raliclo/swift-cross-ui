@@ -7,6 +7,10 @@
 extern "C" {
 #endif /* __cplusplus */
 
+// Select a correct renderer before the first GTK window; preserve explicit overrides.
+// 在第一個 GTK 視窗建立前選擇正確 renderer，保留明確指定的設定。
+void scui_gtk_configure_renderer(void);
+
 GtkWidget *wrapped_gtk_message_dialog_new(void);
 
 // GTK_IS_LABEL is a macro, so Swift cannot see it. Needed to walk a widget tree

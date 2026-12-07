@@ -2,9 +2,6 @@
 // in a header of its own.
 // 宣告位於 gtk_helpers.h；不另立標頭檔的理由記於該處。
 #include "gtk_helpers.h"
-#ifdef __APPLE__
-#include <epoxy/gl.h>
-#endif
 
 #include <math.h>
 
@@ -591,93 +588,13 @@ static void scui_snapshot_blended(GtkWidget *widget, GtkSnapshot *snapshot, int 
     gsk_render_node_unref(result);
 }
 
-#ifdef __APPLE__
-// Apple software GL misrenders backdrop-dependent nodes on the window framebuffer.
-// Apple 軟體 GL 在視窗 framebuffer 會畫錯背景相依節點；離屏輸出則正確。
-static gboolean scui_has_blended_descendant(GtkWidget *widget) {
-    if (GTK_IS_PASSTHROUGH_FIXED(widget) && ((GtkPassthroughFixed *)widget)->blend_mode != SCUI_BLEND_NORMAL)
-        return TRUE;
-    for (GtkWidget *child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child))
-        if (scui_has_blended_descendant(child)) return TRUE;
-    return FALSE;
-}
-
-static gboolean scui_needs_offscreen_blend_root(GtkWidget *widget) {
-    for (GtkWidget *parent = gtk_widget_get_parent(widget); parent && !GTK_IS_NATIVE(parent); parent = gtk_widget_get_parent(parent))
-        if (GTK_IS_PASSTHROUGH_FIXED(parent)) return FALSE;
-    GtkNative *native = gtk_widget_get_native(widget);
-    GskRenderer *renderer = native ? gtk_native_get_renderer(native) : NULL;
-    if (!renderer || !GSK_IS_GL_RENDERER(renderer)) return FALSE;
-    gpointer cached = g_object_get_data(G_OBJECT(renderer), "scui-software-gl");
-    if (!cached) {
-        GdkGLContext *previous = gdk_gl_context_get_current();
-        if (previous) g_object_ref(previous);
-        GError *error = NULL;
-        GdkGLContext *context = gdk_surface_create_gl_context(gtk_native_get_surface(native), &error);
-        gboolean software = FALSE;
-        if (context && gdk_gl_context_realize(context, &error)) {
-            gdk_gl_context_make_current(context);
-            software = g_strcmp0((const char *)glGetString(GL_RENDERER), "Apple Software Renderer") == 0;
-        }
-        if (previous) gdk_gl_context_make_current(previous);
-        else gdk_gl_context_clear_current();
-        g_clear_object(&previous);
-        g_clear_object(&context);
-        g_clear_error(&error);
-        cached = GINT_TO_POINTER(software ? 2 : 1);
-        g_object_set_data(G_OBJECT(renderer), "scui-software-gl", cached);
-    }
-    return GPOINTER_TO_INT(cached) == 2 && scui_has_blended_descendant(widget);
-}
-
-// Copy the real backdrop into the offscreen group, then replace it, including alpha.
-// 把真正背景複製進離屏群組，再連同 alpha 一起取代原區域，避免背景重複合成。
-static GskRenderNode *scui_offscreen_blend_node(GskRenderNode *content, const graphene_rect_t *bounds) {
-    GskRenderNode *paste = gsk_paste_node_new(bounds, 0);
-    GskRenderNode *children[] = {paste, content};
-    GskRenderNode *stack = gsk_container_node_new(children, 2);
-    GskRenderNode *isolated = gsk_isolation_node_new(stack, GSK_ISOLATION_BACKGROUND);
-    const GdkRGBA white = {1, 1, 1, 1};
-    GskRenderNode *mask = gsk_color_node_new(&white, bounds);
-    GskRenderNode *replace = gsk_composite_node_new(isolated, mask, GSK_PORTER_DUFF_SOURCE);
-    GskRenderNode *copy = gsk_copy_node_new(replace);
-    gsk_render_node_unref(replace);
-    gsk_render_node_unref(mask);
-    gsk_render_node_unref(isolated);
-    gsk_render_node_unref(stack);
-    gsk_render_node_unref(paste);
-    return copy;
-}
-#endif
-
-static void scui_snapshot_fixed_contents(GtkWidget *widget, GtkSnapshot *snapshot) {
+static void gtk_passthrough_fixed_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
     int mode = ((GtkPassthroughFixed *)widget)->blend_mode;
     if (mode > SCUI_BLEND_NORMAL && mode <= SCUI_BLEND_PLUS_LIGHTER) {
         scui_snapshot_blended(widget, snapshot, mode);
     } else {
         scui_snapshot_content(widget, snapshot);
     }
-}
-
-static void gtk_passthrough_fixed_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
-#ifdef __APPLE__
-    if (scui_needs_offscreen_blend_root(widget)) {
-        GtkSnapshot *inner = gtk_snapshot_new();
-        scui_snapshot_fixed_contents(widget, inner);
-        GskRenderNode *content = gtk_snapshot_free_to_node(inner);
-        if (!content) return;
-        graphene_rect_t bounds = GRAPHENE_RECT_INIT(0, 0, gtk_widget_get_width(widget), gtk_widget_get_height(widget));
-        graphene_rect_t drawn;
-        gsk_render_node_get_bounds(content, &drawn);
-        graphene_rect_union(&bounds, &drawn, &bounds);
-        GskRenderNode *isolated = scui_offscreen_blend_node(content, &bounds);
-        gtk_snapshot_append_node(snapshot, isolated);
-        gsk_render_node_unref(isolated);
-        gsk_render_node_unref(content);
-        return;
-    }
-#endif
-    scui_snapshot_fixed_contents(widget, snapshot);
 }
 
 void gtk_passthrough_fixed_set_blend_mode(GtkWidget *widget, int mode, float opacity) {

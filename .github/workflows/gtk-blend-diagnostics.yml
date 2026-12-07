@@ -9,6 +9,8 @@ on:
       - '.github/workflows/gtk-blend-diagnostics.yml'
       - 'testapp/test_support/gtk_blend_probe.c'
       - 'Sources/GtkCHelpers/gtk_passthrough_fixed.c'
+      - 'Sources/GtkCHelpers/gtk_renderer_selection.c'
+      - 'testapp/test_support/check_p132_gtk_pixels.c'
 concurrency:
   group: gtk-blend-diagnostics-${{ github.ref }}
   cancel-in-progress: true
@@ -92,5 +94,11 @@ jobs:
           path: |
             testapp/output/gtk-blend/
             testapp/output/screenshots/*-macos-gtk4-*.png
+      - name: Verify actual window pixels
+        run: |
+          clang -O2 testapp/test_support/check_p132_gtk_pixels.c $(pkg-config --cflags --libs gtk4) -o "$RUNNER_TEMP/check-p132"
+          files=(testapp/output/screenshots/*-macos-gtk4-final-*.png)
+          test "${#files[@]}" -eq 4
+          for file in "${files[@]}"; do "$RUNNER_TEMP/check-p132" "$file"; done
       - name: Offscreen probe verdict
         run: test ! -f testapp/output/gtk-blend/probe-failed

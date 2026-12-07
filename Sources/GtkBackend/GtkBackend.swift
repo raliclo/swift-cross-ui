@@ -381,6 +381,7 @@ public final class GtkBackend:
     /// Creates a backend instance. If `appIdentifier` is `nil`, the default
     /// identifier `com.example.SwiftCrossUIApp` is used.
     public init(appIdentifier: String?) {
+        scui_gtk_configure_renderer()
         #if os(Windows)
             // Both of these may not return, and that is deliberate. `-GPU list`
             // is a query and exits without starting anything; applying a

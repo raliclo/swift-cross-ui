@@ -10,8 +10,8 @@ Local captures checked: iOS P132 blend pixels, P2/P30/P39 phone layouts and P119
 
 - [x] Windows, Windows GTK and Linux CI passed in 47539335453. Screenshots confirm the P2 idle editor border, P12 final state, P122 spacing/truncation, P129 large button and expanded P48 RGB sliders.
   Windows、Windows GTK 與 Linux 的 CI 47539335453 通過；截圖已確認 P2 未聚焦外框、P12 最終狀態、P122 字距／截斷、P129 large 按鈕與 P48 展開的 RGB 滑桿。
-- [ ] Confirm the macOS GTK P132 fix on CI. Apple Software Renderer produces correct offscreen pixels and Cairo captures, but incorrect window pixels. A backdrop-preserving offscreen root is implemented for that driver; target CI confirmation remains pending.
-  在 CI 確認 macOS GTK P132 修正。Apple Software Renderer 的離屏像素與 Cairo 截圖正確，視窗像素卻錯誤。已針對該驅動實作保留背景的離屏根節點，仍待目標 CI 確認。
+- [ ] Confirm automatic Cairo selection on macOS Apple Software Renderer with fresh CI window captures. Explicit renderer overrides and hardware GL remain unchanged.
+  以新 CI 視窗截圖確認 macOS Apple Software Renderer 自動選用 Cairo。明確指定的 renderer 與硬體 GL 保持原選擇。
 - [x] Changed iOS actions passed in CI 47539335453 with matching Xcode/CoreSimulator. The P131 screenshot shows PASS with all native hits and the keyboard dismissed. The local CoreSimulator version limitation remains local only.
   已變更的 iOS 動作在相容 Xcode／CoreSimulator 的 CI 47539335453 通過；P131 截圖顯示完整 PASS、所有原生命中且鍵盤已關閉。本機 CoreSimulator 版本限制仍只影響本機。
 
@@ -24,8 +24,8 @@ CI 47512403572 後續：iOS、Android、Linux 與 AppKit 工作通過，但人�
 Windows GTK P122 head/middle truncation was still only an ellipsis in CI 47512403572. The native-font versus logical-line-height mismatch was reproduced and fixed. CI 47539335453 passed the Linux GTK regression test, and its Windows GTK screenshot now retains letters for both truncation modes.
 CI 47512403572 的 Windows GTK P122 head／middle 原本只剩省略號。原生字型與邏輯行高不一致的問題已重現並修正。CI 47539335453 的 Linux GTK 回歸測試通過，Windows GTK 截圖的兩種截斷模式也都已保留文字。
 
-2026-12-06: CI probe 47575171503 identified Apple Software Renderer (local hardware is Apple M4). The offscreen-root path passes opaque/translucent RGB and alpha checks on GL and Cairo; a forced-path P132 screenshot (p132-macos-gtk4-final-20261206-061802.png) was inspected. The normal hardware renderer is retained, and the software-driver fix is awaiting a fresh CI capture.
-2026-12-06：CI 小型測試 47575171503 確認使用 Apple Software Renderer（本機硬體為 Apple M4）。離屏根節點已通過 GL 與 Cairo 的不透明／半透明 RGB 及 alpha 檢查，並已人工查看強制該路徑的 P132 截圖（p132-macos-gtk4-final-20261206-061802.png）。一般硬體 renderer 保持原路徑；軟體驅動修正仍待新 CI 截圖。
+2026-12-07: CI 47576915636 disproved the offscreen-root workaround: offscreen math passed while window pixels remained incorrect. That wrapper was removed. Startup now selects Cairo only for Apple Software Renderer, preserving every blend mode; target screenshots are pending. The focused workflow now checks actual captured pixels too.
+2026-12-07：CI 47576915636 證明離屏根節點修正無效：離屏數值通過，視窗像素仍錯誤。已移除該包裝，改為啟動時只針對 Apple Software Renderer 選用 Cairo，保留全部混色模式；仍待目標截圖確認。專用 workflow 也加入實際截圖像素檢查。
 
 Work that is known, sized and not done. Started 2026-08-27 from a task list
 that was not recorded anywhere else.

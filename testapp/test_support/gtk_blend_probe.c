@@ -1,15 +1,20 @@
 // Exercise the production blend nodes and record the active driver.
 // 測試正式混色節點，並記錄實際使用的驅動程式。
 #include "../../Sources/GtkCHelpers/gtk_passthrough_fixed.c"
+#include "../../Sources/GtkCHelpers/gtk_renderer_selection.c"
 #include <epoxy/gl.h>
 #include <stdio.h>
 
 int main(int argc, char **argv) {
     if (argc != 2) return 2;
     setvbuf(stdout, NULL, _IONBF, 0);
+    const char *requested = g_getenv("GSK_RENDERER");
+    gboolean explicit_renderer = requested && *requested;
+    scui_gtk_configure_renderer();
     gtk_init();
     GdkDisplay *display = gdk_display_get_default();
     GdkSurface *surface = gdk_surface_new_toplevel(display);
+    int failed = 0;
     GskRenderer *renderer = gsk_renderer_new_for_surface(surface);
     printf("GTK %u.%u.%u; renderer=%s; display=%s\n", gtk_get_major_version(),
            gtk_get_minor_version(), gtk_get_micro_version(), G_OBJECT_TYPE_NAME(renderer),
@@ -20,6 +25,10 @@ int main(int argc, char **argv) {
         gdk_gl_context_make_current(context);
         printf("GL vendor=%s; renderer=%s; version=%s\n", glGetString(GL_VENDOR),
                glGetString(GL_RENDERER), glGetString(GL_VERSION));
+        // The VM driver must select Cairo unless the caller chose a renderer.
+        // VM 軟體驅動必須選用 Cairo，除非呼叫端已明確指定。
+        if (!explicit_renderer && g_strcmp0((const char *)glGetString(GL_RENDERER), "Apple Software Renderer") == 0)
+            failed |= !GSK_IS_CAIRO_RENDERER(renderer);
         gdk_gl_context_clear_current();
     } else {
         printf("GL unavailable: %s\n", error ? error->message : "no context");
@@ -31,10 +40,10 @@ int main(int argc, char **argv) {
     const GdkRGBA s = {0.9, 0.2, 0.5, 1}, white = {1, 1, 1, 1};
     const char *names[] = {"plusDarker", "plusLighter", "opacityMultiply"};
     const double source_rgb[] = {0.9, 0.2, 0.5}, backdrop_rgb[] = {0.3, 0.42, 0.72};
-    int failed = 0;
-    for (int sample = 0; sample < 12; sample++) {
-        int i = sample % 3, isolated = (sample / 3) % 2;
-        d.alpha = sample < 6 ? 1.0f : 0.5f;
+    /* Accumulate selection and blend failures. / 累計 renderer 選擇與混色錯誤。 */
+    for (int sample = 0; sample < 6; sample++) {
+        int i = sample % 3;
+        d.alpha = sample < 3 ? 1.0f : 0.5f;
         GskRenderNode *back = gsk_color_node_new(&d, &bounds);
         GskRenderNode *source = gsk_color_node_new(&s, &bounds);
         GskRenderNode *result;
@@ -50,7 +59,7 @@ int main(int argc, char **argv) {
         GskRenderNode *mask = gsk_color_node_new(&white, &bounds);
         GskRenderNode *replace = gsk_composite_node_new(result, mask, GSK_PORTER_DUFF_SOURCE);
         GskRenderNode *copy = gsk_copy_node_new(replace);
-        GskRenderNode *foreground = isolated ? scui_offscreen_blend_node(copy, &bounds) : gsk_render_node_ref(copy);
+        GskRenderNode *foreground = gsk_render_node_ref(copy);
         GskRenderNode *children[] = {back, foreground};
         GskRenderNode *root = gsk_container_node_new(children, 2);
         GdkTexture *texture = gsk_renderer_render_texture(renderer, root, &bounds);
@@ -65,7 +74,7 @@ int main(int argc, char **argv) {
                                   : a * (1 - b) * x + a * b * x * y + (1 - a) * b * y;
             expected[c] = (int)lround(value * 255);
         }
-        printf("%s alpha=%.1f isolated=%d RGB=(%u,%u,%u), expected=(%d,%d,%d)\n", names[i], d.alpha, isolated,
+        printf("%s alpha=%.1f RGB=(%u,%u,%u), expected=(%d,%d,%d)\n", names[i], d.alpha,
                pixels[2], pixels[1], pixels[0], expected[0], expected[1], expected[2]);
         for (int c = 0; c < 3; c++) failed |= abs(pixels[2 - c] - expected[c]) > 8;
         int expected_alpha = (int)lround(255 * (i == 2 ? 0.5 + 0.5 * d.alpha : 1.0));
