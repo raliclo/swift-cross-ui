@@ -387,7 +387,7 @@ capture() {
     local ready=0
     for attempt in {1..20}; do
         if xcrun simctl io "$device_name" screenshot "$staged" >/dev/null 2>&1 && [ -s "$staged" ]; then
-            if [[ "$label" != *-1s ]] || zsh "$script_dir/test_support/image_has_content.zsh" "$staged" "$target"; then
+            if [[ "$label" != *-1s ]] || zsh "$script_dir/test_support/image_has_content.zsh" "$staged" "${TEST_INITIAL_TEXT:-$target}"; then
                 ready=1
                 break
             fi
