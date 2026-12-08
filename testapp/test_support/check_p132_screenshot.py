@@ -120,10 +120,18 @@ def check(filename):
     expect("sourceAtop outside / 外緣", at(16, 69, 45), source)
     expect("destinationOver", at(17, 45, 22), at(17, 45, 5))
     expect("destinationOver outside / 外緣", at(17, 69, 45), at(17, 74, 45))
+    # destinationOut with no group leaves the window see-through in the hole (the user's decision, 2026-12-01),
+    # so the hole shows whatever is behind the window: alpha 0 in a capture with alpha, the screen
+    # under xcompmgr on Linux. Each platform's `# expect: pixel ... P132 DESTINATIONOUT` line checks
+    # that. Here only the square must be gone: comparing with the window colour failed the correct
+    # see-through hole on Linux (CI 47964225246). / 沒有群組的 destinationOut 讓洞處的視窗可看穿(使用者的決定,
+    # 2026-12-01),洞裡是視窗後面的東西：有 alpha 的擷圖為 alpha 0,Linux 在 xcompmgr 下是螢幕。由各平台的
+    # `# expect: pixel ... P132 DESTINATIONOUT` 行檢查。這裡只確認方塊已消失：與視窗色比對會讓 Linux 正確的可看穿
+    # 洞失敗(CI 47964225246)。
     ax, ay, scale = anchors[18]
     hole = (round(ay + 22 * scale) * width + round(ax + 45 * scale)) * channels
-    if (channels != 4 or pixels[hole + 3] > 32) and max(at(18, 45, 22)) > 16:
-        expect("destinationOut", at(18, 45, 22), at(18, 74, 45))
+    if (channels != 4 or pixels[hole + 3] > 32) and max(abs(a - b) for a, b in zip(at(18, 45, 22), source)) <= 32:
+        failures.append(f"destinationOut: {at(18, 45, 22)}, the square is still drawn / 方塊仍被畫出")
     ax, ay, scale = opacity_anchor
     backdrop = pixel(ax + 45 * scale, ay + 5 * scale)
     actual = pixel(ax + 45 * scale, ay + 22 * scale)
