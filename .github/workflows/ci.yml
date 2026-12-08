@@ -354,12 +354,39 @@ jobs:
   ios:
     # Xcode 27 (Swift 6.4) is only on the xcode-27 image; macos-26 still has Xcode 26.
     # Xcode 27(Swift 6.4)只在 xcode-27 映像上；macos-26 仍是 Xcode 26。
+    # Two parts (2026-12-09), as the Android job: the build, the sweep and the P132 steps of one job took 89-112 minutes
+    # and ran past the 2-hour limit once (CI 48144650075). Part 1 ends at P116, about 36 of the sweep's 63 minutes, and runs
+    # P119; part 2 has P132 and its text-cache and bench steps (about 16 minutes), so both come to about an hour.
+    # 分成兩部分(2026-12-09),與 Android 工作相同：一個 job 的建置、sweep 與 P132 各步驟要 89-112 分鐘，並曾超過 2 小時上限
+    # (CI 48144650075)。第 1 部分到 P116 為止，約佔 sweep 63 分鐘中的 36 分鐘，並跑 P119;第 2 部分有 P132 及其文字快取與 bench
+    # 步驟(約 16 分鐘),所以兩邊都約一小時。
+    name: ios (${{ matrix.part }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - part: 1
+          apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116'
+        - part: 2
+          apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133'
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || matrix.apps }}
+      SWEEP_PART: ${{ matrix.part }}
     steps:
     - uses: actions/checkout@v4
+    - name: Apps for this part
+      shell: bash
+      run: |
+        if [ "$SWEEP_APPS" = all ]; then
+          all=($(ls testapp/actions/ios/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u | sort -k1.2n))
+          h=$(( (${#all[@]} + 1) / 2 ))
+          if [ "$SWEEP_PART" = 1 ]; then apps="${all[*]:0:h}"; else apps="${all[*]:h}"; fi
+        else apps=$SWEEP_APPS; fi
+        test -n "$apps"
+        echo "this part: $apps"
+        echo "PART_APPS=$apps" >> "$GITHUB_ENV"
 
     - name: Check out Vendor/swift-winui
       run: git submodule update --init --depth 1 Vendor/swift-winui
@@ -393,8 +420,8 @@ jobs:
     # 一次花了 550 秒，下一次在 678 秒逾時(2026-11-07)。
     - name: Build the iOS apps
       run: |
-        if [ "$SWEEP_APPS" = all ]; then apps=$(ls testapp/actions/ios/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u); else apps=$SWEEP_APPS; fi
-        for app in $apps; do zsh testapp/compile.zsh -ios "$app"; done  # one app per call
+        echo "building: $PART_APPS"
+        for app in $PART_APPS; do zsh testapp/compile.zsh -ios "$app"; done  # one app per call
 
     # The cold simulator, on its own and timed, before the sweep: one replay with nothing to press.
     # It took 6 m 1 s of real time against 14 s user and 6 s sys (run 42889204591, 2026-11-10), so
@@ -405,13 +432,13 @@ jobs:
     # (run 42889204591,2026-11-10),所以時間花在等模擬器(第一次開機與第一次啟動),不是在這裡編譯(這份對照檔不建 XCUITest runner)。
     # 少了這一步，代價落在 sweep 的第一份檔案:P114-back-labels 要 550-699 秒並在 600 秒逾時；有了它是 245 秒。
     - name: Boot the simulator (timed)
-      run: time zsh testapp/test.zsh P114 --ios --showtime 2 --actionfile testapp/actions/ios/_control-no-actions.actions
+      run: time zsh testapp/test.zsh ${PART_APPS%% *} --ios --showtime 2 --actionfile testapp/actions/ios/_control-no-actions.actions
 
     # Builds each app with xcodebuild, installs it on the simulator and replays its
     # action files through the XCUITest runner (testapp/sweep_apple.zsh).
     # 以 xcodebuild 建置每支 app、裝到模擬器上，並經由 XCUITest runner 重放它的動作檔。
     - name: iOS sweep
-      run: if [ "$SWEEP_APPS" = all ]; then zsh testapp/sweep_apple.zsh --ios; else zsh testapp/sweep_apple.zsh --ios $SWEEP_APPS; fi
+      run: zsh testapp/sweep_apple.zsh --ios $PART_APPS
 
     # The sweep exits 0 whatever happened; every row of its table has to be a pass.
     # sweep 無論結果都以 0 結束；結果表的每一列都必須是 pass。
@@ -428,6 +455,7 @@ jobs:
     # The Android job runs the same check inside its emulator step (2026-11-19).
     # P119 在這裡自己跑完步驟，不重放動作檔：必須印出 SKIP、自己結束且不當掉。Android 工作在 emulator 步驟裡做同樣的檢查(2026-11-19)。
     - name: P119 ends cleanly
+      if: matrix.part == 1
       run: zsh testapp/test_support/ci_p119_mobile.zsh --ios
 
     # Geometry PASS does not prove that blending changed the pixels.
@@ -435,14 +463,15 @@ jobs:
     - name: Verify visual screenshot pixels
       shell: bash
       run: |
-        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
-        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+        case " $PART_APPS " in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        case " $PART_APPS " in *" P30 "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png;; esac
 
     # The text size cache must give what a fresh measurement gives: SCUI_TEXT_CACHE_CHECK=1 measures
     # every hit again; a weakened key reported 30 differences in P22 (2026-12-02). / 文字尺寸快取必須與重新量測的結果相同：
     # SCUI_TEXT_CACHE_CHECK=1 讓每次命中都重量；弱化的鍵在 P22 中回報了 30 處不同(2026-12-02)。
     - name: Text size cache matches a fresh measurement (UIKit)
       run: |
+        case " $PART_APPS " in *" P132 "*) ;; *) echo "P132 is not in this part"; exit 0;; esac
         SIMCTL_CHILD_SCUI_TEXT_CACHE_CHECK=1 SIMCTL_CHILD_P132_BENCH_FONTS=1 zsh testapp/test_ios.zsh P132 --no-build --stdout --showtime 8 -- -bench plain:8:busy:420x760
         t=testapp/output/p132-ios-stdout.log
         grep -a "text-cache: DIFFERENT" "$t" | head -5 || true
@@ -454,14 +483,14 @@ jobs:
     - name: P132 bench (log only)
       if: always()
       continue-on-error: true
-      run: zsh testapp/test_support/ci_p132_bench_mobile.zsh --ios testapp/output/p132-bench-ios.log 12
+      run: case " $PART_APPS " in *" P132 "*) zsh testapp/test_support/ci_p132_bench_mobile.zsh --ios testapp/output/p132-bench-ios.log 12;; esac
 
     - name: Upload captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test_ios.zsh writes them. No trailing comment on a path line: inside the | block it is part of the path, and 88471f7d's matched nothing (2026-11-14).
       uses: actions/upload-artifact@v4
       with:
-        name: ios-sweep
+        name: ios-sweep-${{ matrix.part }}
         path: |
           testapp/output/ios-sweep.csv2
           testapp/output/screenshots/*-ios-*.png
