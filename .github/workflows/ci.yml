@@ -417,10 +417,24 @@ jobs:
     # so the emulator runs them natively; the local machines use arm64.
     # x86_64 Linux runner:GitHub 的 Apple Silicon runner 無法再套一層 emulator,Linux runner 則有 KVM。
     # 這裡的 app 以 x86_64 建置(ANDROID_TRIPLE),emulator 原生執行；本機用的是 arm64。
+    # Two parts (2026-12-08): one sweep of all 25 apps took 63 minutes on one runner and ran past the job's 2-hour limit on a slower one
+    # (CI 48019825780, 48027388625). Part 1 ends at P114, about half the time; P119's own check runs in part 1.
+    # 分成兩部分(2026-12-08):25 支 app 一次 sweep 在某台 runner 上要 63 分鐘，在較慢的 runner 上超過 job 的 2 小時上限
+    # (CI 48019825780、48027388625)。第 1 部分到 P114 為止，約為一半時間;P119 的專屬檢查在第 1 部分。
+    name: android (${{ matrix.part }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - part: 1
+          apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114'
+        - part: 2
+          apps: 'P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || matrix.apps }}
+      SWEEP_PART: ${{ matrix.part }}
       ANDROID_TRIPLE: x86_64-unknown-linux-android36
       ANDROID_NDK_VERSION: 30.0.16248370
       SCUI_ANDROID_SOFTWARE_GL: 1  # no GPU on this runner; see test_android.zsh / 這台 runner 沒有 GPU
@@ -519,6 +533,20 @@ jobs:
     - name: Android staged-save JVM regression tests
       run: testapp/androidContainer/gradleProject/gradlew --project-dir testapp/androidUnitTests --no-daemon test
 
+    # Which apps this part sweeps: the matrix list, or with full=true every Android action file's app, split in two by position.
+    # 這一部分要 sweep 的 app:matrix 的清單；full=true 時則是每個 Android 動作檔的 app,依順序分成兩半。
+    - name: Apps for this part
+      shell: bash
+      run: |
+        if [ "$SWEEP_APPS" = all ]; then
+          all=($(ls testapp/actions/android/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u | sort -k1.2n))
+          h=$(( (${#all[@]} + 1) / 2 ))
+          if [ "$SWEEP_PART" = 1 ]; then apps="${all[*]:0:h}"; else apps="${all[*]:h}"; fi
+        else apps=$SWEEP_APPS; fi
+        test -n "$apps"
+        echo "this part: $apps"
+        echo "PART_APPS=$apps" >> "$GITHUB_ENV"
+
     # Builds, packages and installs each app, then replays its action files
     # (testapp/sweep_android.zsh), on an emulator this step starts.
     # 建置、打包並安裝每支 app,再重放它的動作檔(sweep_android.zsh),在這一步啟動的 emulator 上。
@@ -532,8 +560,8 @@ jobs:
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
         script: |
-          mkdir -p testapp/output && zsh testapp/sweep_android.zsh $([ "$SWEEP_APPS" = all ] || echo $SWEEP_APPS) 2>&1 | tee testapp/output/android-sweep-stdout.txt
-          zsh testapp/test_support/ci_p119_mobile.zsh --android
+          mkdir -p testapp/output && zsh testapp/sweep_android.zsh $PART_APPS 2>&1 | tee testapp/output/android-sweep-stdout.txt
+          [ "$SWEEP_PART" != 1 ] || zsh testapp/test_support/ci_p119_mobile.zsh --android
 
     # Saved even when a row fails, but only once P2 was packaged: a cache from a failed download would
     # be incomplete, and its key is never written again.
@@ -563,15 +591,15 @@ jobs:
     - name: Verify visual screenshot pixels
       shell: bash
       run: |
-        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
-        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+        case " $PART_APPS " in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        case " $PART_APPS " in *" P30 "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png;; esac
 
     - name: Upload captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test_android.zsh writes them. No trailing comment on a path line: inside the | block it is part of the path, and 88471f7d's matched nothing (2026-11-14).
       uses: actions/upload-artifact@v4
       with:
-        name: android-sweep
+        name: android-sweep-${{ matrix.part }}
         path: |
           testapp/output/android-sweep.csv2
           testapp/output/android-sweep-stdout.txt
