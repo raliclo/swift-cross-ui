@@ -65,6 +65,21 @@ Mac 與 Windows 兩端工作之間唯一共享的紀錄，而一項量測結果�
 
 ## Now / 現在
 
+### WinUI Mesh3DView leaks a handle per view / WinUI 的 Mesh3DView 每個 view 漏一個 handle (2026-12-08, Windows)
+
+Found checking the 2026-10-29 review's "not measured with a leak counter". P86 with a temporary loop that adds
+and removes a Mesh3DView (not committed): 5400 cycles at 0.1 s, about 2700 views, took the process from 2287 to
+5238 handles; compared at like thread counts, +279 handles per 300 views, about 0.93 a view, and about 1 MB of
+private memory per 1000 cycles. GPU memory stayed flat, so the devices themselves are released. The control,
+the same loop with a plain colour instead, stayed at 2218-2224 handles over 2800 cycles. Not found by reading
+D3D11MeshRenderer; suspects are a reference that keeps the device, the DXGI factory or the SwapChainPanel. The
+user said fix it (2026-12-08). Done when the same 10-minute loop shows no growth and the fix is on develop.
+檢查 2026-10-29 審查的「未用洩漏計數量測」時發現。P86 加上暫時的迴圈(不提交)反覆加入、移除 Mesh3DView:每 0.1 秒一次共 5400 次、
+約 2700 個 view,handle 從 2287 增加到 5238;在執行緒數相近處比較，每 300 個 view 多 279 個，約每個 0.93,私有記憶體每 1000 次約
+多 1 MB。顯示卡記憶體持平，所以 device 本身有釋放。對照組(同一迴圈改用一般色塊)2800 次都維持在 2218-2224。讀 D3D11MeshRenderer
+沒有找到；嫌疑是讓 device 留著的參照、DXGI factory 或 SwapChainPanel。使用者要求修正(2026-12-08)。同樣的 10 分鐘迴圈不再增加、
+且修正進入 develop 時完成。
+
 ### Code review fixes / 程式碼審查修正 (2026-12-04, Mac)
 
 - [x] Badge visibility preserves the list row's content node and its state.
@@ -345,6 +360,10 @@ whether GTK now applies every synthesised click. The newer per-update cost is or
 「尚不存在」相反；排版重用自 2026-11-14 預設開啟,與第 2 項相反;LayoutReuseTests 有 5 個；函式已改名為 check_expectation;
 b5544693、7db619f0 在 rebase 後為 96a63717、94fea6b3;第 5、6 項的「原因未找到」「尚未修正」已被各自的後續紀錄取代。
 需要實際執行才能重查:P116 翻頁的時間，以及 GTK 是否已吃下所有模擬點擊。較新的每次更新成本見 observation-per-layout 分支。
+**P116 rechecked 2026-12-08** (develop fc36c7f7, P116_PAGES=5 P116_FLIPS=8, 3 interleaved runs, median per turn):
+WinUI item 641-656 ms and slot 328-329 ms (were 860-953 and 687-703); GTK item 594-625 ms and slot 172-188 ms
+(were 1141-1203 and 187-188). / **2026-12-08 重測 P116:** WinUI 以項目為鍵 641-656 ms、以位置為鍵 328-329 ms(原為 860-953、
+687-703);GTK 以項目為鍵 594-625 ms、以位置為鍵 172-188 ms(原為 1141-1203、187-188)。
 
 Branch `perf/layout-passes`, merged into develop only after verification (user,
 2026-11-07). SoftPCB-UI's field matrix took ~2.3 s to open on Windows GTK at -O;
@@ -1306,6 +1325,10 @@ built without compile.zsh (SoftPCB-UI) and WebView2.Core.dll; whether P27 still 
 develop fc36c7f7 通過;compile.zsh 不再複製 Microsoft.Graphics.Canvas.dll(Win2D 自 9cb09c05 移除，win2d 的 NuGet 快取可刪，由使用者
 決定);「三輪後仍未完成」一段已被取代。**仍未完成：** 刪除主控台的背景除錯訊息過濾(Console.swift:369),另成一次修改。
 未涵蓋：不經 compile.zsh 建置的專案(SoftPCB-UI)的 WebView2.Core.dll;P27 是否仍畫得出來需要在 Windows 上跑。
+**2026-12-08:** the filter is gone (a360107f, branch winui-console-cleanup): 0 backdrop lines from P132 too,
+whose see-through window sets a system backdrop. P27's WebView draws (example.com, scrolled by its action file).
+**2026-12-08:** 過濾已移除(a360107f,分支 winui-console-cleanup):會設定 system backdrop 的 P132 也是 0 行。P27 的 WebView
+畫得出來(example.com,動作檔的捲動有效)。
 
 WinUIBackend moved to Windows App SDK 2.6.5 in d4920949 (swift-winui fork
 4263ba6). Worked in three cycles, each one: do items, review the diff, update
@@ -1505,6 +1528,14 @@ followed below.)*
 it: a D3D leak count, and the console set-up failure paths. The adapter watch on WinUI adopts `present.first`,
 the first adapter listed, not one found to be in use. / **2026-12-08 核對：八項程式皆已完成。** 從未量測或觸發、讀程式碼
 也無法判定的:D3D 是否洩漏，以及主控台設定的失敗路徑。WinUI 的顯示卡監看採用 `present.first`(清單第一張),而不是確認在用的那張。
+**Run 2026-12-08 (Windows, develop fc36c7f7 + a360107f):** console paths with testapp/console_probe.cpp on
+P39-WinUI: attached to a console, all 5 lines reached it; to a file, 3 lines and stdin reopened on NUL; no
+console at all, 12 s without a crash. A redirect failing after the attach still needs a forced failure.
+D3D: no device leaks (GPU memory flat over 2700 Mesh3DView creations), but one handle leaks per view; see
+"WinUI Mesh3DView leaks a handle per view" in Now.
+**2026-12-08 實測(Windows):** 以 console_probe 測主控台各路徑：附加到主控台時 5 行全部出現；導向檔案時 3 行，stdin 改接 NUL;
+完全沒有主控台時 12 秒不當掉。附加後重導失敗仍需強制製造。D3D:device 沒有洩漏(2700 次 Mesh3DView 建立，顯示卡記憶體持平),
+但每個 view 漏 1 個 handle,見「現在」中的「WinUI Mesh3DView leaks a handle per view」。
 
 Eight review findings, checked against 0ee42a2f and all still present there;
 fixed on top of 69997aa6. Items 1-3 are reproduced on the old code and pass on
