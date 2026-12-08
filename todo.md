@@ -83,6 +83,14 @@ Android device behavior and the new remote CI step were not executed locally.
 
 ### WinUI updates and lays out text slowly / WinUI 更新與文字排版很慢 (2026-12-02, Windows)
 
+**2026-12-08:** WinUI's text size cache (land-perf) took an update of 64 texts 328 -> 94 ms. AppKit and UIKit got
+the same (M4, apple-text-cache: smaller gains). GtkBackend's cheaper key (M4, gtk-text-key) gave 8 to 15 % on
+Windows GTK and WSL with 128- and 256-character texts. Open: fewer observation-tracking scopes per layout pass
+(origin/observation-per-layout, the user said yes 2026-12-02). All in land-perf, not on develop yet.
+**2026-12-08:** WinUI 文字快取(land-perf)讓 64 段文字的更新 328 -> 94 ms。AppKit 與 UIKit 也已加上(M4,效果較小)。GtkBackend
+較便宜的鍵(M4)在 Windows GTK 與 WSL 上以 128、256 字元的文字快了 8～15%。仍未完成：減少每次排版的狀態追蹤(observation-per-layout,
+使用者 2026-12-02 同意)。以上都在 land-perf,尚未進 develop。
+
 Found while measuring P132's bench; nothing to do with blending. All of it is on the UI
 thread. One run each, no blend, WinUI against Windows GTK: 16 texts re-evaluated 47 ms
 against 16 ms an update, 64 texts 204 (344 in another run) against 110 ms, the first
@@ -100,6 +108,12 @@ the user has decided on a fix.
 TextBlock,且不保留結果。原因是量出來的而非猜的、且使用者決定了修法時完成。
 
 ### WinUI blendMode(.destinationOut) inside a group / WinUI 群組內的 blendMode(.destinationOut) (2026-12-01, Windows)
+
+**2026-12-08:** WinUI done and in land-p132 (d07f12ac and the bench commits); CI 46747790404 met all 11 WinUI
+pixel lines in the light theme. Left: a hole in a sheet or popover still shows the window colour; at 125 % a
+hole's edge can be a pixel off. Done once land-p132 is on develop. / **2026-12-08:** WinUI 已完成，在 land-p132 中;CI
+46747790404 在淺色主題下 11 項全部符合。尚餘:sheet 或 popover 中的洞仍露出視窗色;125% 下洞的邊緣可能差一個像素。land-p132 併入
+develop 後即完成。
 
 M4's request; the user said yes to starting it here (2026-12-01) and approves each
 push, CI dispatch and develop move separately. With no group the hole makes the
@@ -126,6 +140,12 @@ P132 在修正前於 WinUI 上確實 FAIL、修正後在每個平台 PASS、且 
 
 ### WinUI focusEffectDisabled and focusDisabled; reruns of the focus and effect apps / WinUI 的 focusEffectDisabled 與 focusDisabled;重跑焦點與效果相關 app (2026-11-24, Windows)
 
+**Done, checked 2026-12-08.** 742f8753 is on develop; P127 is in SWEEP_APPS; every listed rerun passes on
+CI run 47723721255 (WinUI 31/31, Windows GTK 31/31, Linux 33/33). P126 on WinUI no longer waits for Direct2D
+(9cb09c05) and passes. No WSLg result is recorded per app; Linux CI covers the same actions/wsl files.
+**已完成,2026-12-08 核對。** 742f8753 已在 develop;P127 在 SWEEP_APPS;列出的重跑在 CI run 47723721255 全部通過。WinUI 上的
+P126 不再等 Direct2D(9cb09c05),已通過。WSLg 沒有逐支記錄結果,Linux CI 涵蓋同一批 actions/wsl 檔案。
+
 M4's request, accepted by the user (2026-11-24): BackendFeatures.FocusEffects and
 FocusDisabledContainers on WinUIBackend (WinUIBackend+FocusEffects.swift), a
 WinUI ring probe in P127, P127 in the windows SWEEP_APPS; then rerun P30, P39,
@@ -141,6 +161,13 @@ P126 與 P127,座標過時的重新量測(37cafb49 把 P70 的視窗加到 640)�
 VisualEffects 之前都算未驗證。推送到 develop、且每支重跑都記下結果時完成。
 
 ### CI replays and photographs SWEEP_APPS on Linux and Windows / CI 在 Linux 與 Windows 重放並拍照 (2026-11-15, Windows)
+
+**Checked 2026-12-08: done.** CI run 47723721255 (develop fc36c7f7, 2026-12-07): Linux 33/33, WinUI 31/31,
+Windows GTK 31/31. False today: SWEEP_APPS is 26 apps, not "P2 P8 P12 P114 P116"; P12 and P116 have win and
+wsl files; Linux CI runs openbox, so "Xvfb has no window manager" and "no title bar" are history (`import -frame`).
+The captures themselves were not reopened today. / **2026-12-08 核對：已完成。** CI run 47723721255:Linux 33/33、WinUI 31/31、
+Windows GTK 31/31。今天已不成立:SWEEP_APPS 現為 26 支；P12 與 P116 已有 win 與 wsl 動作檔;Linux CI 有 openbox,「沒有視窗
+管理員」「沒有標題列」已是歷史。今天沒有重新打開擷圖檢視。
 
 The user's request via M4 (2026-11-15), P12 included (confirmed here): CI
 replays action files and uploads captures for SWEEP_APPS = P2 P8 P12 P114
@@ -241,6 +268,11 @@ CI 的 Xvfb 沒有視窗管理員。
 
 ### Window icon API: `Scene.windowIcon(_:)` / 視窗圖示 API (2026-11-15, Windows)
 
+**Checked 2026-12-08: done, the section is closed.** The "Open: SoftPCB-UI switching" lines are history:
+SoftPCB-UI c1fceea (2026-11-15) uses `.windowIcon` and deleted WindowIcon.swift. P118 was not rerun today
+and is not in SWEEP_APPS. / **2026-12-08 核對：已完成，本段結案。** 「SoftPCB-UI 改用」的未完成註記已是歷史:SoftPCB-UI 的
+c1fceea 已改用 `.windowIcon` 並刪除 WindowIcon.swift。今天沒有重跑 P118,它也不在 SWEEP_APPS。
+
 Asked by the user via SofPCB-W11 (approved 2026-11-15, with test app P118):
 SoftPCB-UI sets its window icon by calling GTK itself (SoftPCB-UI 15af374,
 Support/WindowIcon.swift), which no WinUI build can use. Add a Scene modifier
@@ -297,6 +329,18 @@ WinUIBackend、核心、P118 由 Windows 端做;AppKit、UIKit、Android 由 Mac
 從平台讀回圖示;SoftPCB-UI 移除自己的 GTK 呼叫。
 
 ### Layout passes: SoftPCB-UI's field matrix opens slowly / 排版次數過多 (2026-11-07, Windows)
+
+**Checked 2026-12-08 against land-p132: all sixteen items done.** False or superseded today: the action-file CI
+jobs exist (5b44fd4d linux and windows, ffd88204 windows-gtk), against item 14's "does not exist yet"; layout
+reuse is on by default since 2026-11-14 (LayoutReuse.swift:62), against item 2's "off unless =1"; LayoutReuseTests
+has 5 tests, not 4; `check_expectation_windows` is now `check_expectation` (02d41842, shared with macOS);
+b5544693 is 96a63717 after the rebase, 7db619f0 is 94fea6b3; "cause not found yet" (item 5) and "none fixed yet"
+(item 6) are superseded by their own sub-entries. Needs a run to recheck: P116's 1.2 s / 0.7 s page turns, and
+whether GTK now applies every synthesised click. The newer per-update cost is origin/observation-per-layout.
+**2026-12-08 對照 land-p132 核對：十六項皆已完成。** 今天已不成立：動作檔的 CI 工作已存在(5b44fd4d、ffd88204),與第 14 項
+「尚不存在」相反；排版重用自 2026-11-14 預設開啟,與第 2 項相反;LayoutReuseTests 有 5 個；函式已改名為 check_expectation;
+b5544693、7db619f0 在 rebase 後為 96a63717、94fea6b3;第 5、6 項的「原因未找到」「尚未修正」已被各自的後續紀錄取代。
+需要實際執行才能重查:P116 翻頁的時間，以及 GTK 是否已吃下所有模擬點擊。較新的每次更新成本見 observation-per-layout 分支。
 
 Branch `perf/layout-passes`, merged into develop only after verification (user,
 2026-11-07). SoftPCB-UI's field matrix took ~2.3 s to open on Windows GTK at -O;
@@ -1246,6 +1290,19 @@ cells, 1751 view nodes) then spent ~400-480 ms of ~600 ms in layout: 19272
 
 ### Windows App SDK 2.6.5 follow-up / 升級後續 (2026-11-06, Windows)
 
+**Checked 2026-12-08: all thirteen items done.** False today: swift-winui is not taken "by path" (Package.swift:323
+pins the tag 0.2.4; the comment at :286-294 still says "branch develop", "URL plus revision" and is stale);
+9f6f6736 was pushed, rebased as 86064487, which is on develop; the CI submodule step has run green (develop
+fc36c7f7, 2026-12-07); compile.zsh no longer copies Microsoft.Graphics.Canvas.dll (Win2D gone since 9cb09c05,
+so the win2d NuGet cache may go, the user's call); "still open after three cycles" is superseded. **Open:**
+deleting the console's backdrop-noise filter (Console.swift:369) as its own change. Not covered: projects
+built without compile.zsh (SoftPCB-UI) and WebView2.Core.dll; whether P27 still draws needs a Windows run.
+**2026-12-08 核對：十三項皆已完成。** 今天已不成立：swift-winui 不是以路徑引用(Package.swift:323 釘標籤 0.2.4;:286-294 的
+註解仍寫 branch develop、URL 加 revision,已過時);9f6f6736 已推送(rebase 為 86064487,在 develop 上);CI 的子模組步驟已在
+develop fc36c7f7 通過;compile.zsh 不再複製 Microsoft.Graphics.Canvas.dll(Win2D 自 9cb09c05 移除，win2d 的 NuGet 快取可刪，由使用者
+決定);「三輪後仍未完成」一段已被取代。**仍未完成：** 刪除主控台的背景除錯訊息過濾(Console.swift:369),另成一次修改。
+未涵蓋：不經 compile.zsh 建置的專案(SoftPCB-UI)的 WebView2.Core.dll;P27 是否仍畫得出來需要在 Windows 上跑。
+
 WinUIBackend moved to Windows App SDK 2.6.5 in d4920949 (swift-winui fork
 4263ba6). Worked in three cycles, each one: do items, review the diff, update
 this list. P41-WinUI (debug) built and ran on 2.6.5 before cycle 1.
@@ -1440,6 +1497,11 @@ followed below.)*
 
 ### Code review follow-up / 程式碼審查待辦 (2026-10-29, Windows)
 
+**Checked 2026-12-08: all eight items done in code.** Never measured or forced, and code reading cannot settle
+it: a D3D leak count, and the console set-up failure paths. The adapter watch on WinUI adopts `present.first`,
+the first adapter listed, not one found to be in use. / **2026-12-08 核對：八項程式皆已完成。** 從未量測或觸發、讀程式碼
+也無法判定的:D3D 是否洩漏，以及主控台設定的失敗路徑。WinUI 的顯示卡監看採用 `present.first`(清單第一張),而不是確認在用的那張。
+
 Eight review findings, checked against 0ee42a2f and all still present there;
 fixed on top of 69997aa6. Items 1-3 are reproduced on the old code and pass on
 the new. Items 4-8 are fixed from the source, and 6 was not seen to happen.
@@ -1518,6 +1580,10 @@ issue(指令同上)。已建置:WinUI 的 P6、P41、P86;Windows GTK 的 P41;WSL
 
 ### Code review follow-up / 程式碼審查待辦 (2026-10-22, Windows)
 
+**Checked 2026-12-08: all four items done.** Still open, needs a run: whether anything in a real view tree
+holds a repeatForever's storage (item 3). / **2026-12-08 核對：四項皆已完成。** 仍待實際執行：真實 view 樹中是否還有
+東西持有 repeatForever 的儲存(第 3 項)。
+
 Four review findings. Items 2-4 were reproduced and verified by regression
 tests in October; item 1's equal-length-save case is now covered by the JVM
 tests added on 2026-12-04. Details and commands are recorded with each item.
@@ -1572,6 +1638,15 @@ one known GridLayoutTests issue. Host tests now use SCUI_HOST_BACKENDS_ONLY=1.
   repeatForeverEndsWithItsStorage;還原強參照時失敗，修正後通過。未涵蓋：真實 view 樹中是否還有別的東西持有 storage。
 
 ### Code review follow-up / 程式碼審查待辦 (2026-10-14, Windows)
+
+**Checked 2026-12-08 against land-p132 (5509e629): all five items are done and ticked.** The intro
+below ("Five open review items", "awaiting runtime reproduction") is history. Paths have moved:
+the checker is Scripts/check_action_files.zsh (was .sh), WM_QUIT is at WinUIBackend+InputTargets.swift:665,
+the SVG fix at SVGRasterizer.swift:217 and :256. "Windows GTK4 still draws no mesh" is contradicted further
+down by the five captures of 2026-10-21. Not run today: the test suites and both data checks.
+**2026-12-08 對照 land-p132 核對：五項都已完成並打勾。** 下方開頭的「五項未完成」「仍需 runtime 重現」已是歷史。路徑已變動：
+檢查腳本改為 check_action_files.zsh,WM_QUIT 在 WinUIBackend+InputTargets.swift:665,SVG 修正在 SVGRasterizer.swift:217、:256。
+「Windows GTK4 仍畫不出網格」與下方 2026-10-21 的五張擷圖矛盾。今天沒有執行測試或資料檢查。
 
 Five open review items, ordered by severity. Items 1-4 are source-review
 findings awaiting runtime reproduction; item 5 was reproduced by running the
