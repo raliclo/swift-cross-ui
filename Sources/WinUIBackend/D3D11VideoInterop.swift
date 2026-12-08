@@ -1,3 +1,4 @@
+import Foundation
 import CWinRT
 import WinSDK
 import WinUIInterop
@@ -270,9 +271,12 @@ enum D3D11IID {
 /// 其所持有指標的 SDK 型別 `ID3D11Device` 僅差一個 `I`，而本檔案中幾乎其他所有
 /// 型別都是 COM 介面。
 public final class RawD3D11Device {
-    public let device: UnsafeMutablePointer<ID3D11Device>
-    public let context: UnsafeMutablePointer<ID3D11DeviceContext>
-    private let factory: UnsafeMutablePointer<IDXGIFactory2>
+    /// The adapter's device, context and factory, shared with every other user of it;
+    /// see `D3D11SharedDevice`. / 該介面卡的 device、context 與 factory,與其他使用者共用；見 `D3D11SharedDevice`。
+    private let shared: D3D11SharedDevice
+    public var device: UnsafeMutablePointer<ID3D11Device> { shared.device }
+    public var context: UnsafeMutablePointer<ID3D11DeviceContext> { shared.context }
+    private var factory: UnsafeMutablePointer<IDXGIFactory2> { shared.factory }
 
     public private(set) var swapChain: UnsafeMutablePointer<IDXGISwapChain1>?
     public private(set) var width: UInt32 = 0
@@ -281,71 +285,24 @@ public final class RawD3D11Device {
     /// `adapter` nil is DXGI's default, the adapter driving the primary display.
     /// `adapter` 為 nil 時是 DXGI 的預設，即驅動主要顯示器的介面卡。
     public init(adapter: UnsafeMutablePointer<IDXGIAdapter>? = nil) throws {
-        var device: UnsafeMutablePointer<ID3D11Device>?
-        var context: UnsafeMutablePointer<ID3D11DeviceContext>?
-        var obtainedLevel = D3D_FEATURE_LEVEL_11_0
-        let levels: [D3D_FEATURE_LEVEL] = [D3D_FEATURE_LEVEL_11_0]
-
-        try D3D11_CHECK(
-            "D3D11CreateDevice",
-            levels.withUnsafeBufferPointer { levelsPtr in
-                D3D11CreateDevice(
-                    adapter,
-                    adapter == nil ? D3D_DRIVER_TYPE_HARDWARE : D3D_DRIVER_TYPE_UNKNOWN,
-                    nil,
-                    0,
-                    levelsPtr.baseAddress,
-                    UINT32(levelsPtr.count),
-                    UINT32(D3D11_SDK_VERSION),
-                    &device,
-                    &obtainedLevel,
-                    &context
-                )
-            }
-        )
-        guard let device, let context else {
-            // One without the other: release the one that came back.
-            // 只回來其中一個：釋放回來的那一個。
-            if let device { _ = device.pointee.lpVtbl.pointee.Release(device) }
-            if let context { _ = context.pointee.lpVtbl.pointee.Release(context) }
-            throw D3D11Error.failed("D3D11CreateDevice returned a null device", S_OK)
-        }
-        // The factory before the stored properties. A throw after the device and
-        // context were stored left an initializer that never reached deinit, so
-        // both leaked (review, 2026-10-29).
-        // 先取得 factory,再設定儲存屬性。device 與 context 存好之後才丟出錯誤，初始化器就到不了 deinit,
-        // 兩者因此洩漏(審查,2026-10-29)。
-        let factory: UnsafeMutablePointer<IDXGIFactory2>
-        do {
-            factory = try RawD3D11Device.obtainFactory(from: device)
-        } catch {
-            _ = context.pointee.lpVtbl.pointee.Release(context)
-            _ = device.pointee.lpVtbl.pointee.Release(device)
-            throw error
-        }
-        self.device = device
-        self.context = context
-        self.factory = factory
+        shared = try D3D11SharedDevice.obtain(adapter: adapter)
     }
 
-    /// Releases what this owns. There was no deinit, so every device Mesh3DView
-    /// replaced kept its device, context, factory and swap chain (review,
-    /// 2026-10-29). The panel holds its own reference to the swap chain it shows.
-    /// 釋放本物件擁有的東西。以前沒有 deinit,所以 Mesh3DView 每換掉一個 device,舊的 device、context、factory
-    /// 與 swap chain 都留著(審查,2026-10-29)。面板對它顯示的 swap chain 另有自己的參照。
+    /// Releases the swap chain, this object's own. The device is the adapter's and stays
+    /// (review, 2026-10-29: there was no deinit at all). The panel holds its own reference
+    /// to the swap chain it shows.
+    /// 釋放 swap chain,它是本物件自己的。device 屬於介面卡，會留著(審查,2026-10-29:原本完全沒有 deinit)。
+    /// 面板對它顯示的 swap chain 另有自己的參照。
     deinit {
         if let swapChain {
             _ = swapChain.pointee.lpVtbl.pointee.Release(swapChain)
         }
-        _ = context.pointee.lpVtbl.pointee.Release(context)
-        _ = device.pointee.lpVtbl.pointee.Release(device)
-        _ = factory.pointee.lpVtbl.pointee.Release(factory)
     }
 
     /// Walks device -> DXGI adapter -> DXGI factory, the standard way to get
     /// an `IDXGIFactory2` capable of `CreateSwapChainForComposition` without
     /// creating a second, unrelated factory via `CreateDXGIFactory2`.
-    private static func obtainFactory(
+    fileprivate static func obtainFactory(
         from device: UnsafeMutablePointer<ID3D11Device>
     ) throws -> UnsafeMutablePointer<IDXGIFactory2> {
         var dxgiDeviceIID = D3D11IID.IDXGIDevice
@@ -522,6 +479,116 @@ public final class RawD3D11Device {
         from device: UnsafeMutablePointer<ID3D11Device>
     ) throws -> UnsafeMutablePointer<IDXGIFactory2> {
         try obtainFactory(from: device)
+    }
+}
+
+/// A Direct3D 11 device, its immediate context and its DXGI factory, made once per
+/// adapter and kept for the life of the process.
+///
+/// The hardware driver keeps a handle for every device ever created, even after the
+/// last `Release` returns 0: 500 `D3D11CreateDevice` and `Release` pairs on this
+/// laptop's default adapter (AMD Radeon) left 1.0 handle each, 500 with WARP left 0.004
+/// each (P86, 2026-12-08). Mesh3DView made a device per view, so a view shown and
+/// hidden 2700 times left about 2700 handles while GPU memory stayed flat. Every user
+/// draws on the main thread and sets its whole pipeline each frame, so one immediate
+/// context serves them all. A device that has been removed (a driver reset) is dropped
+/// and made again.
+///
+/// 每張介面卡只建立一次並在行程存續期間保留的 Direct3D 11 device、其 immediate context 與 DXGI factory。
+/// 硬體驅動會為每個建立過的 device 留下一個 handle,即使最後一次 `Release` 已回傳 0:在這台筆電的預設介面卡
+/// (AMD Radeon)上 500 次 `D3D11CreateDevice` 與 `Release` 每次留下 1.0 個,WARP 500 次每次 0.004 個(P86,2026-12-08)。
+/// Mesh3DView 每個 view 建一個 device,所以一個 view 顯示、隱藏 2700 次就留下約 2700 個 handle,而顯示卡記憶體持平。
+/// 每個使用者都在主執行緒上繪製，且每一幀都設定自己的整條 pipeline,所以一個 immediate context 足以供所有人使用。
+/// 已被移除的 device(驅動重置)會被丟棄並重新建立。
+final class D3D11SharedDevice: @unchecked Sendable {
+    let device: UnsafeMutablePointer<ID3D11Device>
+    let context: UnsafeMutablePointer<ID3D11DeviceContext>
+    let factory: UnsafeMutablePointer<IDXGIFactory2>
+
+    nonisolated(unsafe) private static var devices: [String: D3D11SharedDevice] = [:]
+    private static let lock = NSLock()
+
+    private init(
+        device: UnsafeMutablePointer<ID3D11Device>,
+        context: UnsafeMutablePointer<ID3D11DeviceContext>,
+        factory: UnsafeMutablePointer<IDXGIFactory2>
+    ) {
+        self.device = device
+        self.context = context
+        self.factory = factory
+    }
+
+    /// Only after a removed device is dropped from the table.
+    /// 只在已移除的 device 從表中丟棄之後才會發生。
+    deinit {
+        _ = context.pointee.lpVtbl.pointee.Release(context)
+        _ = device.pointee.lpVtbl.pointee.Release(device)
+        _ = factory.pointee.lpVtbl.pointee.Release(factory)
+    }
+
+    /// `adapter` nil is DXGI's default adapter. / `adapter` 為 nil 時是 DXGI 的預設介面卡。
+    static func obtain(adapter: UnsafeMutablePointer<IDXGIAdapter>?) throws -> D3D11SharedDevice {
+        var key = "default"
+        if let adapter {
+            var description = DXGI_ADAPTER_DESC()
+            if adapter.pointee.lpVtbl.pointee.GetDesc(adapter, &description) == S_OK {
+                key = "\(description.AdapterLuid.HighPart):\(description.AdapterLuid.LowPart)"
+            }
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        if let kept = devices[key] {
+            if kept.device.pointee.lpVtbl.pointee.GetDeviceRemovedReason(kept.device) == S_OK {
+                return kept
+            }
+            devices[key] = nil
+        }
+        let made = try create(adapter: adapter)
+        devices[key] = made
+        return made
+    }
+
+    private static func create(adapter: UnsafeMutablePointer<IDXGIAdapter>?) throws -> D3D11SharedDevice {
+        var device: UnsafeMutablePointer<ID3D11Device>?
+        var context: UnsafeMutablePointer<ID3D11DeviceContext>?
+        var obtainedLevel = D3D_FEATURE_LEVEL_11_0
+        let levels: [D3D_FEATURE_LEVEL] = [D3D_FEATURE_LEVEL_11_0]
+
+        try D3D11_CHECK(
+            "D3D11CreateDevice",
+            levels.withUnsafeBufferPointer { levelsPtr in
+                D3D11CreateDevice(
+                    adapter,
+                    adapter == nil ? D3D_DRIVER_TYPE_HARDWARE : D3D_DRIVER_TYPE_UNKNOWN,
+                    nil,
+                    0,
+                    levelsPtr.baseAddress,
+                    UINT32(levelsPtr.count),
+                    UINT32(D3D11_SDK_VERSION),
+                    &device,
+                    &obtainedLevel,
+                    &context
+                )
+            }
+        )
+        guard let device, let context else {
+            // One without the other: release the one that came back.
+            // 只拿到其中一個：釋放拿到的那個。
+            if let device { _ = device.pointee.lpVtbl.pointee.Release(device) }
+            if let context { _ = context.pointee.lpVtbl.pointee.Release(context) }
+            throw D3D11Error.failed("D3D11CreateDevice returned a null device", S_OK)
+        }
+        // A factory failure releases both (review, 2026-10-29).
+        // factory 失敗時兩者都釋放(審查,2026-10-29)。
+        let factory: UnsafeMutablePointer<IDXGIFactory2>
+        do {
+            factory = try RawD3D11Device.obtainFactory(from: device)
+        } catch {
+            _ = context.pointee.lpVtbl.pointee.Release(context)
+            _ = device.pointee.lpVtbl.pointee.Release(device)
+            throw error
+        }
+        return D3D11SharedDevice(device: device, context: context, factory: factory)
     }
 }
 

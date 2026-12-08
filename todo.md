@@ -79,6 +79,17 @@ user said fix it (2026-12-08). Done when the same 10-minute loop shows no growth
 多 1 MB。顯示卡記憶體持平，所以 device 本身有釋放。對照組(同一迴圈改用一般色塊)2800 次都維持在 2218-2224。讀 D3D11MeshRenderer
 沒有找到；嫌疑是讓 device 留著的參照、DXGI factory 或 SwapChainPanel。使用者要求修正(2026-12-08)。同樣的 10 分鐘迴圈不再增加、
 且修正進入 develop 時完成。
+**Fixed 2026-12-08, not on develop yet.** The leak is the hardware driver's: a bare `D3D11CreateDevice` and
+`Release` pair, the last `Release` returning 0, left 1.002 handles each on this laptop's default adapter (AMD
+Radeon), and WARP 0.004 (500 each). `XAML SwapChainPanel` left none. D3D11SharedDevice now makes one device per
+adapter and keeps it; each view keeps its own swap chain; a removed device is made again. After it: 0 handles
+per device, renderer and view (500 each); the 10-minute loop at 0.1 s held 3233-3241 handles over 2600 cycles;
+P86 draws right with three mesh views at once, and P95 too. D3D11VideoSurface (P6 only) still makes its own.
+**2026-12-08 已修正，尚未進 develop。** 洩漏來自硬體驅動：單純的 `D3D11CreateDevice` 與 `Release`(最後一次 `Release`
+回傳 0),在這台筆電的預設介面卡(AMD Radeon)上每次留下 1.002 個 handle,WARP 為 0.004(各 500 次);`SwapChainPanel`
+不漏。D3D11SharedDevice 現在每張介面卡只建立一個 device 並保留，每個 view 保有自己的 swap chain,device 被移除時重建。修正後:
+device、繪製器、view 每次 0 個(各 500 次);0.1 秒的 10 分鐘迴圈中 2600 次維持 3233-3241 個;P86 同時三個 mesh view
+仍畫得正確,P95 亦然。D3D11VideoSurface(只有 P6 使用)仍自行建立 device。
 
 ### Code review fixes / 程式碼審查修正 (2026-12-04, Mac)
 
