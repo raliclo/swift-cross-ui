@@ -27,6 +27,13 @@ settings=(
     plain:2:busy:420x760 hole:2:busy:420x760 plain:8:busy:420x760
     plain:2:busy:420x760:c128 plain:2:busy:420x760:c256 plain:8:busy:420x760:c128 plain:8:busy:420x760:c256
 )
+# Each run also leaves screenshots, among them a p132-*-final-* one; they are moved to screenshots/p132-bench
+# at the end, so the pixel checks read only the real P132 run (CI 48075825256 read a bench capture: 0 gradients).
+# 每次執行也會留下截圖，其中包含 p132-*-final-*;結束時移到 screenshots/p132-bench,讓像素檢查只讀到真正的 P132 執行
+# (CI 48075825256 讀到 bench 的截圖:0 個漸層)。
+shots="$testapp/output/screenshots"
+typeset -a shots_before shots_after
+shots_before=("$shots"/p132-*(N))
 missing=0
 for setting in "${settings[@]}"; do
     started=$(date +%s)
@@ -47,6 +54,10 @@ for setting in "${settings[@]}"; do
         (( missing++ ))
     fi
     printf '%s | %ss with launch\n' "$line" "$(( $(date +%s) - started ))" | tee -a "$log"
+done
+shots_after=("$shots"/p132-*(N))
+for shot in ${shots_after:|shots_before}; do
+    mkdir -p "$shots/p132-bench" && mv "$shot" "$shots/p132-bench/"
 done
 printf '%s settings, %s without a number\n' "${#settings}" "$missing" | tee -a "$log"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
