@@ -87,16 +87,16 @@ extension WinUIBackend {
         // already been moved onto the filter pipe, written into a pipe nobody
         // read, which blocks the app once its 64 KB fill (review, 2026-10-29).
         // The buffer size is only the scrollback, so its failure is ignored;
-        // any other failure falls back to the console without the filter.
+        // any other failure falls back to the console as far as it can (the filter pipe went 2026-12-08).
         // 從這裡起 stdin、stdout、stderr 都在 NUL,所以丟出錯誤的步驟不能把它們留在那裡：呼叫端記下錯誤就繼續，
         // 之後的每一次輸出都會遺失——若 stdout 已經被接到過濾管線，則寫進一條沒人讀的管線，管線的 64 KB 寫滿後
-        // app 就被卡住(審查,2026-10-29)。緩衝區大小只影響捲動範圍，失敗就略過；其他失敗則退回不經過濾的主控台。
+        // app 就被卡住(審查,2026-10-29)。緩衝區大小只影響捲動範圍，失敗就略過；其他失敗則盡量退回主控台(過濾管線已於 2026-12-08 移除)。
         try? Self.adjustConsoleBuffer(1024)
         do {
             try Self.redirectConsoleIO()
         } catch {
             path = "attaching, then failing to redirect to the console"
-            Self.redirectToConsoleUnfiltered()
+            Self.redirectToConsole()
             throw error
         }
     }
@@ -198,10 +198,10 @@ extension WinUIBackend {
         }
     }
 
-    /// The fallback when the filtered redirect fails: stdout and stderr straight
-    /// to the console, with the backdrop noise left in.
-    /// 過濾式重導失敗時的退路:stdout 與 stderr 直接接到主控台，背景雜訊照樣出現。
-    private static func redirectToConsoleUnfiltered() {
+    /// The fallback when `redirectConsoleIO` fails part-way: stdout and stderr
+    /// straight to the console, as far as each can be.
+    /// `redirectConsoleIO` 中途失敗時的退路:stdout 與 stderr 各自盡量直接接到主控台。
+    private static func redirectToConsole() {
         var fp = UnsafeMutablePointer<FILE>?.none
         if freopen_s(&fp, "CONOUT$", "w", stdout) == 0 {
             setvbuf(stdout, nil, _IONBF, 0)
@@ -260,132 +260,31 @@ extension WinUIBackend {
     }
 
     /// Redirect the application's standard IO streams to the current console.
+    ///
+    /// stdout goes straight to the console, as stderr does. Until 2026-12-08 it went
+    /// through a pipe and a thread that dropped the backdrop debugging lines
+    /// (BVI-*, rcBackdropLocal= and the bare matrix lines after them) that
+    /// WindowsAppSDK 1.5 preview's Microsoft.UI.Xaml.dll printed (#204). On 2.6.5
+    /// there are none to drop: 0 such lines from P39, P81 and P38 (2026-11-07) and
+    /// from P132, whose see-through window sets a system backdrop (2026-12-08).
+    /// 把 app 的標準 IO 串流重導到目前的主控台。stdout 與 stderr 一樣直接接到主控台。2026-12-08 之前它經過一條管線與一個執行緒，
+    /// 濾掉 WindowsAppSDK 1.5 預覽版 Microsoft.UI.Xaml.dll 印出的背景除錯行(BVI-*、rcBackdropLocal= 及其後的數字矩陣行)(#204)。
+    /// 2.6.5 上已沒有這些行:P39、P81、P38(2026-11-07)與會設定 system backdrop 的 P132(2026-12-08)都是 0 行。
     private static func redirectConsoleIO() throws {
         var fp = UnsafeMutablePointer<FILE>?.none
         guard
             freopen_s(&fp, "CONIN$", "r", stdin) == 0,
+            freopen_s(&fp, "CONOUT$", "w", stdout) == 0,
             freopen_s(&fp, "CONOUT$", "w", stderr) == 0
         else {
             throw Error(message: "Failed to redirect console IO")
         }
-        try redirectFilteredStandardOutput()
-    }
-
-    /// Redirects stdout into a pipe drained by a background thread that
-    /// filters out noise before writing to the console.
-    ///
-    /// Microsoft.UI.Xaml.dll from WindowsAppSDK 1.5 preview prints backdrop
-    /// debugging messages (BVI-*, rcBackdropLocal=, and bare matrix/rect
-    /// value lines) straight to stdout whenever an acrylic backdrop
-    /// re-renders, and apps have no switch to turn them off. stderr is left
-    /// attached directly to the console so that crash output can't get lost
-    /// in the pipe. Remove this filter once we're on a stable WindowsAppSDK
-    /// (#204).
-    private static func redirectFilteredStandardOutput() throws {
-        var pipeEnds = [CInt](repeating: 0, count: 2)
-        // _O_NOINHERIT: without it both ends were inheritable, and a child
-        // started through Foundation's `Process` (bInheritHandles TRUE) held
-        // them too -- the same leak P6 closed for its own children (review,
-        // 2026-11-04). stdout itself is a duplicate made by `_dup2` below.
-        // _O_NOINHERIT:少了它，管線兩端都可被繼承，經 Foundation `Process`(bInheritHandles 為 TRUE)啟動的子行程
-        // 也會拿到它們——與 P6 為自己的子行程堵住的是同一種洩漏(審查,2026-11-04)。stdout 本身是下方 `_dup2` 做出的複本。
-        guard _pipe(&pipeEnds, 65536, _O_BINARY | _O_NOINHERIT) == 0 else {
-            throw Error(message: "Failed to create console filter pipe")
-        }
-        let readEnd = pipeEnds[0]
-        let writeEnd = pipeEnds[1]
-
-        // The console first, and stdout moved onto the pipe only once the
-        // reader can start. In the other order a failed `fopen_s` left stdout on
-        // a pipe that nothing drained (review, 2026-10-29).
-        // 先開主控台，等讀取端確定能啟動才把 stdout 接到管線。順序相反時,`fopen_s` 一失敗,stdout 就留在一條沒有
-        // 人排空的管線上(審查,2026-10-29)。
-        var consoleFile = UnsafeMutablePointer<FILE>?.none
-        guard fopen_s(&consoleFile, "CONOUT$", "w") == 0, let console = consoleFile else {
-            _close(readEnd)
-            _close(writeEnd)
-            throw Error(message: "Failed to open console for filtered output")
-        }
-
-        guard _dup2(writeEnd, _fileno(stdout)) == 0 else {
-            fclose(console)
-            _close(readEnd)
-            _close(writeEnd)
-            throw Error(message: "Failed to redirect stdout to console filter pipe")
-        }
-        // The pipe isn't a console, so the CRT switches stdout to full
-        // buffering; disable buffering so output flows through immediately.
         setvbuf(stdout, nil, _IONBF, 0)
-
-        // Cover code that writes directly to GetStdHandle(STD_OUTPUT_HANDLE)
-        // as well.
         SetStdHandle(
             STD_OUTPUT_HANDLE,
-            UnsafeMutableRawPointer(bitPattern: _get_osfhandle(writeEnd))
+            UnsafeMutableRawPointer(bitPattern: _get_osfhandle(_fileno(stdout)))
         )
-
-        let consoleAddress = UInt(bitPattern: console)
-
-        Thread.detachNewThread {
-            let console = UnsafeMutablePointer<FILE>(bitPattern: consoleAddress)!
-            var buffer = [UInt8](repeating: 0, count: 4096)
-            var pending = ""
-            var lastLineWasNoise = false
-            while true {
-                let count = _read(readEnd, &buffer, UInt32(buffer.count))
-                guard count > 0 else { break }
-                // keeps U+FFFD for invalid UTF-8; the failable initializer would give nil instead
-                // swiftlint:disable:next optional_data_string_conversion
-                pending += String(decoding: buffer[0..<Int(count)], as: UTF8.self)
-                while let newlineIndex = pending.firstIndex(of: "\n") {
-                    var line = String(pending[..<newlineIndex])
-                    pending = String(pending[pending.index(after: newlineIndex)...])
-                    if line.hasSuffix("\r") {
-                        line.removeLast()
-                    }
-                    if isBackdropDebugNoise(line, afterNoiseLine: lastLineWasNoise) {
-                        lastLineWasNoise = true
-                        continue
-                    }
-                    lastLineWasNoise = false
-                    fputs(line + "\n", console)
-                    fflush(console)
-                }
-            }
-
-            if !pending.isEmpty {
-                if pending.hasSuffix("\r") {
-                    pending.removeLast()
-                }
-                if !isBackdropDebugNoise(pending, afterNoiseLine: lastLineWasNoise) {
-                    fputs(pending, console)
-                    fflush(console)
-                }
-            }
-        }
     }
-
-    /// Decides whether a single output line is WinUI backdrop debugging noise.
-    private nonisolated static func isBackdropDebugNoise(
-        _ line: String,
-        afterNoiseLine: Bool
-    ) -> Bool {
-        // The noise blocks are interleaved with blank lines; drop blank lines
-        // that directly follow a noise line.
-        if line.isEmpty {
-            return afterNoiseLine
-        }
-        if line.hasPrefix("BVI-") || line.hasPrefix("rcBackdropLocal=") {
-            return true
-        }
-        // Bare matrix/rect value lines contain only digits and light
-        // punctuation, e.g. "(1.25, 0.00, 0.00, 0.00), ..." or
-        // "0.00, 0.00, 12.00, 339.20 (12.00 x 339.20)". Only filter them
-        // after an explicit backdrop noise prefix so normal numeric stdout
-        // such as "12345" still reaches the console.
-        return afterNoiseLine && line.allSatisfy { "0123456789.,-() x".contains($0) }
-    }
-
     /// Adjusts the size of the app's console output buffer.
     private static func adjustConsoleBuffer(_ minLength: SHORT) throws {
         let handle = GetStdHandle(STD_OUTPUT_HANDLE)
