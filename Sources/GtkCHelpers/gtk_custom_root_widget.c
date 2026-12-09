@@ -1,4 +1,5 @@
 #include "gtk_custom_root_widget.h"
+#include "gtk_helpers.h"
 
 G_DEFINE_FINAL_TYPE(GtkCustomRootWidget, gtk_custom_root_widget, GTK_TYPE_WIDGET)
 
@@ -15,7 +16,110 @@ static void gtk_custom_root_widget_init(GtkCustomRootWidget *self) {}
 static void gtk_custom_root_widget_dispose(GObject *object) {
     GtkCustomRootWidget *self = GTK_CUSTOM_ROOT_WIDGET(object);
     g_clear_pointer(&self->child, gtk_widget_unparent);
+    g_clear_pointer(&self->window_background, gtk_widget_unparent);
     G_OBJECT_CLASS(gtk_custom_root_widget_parent_class)->dispose(object);
+}
+
+// A widget that only carries the window's background style -- CSS name "window" and class
+// "background", as GtkWindow has -- for the rewrite blend, which draws the window background
+// itself (see gtk_custom_root_widget_set_blending). Never shown, allocated or drawn.
+// 只提供視窗背景樣式的 widget——CSS 名稱 "window" 與 class "background",與 GtkWindow 相同——供改寫式混合使用，
+// 它自己畫出視窗背景(見 gtk_custom_root_widget_set_blending)。從不顯示、配置或繪製。
+typedef struct {
+    GtkWidget parent_instance;
+} ScuiWindowBackground;
+typedef struct {
+    GtkWidgetClass parent_class;
+} ScuiWindowBackgroundClass;
+G_DEFINE_TYPE(ScuiWindowBackground, scui_window_background, GTK_TYPE_WIDGET)
+
+static void scui_window_background_class_init(ScuiWindowBackgroundClass *klass) {
+    gtk_widget_class_set_css_name(GTK_WIDGET_CLASS(klass), "window");
+}
+
+static void scui_window_background_init(ScuiWindowBackground *self) {
+    gtk_widget_add_css_class(GTK_WIDGET(self), "background");
+    gtk_widget_set_visible(GTK_WIDGET(self), FALSE);
+}
+
+// The window whose child this root is, or NULL. / 以此 root 為子元件的視窗，或 NULL。
+static GtkWindow *scui_root_window(GtkCustomRootWidget *self) {
+    GtkNative *native = gtk_widget_get_native(GTK_WIDGET(self));
+    if (native != NULL && GTK_IS_WINDOW(native) &&
+        gtk_window_get_child(GTK_WINDOW(native)) == GTK_WIDGET(self)) {
+        return GTK_WINDOW(native);
+    }
+    return NULL;
+}
+
+// From an idle rather than from inside a snapshot: the window's own background off while the
+// root draws it, and on again after.
+// 在 idle 中而非 snapshot 裡執行：root 自己畫視窗背景時關掉視窗本身的背景，之後再打開。
+static gboolean scui_root_apply_blending(gpointer data) {
+    GtkCustomRootWidget *self = data;
+    GtkWindow *window = scui_root_window(self);
+    if (window != NULL) {
+        static GtkCssProvider *provider = NULL;
+        if (provider == NULL) {
+            provider = gtk_css_provider_new();
+            gtk_css_provider_load_from_string(provider, "window.scui-blend-backdrop { background: none; }");
+            gtk_style_context_add_provider_for_display(
+                gtk_widget_get_display(GTK_WIDGET(window)), GTK_STYLE_PROVIDER(provider),
+                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1
+            );
+        }
+        if (self->blending) {
+            gtk_widget_add_css_class(GTK_WIDGET(window), "scui-blend-backdrop");
+        } else {
+            gtk_widget_remove_css_class(GTK_WIDGET(window), "scui-blend-backdrop");
+        }
+    }
+    if (self->blending && self->window_background == NULL) {
+        self->window_background = g_object_new(scui_window_background_get_type(), NULL);
+        gtk_widget_set_parent(self->window_background, GTK_WIDGET(self));
+    }
+    gtk_widget_queue_draw(GTK_WIDGET(self));
+    g_object_unref(self);
+    return G_SOURCE_REMOVE;
+}
+
+void gtk_custom_root_widget_set_blending(GtkCustomRootWidget *self, gboolean blending) {
+    if (self->blending != blending) {
+        self->blending = blending;
+        g_idle_add(scui_root_apply_blending, g_object_ref(self));
+    }
+}
+
+// While blending: the window background, then the children, as one node, with the blend
+// markers in it resolved (gtk_blend_rewrite.c). A frame with no marker left ends it.
+// 混合期間：視窗背景，再加上子元件，成為一個節點，並解開其中的混合標記(gtk_blend_rewrite.c)。某一幀已沒有標記時結束。
+static void gtk_custom_root_widget_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    GtkCustomRootWidget *self = GTK_CUSTOM_ROOT_WIDGET(widget);
+    if (!self->blending) {
+        GTK_WIDGET_CLASS(gtk_custom_root_widget_parent_class)->snapshot(widget, snapshot);
+        return;
+    }
+    GtkSnapshot *inner = gtk_snapshot_new();
+    if (self->window_background != NULL && scui_root_window(self) != NULL) {
+        G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+        gtk_snapshot_render_background(
+            inner, gtk_widget_get_style_context(self->window_background), 0, 0,
+            gtk_widget_get_width(widget), gtk_widget_get_height(widget)
+        );
+        G_GNUC_END_IGNORE_DEPRECATIONS
+    }
+    GTK_WIDGET_CLASS(gtk_custom_root_widget_parent_class)->snapshot(widget, inner);
+    GskRenderNode *tree = gtk_snapshot_free_to_node(inner);
+    gboolean found = FALSE;
+    if (tree != NULL) {
+        GskRenderNode *resolved = scui_blend_resolve(tree, &found);
+        gtk_snapshot_append_node(snapshot, resolved);
+        gsk_render_node_unref(resolved);
+        gsk_render_node_unref(tree);
+    }
+    if (!found) {
+        gtk_custom_root_widget_set_blending(self, FALSE);
+    }
 }
 
 static void gtk_custom_root_widget_class_init(GtkCustomRootWidgetClass *klass) {
@@ -24,6 +128,7 @@ static void gtk_custom_root_widget_class_init(GtkCustomRootWidgetClass *klass) {
     widget_class->measure = gtk_custom_root_widget_measure;
     widget_class->size_allocate = gtk_custom_root_widget_allocate;
     widget_class->get_request_mode = gtk_custom_root_widget_size_request_mode;
+    widget_class->snapshot = gtk_custom_root_widget_snapshot;
 }
 
 GtkSizeRequestMode gtk_custom_root_widget_size_request_mode(GtkWidget *widget) {

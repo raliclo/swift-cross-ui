@@ -448,7 +448,7 @@ static GskRenderNode *scui_matrix_node(
 //                blend of two opaque images, which is exact per channel.
 //   result       that colour, opaque, masked by the alpha: colour x Ra.
 // The tree is built from nodes rather than a snapshot because A is used three
-// times; the paste in it refers to the nearest copy, the one around the result.
+// times. `backdrop` is a paste (4.22; it refers to the nearest copy, the one around the result) or, in the rewrite, the scene so far.
 //
 // 預乘色彩上的 plusLighter 與 plusDarker,S 為內容、D 為背景，結果的 alpha Ra = min(1, Sa + Da):
 //   plusLighter  R = min(1, S + D)                                (Core Animation 的 plusL)
@@ -464,13 +464,11 @@ static GskRenderNode *scui_matrix_node(
 //                s <= 1 時 O 不大於 c(lighter)或不小於 c(darker),s > 1 時相反，因此顏色是 plusLighter 的
 //                max(c, O)、plusDarker 的 min(c, O):兩張不透明影像的 lighten 或 darken 混合，逐通道精確。
 //   結果         把該顏色(不透明)以 alpha 遮罩：顏色 x Ra。
-// 以節點而非 snapshot 建樹，因為 A 要用三次；其中的 paste 指向最近的 copy,即包住結果的那一個。
-static GskRenderNode *scui_plus_node(
-    GskRenderNode *content, const graphene_rect_t *bounds, gboolean lighter
+// 以節點而非 snapshot 建樹，因為 A 要用三次。backdrop 是 paste(4.22,指向包住結果的最近 copy),或改寫路徑中到此為止畫好的場景。
+GskRenderNode *scui_plus_node(
+    GskRenderNode *backdrop, GskRenderNode *content, const graphene_rect_t *bounds, gboolean lighter
 ) {
-    GskRenderNode *paste = gsk_paste_node_new(bounds, 0);
-    GskRenderNode *average = gsk_cross_fade_node_new(paste, content, 0.5f);
-    gsk_render_node_unref(paste);
+    GskRenderNode *average = gsk_cross_fade_node_new(backdrop, content, 0.5f);
 
     // c, opaque: the colour kept, alpha replaced by 1. / c,不透明：顏色不變,alpha 換成 1。
     const float keep_colour[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0};
@@ -504,6 +502,29 @@ static GskRenderNode *scui_plus_node(
     return result;
 }
 
+// SwiftUI's order from multiply to luminosity, as GSK names them; also used by scui_blend_apply.
+// SwiftUI 從 multiply 到 luminosity 的順序，以 GSK 的名稱表示；scui_blend_apply 也用它。
+GskBlendMode scui_gsk_blend_mode(int mode) {
+    static const GskBlendMode modes[] = {
+        [SCUI_BLEND_MULTIPLY] = GSK_BLEND_MODE_MULTIPLY,
+        [SCUI_BLEND_SCREEN] = GSK_BLEND_MODE_SCREEN,
+        [SCUI_BLEND_OVERLAY] = GSK_BLEND_MODE_OVERLAY,
+        [SCUI_BLEND_DARKEN] = GSK_BLEND_MODE_DARKEN,
+        [SCUI_BLEND_LIGHTEN] = GSK_BLEND_MODE_LIGHTEN,
+        [SCUI_BLEND_COLOR_DODGE] = GSK_BLEND_MODE_COLOR_DODGE,
+        [SCUI_BLEND_COLOR_BURN] = GSK_BLEND_MODE_COLOR_BURN,
+        [SCUI_BLEND_SOFT_LIGHT] = GSK_BLEND_MODE_SOFT_LIGHT,
+        [SCUI_BLEND_HARD_LIGHT] = GSK_BLEND_MODE_HARD_LIGHT,
+        [SCUI_BLEND_DIFFERENCE] = GSK_BLEND_MODE_DIFFERENCE,
+        [SCUI_BLEND_EXCLUSION] = GSK_BLEND_MODE_EXCLUSION,
+        [SCUI_BLEND_HUE] = GSK_BLEND_MODE_HUE,
+        [SCUI_BLEND_SATURATION] = GSK_BLEND_MODE_SATURATION,
+        [SCUI_BLEND_COLOR] = GSK_BLEND_MODE_COLOR,
+        [SCUI_BLEND_LUMINOSITY] = GSK_BLEND_MODE_LUMINOSITY,
+    };
+    return modes[mode];
+}
+
 static void scui_snapshot_blended(GtkWidget *widget, GtkSnapshot *snapshot, int mode) {
     GtkPassthroughFixed *self = (GtkPassthroughFixed *)widget;
 
@@ -523,6 +544,17 @@ static void scui_snapshot_blended(GtkWidget *widget, GtkSnapshot *snapshot, int 
         // Nothing drawn: every mode leaves the backdrop as it is. / 什麼都沒畫：每種模式都讓背景維持原樣。
         return;
     }
+    // Before GTK 4.22, and on 4.22 with SCUI_GTK_BLEND_REWRITE set: the content goes out
+    // inside a marker, and the window's root widget draws the blend (scui_blend_resolve).
+    // GTK 4.22 之前，以及 4.22 上設了 SCUI_GTK_BLEND_REWRITE 時：內容包在標記裡送出，由視窗的 root widget 畫出混合(scui_blend_resolve)。
+    if (scui_blend_rewrite()) {
+        GskRenderNode *marker = scui_blend_marker_new(widget, content, mode);
+        gtk_snapshot_append_node(snapshot, marker);
+        gsk_render_node_unref(marker);
+        gsk_render_node_unref(content);
+        return;
+    }
+#if GTK_CHECK_VERSION(4, 22, 0)
 
     // The widget's bounds, grown to the content's (a shadow reaches past them).
     // widget 的範圍，擴大到內容的範圍(陰影會超出)。
@@ -550,29 +582,12 @@ static void scui_snapshot_blended(GtkWidget *widget, GtkSnapshot *snapshot, int 
 
     GskRenderNode *result;
     if (mode == SCUI_BLEND_PLUS_LIGHTER || mode == SCUI_BLEND_PLUS_DARKER) {
-        result = scui_plus_node(content, &bounds, mode == SCUI_BLEND_PLUS_LIGHTER);
-    } else {
-        // SwiftUI's order from multiply to luminosity, as GSK names them.
-        // SwiftUI 從 multiply 到 luminosity 的順序，以 GSK 的名稱表示。
-        static const GskBlendMode modes[] = {
-            [SCUI_BLEND_MULTIPLY] = GSK_BLEND_MODE_MULTIPLY,
-            [SCUI_BLEND_SCREEN] = GSK_BLEND_MODE_SCREEN,
-            [SCUI_BLEND_OVERLAY] = GSK_BLEND_MODE_OVERLAY,
-            [SCUI_BLEND_DARKEN] = GSK_BLEND_MODE_DARKEN,
-            [SCUI_BLEND_LIGHTEN] = GSK_BLEND_MODE_LIGHTEN,
-            [SCUI_BLEND_COLOR_DODGE] = GSK_BLEND_MODE_COLOR_DODGE,
-            [SCUI_BLEND_COLOR_BURN] = GSK_BLEND_MODE_COLOR_BURN,
-            [SCUI_BLEND_SOFT_LIGHT] = GSK_BLEND_MODE_SOFT_LIGHT,
-            [SCUI_BLEND_HARD_LIGHT] = GSK_BLEND_MODE_HARD_LIGHT,
-            [SCUI_BLEND_DIFFERENCE] = GSK_BLEND_MODE_DIFFERENCE,
-            [SCUI_BLEND_EXCLUSION] = GSK_BLEND_MODE_EXCLUSION,
-            [SCUI_BLEND_HUE] = GSK_BLEND_MODE_HUE,
-            [SCUI_BLEND_SATURATION] = GSK_BLEND_MODE_SATURATION,
-            [SCUI_BLEND_COLOR] = GSK_BLEND_MODE_COLOR,
-            [SCUI_BLEND_LUMINOSITY] = GSK_BLEND_MODE_LUMINOSITY,
-        };
         GskRenderNode *paste = gsk_paste_node_new(&bounds, 0);
-        result = gsk_blend_node_new(paste, content, modes[mode]);
+        result = scui_plus_node(paste, content, &bounds, mode == SCUI_BLEND_PLUS_LIGHTER);
+        gsk_render_node_unref(paste);
+    } else {
+        GskRenderNode *paste = gsk_paste_node_new(&bounds, 0);
+        result = gsk_blend_node_new(paste, content, scui_gsk_blend_mode(mode));
         gsk_render_node_unref(paste);
     }
     gsk_render_node_unref(content);
@@ -586,6 +601,7 @@ static void scui_snapshot_blended(GtkWidget *widget, GtkSnapshot *snapshot, int 
     gtk_snapshot_pop(snapshot);
     gtk_snapshot_pop(snapshot);
     gsk_render_node_unref(result);
+#endif
 }
 
 static void gtk_passthrough_fixed_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
@@ -606,6 +622,9 @@ void gtk_passthrough_fixed_set_blend_mode(GtkWidget *widget, int mode, float opa
         self->blend_mode = mode;
         self->blend_opacity = opacity;
         gtk_widget_queue_draw(widget);
+        if (mode > SCUI_BLEND_NORMAL && scui_blend_rewrite()) {
+            scui_blend_note(widget);
+        }
     }
 }
 

@@ -109,6 +109,23 @@ enum {
 // `opacity` 是容器自己的不透明度，在混合前乘到內容上，widget 則維持 1:否則 GTK 會把它畫在離屏，copy 看不到背景。
 void gtk_passthrough_fixed_set_blend_mode(GtkWidget *widget, int mode, float opacity);
 
+// The blend drawn without copy, paste and composite nodes, which GTK has only since 4.22:
+// a blended container sends its content out inside a marker, and the window's root widget
+// rebuilds its render tree with each marker's backdrop -- everything drawn before it in its
+// scope -- as a node (gtk_blend_rewrite.c). Always on before GTK 4.22; on 4.22 only with
+// SCUI_GTK_BLEND_REWRITE set, so it can be checked against the copy path on one machine.
+// 不用 copy、paste 與 composite 節點(GTK 4.22 才有)畫出的混合：混合容器把內容包在標記裡送出，視窗的 root widget
+// 重建繪製樹，把每個標記的背景——同一範圍內在它之前畫好的一切——做成節點(gtk_blend_rewrite.c)。GTK 4.22 之前一律使用；
+// 4.22 上只在設了 SCUI_GTK_BLEND_REWRITE 時使用，以便在同一台機器上與 copy 路徑對照。
+gboolean scui_blend_rewrite(void);
+GskRenderNode *scui_blend_marker_new(GtkWidget *widget, GskRenderNode *content, int mode);
+void scui_blend_note(GtkWidget *widget);
+GskRenderNode *scui_blend_resolve(GskRenderNode *tree, gboolean *found);
+GskRenderNode *scui_plus_node(
+    GskRenderNode *backdrop, GskRenderNode *content, const graphene_rect_t *bounds, gboolean lighter
+);
+GskBlendMode scui_gsk_blend_mode(int mode);
+
 // A GtkDrawingArea that does not claim pointer events for a path it did not
 // fill. Implemented in gtk_passthrough_drawing_area.c, which records the
 // measurement it came from.
