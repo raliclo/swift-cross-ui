@@ -298,6 +298,8 @@ final class RootScrollHost: UIScrollView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        // The blend compositor's cut-out in the window background follows the content. / 混合合成器在視窗背景上的挖空處跟著內容移動。
+        defer { if let window { UIKitBlendCompositor.layoutBackdrop(of: window) } }
         guard let content else { return }
         isLayingOut = true
         defer { isLayingOut = false }

@@ -181,7 +181,7 @@ final class UIKitBackNavigation: NSObject, UIGestureRecognizerDelegate {
                 // 背景透明之 view 的快照是透明的；它放在一張以視窗背景色填滿的卡片上。
                 let image = UIView(frame: host.frame)
                 image.backgroundColor =
-                    host.backgroundColor ?? host.window?.backgroundColor ?? .systemBackground
+                    host.backgroundColor ?? host.window.flatMap { UIKitBlendCompositor.background(of: $0) } ?? .systemBackground
                 content.frame = image.bounds
                 image.addSubview(content)
                 image.layer.shadowColor = UIColor.black.cgColor

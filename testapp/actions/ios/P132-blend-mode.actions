@@ -58,7 +58,8 @@ action,x,y,origin,button,key,micros,note,platform
 # "½ plusLighter" (W11, 2026-12-01): over the half-transparent gradient min(1, S + D·Da) with Da = 0.5, and outside it the square alone, S. WinUI drew (254,229,254) and (255,255,255) on develop's CI 45905684404. / 「½ plusLighter」:疊在半透明漸層上為 min(1, S + D·Da),Da = 0.5;漸層外只有方塊本身 S。WinUI 在 develop 的 CI 45905684404 畫出 (254,229,254) 與 (255,255,255)。
 # expect: pixel 549,2256 255,98,230 10 P132 HALF PLUSLIGHTER
 # expect: pixel 585,2310 230,51,128 10 P132 HALF PLUSLIGHTER OUTSIDE
-# No DESTINATIONOUT line: a simulator screenshot has no alpha and nothing behind the app, so a see-through hole cannot be told from a drawn colour there. / 沒有 DESTINATIONOUT 行：模擬器截圖沒有 alpha,app 後方也沒有東西，透明的洞無法與畫出的顏色區分。
+# The DESTINATIONOUT hole shows through the window. Nothing on iOS is composited under an app's window, so the simulator's screenshot reads black there; the window's white (what the hole showed until UIKitBlendCompositor moved the window colour under the cut-out, CI 48234459022) and the square both fail it. / DESTINATIONOUT 的洞看穿視窗。iOS 上 app 視窗底下沒有任何東西被合成，所以模擬器截圖在那裡是黑色；視窗的白色(UIKitBlendCompositor 把視窗底色移到挖空處下方之前，洞顯示的就是它,CI 48234459022)與方塊本身都不會通過。
+# expect: pixel 807,1716 0,0,0 10 P132 DESTINATIONOUT
 # expect: pixel 471,1995 207,48,0 10 P132 DSTOUT LEFT
 # expect: pixel 621,1995 128,128,0 10 P132 DSTOUT CENTRE
 # expect: pixel 771,1995 48,207,0 10 P132 DSTOUT RIGHT

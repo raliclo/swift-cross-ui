@@ -360,10 +360,13 @@ extension UIKitBackend: BackendFeatures.WindowBehaviors {
         let style = environment.colorScheme.userInterfaceStyle
         window.overrideUserInterfaceStyle =
             style == Self.systemUserInterfaceStyle ? .unspecified : style
-        window.backgroundColor = switch environment.colorScheme {
+        // Through the blend compositor: while it shows a see-through hole the colour sits under it.
+        // 經由混合合成器設定：它顯示透明洞期間，顏色放在它下方。
+        let background: UIColor = switch environment.colorScheme {
             case .light: .white
             case .dark: .black
         }
+        UIKitBlendCompositor.setBackground(background, of: window)
     }
 
     /// The system's light/dark setting, read from a window scene: overrides
