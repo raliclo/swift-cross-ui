@@ -53,11 +53,14 @@ action,x,y,origin,button,key,micros,note,platform
 # expect: pixel 355,526 26,0,78 10 P132 PLUSDARKER
 # expect: pixel 269,696 128,0,103 10 P132 HALF PLUSDARKER
 # expect: pixel 97,696 144,102,170 10 P132 HALF MULTIPLY
-# expect: pixel 281,714 230,51,128 10 P132 HALF PLUSDARKER OUTSIDE
-# expect: pixel 109,714 238,148,186 10 P132 HALF MULTIPLY OUTSIDE
+# The OUTSIDE points sit 9 px above the square's lower edge (719 on GTK 4.22); GTK 4.14's frame is 4 px
+# shorter, and at y = 714 the 5 x 5 sample there reached past the edge (CI 48222748657). / OUTSIDE 各點位於方塊下緣
+# (GTK 4.22 上為 719)上方 9 像素處;GTK 4.14 的外框矮 4 像素，在 y = 714 時 5 x 5 取樣越過了邊緣(CI 48222748657)。
+# expect: pixel 281,710 230,51,128 10 P132 HALF PLUSDARKER OUTSIDE
+# expect: pixel 109,710 238,148,186 10 P132 HALF MULTIPLY OUTSIDE
 # "½ plusLighter" (W11, 2026-12-01): over the half-transparent gradient min(1, S + D·Da) with Da = 0.5, and outside it the square alone, S. WinUI drew (254,229,254) and (255,255,255) on develop's CI 45905684404. / 「½ plusLighter」:疊在半透明漸層上為 min(1, S + D·Da),Da = 0.5;漸層外只有方塊本身 S。WinUI 在 develop 的 CI 45905684404 畫出 (254,229,254) 與 (255,255,255)。
 # expect: pixel 183,696 255,98,230 10 P132 HALF PLUSLIGHTER
-# expect: pixel 195,714 230,51,128 10 P132 HALF PLUSLIGHTER OUTSIDE
+# expect: pixel 195,710 230,51,128 10 P132 HALF PLUSLIGHTER OUTSIDE
 # expect: pixel 269,526 behind 10 P132 DESTINATIONOUT
 # expect: pixel 157,613 207,48,0 10 P132 DSTOUT LEFT
 # expect: pixel 207,613 128,128,0 10 P132 DSTOUT CENTRE
