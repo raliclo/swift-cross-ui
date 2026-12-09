@@ -91,6 +91,9 @@ P86 draws right with three mesh views at once, and P95 too. D3D11VideoSurface (P
 device、繪製器、view 每次 0 個(各 500 次);0.1 秒的 10 分鐘迴圈中 2600 次維持 3233-3241 個;P86 同時三個 mesh view
 仍畫得正確,P95 亦然。D3D11VideoSurface(只有 P6 使用)仍自行建立 device。
 
+**2026-12-10: Done.** "Not on develop yet" above is out of date: 15555c76 is on develop (landed by M4 with 2412b6fc, CI 48056906349 green). Open elsewhere: D3D11VideoSurface (P6) still makes its own device.
+**2026-12-10:完成。** 上面「尚未進 develop」已過時:15555c76 已在 develop(M4 以 2412b6fc 併入,CI 48056906349 全綠)。另外仍餘:D3D11VideoSurface(P6)仍自行建立 device。
+
 ### Code review fixes / 程式碼審查修正 (2026-12-04, Mac)
 
 - [x] Badge visibility preserves the list row's content node and its state.
@@ -120,6 +123,9 @@ Windows GTK and WSL with 128- and 256-character texts. Open: fewer observation-t
 **2026-12-08:** WinUI 文字快取(land-perf)讓 64 段文字的更新 328 -> 94 ms。AppKit 與 UIKit 也已加上(M4,效果較小)。GtkBackend
 較便宜的鍵(M4)在 Windows GTK 與 WSL 上以 128、256 字元的文字快了 8～15%。仍未完成：減少每次排版的狀態追蹤(observation-per-layout,
 使用者 2026-12-02 同意)。以上都在 land-perf,尚未進 develop。
+
+**2026-12-10:** "All in land-perf, not on develop yet" above is out of date: 2044ddd5 (WinUI), 708cc84b (AppKit, UIKit) and e1b9d6c4 (GTK key) are on develop. Still open: observation-per-layout, whose branch holds only the todo commit fab076c5, no code.
+**2026-12-10:** 上面「以上都在 land-perf,尚未進 develop」已過時:2044ddd5(WinUI)、708cc84b(AppKit、UIKit)與 e1b9d6c4(GTK 鍵)都已在 develop。仍未完成:observation-per-layout,其分支只有 todo commit fab076c5,沒有程式碼。
 
 Found while measuring P132's bench; nothing to do with blending. All of it is on the UI
 thread. One run each, no blend, WinUI against Windows GTK: 16 texts re-evaluated 47 ms
@@ -153,6 +159,9 @@ pixel lines in the light theme. Left: a hole in a sheet or popover still shows t
 hole's edge can be a pixel off. Done once land-p132 is on develop. / **2026-12-08:** WinUI 已完成，在 land-p132 中;CI
 46747790404 在淺色主題下 11 項全部符合。尚餘:sheet 或 popover 中的洞仍露出視窗色;125% 下洞的邊緣可能差一個像素。land-p132 併入
 develop 後即完成。
+
+**2026-12-10:** the "Done once land-p132 is on develop" above is met: d07f12ac is on develop (checked with git merge-base). Left as before: the hole in a sheet or popover, and the 1 px edge at 125 %.
+**2026-12-10:** 上面「land-p132 併入 develop 後即完成」已達成:d07f12ac 已在 develop(以 git merge-base 確認)。仍餘：sheet 或 popover 中的洞，以及 125% 下 1 像素的邊緣。
 
 M4's request; the user said yes to starting it here (2026-12-01) and approves each
 push, CI dispatch and develop move separately. With no group the hole makes the
@@ -2572,6 +2581,9 @@ every row shifted 8 dp right; it now reports none (pill 582..1012 px in a
 561..1033 panel, 21 px each side).
 
 ### Swift 6 language mode, module by module (Windows)
+
+**2026-12-10: the user said finish it.** Left on v5 (from `swift package dump-package` on Windows): six Swift targets, _SwiftCrossUIPortingKit, GtkExample, GtkCodeGen, LayoutPerformanceBenchmark, InputEventTests and SwiftCrossUITests (75 files); and three C targets, SwiftCrossUIMetadataSupport, GtkCHelpers and WinUIInterop, where a language mode means nothing. Done when every Swift target is on v6, the v5 sweep is gone, and CI (10 jobs) is green on a topic branch landed into develop.
+**2026-12-10:使用者要求完成。** 仍在 v5 的(Windows 上以 `swift package dump-package` 列出):六個 Swift target——_SwiftCrossUIPortingKit、GtkExample、GtkCodeGen、LayoutPerformanceBenchmark、InputEventTests 與 SwiftCrossUITests(75 個檔案);以及三個 C target——SwiftCrossUIMetadataSupport、GtkCHelpers、WinUIInterop,語言模式對它們沒有意義。所有 Swift target 都在 v6、v5 的掃描移除、且主題分支在 CI(10 個 job)全綠後併入 develop 時完成。
 
 `Package.swift` declares `swift-tools-version:6.0`, so an older toolchain is
 refused — that half is done. Every target is then pinned back to `.v5` by the
