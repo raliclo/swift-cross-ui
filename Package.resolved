@@ -177,8 +177,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/raliclo/swift-winui.git",
       "state" : {
-        "revision" : "7607ae887875e0b170f71a7ccbb1f47284e32738",
-        "version" : "0.2.4"
+        "revision" : "7607ae887875e0b170f71a7ccbb1f47284e32738"
       }
     },
     {

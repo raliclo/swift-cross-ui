@@ -958,17 +958,17 @@ if [ -z "$winui_package" ]; then
     printf 'compile.zsh: no swift-winui dependency line in %s\n' "$repo_root/Package.swift" >&2
     exit 1
 fi
-winui_version=${${winui_package#*exact: \"}%%\"*}
+winui_revision=${${winui_package#*revision: \"}%%\"*}
 # `|| true`: without the submodule as a git checkout (WSL's synced copy, a CI
 # job that skips it) git exits 128, and under `set -e` that ended the whole
 # build with no message (2026-11-14). No HEAD just means nothing to compare.
 # `|| true`:submodule 不是 git checkout 時(WSL 的同步副本、跳過它的 CI 工作),git 以 128 結束，在 `set -e` 下會讓整個
 # 建置無聲地中止(2026-11-14)。沒有 HEAD 只代表沒有東西可比對。
 winui_head=$(git -C "$repo_root/Vendor/swift-winui" rev-parse HEAD 2>/dev/null || true)
-winui_revision=$(git -C "$repo_root/Vendor/swift-winui" rev-parse --verify "refs/tags/v$winui_version^{commit}" 2>/dev/null || true)
+# The pin is a full commit hash, so HEAD is compared with it as it is. / 釘的是完整的 commit hash,HEAD 直接與它比對。
 if [ -n "$winui_head" ] && [ -n "$winui_revision" ] && [ "$winui_head" != "$winui_revision" ]; then
     printf 'compile.zsh: warning: Vendor/swift-winui is at %s but Package.swift pins %s;\n' "$winui_head" "$winui_revision" >&2
-    printf 'compile.zsh: warning: release the submodule edits and update the version for them to count.\n' >&2
+    printf 'compile.zsh: warning: push the submodule edits to the fork and update the revision for them to count.\n' >&2
 fi
 
 if [ "$force_gtk4" -eq 1 ]; then

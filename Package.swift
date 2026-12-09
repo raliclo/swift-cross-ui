@@ -317,10 +317,14 @@ let package = Package(
         // 沒有 Main.1.5 或 DDLM 1.5；而 10-30 建置、搭配 1.5 bootstrap DLL 的 P80-WinUI.exe 會跳出
         // 「requires the Windows App Runtime Version 1.5」。所以 1.5 的建置目前確實無法在這台機器上執行；
         // 它們何時、為何被移除則未查證。
-        // Use a tagged release so downstream packages can depend on a version
-        // of SwiftCrossUI. Keep the tag and the submodule on the same commit.
-        // 使用版本標籤，讓下游套件可依版本引用 SwiftCrossUI；標籤與子模組應指向同一提交。
-        .package(url: "https://github.com/raliclo/swift-winui.git", exact: "0.2.4"),
+        // Pinned to a revision, the commit at the head of the fork's develop branch (also tagged
+        // v0.2.4). Not branch: "develop" (the user, 2026-12-09): SoftPCB-UI and LoraExp pin
+        // swift-cross-ui by revision, and a branch here would let a fresh resolve of that same
+        // revision take a newer swift-winui. When the fork's develop moves, update this line
+        // and the submodule together.
+        // 釘在 revision,也就是 fork 的 develop 分支當前的 commit(也標了 v0.2.4)。不用 branch: "develop"
+        // (使用者，2026-12-09):SoftPCB-UI 與 LoraExp 以 revision 釘住 swift-cross-ui,這裡若用分支，同一個 revision 重新解析時會拿到較新的 swift-winui。fork 的 develop 前進時，這行與 submodule 一起更新。
+        .package(url: "https://github.com/raliclo/swift-winui.git", revision: "7607ae887875e0b170f71a7ccbb1f47284e32738"),
         .package(
             url: "https://github.com/stackotter/swift-benchmark",
             .upToNextMinor(from: "0.2.0")
