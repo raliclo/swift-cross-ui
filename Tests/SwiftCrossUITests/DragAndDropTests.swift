@@ -5,6 +5,7 @@ import DummyBackend
 @testable @_spi(Backends) import SwiftCrossUI
 
 @Suite("Drag and drop (drop target)")
+@MainActor
 struct DragAndDropTests {
     let backend: DummyBackend
     let window: DummyBackend.Window

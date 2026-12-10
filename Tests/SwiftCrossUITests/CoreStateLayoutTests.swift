@@ -135,7 +135,9 @@ struct CoreStateLayoutTests {
 
     @Test("A publisher survives observing, cancelling and sending from many threads")
     func publisherIsThreadSafe() {
-        let publisher = Publisher()
+        // Shared across threads on purpose: this test checks that Publisher is thread-safe.
+        // 刻意跨執行緒共用：本測試就是在檢查 Publisher 是否執行緒安全。
+        nonisolated(unsafe) let publisher = Publisher()
         DispatchQueue.concurrentPerform(iterations: 200) { i in
             let cancellable = publisher.observe {}
             publisher.send()

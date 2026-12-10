@@ -796,24 +796,6 @@ if androidBackendSupported {
     ]
 }
 
-// Captured before anything is removed, for the `migratedToSwift6` check at the
-// bottom of this file. Taking it after the removal below would make that check
-// reject a perfectly good name: on Windows with SCUI_HOST_BACKENDS_ONLY=1,
-// GtkBackend is not a target, so "GtkBackend is not a target in this package" is
-// literally true and means nothing like a typo.
-//
-// Measured 2026-08-27, on the check's first real use: listing GtkBackend failed
-// the manifest on Windows and would have failed it for anyone who did the same.
-//
-// 在任何移除發生之前先行擷取，供本檔最下方的 `migratedToSwift6` 檢查使用。若在下方的移除之後才
-// 擷取，該檢查會拒絕一個完全正確的名稱：在 Windows 上帶著 SCUI_HOST_BACKENDS_ONLY=1 時，
-// GtkBackend 並不是一個 target，因此「GtkBackend 不是本套件的 target」字面上為真，但其意義與
-// 「打錯字」毫無關係。
-//
-// 於 2026-08-27、該檢查首次真正被使用時實測：列入 GtkBackend 會讓 manifest 在 Windows 上失敗，
-// 而任何人做同樣的事都會遇到同樣的結果。
-let allTargetNamesBeforeHostFilter = Set(package.targets.map(\.name))
-
 // Remove the backends this host cannot compile. See SCUI_HOST_BACKENDS_ONLY at
 // the top of this file for what this is for and why it is opt-in.
 //
@@ -916,173 +898,16 @@ if hostBackendsOnly {
     }
 }
 
-// Swift 5 language mode, for now, on every target that takes Swift settings.
+// Swift 6 language mode on every target: the default of this manifest's tools-version 6.0.
+// Until 2026-12-10 every target was pinned to v5 here and lifted one at a time through a
+// `migratedToSwift6` list, with a check that caught typos in it. The last six -- the two test
+// targets, LayoutPerformanceBenchmark, GtkCodeGen, GtkExample and _SwiftCrossUIPortingKit --
+// were lifted that day and the pin was removed, so a new target starts on Swift 6. The removed
+// code and its notes, including how AndroidBackend got past `CommandLine.arguments`, are in
+// `git log -S migratedToSwift6 -- Package.swift`.
 //
-// The manifest declares tools-version 6.0, which does two things. It refuses an
-// older toolchain outright -- the point of the upgrade -- and it makes Swift 6
-// the default language mode for every target in this package. The second is a
-// migration, not a flag: measured 2026-08-27 with the mode actually on, this
-// package has 1 site in SwiftCrossUI, 98 errors in GtkBackend and 1274 in
-// WinUIBackend, with AppKitBackend and UIKitBackend unmeasurable on a Windows
-// host. Landing that as one change would mean a tree nobody could build while
-// it was in progress.
-//
-// So the mode is pinned back to v5 here and lifted per target as each one is
-// migrated -- add a target's name to `migratedToSwift6` and it goes to v6 alone,
-// compiling and testing on its own. The list is the work already done, and it is
-// finished when every target that takes Swift settings is in it.
-//
-// The list names what is *done*, not what is left, and that is deliberate. It
-// was the other way around until 2026-08-27, and the other way around did not
-// work: `stillOnSwift5` was `Set(package.targets.map(\.name))`, so the entry the
-// comment told you to delete did not exist, and a target added later would have
-// defaulted to v6 and broken the build for whoever added it. Naming the done
-// work means the default for anything new is the safe one.
-//
-// Applied as a sweep rather than written into each target for the same reason
-// the dependency sweep above exists: several targets pass no swiftSettings at
-// all, and those are exactly the ones a by-hand pass forgets. A target that
-// takes no Swift settings -- the C and systemLibrary ones -- is left alone.
-//
-// 暫時將所有可接受 Swift 設定的 target 固定為 Swift 5 語言模式。
-//
-// 本 manifest 宣告 tools-version 6.0，這做了兩件事：其一是直接拒絕較舊的工具鏈——正是本次升級的
-// 目的；其二是使 Swift 6 成為此套件中每個 target 的預設語言模式。後者是一場遷移，而非一個旗標：
-// 於 2026-08-27 在該模式確實開啟的情況下實測，本套件在 SwiftCrossUI 有 1 處、GtkBackend 有 98 個
-// 錯誤、WinUIBackend 有 1274 個，而 AppKitBackend 與 UIKitBackend 在 Windows 主機上無從量測。
-// 若將其作為單一變更落地，過程中將出現一棵無人能建置的樹。
-//
-// 因此此處把模式釘回 v5，並在每個 target 完成遷移後逐一解除——把某個 target 的名稱加入
-// `migratedToSwift6`，它便單獨切換為 v6，可獨立建置與測試。該清單記錄的是已完成的工作，當所有
-// 接受 Swift 設定的 target 都列入其中時，即為完成之日。
-//
-// 清單所列的是「已完成」而非「待辦」，這是刻意的。在 2026-08-27 之前它是反過來的，而反過來根本
-// 行不通：`stillOnSwift5` 的值是 `Set(package.targets.map(\.name))`，因此註解要你刪掉的那個條目
-// 根本不存在；而日後新增的 target 會預設落入 v6，替新增它的人弄壞建置。改為記錄已完成的工作，
-// 任何新東西的預設值就會是安全的那一個。
-//
-// 採「掃描套用」而非逐 target 寫入，理由與上方的 dependency 掃描相同：有數個 target 根本不傳
-// swiftSettings，而那些正是逐一手動處理時會漏掉的。不接受 Swift 設定的 target（C 與
-// systemLibrary 類）則不予變更。
-let migratedToSwift6: Set<String> = [
-    "SwiftCrossUI",
-    "GtkBackend",
-    "WinUIBackend",
-    "DebugFeatures",
-    "InputEvent",
-    "DummyBackend",
-    "DefaultBackend",
-    "SwiftCrossUIMacrosPlugin",
-    "Gtk",
-    "AppKitBackend",
-    "UIKitBackend",
-    "AndroidBackend",
-    "SwiftCrossUIMetal",
-]
-
-// `AndroidBackend` GOT HERE THROUGH ONE STATEMENT THAT SWIFT 6 REFUSES, and
-// how that was resolved is worth more than the fact that it was.
-//
-// Five concurrency problems were found and fixed on 2026-09-16 -- the stdio
-// buffering moved into the C shim, two environment keys hand-written because
-// `@Entry` emits a `static let` of a non-`Sendable` type, a dead `default:`
-// parameter removed from a generic helper, `SharedPreferences` annotated
-// against Android's own thread-safety guarantee, and `ActivityListener` plus
-// two AndroidKit types made `@unchecked Sendable` because swift-java's
-// `@JavaMethod` expansion sends `self` and every parameter across an isolation
-// boundary. All five stand on their own.
-//
-// The sixth was not a fixable pattern: `CommandLine.arguments`'s setter was
-// OBSOLETED in Swift 6.0, and `AndroidBackend+Arguments.swift` needs it, since
-// on Android the runtime's argv is the JVM's while `main` is called later from
-// JNI with the argv built from the launching intent. Deleting the assignment
-// compiles and makes `--debug`, `-rows` and `-actionfile` stop arriving.
-//
-// A language mode is per TARGET, so the first fix was a one-file target still
-// on v5. It builds under `swift build` and VANISHES under
-// `swift build --product P70`, which is what swift-bundler runs to package the
-// APK -- `no such module`, from a manifest `swift package dump-package` shows
-// the target in, with both manifest caches cleared and the target also listed
-// in the product. Unexplained; the approach was abandoned rather than pursued.
-//
-// What landed instead needs no target: the obsoletion is a COMPILE-TIME gate
-// and the symbol is still exported by the runtime, which was checked with
-// `nm -D libswiftCore.so` on the Android SDK in use here. See the
-// `@_silgen_name` in `AndroidBackend+Arguments.swift`, which carries the
-// verification and the cost.
-//
-// `AndroidBackend` 是**靠一個 Swift 6 拒絕的陳述句**走到這裡的,而那件事**如何被解決**,比「它被解決
-// 了」更有價值。
-//
-// 2026-09-16 找出並修好五個並行性問題——stdio 緩衝設定移進 C shim;兩個 environment key 改為手寫,
-// 因為 `@Entry` 產生的是「非 `Sendable` 型別的 `static let`」;一個泛型輔助函式移除了永遠到不了的
-// `default:` 參數;`SharedPreferences` 依 Android 自身的 thread-safety 保證加上標註;以及
-// `ActivityListener` 與兩個 AndroidKit 型別改為 `@unchecked Sendable`,因為 swift-java 的
-// `@JavaMethod` 展開會把 `self` 與**每一個參數**送過隔離邊界。這五項各自都站得住。
-//
-// 第六個不是一個修得掉的模式:`CommandLine.arguments` 的 setter 在 Swift 6.0 被**廢除**,而
-// `AndroidBackend+Arguments.swift` 需要它——因為在 Android 上,runtime 的 argv 是 JVM 的,而 `main`
-// 是稍後由 JNI 呼叫、帶著從啟動 intent 建出的 argv。把那次指派刪掉是編得過的,而 `--debug`、`-rows`、
-// `-actionfile` 會從此送不到。
-//
-// 語言模式是以 **target** 為單位的,因此第一個修法是一個仍停留在 v5 的單檔 target。它在
-// `swift build` 下建得起來,而在 `swift build --product P70` 下**消失**——後者正是 swift-bundler
-// 用來打包 APK 的指令:`no such module`,出自一份 `swift package dump-package` 明明看得到該 target 的
-// manifest;本地與全域快取都清過,也把該 target 列進了 product。原因未明;該路線被**放棄**,而不是
-// 繼續追下去。
-//
-// 真正落地的做法不需要任何 target:那個廢除是一道**編譯期**的閘門,而符號仍由 runtime 匯出——這是在
-// 此處實際使用的 Android SDK 上以 `nm -D libswiftCore.so` 查過的。見
-// `AndroidBackend+Arguments.swift` 裡的 `@_silgen_name`,那裡帶著查證與代價。
-//
-// `AndroidBackendShim` is a C target, and `.swiftLanguageMode` says nothing
-// about one; listing it would pass the typo check below -- the name IS a target
-// -- and then mean nothing.
-// `AndroidBackendShim` 是一個 C target,而 `.swiftLanguageMode` 對它沒有任何意義;把它列上去會通過
-// 下方那個打錯檢查——那個名字**確實**是一個 target——然後什麼也不代表。
-
-// Targets this manifest adds only under a flag, and which are therefore absent
-// from `allTargetNamesBeforeHostFilter` on a host that did not set it.
-//
-// **Naming one in `migratedToSwift6` used to be a fatal error, and that was the
-// typo check misfiring on a real name.** `AndroidBackend` exists only when
-// `SCUI_ANDROID=1`; adding it to the list made every macOS build of this
-// package die with "which is not a target in this package" -- true as stated,
-// and not a typo. Caught by `Scripts/test.zsh` rather than by any Android build,
-// because the Android builds are exactly the ones where the name IS present.
-//
-// The guard keeps its value: a genuine typo matches neither the snapshot nor
-// this list, and adding a name here is a deliberate act that says "this target
-// is conditional", not a way to silence the check.
-//
-// 本 manifest 只在某個旗標下才加入、因而在沒有設定該旗標的 host 上不存在於
-// `allTargetNamesBeforeHostFilter` 中的那些 target。
-//
-// **把其中之一列進 `migratedToSwift6` 過去會造成 fatal error,而那是打字檢查對一個真實名稱誤擊。**
-// `AndroidBackend` 只在 `SCUI_ANDROID=1` 時存在;把它加進那份清單,會讓本套件在 macOS 上的**每一次**
-// 建置都以「which is not a target in this package」死掉——那句話就字面而言是真的,而它不是一個打錯。
-// 抓到它的是 `Scripts/test.zsh`,而不是任何一次 Android 建置——因為 Android 建置恰恰就是「那個名字
-// **存在**」的那些場合。
-//
-// 這道守衛仍保有它的價值:一個真正的打錯,兩份名單都對不上;而把一個名字加到這裡是一個刻意的動作,
-// 意思是「這個 target 是條件性的」,不是一種讓檢查閉嘴的方式。
-let conditionallyIncludedTargetNames: Set<String> = [
-    "AndroidBackend",
-    "AndroidBackendShim",
-]
-
-for name in migratedToSwift6
-where !allTargetNamesBeforeHostFilter.contains(name)
-    && !conditionallyIncludedTargetNames.contains(name)
-{
-    fatalError("migratedToSwift6 names '\(name)', which is not a target in this package")
-}
-
-for target in package.targets where !migratedToSwift6.contains(target.name) {
-    switch target.type {
-        case .system, .binary:
-            continue
-        default:
-            target.swiftSettings = (target.swiftSettings ?? []) + [.swiftLanguageMode(.v5)]
-    }
-}
+// 所有 target 都使用 Swift 6 語言模式，也就是本 manifest 的 tools-version 6.0 的預設。
+// 2026-12-10 之前，這裡把每個 target 都釘在 v5,再經由 `migratedToSwift6` 清單逐一解除，並有一道檢查抓清單裡的
+// 打錯字。最後六個(兩個測試 target、LayoutPerformanceBenchmark、GtkCodeGen、GtkExample 與
+// _SwiftCrossUIPortingKit)於當天解除，釘選也一併移除，因此新的 target 一開始就是 Swift 6。被移除的程式碼與
+// 說明(包括 AndroidBackend 如何越過 `CommandLine.arguments`)可用 `git log -S migratedToSwift6 -- Package.swift` 查到。
