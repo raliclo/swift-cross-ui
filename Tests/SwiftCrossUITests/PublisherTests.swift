@@ -89,7 +89,7 @@ struct PublisherTests {
             actor Count {
                 var count = 0
 
-                func update(_ action: (Int) -> Int) {
+                func update(_ action: @Sendable (Int) -> Int) {
                     count = action(count)
                 }
             }
