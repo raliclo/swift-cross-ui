@@ -175,7 +175,15 @@ else
     # The bundle unpacks as bin/, lib/, include/ at the top level, so it goes
     # straight into the prefix.
     # 套件解壓後頂層即為 bin/、lib/、include/，因此直接解到 prefix。
-    unzip -q -o "$work/$archive" -d "$prefix"
+    # Runner image 20261207 has no unzip in Git Bash (run 48695338832: "command not found:
+    # unzip", 2026-12-11); Windows' own bsdtar reads a zip, so it is the fallback.
+    # Runner 映像 20261207 的 Git Bash 沒有 unzip(run 48695338832,2026-12-11);Windows 內建的 bsdtar
+    # 也能讀 zip,因此作為備援。
+    if command -v unzip >/dev/null 2>&1; then
+        unzip -q -o "$work/$archive" -d "$prefix"
+    else
+        /c/Windows/System32/tar.exe -xf "$(cygpath -w "$work/$archive")" -C "$(cygpath -w "$prefix")"
+    fi
     printf '%s\n' "$version" > "$marker"
 fi
 
