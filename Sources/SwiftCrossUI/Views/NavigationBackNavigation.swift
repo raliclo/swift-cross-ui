@@ -11,25 +11,35 @@ extension EnvironmentValues {
 /// 彈出堆疊最上層的畫面，並回傳把它放回去的動作；沒有東西可彈出時回傳 `nil`。
 typealias NavigationBackPop = () -> (() -> Void)?
 
-/// Undoes the last Back, for a backend whose Back follows the finger.
-///
-/// An interactive swipe (UIKitBackend's edge swipe) pops as soon as the swipe
-/// begins, so that the screen underneath is the real previous screen while
-/// the finger moves, and calls ``undoLastBack()`` if the swipe is cancelled.
-/// Only the most recent Back can be undone, and only once.
-///
-/// 復原上一次返回，供返回會跟著手指移動的 backend 使用。互動式滑動(UIKitBackend 的邊緣滑動)在滑動開始時就彈出，
-/// 讓手指移動期間底下的畫面就是真正的前一個畫面；滑動取消時呼叫 ``undoLastBack()``。只有最近一次返回可以復原，且只能一次。
+/// One interactive Back. Only its initiating gesture owns the undo after the handler returns.
+/// 一次互動式返回。handler 回傳後，只有發起手勢持有還原動作。
 @_spi(Backends)
 @MainActor
-public enum BackNavigationUndo {
-    /// Restores the path the last Back changed. Returns `false` when there is
-    /// nothing to undo.
-    /// 還原上一次返回改變的路徑。沒有可復原的東西時回傳 `false`。
+public final class BackNavigationUndo {
+    private static var current: BackNavigationUndo?
+    private let key: ObjectIdentifier
+    private var restore: (() -> Void)?
+
+    private init(owner: AnyObject) { key = ObjectIdentifier(owner) }
+
+    public static func begin(in owner: AnyObject, handler: () -> Bool) -> BackNavigationUndo? {
+        let gesture = BackNavigationUndo(owner: owner)
+        let previous = current
+        current = gesture
+        defer { current = previous }
+        return handler() ? gesture : nil
+    }
+
+    fileprivate static func record(_ undo: @escaping () -> Void, in key: ObjectIdentifier) {
+        guard let current, current.key == key else { return }
+        current.restore = undo
+    }
+
     @discardableResult
-    public static func undoLastBack() -> Bool {
-        guard let undo = NavigationBackRegistry.takeLastUndo() else { return false }
-        undo()
+    public func cancel() -> Bool {
+        guard let action = restore else { return false }
+        restore = nil
+        action()
         return true
     }
 }
@@ -144,15 +154,6 @@ enum NavigationBackRegistry {
 
     private static var windows: [ObjectIdentifier: WindowEntry] = [:]
     private static var nextOrder = 0
-    /// Puts back what the last Back popped, for ``BackNavigationUndo``.
-    /// 把上一次返回彈出的東西放回去，供 ``BackNavigationUndo`` 使用。
-    private static var lastUndo: (() -> Void)?
-
-    static func takeLastUndo() -> (() -> Void)? {
-        defer { lastUndo = nil }
-        return lastUndo
-    }
-
     /// Records a stack's state after it has been committed.
     /// 在堆疊 commit 之後記錄它的狀態。
     static func update<Backend: BaseAppBackend>(
@@ -225,7 +226,7 @@ enum NavigationBackRegistry {
             refresh(key)
             return false
         }
-        lastUndo = undo
+        BackNavigationUndo.record(undo, in: key)
         return true
     }
 

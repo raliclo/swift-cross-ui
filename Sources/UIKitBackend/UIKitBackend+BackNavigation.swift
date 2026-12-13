@@ -15,7 +15,7 @@ import UIKit
 /// than that (a finger held still for more than 0.1 s before lifting counts
 /// as not moving: UIKit still reports the speed of its last movement);
 /// otherwise it cancels, the snapshot slides back and
-/// `BackNavigationUndo.undoLastBack()` restores the path. The stack therefore
+/// `undo?.cancel()` restores the path. The stack therefore
 /// reports one pop and one push for a cancelled swipe.
 ///
 /// Other gestures in the window -- the root scroll view's pan above all -- wait
@@ -39,7 +39,7 @@ import UIKit
 /// **滑動**是掛在視窗、以及每個 sheet 自己的 view 上的 `UIScreenEdgePanGestureRecognizer`。開始時先替畫面拍快照，並立刻執行
 /// 返回，讓真正的前一個畫面在底下繪出；之後快照跟著手指移動，底下的畫面從左側寬度 30% 處滑入，與 navigation controller 的
 /// 視差相同。放開時，若手指正以每秒超過 300 point 的速度向右移動，或已越過一半寬度且沒有以那個速度向左移動，滑動就完成；
-/// 否則取消：快照滑回原位,`BackNavigationUndo.undoLastBack()` 還原路徑。因此取消的滑動會讓堆疊回報一次彈出與一次推入。抬起前靜止
+/// 否則取消：快照滑回原位,`undo?.cancel()` 還原路徑。因此取消的滑動會讓堆疊回報一次彈出與一次推入。抬起前靜止
 /// 超過 0.1 秒的手指視為沒有移動(UIKit 回報的仍是它最後一次移動的速度)。
 ///
 /// 視窗中的其他手勢——尤其是根捲動視圖的 pan——會等邊緣滑動失敗，而只要觸碰從邊緣以外開始，它就立刻失敗：這正是
@@ -132,6 +132,7 @@ final class UIKitBackNavigation: NSObject, UIGestureRecognizerDelegate {
     private let recognizer = UIScreenEdgePanGestureRecognizer()
     /// The popped screen, moving with the finger. 被彈出的畫面，跟著手指移動。
     private var snapshot: UIView?
+    private var undo: BackNavigationUndo?
     /// When the finger last moved, to tell a still finger from a moving one.
     /// 手指上一次移動的時間，用來分辨靜止與移動中的手指。
     private var lastMoveTime: CFTimeInterval = 0
@@ -189,10 +190,11 @@ final class UIKitBackNavigation: NSObject, UIGestureRecognizerDelegate {
                 image.layer.shadowRadius = 8
                 image.layer.shadowOffset = CGSize(width: -2, height: 0)
                 container.insertSubview(image, aboveSubview: host)
-                guard handler() else {
+                guard let owner, let gesture = BackNavigationUndo.begin(in: owner, handler: handler) else {
                     image.removeFromSuperview()
                     return
                 }
+                undo = gesture
                 snapshot = image
                 move(host: host, image: image, by: translation, width: width)
                 lastMoveTime = CACurrentMediaTime()
@@ -225,6 +227,8 @@ final class UIKitBackNavigation: NSObject, UIGestureRecognizerDelegate {
     }
 
     private func finish(host: UIView, image: UIView, width: CGFloat, completes: Bool) {
+        let undo = self.undo
+        self.undo = nil
         UIView.animate(
             withDuration: 0.25,
             delay: 0,
@@ -247,7 +251,7 @@ final class UIKitBackNavigation: NSObject, UIGestureRecognizerDelegate {
                 // The snapshot covers the screen while the path is put back and
                 // the pushed screen renders again under it.
                 // 路徑放回、被推入的畫面在底下重新繪出的期間，由快照蓋住畫面。
-                BackNavigationUndo.undoLastBack()
+                undo?.cancel()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                     host.transform = .identity
                     image.removeFromSuperview()

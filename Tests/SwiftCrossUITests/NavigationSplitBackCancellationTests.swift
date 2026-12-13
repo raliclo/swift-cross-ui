@@ -12,7 +12,6 @@ extension DummyBackend: BackendFeatures.BackNavigation {
 struct NavigationSplitBackCancellationTests {
     @Test("Cancelling compact Back restores the selected row and detail")
     func cancelledSplitBackRestoresSelection() async throws {
-        defer { _ = NavigationBackRegistry.takeLastUndo() }
         let backend = DummyBackend()
         let window = backend.createWindow(withDefaultSize: nil, id: "review-split")
         let environment = EnvironmentValues(backend: backend)
@@ -30,13 +29,33 @@ struct NavigationSplitBackCancellationTests {
         choose(1)
         try await Task.sleep(for: .milliseconds(200))
         #expect(helpers.texts(under: node.widget).contains("Detail 2"))
-        #expect(NavigationBackRegistry.goBack(in: ObjectIdentifier(window)))
+        let gesture = try #require(BackNavigationUndo.begin(in: window) {
+            NavigationBackRegistry.goBack(in: ObjectIdentifier(window))
+        })
         try await Task.sleep(for: .milliseconds(200))
-        #expect(BackNavigationUndo.undoLastBack())
+        let other = backend.createWindow(withDefaultSize: nil, id: "other-split")
+        let otherEnvironment = environment.with(\.window, other)
+        let second = ViewGraphNode(
+            for: NavigationSplitViewTests.TwoColumns(), backend: backend, environment: otherEnvironment
+        )
+        _ = second.computeLayout(proposedSize: ProposedViewSize(390, 800), environment: otherEnvironment)
+        _ = second.commit()
+        let selectOther = try #require(helpers.list(under: second.widget)?.selectionHandler)
+        selectOther(0)
+        try await helpers.settle()
+        let otherGesture = try #require(BackNavigationUndo.begin(in: other) {
+            NavigationBackRegistry.goBack(in: ObjectIdentifier(other))
+        })
+        try await helpers.settle()
+        #expect(gesture.cancel())
         try await Task.sleep(for: .milliseconds(200))
         let texts = helpers.texts(under: node.widget)
         #expect(texts.contains("Detail 2"))
-        #expect(!BackNavigationUndo.undoLastBack())
+        #expect(!gesture.cancel())
+        #expect(helpers.list(under: second.widget) != nil)
+        #expect(otherGesture.cancel())
+        try await helpers.settle()
+        #expect(helpers.texts(under: second.widget).contains("Detail 1"))
 
         // Completing the next Back still clears selection, and the row can be chosen again.
         // 下一次返回若完成，仍會清除選取，且能再次選取同一列。
