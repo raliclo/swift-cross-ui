@@ -147,14 +147,17 @@ final class UIKitBlendCompositor {
             CATransaction.setDisableActions(true)
             layer.frame = window.layer.bounds
             layer.backgroundColor = colour?.resolvedColor(with: window.traitCollection).cgColor
-            let path = UIBezierPath(rect: layer.bounds)
+            // Subtract all cut-outs with nonzero winding so overlaps stay transparent.
+            // 以非零環繞規則扣除所有挖空區域，讓交疊處維持透明。
+            let cutouts = CGMutablePath()
             for holder in holders.values {
                 guard let root = holder.compositor?.root, root.window === window else { continue }
-                path.append(UIBezierPath(rect: root.convert(root.bounds, to: window)))
+                cutouts.addRect(root.convert(root.bounds, to: window))
             }
             mask.frame = layer.bounds
-            mask.fillRule = .evenOdd
-            mask.path = path.cgPath
+            let bounds = CGPath(rect: layer.bounds, transform: nil)
+            mask.fillRule = .nonZero
+            mask.path = cutouts.isEmpty ? bounds : bounds.subtracting(cutouts, using: .winding)
             CATransaction.commit()
         }
     }
