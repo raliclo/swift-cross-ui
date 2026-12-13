@@ -657,7 +657,9 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
                 // next column; Back clears it again. / 在 NavigationSplitView 的欄裡，選中的列會讓
                 // compact 視窗前往下一欄;返回時再清除它。
                 environment.splitColumnSelection?.report(true) {
+                    let previous = selection.wrappedValue
                     selection.wrappedValue = nil
+                    return { selection.wrappedValue = previous }
                 }
             }
             backend.updateSelectableListView(widget, environment: environment)
@@ -719,7 +721,9 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
             // next column; Back clears it again. / 在 NavigationSplitView 的欄裡，選中的列會讓
             // compact 視窗前往下一欄;返回時再清除它。
             environment.splitColumnSelection?.report(true) {
+                let previous = selection.wrappedValue
                 selection.wrappedValue = nil
+                return { selection.wrappedValue = previous }
             }
         }
 

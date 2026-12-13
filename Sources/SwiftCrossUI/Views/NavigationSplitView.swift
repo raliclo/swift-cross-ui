@@ -183,9 +183,12 @@ public struct NavigationSplitView<Sidebar: View, MiddleBar: View, Detail: View>:
         guard shown != .sidebar else { return nil }
         let previous = column(before: shown)
         let binding = compactColumn
-        store.clearSelection[previous]?()
+        let restoreSelection = store.clearSelection[previous]?()
         binding.wrappedValue = previous
-        return { binding.wrappedValue = shown }
+        return {
+            restoreSelection?()
+            binding.wrappedValue = shown
+        }
     }
 
     /// `view` as the column `source`: a sidebar-styled list that reports its
@@ -248,17 +251,21 @@ extension NavigationSplitView where MiddleBar == EmptyView {
     }
 }
 
+/// Clears a column selection and returns its restoration action.
+/// 清除欄位選取並回傳還原動作。
+typealias NavigationSplitSelectionClear = @MainActor () -> (() -> Void)
+
 /// What a selectable ``List`` in a column of a ``NavigationSplitView`` tells the
 /// split view when the user chooses a row: whether a row is now chosen, and how
-/// to clear it when Back returns to that column.
+/// to clear it when Back returns to that column and restore it if Back is cancelled.
 ///
 /// ``NavigationSplitView`` 某一欄裡可選取的 ``List`` 在使用者選列時告訴 split view 的事：現在是否有選中的列，
-/// 以及返回回到該欄時如何清除它。
+/// 以及返回回到該欄時如何清除它、取消返回時如何還原它。
 struct NavigationSplitColumnSelection {
-    var report: @MainActor (_ selected: Bool, _ clear: @escaping @MainActor () -> Void) -> Void
+    var report: @MainActor (_ selected: Bool, _ clear: @escaping NavigationSplitSelectionClear) -> Void
 
     init(
-        _ report: @escaping @MainActor (_ selected: Bool, _ clear: @escaping @MainActor () -> Void) -> Void
+        _ report: @escaping @MainActor (_ selected: Bool, _ clear: @escaping NavigationSplitSelectionClear) -> Void
     ) {
         self.report = report
     }
@@ -276,7 +283,7 @@ extension EnvironmentValues {
 @MainActor
 final class NavigationSplitViewStore: ObservableObject {
     /// How to clear the row chosen in each column. / 清除各欄所選之列的方法。
-    var clearSelection: [NavigationSplitViewColumn: @MainActor () -> Void] = [:]
+    var clearSelection: [NavigationSplitViewColumn: NavigationSplitSelectionClear] = [:]
     /// This split view's place among the targets of the platform's Back.
     /// 此 split view 在平台返回之目標中的位置。
     let backTarget = NavigationBackTarget()
