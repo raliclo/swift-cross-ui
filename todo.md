@@ -126,6 +126,8 @@ Windows GTK and WSL with 128- and 256-character texts. Open: fewer observation-t
 
 **2026-12-10:** "All in land-perf, not on develop yet" above is out of date: 2044ddd5 (WinUI), 708cc84b (AppKit, UIKit) and e1b9d6c4 (GTK key) are on develop. Still open: observation-per-layout, whose branch holds only the todo commit fab076c5, no code.
 **2026-12-10:** 上面「以上都在 land-perf,尚未進 develop」已過時:2044ddd5(WinUI)、708cc84b(AppKit、UIKit)與 e1b9d6c4(GTK 鍵)都已在 develop。仍未完成:observation-per-layout,其分支只有 todo commit fab076c5,沒有程式碼。
+**2026-12-16 (Mac):** observation tracking: the cost was the per-tracking epoch, registered again in every ancestor. Branch observation-epoch-groups shares one epoch per outermost computation (Sources/SwiftCrossUI/State/ModelObserver.swift). macOS AppKit P132: busy 8 rows 31 -> 44-50 updates/s, 2 rows 125 -> 208; 100-row anim 343 -> 126-220 MB (no tracking at all: 66, 287, 168 MB). Not measured yet on GTK, WinUI, UIKit or Android.
+**2026-12-16(Mac):** observation 追蹤：成本來自每個追蹤各自的 epoch,它在每個祖先中又登記一次。observation-epoch-groups 分支讓每個最外層計算共用一個 epoch(Sources/SwiftCrossUI/State/ModelObserver.swift)。macOS AppKit P132:busy 8 列每秒 31 -> 44～50 次更新,2 列 125 -> 208;100 列動畫 343 -> 126～220 MB(完全不追蹤:66、287、168 MB)。GTK、WinUI、UIKit 與 Android 尚未量測。
 
 Found while measuring P132's bench; nothing to do with blending. All of it is on the UI
 thread. One run each, no blend, WinUI against Windows GTK: 16 texts re-evaluated 47 ms

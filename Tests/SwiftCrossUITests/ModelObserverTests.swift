@@ -118,6 +118,54 @@
             #expect(child.changes == 0)
         }
 
+        @Test("A parent recomputing with its children nested ends the old group")
+        func nestedRecomputeBounded() async throws {
+            let backend = DummyBackend()
+            let model = Model()
+            let parent = Observer()
+            let children = (0..<8).map { _ in Observer() }
+            let before = ModelObservation.liveCount
+            for _ in 0..<1_000 {
+                _ = parent.observe(with: backend) {
+                    children.reduce(model.a) { sum, child in sum + child.observe(with: backend) { model.b } }
+                }
+            }
+            // Each pass supersedes every member of the previous group, so its epoch
+            // advanced: only the latest pass is installed.
+            // 每一趟都取代了上一個群組的每個成員，所以其 epoch 已推進：只有最新一趟仍安裝著。
+            #expect(ModelObservation.liveCount - before == 1 + children.count)
+            model.b += 1
+            try await settle()
+            #expect(parent.changes == 1)
+            #expect(children.allSatisfy { $0.changes == 1 })
+        }
+
+        @Test("A child the parent no longer recomputes keeps its tracking")
+        func childLeftOut() async throws {
+            let backend = DummyBackend()
+            let model = Model()
+            let parent = Observer()
+            let child = Observer()
+            let before = ModelObservation.liveCount
+            _ = parent.observe(with: backend) { model.a + child.observe(with: backend) { model.b } }
+            for _ in 0..<1_000 {
+                _ = parent.observe(with: backend) { model.a }
+            }
+            // The child is still current in the first group, which keeps that group
+            // and its superseded first parent tracking; later groups ended.
+            // 子節點在第一個群組中仍是目前的，因此該群組與其中被取代的第一個父追蹤留著；之後的群組都已結束。
+            #expect(ModelObservation.liveCount - before <= 3)
+            // Ending the first group would have reported a change to the child here.
+            // 若結束了第一個群組，這裡就會向子節點回報一次改變。
+            try await settle()
+            #expect(child.changes == 0)
+            model.b += 1
+            try await settle()
+            #expect(child.changes == 1)
+            // The parent's current computation does not read b. / 父節點目前的計算不讀 b。
+            #expect(parent.changes == 0)
+        }
+
         @Test("Releasing an observer ends its tracking")
         func releaseEnds() {
             let backend = DummyBackend()
