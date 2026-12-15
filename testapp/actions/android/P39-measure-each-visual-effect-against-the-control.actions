@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# Grayscale itself is checked, not only for spill (2026-12-16): two points of the `grayscale 1` cell where the control cell is saturated, measured from CI run 48721025604's final capture. An effect that did nothing would read the control's colours there.
+# Android (1080 x 2400 capture): 858,1383 reads 84, the control there (226,52,152); 674,1524 reads 119, the control (65,200,84).
+# 灰階本身受檢查，不只檢查溢出(2026-12-16):`grayscale 1` 格中、對照格在同一相對位置飽和的兩點，量自 CI run 48721025604 的最後擷圖。效果若沒作用，那裡會讀到對照格的顏色。
+# Android(1080 x 2400 擷圖):858,1383 讀到 84,對照格該處為 (226,52,152);674,1524 讀到 119,對照格為 (65,200,84)。
+# expect: pixel 858,1383 84,84,84 10 P39 GRAYSCALE UPPER RIGHT
+# expect: pixel 674,1524 119,119,119 10 P39 GRAYSCALE LOWER LEFT
 # Mobile sample sizes now follow the viewport; older pixel statistics below are historical.
 # 手機樣本尺寸現依視口配置；下方舊的像素統計僅為歷史紀錄。
 # P39 on Android: every visual effect does something, measured against the control

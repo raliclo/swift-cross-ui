@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# Grayscale itself is checked, not only for spill (2026-12-16): two points of the `grayscale 1` cell where the control cell is saturated, measured from CI run 48721025604's final capture. An effect that did nothing would read the control's colours there.
+# AppKit and GtkBackend share this file and lay the cell out at the same place, so each value is the middle of the two: 712,510 reads 84 (AppKit) and 92 (GTK), the control there (226,52,150); 572,564 reads 120 and 117, the control (67,200,82).
+# 灰階本身受檢查，不只檢查溢出(2026-12-16):`grayscale 1` 格中、對照格在同一相對位置飽和的兩點，量自 CI run 48721025604 的最後擷圖。效果若沒作用，那裡會讀到對照格的顏色。
+# AppKit 與 GtkBackend 共用此檔，該格位置相同，因此每個值取兩者中間:712,510 讀到 84(AppKit)與 92(GTK),對照格該處為 (226,52,150);572,564 讀到 120 與 117,對照格為 (67,200,82)。
+# expect: pixel 712,510 88,88,88 10 P39 GRAYSCALE UPPER RIGHT
+# expect: pixel 572,564 118,118,118 10 P39 GRAYSCALE LOWER LEFT
 # P39: nine visual-effect cells, read against the control in the same window.
 #
 # There is no click in this file and there should not be. P39 has no button, no

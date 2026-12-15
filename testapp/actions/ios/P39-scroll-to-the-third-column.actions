@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# Grayscale itself is checked, not only for spill (2026-12-16): two points of the `grayscale 1` cell where the control cell is saturated, measured from CI run 48721025604's final capture. An effect that did nothing would read the control's colours there.
+# UIKit (1320 x 2868 capture): 978,1621 reads 84, the control there (225,51,154); 770,1782 reads 119, the control (62,200,85).
+# 灰階本身受檢查，不只檢查溢出(2026-12-16):`grayscale 1` 格中、對照格在同一相對位置飽和的兩點，量自 CI run 48721025604 的最後擷圖。效果若沒作用，那裡會讀到對照格的顏色。
+# UIKit(1320 x 2868 擷圖):978,1621 讀到 84,對照格該處為 (225,51,154);770,1782 讀到 119,對照格為 (62,200,85)。
+# expect: pixel 978,1621 84,84,84 10 P39 GRAYSCALE UPPER RIGHT
+# expect: pixel 770,1782 119,119,119 10 P39 GRAYSCALE LOWER LEFT
 # The mobile fixture now fits all ten cells in the viewport, including the control.
 # 手機版現在會將十個樣本與對照組完整排入視口，不再把左欄捲出畫面。
 # Check blur, saturation, grayscale and hue against the visible control in the same capture.

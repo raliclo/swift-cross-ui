@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# Grayscale itself is checked, not only for spill (2026-12-16): two points of the `grayscale 1` cell where the control cell is saturated, measured from CI run 48721025604's final capture. An effect that did nothing would read the control's colours there.
+# WinUI: 891,634 reads 87, the control there (240,53,107); 716,701 reads 110, the control (41,185,123). GtkBackend lays the window out differently and has its own file, P39-read-nine-cells-against-the-control-gtk4.actions.
+# 灰階本身受檢查，不只檢查溢出(2026-12-16):`grayscale 1` 格中、對照格在同一相對位置飽和的兩點，量自 CI run 48721025604 的最後擷圖。效果若沒作用，那裡會讀到對照格的顏色。
+# WinUI:891,634 讀到 87,對照格該處為 (240,53,107);716,701 讀到 110,對照格為 (41,185,123)。GtkBackend 的視窗排版不同，另有自己的檔案 P39-read-nine-cells-against-the-control-gtk4.actions。
+# expect: pixel 891,634 87,87,87 10 P39 GRAYSCALE UPPER RIGHT
+# expect: pixel 716,701 110,110,110 10 P39 GRAYSCALE LOWER LEFT
 # P39 on Windows: visual effects, every cell against the control (none) cell.
 # Nothing is pressed: the app reads itself out. Run on 2026-10-19 with Swift 6.4.0, display at 125%, both Windows backends (TEST_BACKEND=WinUI and TEST_BACKEND=gtk4); rc=0 and the replay line on all.
 # Pass: each cell differs from the control as its label says.
