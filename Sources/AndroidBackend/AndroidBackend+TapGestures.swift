@@ -16,8 +16,9 @@ extension AndroidBackend: BackendFeatures.TapGestures {
             case .primary:
                 if environment.isEnabled {
                     tapGestureTarget.setOnClickListener(
-                        ViewOnClickListener(action: action, environment: Self.env)
-                            .as(AndroidKit.View.OnClickListener.self)!
+                        SwiftCallback.clickListener(environment: Self.env) {
+                            action()
+                        }
                     )
                 } else {
                     tapGestureTarget.setOnClickListener(nil)
