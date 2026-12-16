@@ -27,6 +27,14 @@
 name: Perf compare
 
 on:
+  # Only so GitHub lists this workflow before it is on develop: `gh workflow run` answers 404
+  # for a file that exists on no default branch and has never run (2026-12-17). A push that
+  # changes this file on ajni-perf-ci starts a run whose job is skipped (the `if` below).
+  # 只為了讓 GitHub 在本檔進入 develop 之前就列出它：一個不在預設分支、也從未執行過的檔案,`gh workflow run`
+  # 回應 404(2026-12-17)。在 ajni-perf-ci 上改動本檔的 push 會啟動一次 job 被略過的 run(見下方的 `if`)。
+  push:
+    branches: [ajni-perf-ci]
+    paths: [.github/workflows/perf-compare.yml]
   workflow_dispatch:
     inputs:
       base:
@@ -59,6 +67,7 @@ concurrency:
 jobs:
   android:
     name: android perf (${{ inputs.base }} vs ${{ inputs.head }})
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     # Two full builds (about 20 min for the first app of each, as in ci.yml) and
     # 5 apps x 2 refs x 10 rounds of about 40 s each. / 兩次完整建置，加上 5 x 2 x 10 次各約 40 秒的量測。
