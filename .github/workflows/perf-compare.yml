@@ -1,0 +1,191 @@
+# Android performance, two refs compared in one job (testapp/plan/plan-android-jni.md, section 4).
+# Android 效能：在同一個 job 中比較兩個 ref(testapp/plan/plan-android-jni.md 第 4 節)。
+#
+# Runner-to-runner variance is larger than most of the differences that matter, so
+# this never sets one run against another: one job builds both refs and measures
+# them on the same emulator, rounds interleaved (testapp/test_support/
+# perf_compare_android.zsh). The setup is the android job's in ci.yml: the same
+# runner, KVM, emulator image and profile, Swift 6.4.3 and its Android SDK, NDK, csv2
+# and Gradle cache. The measuring scripts come from the ref this workflow is
+# dispatched from; each ref is built with its own compile.zsh and package_android.zsh.
+#
+#   gh workflow run perf-compare.yml --ref <branch with this file> -f head=<ref> [-f base=develop] \
+#       [-f apps='P2 P8 P96 P117 P132'] [-f rounds=10]
+#
+# Output: perf-compare.csv2 (every sample, artifact perf-compare) and a job-summary
+# table with base median, head median, change and a bootstrap 95% interval; a change
+# is reported only when the interval excludes zero (perf_compare_summary.zsh).
+# The emulator has no GPU (swiftshader), so frame times are CPU rendering: compare
+# them only within one run.
+#
+# 不同 runner 之間的差異比多數重要的差距還大，所以從不拿一次 run 對另一次 run:同一個 job 建置兩個 ref,在同一台
+# 模擬器上交錯量測(perf_compare_android.zsh)。環境與 ci.yml 的 android job 相同：同樣的 runner、KVM、模擬器映像與
+# profile、Swift 6.4.3 及其 Android SDK、NDK、csv2 與 Gradle 快取。量測腳本取自觸發本 workflow 的 ref;每個 ref 用
+# 它自己的 compile.zsh 與 package_android.zsh 建置。輸出:perf-compare.csv2(每個樣本，artifact perf-compare)與 job
+# summary 表格(base 中位數、head 中位數、變化、bootstrap 95% 區間),只有區間不含 0 時才回報變化。模擬器沒有 GPU
+# (swiftshader),幀時間是 CPU 繪製的時間：只能在同一次 run 之內比較。
+name: Perf compare
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Base ref (branch, tag or SHA)'
+        type: string
+        default: develop
+      head:
+        description: 'Head ref (branch, tag or SHA)'
+        type: string
+        required: true
+      apps:
+        description: 'Apps, space-separated'
+        type: string
+        default: 'P2 P8 P96 P117 P132'
+      rounds:
+        description: 'Rounds (each measures every app on both refs)'
+        type: string
+        default: '10'
+      jni_count:
+        # SCUI_JNI_COUNT=1: the JNI call counter in AndroidBackendShim/perf.c, in refs that have it.
+        # SCUI_JNI_COUNT=1:AndroidBackendShim/perf.c 的 JNI 呼叫計數器(ref 中有它時)。
+        description: 'Build with SCUI_JNI_COUNT=1 (JNI calls per frame)'
+        type: boolean
+        default: true
+
+concurrency:
+  group: perf-compare-${{ github.ref }}-${{ inputs.base }}-${{ inputs.head }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: android perf (${{ inputs.base }} vs ${{ inputs.head }})
+    runs-on: ubuntu-24.04
+    # Two full builds (about 20 min for the first app of each, as in ci.yml) and
+    # 5 apps x 2 refs x 10 rounds of about 40 s each. / 兩次完整建置，加上 5 x 2 x 10 次各約 40 秒的量測。
+    timeout-minutes: 340
+    env:
+      ANDROID_TRIPLE: x86_64-unknown-linux-android36
+      ANDROID_NDK_VERSION: 30.0.16248370
+      SCUI_JNI_COUNT: ${{ inputs.jni_count && '1' || '0' }}
+      PERF_APPS: ${{ inputs.apps }}
+      PERF_ROUNDS: ${{ inputs.rounds }}
+      PERF_BASE: ${{ inputs.base }}
+      PERF_HEAD: ${{ inputs.head }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Install Swift 6.4.3
+      uses: SwiftyLab/setup-swift@v1
+      with:
+        swift-version: '6.4.3'
+
+    - name: Install zsh, csv2 and JDK 17
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y zsh zstd rsync imagemagick
+        v=0.2.0; f=csv2-$v-linux-x86_64-glibc.tar.zst
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
+        curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
+        sha256sum -c "$f.sha256"
+        mkdir -p "$RUNNER_TEMP/csv2" && zstd -dc "$f" | tar -x -C "$RUNNER_TEMP/csv2"
+        bin=$(find "$RUNNER_TEMP/csv2" -type f -name csv2 -perm -u+x | head -1)
+        test -n "$bin"
+        echo "${bin%/*}" >> "$GITHUB_PATH"
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+
+    - name: Install the NDK and the Swift Android SDK
+      run: |
+        sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager)
+        yes | "$sdkmanager" --licenses > /dev/null || true
+        "$sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"
+        "$sdkmanager" --install "platforms;android-36"
+        ndk="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+        test -d "$ndk/toolchains/llvm/prebuilt"
+        echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+        swift sdk install \
+          https://download.swift.org/swift-6.4.3-release/android-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_android.artifactbundle.tar.gz \
+          --checksum a78839edf4ec161e03b9f1e22a0ef94e565ece3f3ce5c03e3c79246c6b71f0a9
+        bundle=$(find "$HOME/.swiftpm" "$HOME/.config/swiftpm" -maxdepth 3 -type d -name '*android.artifactbundle' 2>/dev/null | head -1)
+        [ -n "$bundle" ] || { echo "not found; searching /:"; find / -xdev -type d -name '*android.artifactbundle' 2>/dev/null | head; exit 1; }
+        echo "SWIFT_SDKS_DIR=${bundle%/*}" >> "$GITHUB_ENV"
+        echo "Swift Android SDK: $bundle"
+        ANDROID_NDK_HOME="$ndk" bash "$bundle/swift-android/scripts/setup-android-sdk.sh"
+        swift sdk list
+
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    # The same key as ci.yml's android job, restored only. / 與 ci.yml 的 android job 同一個 key,只還原。
+    - name: Restore the Gradle downloads
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper
+        key: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**', 'testapp/androidUnitTests/*.gradle.kts') }}
+        restore-keys: gradle-android-
+
+    # Each ref in a worktree of its own, with the submodule its build needs.
+    # 每個 ref 各自一個 worktree,並帶上建置所需的子模組。
+    - name: Check out base and head
+      run: |
+        for side in base head; do
+          if [ "$side" = base ]; then ref=$PERF_BASE; else ref=$PERF_HEAD; fi
+          sha=$(git rev-parse --verify -q "origin/$ref^{commit}" || git rev-parse --verify "$ref^{commit}")
+          echo "$side: $ref = $sha"
+          git worktree add --detach "$RUNNER_TEMP/tree-$side" "$sha"
+          git -C "$RUNNER_TEMP/tree-$side" submodule update --init --depth 1 Vendor/swift-winui
+        done
+        df -h /
+
+    - name: Build base
+      run: zsh testapp/test_support/perf_compare_build.zsh "$RUNNER_TEMP/tree-base" "$RUNNER_TEMP/apk-base" $PERF_APPS
+
+    - name: Build head
+      run: zsh testapp/test_support/perf_compare_build.zsh "$RUNNER_TEMP/tree-head" "$RUNNER_TEMP/apk-head" $PERF_APPS
+
+    - name: Disk space
+      run: df -h /
+
+    # Animations stay on (unlike the sweep): what is measured is the app as it runs.
+    # 動畫保持開啟(與 sweep 不同):量的是 app 平常執行的樣子。
+    - name: Measure
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 36
+        arch: x86_64
+        target: google_apis
+        profile: pixel_6
+        disable-animations: false
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+        script: |
+          mkdir -p testapp/output && zsh testapp/test_support/perf_compare_android.zsh testapp/output/perf-compare.csv2 "$PERF_ROUNDS" "$RUNNER_TEMP/apk-base" "$RUNNER_TEMP/apk-head" $PERF_APPS 2>&1 | tee testapp/output/perf-compare-log.txt
+
+    - name: Summary
+      run: |
+        zsh testapp/test_support/perf_compare_summary.zsh testapp/output/perf-compare.csv2 "$PERF_BASE" "$PERF_HEAD" > testapp/output/perf-compare-summary.md
+        cat testapp/output/perf-compare-summary.md
+        cat testapp/output/perf-compare-summary.md >> "$GITHUB_STEP_SUMMARY"
+        # A run that measured nothing is a failure, not an empty table.
+        # 什麼都沒量到的 run 是失敗，不是一張空表。
+        test "$(csv2 -r --json -i testapp/output/perf-compare.csv2 | grep -c '"metric":"displayed_ms"')" -gt 0
+
+    - name: Upload samples and logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: perf-compare
+        path: |
+          testapp/output/perf-compare.csv2
+          testapp/output/perf-compare-log.txt
+          testapp/output/perf-compare-summary.md
+        if-no-files-found: warn

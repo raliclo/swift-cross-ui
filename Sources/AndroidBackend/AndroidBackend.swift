@@ -24,6 +24,15 @@ func log(_ message: String) {
 @_cdecl("AndroidBackend_entrypoint")
 public func entrypoint(_ env: UnsafeMutablePointer<JNIEnv?>, _ object: jobject) {
     AndroidBackend.env = env
+    // Measurement hooks for perf-compare.yml (AndroidBackendShim/perf.c). The JNI call
+    // counter exists only in SCUI_JNI_COUNT=1 builds and does nothing otherwise; the
+    // first-frame line is logged when the debug features are compiled in (SCUI_DEBUG).
+    // perf-compare.yml 的量測掛鉤(AndroidBackendShim/perf.c)。JNI 呼叫計數器只存在於 SCUI_JNI_COUNT=1 的建置，
+    // 其他建置中什麼都不做;第一幀那一行在編入 debug 功能(SCUI_DEBUG)時才記錄。
+    android_jni_count_install(UnsafeMutableRawPointer(env))
+    if DebugFeatures.isCompiledIn {
+        android_perf_entrypoint_begin()
+    }
 
     let holder = JavaObjectHolder(object: object, environment: env)
     AndroidBackend.activity = Activity(javaHolder: holder)
@@ -121,6 +130,9 @@ public func entrypoint(_ env: UnsafeMutablePointer<JNIEnv?>, _ object: jobject) 
     let arguments = AndroidLaunchArguments.read(from: AndroidBackend.activity)
     AndroidLaunchArguments.withArgv(arguments) { argc, argv in
         main(argc, argv)
+    }
+    if DebugFeatures.isCompiledIn {
+        android_perf_entrypoint_returned(UnsafeMutableRawPointer(env))
     }
 }
 
