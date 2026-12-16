@@ -47,6 +47,8 @@ protocol SwiftViewGroupHooks: AnyObject {
     func measure(_ view: SwiftViewGroup, widthSpec: Int32, heightSpec: Int32)
     func layout(_ view: SwiftViewGroup, changed: Bool, left: Int32, top: Int32, right: Int32, bottom: Int32)
     func sizeChanged(_ view: SwiftViewGroup, width: Int32, height: Int32, oldWidth: Int32, oldHeight: Int32)
+    /// Must return a `FrameLayout.LayoutParams`; the Kotlin override casts to it.
+    /// 必須回傳 `FrameLayout.LayoutParams`;Kotlin 覆寫會轉型成它。
     func defaultLayoutParams(_ view: SwiftViewGroup) -> AndroidKit.ViewGroup.LayoutParams?
     func draw(_ view: SwiftViewGroup, canvas: AndroidGraphics.Canvas)
     func dispatchDraw(_ view: SwiftViewGroup, canvas: AndroidGraphics.Canvas)
