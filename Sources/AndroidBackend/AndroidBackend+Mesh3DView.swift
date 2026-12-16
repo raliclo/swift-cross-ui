@@ -3,11 +3,11 @@ import AndroidKit
 
 /// M10 on Android: the framework describes a scene, OpenGL ES 2.0 draws it.
 ///
-/// **The arithmetic is not here and is not in the Kotlin either.** `Mesh3DMatrix4` in SwiftCrossUI
+/// **The arithmetic is not here and is not in the C renderer either.** `Mesh3DMatrix4` in SwiftCrossUI
 /// produces the model, view and projection matrices, and the Metal renderer uses the same type --
 /// so the Euler order, the handedness of `lookAt` and the field of view are decided once. What
 /// this file does is multiply them per mesh, flatten the result, and hand sixteen floats over the
-/// JNI boundary.
+/// C renderer, `scui_mesh3d` in Sources/AndroidBackendShim/mesh3d.c (GLSurfaceView in Kotlin until 2026-12-17).
 ///
 /// **The one place the two renderers must differ, and it is a parameter rather than a copy.**
 /// Metal's clip space runs z from 0 to 1 and OpenGL's from -1 to 1, so this asks for
@@ -21,8 +21,8 @@ import AndroidKit
 ///
 /// **Indices go across as 32 bits.** Narrowing them to 16 would refuse any
 /// scene past 32,767 vertices in total -- every mesh shares one index space. GLES 2.0 draws
-/// `GL_UNSIGNED_INT` elements when `OES_element_index_uint` is present (core in GLES 3); the Kotlin
-/// side checks for it and, on a device without it, refuses triangles whose indices exceed 65,535
+/// `GL_UNSIGNED_INT` elements when `OES_element_index_uint` is present (core in GLES 3); the C
+/// renderer checks for it and, on a device without it, refuses triangles whose indices exceed 65,535
 /// with a warning rather than truncating them, because a truncated index draws a wrong triangle.
 ///
 /// **Lines and points are drawn from the vertex array, never lit; any mesh may skip the depth
@@ -33,9 +33,9 @@ import AndroidKit
 ///
 /// Android 上的 M10:框架描述一個場景,由 OpenGL ES 2.0 畫出它。
 ///
-/// **運算不在這裡,也不在 Kotlin 那邊。** SwiftCrossUI 的 `Mesh3DMatrix4` 產生模型、視圖與投影矩陣,
+/// **運算不在這裡,也不在 C renderer 那邊。** SwiftCrossUI 的 `Mesh3DMatrix4` 產生模型、視圖與投影矩陣,
 /// 而 Metal renderer 用的是同一個型別——因此 Euler 順序、`lookAt` 的慣用手系與視野角只被決定一次。
-/// 本檔做的是「逐 mesh 相乘、攤平、把十六個 float 交過 JNI 邊界」。
+/// 本檔做的是「逐 mesh 相乘、攤平、把十六個 float 交給 C renderer」(Sources/AndroidBackendShim/mesh3d.c 的 `scui_mesh3d`;2026-12-17 之前是 Kotlin 的 GLSurfaceView)。
 ///
 /// **兩個 renderer 必須不同的唯一一處,而它是一個參數、不是一份複製。** Metal 的 clip space z 從 0 到 1,
 /// OpenGL 的從 -1 到 1,因此此處要的是 ``Mesh3DDepthRange/minusOneToOne``,而 `Mesh3DMetalView`
@@ -47,7 +47,7 @@ import AndroidKit
 ///
 /// **索引以 32 位元送過去。** 收窄為 16 位元會讓整個場景超過 32,767 個頂點就被拒絕
 /// ——所有 mesh 共用一個索引空間。GLES 2.0 在有 `OES_element_index_uint`(GLES 3 的核心功能)時可畫
-/// `GL_UNSIGNED_INT` 元素;Kotlin 端會檢查它,在沒有它的裝置上,索引超過 65,535 的三角形會被拒絕並警告,
+/// `GL_UNSIGNED_INT` 元素;C renderer 會檢查它,在沒有它的裝置上,索引超過 65,535 的三角形會被拒絕並警告,
 /// 而不是被截斷——被截斷的索引畫出的是一個錯的三角形。
 ///
 /// **線段與點依頂點陣列繪製、永不打光;任何 mesh 都可以略過深度測試。** 規則與 `Mesh3DMetalView` 相同,
@@ -55,7 +55,17 @@ import AndroidKit
 /// 對齊:略過畫不了的 mesh 卻仍為每一個送出矩陣,會讓後面每個 mesh 都套上前一個的變換。
 extension AndroidBackend: BackendFeatures.Mesh3DViews {
     public func createMesh3DView() -> Widget {
-        Mesh3DSurfaceView(context: Self.activity).as(AndroidKit.View.self)!
+        // A plain SurfaceView; its Surface becomes the ANativeWindow the C renderer draws on.
+        // The callback carries the renderer and is kept as the view's tag, which is how
+        // `mesh3DRenderer` finds it again (Mesh3DRenderer.swift).
+        // 一個普通的 SurfaceView;它的 Surface 成為 C renderer 繪製用的 ANativeWindow。callback 帶著 renderer,
+        // 並存為 view 的 tag,`mesh3DRenderer` 由此找回它(Mesh3DRenderer.swift)。
+        let view = AndroidKit.SurfaceView(Self.activity, environment: Self.env)
+        let renderer = SwiftObject(Mesh3DRenderer(), environment: Self.env)
+        let callback = Mesh3DSurfaceCallback(renderer: renderer, environment: Self.env)
+        view.getHolder().addCallback(callback.as(AndroidKit.SurfaceHolder.Callback.self))
+        view.setTag(callback.as(JavaObject.self))
+        return view.as(AndroidKit.View.self)!
     }
 
     public func updateMesh3DView(
@@ -64,7 +74,7 @@ extension AndroidBackend: BackendFeatures.Mesh3DViews {
         onFrame: @escaping @MainActor (Mesh3DFrameInfo) -> Void,
         environment: EnvironmentValues
     ) {
-        guard let view = view.as(Mesh3DSurfaceView.self) else { return }
+        guard let renderer = view.mesh3DRenderer else { return }
 
         var vertices: [Float] = []
         var indices: [Int32] = []
@@ -74,14 +84,15 @@ extension AndroidBackend: BackendFeatures.Mesh3DViews {
         var pointSizes: [Float] = []
         var flags: [Int32] = []
         let totalVertices = scene.meshes.reduce(0) { $0 + $1.vertices.count }
-        // A Java array is indexed by a 32-bit Int, and the vertex array holds nine floats each.
-        // Java 陣列以 32 位元的 Int 為索引,而頂點陣列每個頂點占九個 float。
+        // Offsets and counts reach GL as 32-bit GLint, and the vertex array holds nine floats each;
+        // the bound is the one the Kotlin renderer had (one Java float array), so the same scenes draw.
+        // 偏移與數量以 32 位元 GLint 交給 GL,而頂點陣列每個頂點占九個 float;上限沿用 Kotlin renderer 的(一個 Java float 陣列),所以能畫的場景不變。
         guard totalVertices <= Int(Int32.max) / 9 else {
             logger.warning(
                 """
                 render warning (the app keeps running; this scene is not drawn): it has \
-                \(totalVertices) vertices, past the \(Int(Int32.max) / 9) that fit one Java \
-                float array at nine floats each. What to change: split the scene.
+                \(totalVertices) vertices, past the \(Int(Int32.max) / 9) that fit 32-bit offsets \
+                at nine floats each. What to change: split the scene.
                 """
             )
             return
@@ -136,8 +147,16 @@ extension AndroidBackend: BackendFeatures.Mesh3DViews {
             }
             flags.append((lit ? 1 : 0) | (mesh.depthTested ? 2 : 0) | (mesh.transparencyByte << 8))
         }
-        view.setGeometry(vertices, indices, modes, starts, counts, pointSizes, flags)
-        view.setMeasureRenderTime(scene.measuresRenderTime)
+        renderer.setGeometry(
+            vertices: vertices,
+            indices: indices,
+            modes: modes,
+            starts: starts,
+            counts: counts,
+            pointSizes: pointSizes,
+            flags: flags
+        )
+        renderer.setMeasureRenderTime(scene.measuresRenderTime)
 
         // The DRAWABLE's size, which is the one `setSize(of:)` has just put into the layout params
         // -- not `getWidth()`/`getHeight()`, which report the PREVIOUS layout pass. `commit` sets
@@ -170,47 +189,21 @@ extension AndroidBackend: BackendFeatures.Mesh3DViews {
             mvps.append(contentsOf: (viewProjection * .model(mesh.transform)).elements)
             normals.append(contentsOf: Mesh3DMatrix4.rotation(mesh.transform.rotation).elements)
         }
-        view.setMatrices(mvps, normals)
+        renderer.setMatrices(mvps, normals)
 
         let light = scene.lightDirection
-        view.setLight(light.x, light.y, light.z)
+        renderer.setLight(light.x, light.y, light.z)
 
         let background = scene.background.resolve(in: environment)
-        view.setBackground(background.red, background.green, background.blue, background.opacity)
+        renderer.setBackground(background.red, background.green, background.blue, background.opacity)
 
-        // Weakly, through Java: the view holds this action. See `JavaWeakReference`.
-        // 經由 Java 弱參照:view 持有這個 action。見 `JavaWeakReference`。
-        let weakView = JavaWeakReference(view, environment: Self.env)
-        view.setOnFrame(
-            SwiftAction(action: {
-                // **Copied on the GL thread, reported on the main one.** The Kotlin side
-                // copies the frame's figures in `onDrawFrame` and posts this action to the
-                // main looper, so the JNI calls below run on the thread whose environment
-                // the wrappers carry -- calling them from the GL thread with the main
-                // thread's environment was undefined behaviour. `getReported*` are the
-                // copied figures, so they are this frame's even if the next one has run.
-                // **在 GL 執行緒上複製、在主執行緒上回報。** Kotlin 那一側在 `onDrawFrame` 中複製這一幀的數字，
-                // 並把這個 action post 到主 looper,所以下方的 JNI 呼叫是在包裝物件所帶之環境所屬的執行緒上執行——
-                // 先前在 GL 執行緒上拿主執行緒的環境呼叫，是未定義行為。`getReported*` 是複製下來的數字，
-                // 因此即使下一幀已經跑過，它們仍是這一幀的。
-                MainActor.assumeIsolated {
-                    guard let view = weakView.get()?.as(Mesh3DSurfaceView.self) else { return }
-                    let micros = view.getReportedRenderMicros()
-                    onFrame(
-                        Mesh3DFrameInfo(
-                            renderer: view.getReportedRendererName(),
-                            drawableSize: SIMD2(
-                                Int(view.getReportedDrawableWidth()),
-                                Int(view.getReportedDrawableHeight())
-                            ),
-                            frameCount: Int(view.getReportedFrameCount()),
-                            renderMicros: micros >= 0 ? Int(micros) : nil
-                        )
-                    )
-                }
-            })
-        )
+        // Copied on the render thread, reported on the main one (Mesh3DRenderer.init). The sink
+        // holds only the closure, so no reference to the view is kept; the render thread never
+        // calls JNI, which the Kotlin renderer had to avoid by posting to the main looper.
+        // 在算繪執行緒上複製、在主執行緒上回報(Mesh3DRenderer.init)。sink 只持有 closure,不保留對 view 的參照;
+        // 算繪執行緒從不呼叫 JNI——Kotlin renderer 當年得靠 post 到主 looper 才避開它。
+        renderer.sink.onFrame = onFrame
 
-        view.redraw()
+        renderer.redraw()
     }
 }
