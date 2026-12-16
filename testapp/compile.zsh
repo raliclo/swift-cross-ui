@@ -902,16 +902,20 @@ scui_debug_value="${SCUI_DEBUG:-1}"
 # ——沒有錯誤、沒有警告，連重放本該印出的 `replaying ...` 都沒有。有三個關於某項 synthesiser
 # 改動的結論，就是在它從未被執行過的情況下做出的。
 export SCUI_DEBUG="$scui_debug_value"
+# SCUI_JNI_COUNT is read by Package.swift too (the JNI call counter in
+# AndroidBackendShim/perf.c, for perf-compare.yml), so it is part of the stamp.
+# SCUI_JNI_COUNT 同樣由 Package.swift 讀取(AndroidBackendShim/perf.c 的 JNI 呼叫計數器，供 perf-compare.yml),所以也寫進戳記。
+scui_manifest_stamp="$scui_debug_value jni=${SCUI_JNI_COUNT:-0}"
 
 mkdir -p "$compile_work_dir"
-if [ "$(cat "$scui_debug_stamp" 2>/dev/null || true)" != "$scui_debug_value" ]; then
+if [ "$(cat "$scui_debug_stamp" 2>/dev/null || true)" != "$scui_manifest_stamp" ]; then
     rm -rf "$package_dir/.build/manifest.db" \
         "$package_dir/.build/manifest.db-shm" \
         "$package_dir/.build/manifest.db-wal" \
         "$HOME/Library/Caches/org.swift.swiftpm/manifests" \
         "$HOME/.swiftpm/cache/manifests" \
         "$HOME/.cache/org.swift.swiftpm/manifests"
-    printf '%s' "$scui_debug_value" > "$scui_debug_stamp"
+    printf '%s' "$scui_manifest_stamp" > "$scui_debug_stamp"
 fi
 
 windows_gtk_product=""

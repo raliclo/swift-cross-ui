@@ -1,5 +1,6 @@
 #include <android/log.h>
 #include <stdint.h>
+#include "perf.h"
 
 // We use this forward declaration to call the app's main function without ever
 // being given a handle to it.
