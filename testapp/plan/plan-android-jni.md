@@ -77,17 +77,17 @@ Estimate: Kotlin from ~13,900 to ~1,500-2,500 lines (rough, not checked file by 
    parts and `testapp/androidUnitTests` green.
 3. **Drawing through JNI** costs one call per Canvas op. Heavy drawers are measured
    one by one; if needed they draw into an `AndroidBitmap` from Swift or batch ops.
-4. **Local limits (measured 2026-12-17).** The local emulator is 37.2.12, older than
-   the 37.3.9 the sweep requires, and the external drive has about 64 GB free; one
-   Android build is about 7.5 GB. Subagents compile locally (at most 5 at once) and
-   test on CI.
+4. **Local limits (measured 2026-12-17 on M6).** The local emulator is 37.2.12, older than
+   the 37.3.9 the sweep requires; the external drive has about 64 GB free and one Android
+   build is about 7.5 GB; a single P2 Android compile was stopped for low system memory
+   (32 GB). Where subagents build is open: see 5.1.
 
 1. **JNI 呼叫成本**:swift-java 每次呼叫都以名稱查找方法(P96 第一幀,2026-10-24)。路線 B 讓每幀的 hook
    跨 JNI,所以先快取 method ID(fork raliclo/swift-java 的分支),以第 4 節量測前後。
 2. **任何已發布 backend 都不得退步**:每個階段都要讓 Android CI 兩段 sweep 與 androidUnitTests 全綠。
 3. **經 JNI 繪圖**每個 Canvas 操作一次呼叫。重度繪圖者逐一量測，必要時改畫進 `AndroidBitmap` 或批次化。
-4. **本地限制(2026-12-17 實測)**:本地模擬器 37.2.12,比 sweep 要求的 37.3.9 舊;外接碟約剩 64 GB,一份
-   Android 建置約 7.5 GB。子 agent 在本地只編譯(同時最多 5 個),測試走 CI。
+4. **本地限制(2026-12-17 實測)**:M6 的本地模擬器 37.2.12,比 sweep 要求的 37.3.9 舊;外接碟約剩 64 GB,一份 Android
+   建置約 7.5 GB;一次 P2 Android 編譯就因系統記憶體不足(32 GB)被停止。在哪裡建置見 5.1。
 
 ## 4. Comparing performance on CI / 在 CI 上比較效能
 
@@ -145,6 +145,19 @@ without the user's go.
 | 3 | `ajni-roothost` | RootScrollHost (1,031 lines), last | wave 2 |
 | 3 | `ajni-ndk-fonts-bitmaps` | `ASystemFontIterator`, `AndroidBitmap_*` | forwarders |
 | 4 | `dev-<feature>` (×10) | device features, section 6, all five backends | wave 3, and the user's answer on `.unavailable` |
+
+### 5.1 Execution status and open decisions (2026-12-17) / 執行狀態與待決事項
+
+Done on `Android-JNI`: this plan, `Vendor/flutter`, the Kotlin inventory, the iOS 27 review. No code has changed yet; no subagent has started.
+
+Handed to **Swift-Cross-UI-M4** (the user, 2026-12-17) to follow up: start wave 1 from this plan on its own machine. M6 (this plan's author) is memory-bound for Android builds.
+
+Open decisions for the user / 待使用者決定:
+
+1. **Where subagents build.** (a) No local build: each subagent pushes its branch and CI builds and tests it (parallel; costs CI time). (b) Local builds one at a time under `testapp/test_support/platform_lock.zsh android`. (c) Local builds in parallel on a machine with enough memory. / 子 agent 在哪裡建置：(a) 不在本地建置，推分支由 CI 建置測試;(b) 本地以 platform_lock 一次一個;(c) 在記憶體足夠的機器上本地並行。
+2. **An android-only CI dispatch.** A `workflow_dispatch` input in `ci.yml` that runs only `android` (both parts) and `lint` for `ajni-*` branches; the full CI still runs on `Android-JNI` at each integration. / 在 `ci.yml` 加一個只跑 `android` 與 `lint` 的手動觸發選項，供 `ajni-*` 分支使用;每次整合到 `Android-JNI` 時仍跑完整 CI。
+3. **`.unavailable` for missing hardware** (section 6), before wave 4. / 缺少硬體時回報 `.unavailable`(第 6 節),第 4 波開始前決定。
+4. **iOS 27 items** (section 7): who fixes A2 (custom URL schemes not received under scenes) and the rest. / iOS 27 項目(第 7 節)由誰處理，尤其 A2(scene 下收不到自訂 URL scheme)。
 
 ## 6. Device features: protocol design / 裝置功能：協定設計
 
@@ -228,3 +241,4 @@ CI 以 Xcode 27、iOS 27 模擬器建置 iOS。除另有標示外，均對照 Ap
 ## 8. Log / 紀錄
 
 - 2026-12-17: branch created; Kotlin inventory (81 files, 66 subclass/override); `Vendor/flutter` added (shallow, update = none, reference only); iOS 27 review; plan written.
+- 2026-12-17: the local P2 Android compile (`compile.zsh -android P2`) was stopped by Claude Code for low system memory (32 GB machine) before it finished; nothing was measured from it. Plan updated with section 5.1 and handed to Swift-Cross-UI-M4. / 本地 P2 Android 編譯在完成前因系統記憶體不足被 Claude Code 停止(32 GB 機器),沒有得到任何量測。計畫加上 5.1 節，並交由 Swift-Cross-UI-M4 接手。
