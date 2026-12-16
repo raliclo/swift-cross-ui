@@ -94,8 +94,13 @@ class SwiftViewGroup(context: Context, val handle: SwiftObject?, hooks: Int) :
         if (on(SIZE_CHANGED)) swiftSizeChanged(handlePointer, w, h, oldw, oldh)
     }
 
-    override fun generateDefaultLayoutParams(): ViewGroup.LayoutParams =
-        if (on(LAYOUT_PARAMS)) swiftDefaultLayoutParams(handlePointer) else fillLayoutParams()
+    // FrameLayout narrows the return type, so what Swift returns has to be a FrameLayout.LayoutParams
+    // (the cast fails loudly otherwise). CI caught the wider type on 2026-12-17.
+    // FrameLayout 把回傳型別收窄了，所以 Swift 回傳的必須是 FrameLayout.LayoutParams(否則轉型會明確失敗)。
+    // 2026-12-17 由 CI 抓到較寬的型別。
+    override fun generateDefaultLayoutParams(): FrameLayout.LayoutParams =
+        (if (on(LAYOUT_PARAMS)) swiftDefaultLayoutParams(handlePointer) else fillLayoutParams())
+            as FrameLayout.LayoutParams
 
     fun fillLayoutParams(): ViewGroup.LayoutParams =
         FrameLayout.LayoutParams(
