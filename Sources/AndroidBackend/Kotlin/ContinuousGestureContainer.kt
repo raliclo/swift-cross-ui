@@ -15,8 +15,8 @@ import kotlin.math.hypot
 /// have drag and magnify and lack rotate, and this one nearly did.
 ///
 /// Values are read back through properties rather than passed to the callback,
-/// because `SwiftAction` takes no arguments. `FrameClockCallback` and
-/// `CustomSlider` both record the same constraint.
+/// because `SwiftAction` takes no arguments. `CustomSlider` records the same
+/// constraint.
 ///
 /// 辨識拖曳、縮放或旋轉三者之一，並把結果回報給 Swift。
 ///
@@ -25,8 +25,8 @@ import kotlin.math.hypot
 /// `BackendFeatures` 宣告三個協定而非一個的原因:一個 backend 可以有拖曳與縮放而沒有旋轉，而這一個
 /// 差一點就是如此。
 ///
-/// 數值以屬性讀回，而不是傳給那個 callback，因為 `SwiftAction` 不帶參數。`FrameClockCallback` 與
-/// `CustomSlider` 都記載了同一項限制。
+/// 數值以屬性讀回，而不是傳給那個 callback，因為 `SwiftAction` 不帶參數。`CustomSlider` 記載了
+/// 同一項限制。
 class ContinuousGestureContainer(context: Context, private val kind: Int) : ViewGroup(context) {
 
     companion object {

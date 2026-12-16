@@ -226,10 +226,9 @@ public final class AndroidBackend: BaseAppBackend {
 
     public typealias Widget = AndroidKit.View
 
-    /// The frame clock's handler and the generation that stops it.
-    /// frame clock 的 handler，以及那個用來讓它停下來的世代號。
+    /// The frame clock's handler; the clock itself is in AndroidBackendShim.
+    /// frame clock 的 handler;時鐘本身在 AndroidBackendShim 裡。
     @MainActor static var currentFrameClockHandler: (@MainActor (Double) -> Void)?
-    @MainActor static var frameClockCallback: FrameClockCallback?
 
     static let stdoutPipe = Pipe()
     static let stderrPipe = Pipe()
