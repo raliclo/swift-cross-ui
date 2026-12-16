@@ -4,4 +4,13 @@ action,x,y,origin,button,key,micros,note,platform
 # Pass: the criteria in testapp/P86.swift's header, read from logcat (the [P86] lines) and the final capture. Written 2026-10-20 on the
 # api36b AVD (phone); no coordinates, so it runs on any device.
 # P86 在 Android 上:半透明 mesh(Mesh3D.opacity)。app 自己執行步驟(或啟動時就呈現全部內容)並記錄;本檔什麼都不按，只讓 app 保持開啟。通過條件見 testapp/P86.swift 的檔頭，從 logcat 與最終截圖讀取。
+# Pixel expectations (2026-12-17), measured on CI run 49899407891 (GLSurfaceView renderer, emulator api 36 pixel_6, SwiftShader):
+# red 255,0,0; blue through the veil 127,127,255; yellow behind the veil 197,197,72; veil over the background 140,140,143.
+# They guard the move of Mesh3D to ANativeWindow + EGL (ajni-ndk-mesh3d): the C renderer must draw the same colours.
+# 像素預期(2026-12-17),量自 CI run 49899407891(GLSurfaceView renderer):紅 255,0,0;透過面紗的藍 127,127,255;面紗後的黃 197,197,72;
+# 背景上的面紗 140,140,143。用來守住 Mesh3D 改走 ANativeWindow + EGL(ajni-ndk-mesh3d):C renderer 必須畫出相同的顏色。
+# expect: pixel 330,850 255,0,0 12 P86 RED BEHIND THE VEIL
+# expect: pixel 740,850 127,127,255 12 P86 BLUE THROUGH THE VEIL
+# expect: pixel 780,570 197,197,72 12 P86 YELLOW BEHIND THE VEIL
+# expect: pixel 300,1100 140,140,143 12 P86 VEIL OVER THE BACKGROUND
 sleep,,,,,,6000000,let P86 run,android
