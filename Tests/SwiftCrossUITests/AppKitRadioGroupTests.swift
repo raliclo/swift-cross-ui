@@ -1,6 +1,7 @@
 #if os(macOS)
     import AppKit
     @testable import AppKitBackend
+    import DummyBackend
     @_spi(Backends) import SwiftCrossUI
     import Testing
 
@@ -17,10 +18,21 @@
     struct AppKitRadioGroupTests {
         static let options = ["Other3 (Enhanced)", "BVX3 (Custom Format)", "Zstandard (.tar.zst)"]
 
+        /// The titles' environment, on DummyBackend. `EnvironmentValues(backend:)` sets
+        /// `AnimationDriver.shared.backend`; with an AppKitBackend there, the animation tests
+        /// running in parallel found a frame clock and failed (4 of 5 local runs, and CI run
+        /// 49890132903). `attributedString(for:in:)` reads only the environment's values.
+        /// 標題用的環境，建在 DummyBackend 上。`EnvironmentValues(backend:)` 會設定 `AnimationDriver.shared.backend`;
+        /// 那裡若是 AppKitBackend,平行執行的動畫測試會找到 frame clock 而失敗(本機 5 次有 4 次，以及 CI run 49890132903)。
+        /// `attributedString(for:in:)` 只讀環境裡的值。
+        static func environment() -> EnvironmentValues {
+            EnvironmentValues(backend: DummyBackend())
+        }
+
         func makeGroup() -> (AppKitBackend, RadioGroup) {
             let backend = AppKitBackend()
             let group = RadioGroup()
-            group.update(options: Self.options, environment: EnvironmentValues(backend: backend))
+            group.update(options: Self.options, environment: Self.environment())
             return (backend, group)
         }
 
@@ -77,7 +89,7 @@
             let (backend, group) = makeGroup()
             let size = backend.naturalSize(of: group)
             let widest = group.arrangedSubviews.map(\.intrinsicContentSize.width).max() ?? 0
-            let environment = EnvironmentValues(backend: backend)
+            let environment = Self.environment()
             for case let button as NSButton in group.arrangedSubviews {
                 button.attributedTitle = AppKitBackend.attributedString(for: button.title, in: environment)
             }
