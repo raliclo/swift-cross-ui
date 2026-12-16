@@ -39,6 +39,15 @@ on:
         description: 'Sweep every iOS, Android and macOS app (-full)'
         type: boolean
         default: false
+      only:
+        # android: only the android job (both parts) and lint, for the ajni-* branches of the
+        # Android-JNI refactor (the user, 2026-12-17); Android-JNI itself runs everything.
+        # android:只跑 android(兩段)與 lint,供 Android-JNI 重構的 ajni-* 分支使用(使用者,2026-12-17);
+        # Android-JNI 本身仍跑全部。
+        description: 'Which jobs: all, or android (android + lint)'
+        type: choice
+        options: [all, android]
+        default: all
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -46,6 +55,7 @@ concurrency:
 
 jobs:
   macos:
+    if: ${{ inputs.only != 'android' }}
     # xcode-27 (macOS 27.2), not macos-26: Apple platforms need 27 or later since 2026-11-20, so the apps
     # this job builds would not launch on macOS 26. csv2, built for macOS 26, runs on 27 as well.
     # 用 xcode-27(macOS 27.2)而非 macos-26:自 2026-11-20 起 Apple 平台需要 27 以上，本工作建置的 app 在 macOS 26
@@ -198,6 +208,7 @@ jobs:
   # sweep_apple.zsh --macos-gtk4 (2026-11-25, the user: "Add CI for GTK-macOS as well like others").
   # macOS 上的 GtkBackend:與 macos 工作相同的 app 與 actions/mac 檔，經 compile.zsh -gtk4 與 sweep_apple.zsh --macos-gtk4(2026-11-25,使用者的要求)。
   macos-gtk:
+    if: ${{ inputs.only != 'android' }}
     # xcode-27 (macOS 27.2), not macos-26: Apple platforms need 27 or later since 2026-11-20, so the apps
     # this job builds would not launch on macOS 26. csv2, built for macOS 26, runs on 27 as well.
     # 用 xcode-27(macOS 27.2)而非 macos-26:自 2026-11-20 起 Apple 平台需要 27 以上，本工作建置的 app 在 macOS 26
@@ -352,6 +363,7 @@ jobs:
         if-no-files-found: warn
 
   ios:
+    if: ${{ inputs.only != 'android' }}
     # Xcode 27 (Swift 6.4) is only on the xcode-27 image; macos-26 still has Xcode 26.
     # Xcode 27(Swift 6.4)只在 xcode-27 映像上；macos-26 仍是 Xcode 26。
     # Two parts (2026-12-09), as the Android job: the build, the sweep and the P132 steps of one job took 89-112 minutes
@@ -703,6 +715,7 @@ jobs:
         if-no-files-found: warn
 
   linux:
+    if: ${{ inputs.only != 'android' }}
     # Ubuntu 26.04 since 2026-11-17, the user's choice: the same release as this
     # machine's WSL, so GTK is 4.22 on both. On 24.04 (GTK 4.14.5) P8's closing
     # vertical scroll never reached the outer view, while WSL's 4.22.4 passed on bare
@@ -859,6 +872,7 @@ jobs:
         if-no-files-found: warn
 
   windows:
+    if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
       SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133' }}
@@ -1139,6 +1153,7 @@ jobs:
   # Windows 上的 GtkBackend(-gtk4),SWEEP_APPS 與其他平台相同(2026-11-25,使用者:「像其他平台一樣加 CI/CD,Pn 數量相同」)。
   # 之前沒有工作在 Windows 上建置或執行 GTK,所以 P91 在那裡漏掉按鍵也沒人看見。actions/win 有 `-gtk4` 對應檔的用它，其餘用 WinUI 的檔案。
   windows-gtk:
+    if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
       SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133' }}

@@ -159,6 +159,13 @@ Open decisions for the user / 待使用者決定:
 3. **`.unavailable` for missing hardware** (section 6), before wave 4. / 缺少硬體時回報 `.unavailable`(第 6 節),第 4 波開始前決定。
 4. **iOS 27 items** (section 7): who fixes A2 (custom URL schemes not received under scenes) and the rest. / iOS 27 項目(第 7 節)由誰處理，尤其 A2(scene 下收不到自訂 URL scheme)。
 
+**Decided by the user (2026-12-17, to M4) / 使用者已決定(2026-12-17,對 M4):**
+
+1. (a) No local build: subagents push `ajni-*` branches and CI builds and tests them (M4 has 16 GB and no local emulator). / (a) 不在本地建置：子 agent 推 `ajni-*` 分支，由 CI 建置測試(M4 只有 16 GB、本機沒有模擬器)。
+2. Yes: `ci.yml` input `only: android` runs `android` (both parts) and `lint`; `gh workflow run ci.yml --ref ajni-<x> -f only=android`. / 是：`ci.yml` 的 `only: android` 只跑 `android`(兩段)與 `lint`。
+3. Yes, for missing hardware only: the feature is implemented; `.unavailable` is reported at run time when the device lacks the hardware. "To verify" cells still need the demonstration first. / 可以，限缺硬體：功能照樣實作，裝置確實沒有硬體時於執行期回報 `.unavailable`;「待驗證」格仍須先證明。
+4. M4 fixes A2 first, on a short-lived branch from develop; the other iOS 27 items come after Android wave 1. / M4 先修 A2(由 develop 開短命分支),其餘 iOS 27 項目排在 Android 第 1 波之後。
+
 ## 6. Device features: protocol design / 裝置功能：協定設計
 
 - **Two layers.** A `BackendFeatures.X` protocol (main-actor, callback-based, like
