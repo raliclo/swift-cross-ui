@@ -73,11 +73,11 @@ class ScrollContainer(activity: Activity, child: View) : FrameLayout(activity) {
      * Called after every scroll of either scroll view, for
      * `ScrollOffsetReporting` (scrollTransition and co.). Swift reads the
      * offset back through [contentOffsetX] / [contentOffsetY], because a
-     * `SwiftAction` takes no arguments -- the shape `FrameClockCallback` uses.
+     * `SwiftAction` takes no arguments -- the constraint `CustomSlider` records.
      *
      * 任一捲動視圖每次捲動後呼叫，供 `ScrollOffsetReporting`(scrollTransition 等)使用。Swift 透過
      * [contentOffsetX] / [contentOffsetY] 讀回位移，因為 `SwiftAction` 不帶參數——與
-     * `FrameClockCallback` 相同的形狀。
+     * `CustomSlider` 記載的是同一項限制。
      */
     private var scrollAction: SwiftAction? = null
 
