@@ -55,19 +55,24 @@
             #expect(squeezed(buttons).isEmpty)
         }
 
-        @Test("Half a point narrower than a title, the title is cut and no radio is squeezed")
+        @Test("Half a point and 20 points narrower than a title, the title is cut and no radio is squeezed")
         func narrowerThanTitle() {
             let (backend, group) = makeGroup()
             let size = backend.naturalSize(of: group)
             let widest = group.arrangedSubviews.map(\.intrinsicContentSize.width).max() ?? 0
-            let buttons = layOut(group, backend: backend, width: widest - 0.5, height: Double(size.y))
-            #expect(squeezed(buttons).isEmpty)
+            for width in [widest - 0.5, widest - 20] {
+                let buttons = layOut(group, backend: backend, width: width, height: Double(size.y))
+                #expect(squeezed(buttons).isEmpty, "width \(width)")
+            }
         }
 
-        /// Shows the check above can fail: titles allowed to wrap, as before the
-        /// fix, squeeze a radio at the same width.
-        /// 證明上面的檢查會失敗：像修正前那樣允許標題換行，同樣寬度下就有 radio 被擠扁。
-        @Test("Control: titles that wrap at that width squeeze a radio")
+        /// Shows the check above can fail: titles allowed to wrap, as before the fix,
+        /// squeeze a radio 20 points narrower than the widest title. Half a point wraps only
+        /// on some Macs: CI's did not wrap there (run 49871863388), so the control
+        /// uses a width that wraps everywhere.
+        /// 證明上面的檢查會失敗：像修正前那樣允許標題換行，比最寬標題窄 20 點時就有 radio 被擠扁。窄半點只在部分 Mac 上
+        /// 換行;CI 的 Mac 在那裡不換行(run 49871863388),所以對照組用到處都會換行的寬度。
+        @Test("Control: titles that wrap 20 points narrower squeeze a radio")
         func wrappingControl() {
             let (backend, group) = makeGroup()
             let size = backend.naturalSize(of: group)
@@ -76,7 +81,7 @@
             for case let button as NSButton in group.arrangedSubviews {
                 button.attributedTitle = AppKitBackend.attributedString(for: button.title, in: environment)
             }
-            let buttons = layOut(group, backend: backend, width: widest - 0.5, height: Double(size.y))
+            let buttons = layOut(group, backend: backend, width: widest - 20, height: Double(size.y))
             #expect(!squeezed(buttons).isEmpty)
         }
     }
