@@ -111,8 +111,9 @@ extension AndroidBackend {
         }()
 
         button.setOnClickListener(
-            ViewOnClickListener(action: { handler() }, environment: Self.env)
-                .as(AndroidView.View.OnClickListener.self)
+            SwiftCallback.clickListener(environment: Self.env) {
+                handler()
+            }
         )
     }
 

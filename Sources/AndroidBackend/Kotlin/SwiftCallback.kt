@@ -1,0 +1,145 @@
+package dev.swiftcrossui.androidbackend
+
+import android.content.DialogInterface
+import android.view.DragEvent
+import android.view.KeyEvent
+import android.view.MenuItem
+import android.view.MotionEvent
+import android.view.View
+import android.widget.AdapterView
+import android.widget.CompoundButton
+import android.widget.PopupWindow
+import androidx.activity.result.ActivityResultCallback
+
+/**
+ * One listener class for every Android callback interface; what happens is decided in Swift.
+ *
+ * Swift cannot implement a Java interface through JNI, which is why this backend had one small
+ * Kotlin class per listener. This class implements all of them and turns each call into
+ * [invoke]`(event, args)`: [event] is one of the constants below and [args] the callback's own
+ * arguments, boxed. Swift's closure (`SwiftCallback.swift`) returns the callback's result, or null
+ * for a callback that returns nothing; a Boolean callback treats null as false.
+ *
+ * Install it only for the interfaces Swift handles: an interface method that fires calls Swift.
+ *
+ * 一個類別實作 Android 的每一種回呼介面；要做什麼由 Swift 決定。Swift 無法經 JNI 實作 Java 介面，所以本 backend
+ * 過去每種 listener 各有一個小 Kotlin 類別。這個類別實作全部介面，把每次呼叫變成 [invoke]`(event, args)`:[event]
+ * 是下方的常數之一,[args] 是該回呼自己的參數(已裝箱)。Swift 的 closure(`SwiftCallback.swift`)回傳該回呼的結果，
+ * 沒有回傳值的回呼則回傳 null;回傳 Boolean 的回呼把 null 視為 false。只為 Swift 要處理的介面安裝它：介面方法一旦觸發
+ * 就會呼叫 Swift。
+ */
+class SwiftCallback(private val handle: SwiftObject) :
+    View.OnClickListener,
+    View.OnLongClickListener,
+    View.OnContextClickListener,
+    View.OnTouchListener,
+    View.OnFocusChangeListener,
+    View.OnKeyListener,
+    View.OnUnhandledKeyEventListener,
+    View.OnDragListener,
+    CompoundButton.OnCheckedChangeListener,
+    MenuItem.OnMenuItemClickListener,
+    PopupWindow.OnDismissListener,
+    AdapterView.OnItemSelectedListener,
+    AdapterView.OnItemClickListener,
+    DialogInterface.OnClickListener,
+    DialogInterface.OnDismissListener,
+    DialogInterface.OnCancelListener,
+    ActivityResultCallback<Any?>,
+    Runnable {
+    private val handlePointer: Long = handle.pointerValue
+
+    fun invoke(event: Int, args: Array<Any?>): Any? = swiftInvoke(handlePointer, event, args)
+
+    private fun invokeBoolean(event: Int, args: Array<Any?>) = invoke(event, args) as? Boolean ?: false
+
+    override fun onClick(view: View) {
+        invoke(CLICK, arrayOf<Any?>(view))
+    }
+
+    override fun onLongClick(view: View) = invokeBoolean(LONG_CLICK, arrayOf<Any?>(view))
+
+    override fun onContextClick(view: View) = invokeBoolean(CONTEXT_CLICK, arrayOf<Any?>(view))
+
+    override fun onTouch(view: View, event: MotionEvent) = invokeBoolean(TOUCH, arrayOf<Any?>(view, event))
+
+    override fun onFocusChange(view: View, hasFocus: Boolean) {
+        invoke(FOCUS_CHANGE, arrayOf<Any?>(view, hasFocus))
+    }
+
+    override fun onKey(view: View, keyCode: Int, event: KeyEvent) =
+        invokeBoolean(KEY, arrayOf<Any?>(view, keyCode, event))
+
+    override fun onUnhandledKeyEvent(view: View, event: KeyEvent) =
+        invokeBoolean(UNHANDLED_KEY, arrayOf<Any?>(view, event))
+
+    override fun onDrag(view: View, event: DragEvent) = invokeBoolean(DRAG, arrayOf<Any?>(view, event))
+
+    override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
+        invoke(CHECKED_CHANGE, arrayOf<Any?>(buttonView, isChecked))
+    }
+
+    override fun onMenuItemClick(item: MenuItem) = invokeBoolean(MENU_ITEM_CLICK, arrayOf<Any?>(item))
+
+    override fun onDismiss() {
+        invoke(POPUP_DISMISS, arrayOf<Any?>())
+    }
+
+    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+        invoke(ITEM_SELECTED, arrayOf<Any?>(parent, view, position, id))
+    }
+
+    override fun onNothingSelected(parent: AdapterView<*>?) {
+        invoke(NOTHING_SELECTED, arrayOf<Any?>(parent))
+    }
+
+    override fun onItemClick(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+        invoke(ITEM_CLICK, arrayOf<Any?>(parent, view, position, id))
+    }
+
+    override fun onClick(dialog: DialogInterface?, which: Int) {
+        invoke(DIALOG_CLICK, arrayOf<Any?>(dialog, which))
+    }
+
+    override fun onDismiss(dialog: DialogInterface?) {
+        invoke(DIALOG_DISMISS, arrayOf<Any?>(dialog))
+    }
+
+    override fun onCancel(dialog: DialogInterface?) {
+        invoke(DIALOG_CANCEL, arrayOf<Any?>(dialog))
+    }
+
+    override fun onActivityResult(result: Any?) {
+        invoke(ACTIVITY_RESULT, arrayOf<Any?>(result))
+    }
+
+    override fun run() {
+        invoke(RUN, arrayOf<Any?>())
+    }
+
+    // Implemented in SwiftCallback.swift. 實作於 SwiftCallback.swift。
+    private external fun swiftInvoke(handle: Long, event: Int, args: Array<Any?>): Any?
+
+    /** Event ids; `SwiftCallback.Event` in SwiftCallback.swift mirrors them. 事件編號;SwiftCallback.swift 的 `SwiftCallback.Event` 與之對應。 */
+    companion object {
+        const val CLICK = 1
+        const val LONG_CLICK = 2
+        const val CONTEXT_CLICK = 3
+        const val TOUCH = 4
+        const val FOCUS_CHANGE = 5
+        const val KEY = 6
+        const val UNHANDLED_KEY = 7
+        const val DRAG = 8
+        const val CHECKED_CHANGE = 9
+        const val MENU_ITEM_CLICK = 10
+        const val POPUP_DISMISS = 11
+        const val ITEM_SELECTED = 12
+        const val NOTHING_SELECTED = 13
+        const val ITEM_CLICK = 14
+        const val DIALOG_CLICK = 15
+        const val DIALOG_DISMISS = 16
+        const val DIALOG_CANCEL = 17
+        const val ACTIVITY_RESULT = 18
+        const val RUN = 19
+    }
+}

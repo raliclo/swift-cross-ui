@@ -411,6 +411,12 @@ public final class AndroidBackend: BaseAppBackend {
         }
         saveCallback.setAction(saveAction)
         helpers.registerSaveResult(fragmentActivity, saveCallback)
+
+        // The generic launchers (SwiftActivityResults.kt), registered at the same point as the
+        // three above: registerForActivityResult is refused once the activity has started.
+        // 通用的 launcher(SwiftActivityResults.kt),與上面三個在同一時間點註冊:activity 啟動後
+        // registerForActivityResult 就會被拒絕。
+        try! JavaClass<SwiftActivityResults>(environment: Self.env).register(fragmentActivity)
     }
 
     public convenience init(delegate: any ActivityDelegate) {
@@ -1217,8 +1223,8 @@ extension AndroidBackend {
         let button = button.as(AndroidKit.Button.self)!
         button.setText(Self.charSequence(from: label))
         button.setEnabled(environment.isEnabled)
-        let listener = ViewOnClickListener(action: action, environment: Self.env)
-        button.setOnClickListener(listener.as(AndroidView.View.OnClickListener.self))
+        let listener = SwiftCallback.clickListener(environment: Self.env, action: action)
+        button.setOnClickListener(listener)
         button.setAllCaps(false)
 
         // The label in the tint, as UIKit draws a plain UIButton's (Menu).
