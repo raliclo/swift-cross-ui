@@ -792,7 +792,15 @@ if androidBackendSupported {
             // 與一個被解析後丟掉的選項，是同一種失敗。
             swiftSettings: debugSwiftSettings
         ),
-        .target(name: "AndroidBackendShim"),
+        // SCUI_JNI_COUNT=1 compiles in perf.c's JNI call counter, for perf-compare.yml
+        // (testapp/plan/plan-android-jni.md, section 4). Read when the manifest is evaluated,
+        // as SCUI_DEBUG is; compile.zsh drops the cached manifests when either changes.
+        // SCUI_JNI_COUNT=1 時編入 perf.c 的 JNI 呼叫計數器，供 perf-compare.yml 使用(plan-android-jni.md 第 4 節)。
+        // 與 SCUI_DEBUG 一樣在求值 manifest 時讀取;兩者任一改變時 compile.zsh 會清掉快取的 manifest。
+        .target(
+            name: "AndroidBackendShim",
+            cSettings: env["SCUI_JNI_COUNT"] == "1" ? [.define("SCUI_JNI_COUNT")] : []
+        ),
     ]
 }
 
