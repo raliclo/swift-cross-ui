@@ -16,3 +16,9 @@
 	path = Vendor/swift-winui
 	url = https://github.com/raliclo/swift-winui.git
 	branch = develop
+[submodule "Vendor/flutter"]
+	path = Vendor/flutter
+	url = https://github.com/flutter/flutter.git
+	branch = master
+	shallow = true
+	update = none

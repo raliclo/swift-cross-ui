@@ -1,0 +1,230 @@
+# Mobile: AndroidBackend on JNI + NDK, device features, iOS 27 gaps
+
+Branch: `Android-JNI` (from develop 23d1301a, 2026-12-17). Owner: Swift-Cross-UI-M6.
+The user's decisions (2026-12-17): route B (a few generic forwarding classes, logic
+in Swift) together with route C (NDK where the NDK has the API); then the ten device
+features on that architecture, with no new feature-specific Kotlin file; work split
+across subagents on their own branches, integrated on `Android-JNI`.
+
+分支:`Android-JNI`(由 develop 23d1301a 開出,2026-12-17)。負責:Swift-Cross-UI-M6。
+使用者的決定(2026-12-17):路線 B(少數通用轉接類別、邏輯放在 Swift)並同時做路線 C(NDK 有 API 的
+地方改走 NDK);之後在這個架構上寫十項裝置功能，不再新增功能專用的 Kotlin 檔;工作分給多個子 agent、
+各用自己的分支，最後在 `Android-JNI` 上整合。
+
+---
+
+## 1. Why / 為什麼
+
+`Sources/AndroidBackend/Kotlin` is about 13,900 lines in 81 files; 66 of them subclass
+an Android class and override methods. JNI lets Swift call Java; it does not let
+Swift subclass a Java class or implement a Java interface, which is the only reason
+those files exist. Their logic (layout, gestures, scrolling, visual effects, date
+wheels) does not have to live in Kotlin. The NDK has no UI widget API, so drawing
+everything natively (route A, Flutter's approach) would lose native widgets,
+TalkBack, IME and WebView; not taken. `Vendor/flutter` (shallow submodule, update =
+none) is kept only to read how Flutter's Android embedding does JNI, surfaces and
+input, not to build.
+
+`Sources/AndroidBackend/Kotlin` 約 13,900 行、81 個檔案，其中 66 個繼承 Android 類別並覆寫方法。JNI 讓
+Swift 能呼叫 Java,但不能繼承 Java 類別或實作 Java 介面——這是那些檔案存在的唯一原因;其邏輯不必放在
+Kotlin。NDK 沒有 UI 元件 API,全部自繪(路線 A,Flutter 的做法)會失去原生元件、TalkBack、輸入法與
+WebView,不採用。`Vendor/flutter`(淺層子模組,update = none)只用來參考 Flutter 的 Android embedding
+如何處理 JNI、surface 與輸入，不建置。
+
+## 2. Target architecture / 目標架構
+
+The app is pure Swift. Inside AndroidBackend, Kotlin is a fixed set of logic-free
+forwarders. Each holds a `SwiftObject` handle and forwards hooks to Swift through
+`external fun`. A hook mask set from Swift decides which hooks cross JNI; an unused
+hook calls `super` without leaving Kotlin, so a plain container does not pay for
+`onDraw` or `dispatchTouchEvent` every frame.
+
+App 是純 Swift。AndroidBackend 內的 Kotlin 是一組固定、不含邏輯的轉接類別，各持有一個 `SwiftObject`
+handle,經 `external fun` 把 hook 轉給 Swift。由 Swift 設定的 hook 遮罩決定哪些 hook 跨 JNI;沒用到的
+hook 直接呼叫 `super`,所以一般容器不必每幀為 `onDraw` 或 `dispatchTouchEvent` 付出成本。
+
+| Forwarder | Replaces (today) | Hooks |
+|---|---|---|
+| `SwiftViewGroup : ViewGroup` | CustomContainer, RootScrollHost(+Stage), ScrollGestureContainer, ContinuousGestureContainer, KeyEventContainer, SplitContainer, TableContainer, VisualEffectContainer, GeometricEffectContainer, CornerRadiusContainer, HoverContainer, PointerHoverContainer, FocusableContainer, ScrollContainer, RepresentingView, FragmentRepresentingView, ShortcutHostLayout, CustomButton, ViewLabelToggleButton, date-picker frames | measure, layout, draw / dispatchDraw, touch (dispatch / intercept / on), generic motion, hover, keys, attach / detach, size change, child drawing order, layout params, accessibility node info, scroll change |
+| `SwiftView : View` | PathView, GradientWidget, MaterialSymbolView, WheelColumn, InlineCalendarView, Date/TimeWheels | measure, draw, touch, accessibility |
+| `SwiftEditText : AppCompatEditText` | CustomEditText, SecureEditText | text change, draw, touch, keys, input type |
+| `SwiftCallback` (one class, many interfaces) | ViewOnClick / LongClick / ContextClick, ButtonPressListener, SecondaryClickListener, DropListener, CustomOnCheckedChange, CustomMenuItemClick, CustomPopupDismiss, ListItemSelected, SwiftRowRecycler, SwiftFocusChangeListener, SwiftUnhandledKeyListener, ActivityListener, BackNavigation, activityresults/*Callback, SwiftAction | `invoke(id, args): Any?` |
+| `SwiftActivityResults` | FilesActivityContract, folder picker, every new picker and permission request | one launcher per contract, registered before the first activity starts |
+| `SwiftDialogFragment`, `SwiftBottomSheet` | AlertFragment, CustomSheet, Date/TimeButton dialogs | lifecycle, back |
+| Kept, thinned | ScuiWindowActivity, ScuiFixedSizeWindowActivity, OverlayService, CustomSlider, CustomSpinner, CustomNumberPicker, CustomWebView, CustomPopupWindow, CustomListAdapter | only the overrides Android requires |
+
+Estimate: Kotlin from ~13,900 to ~1,500-2,500 lines (rough, not checked file by file).
+估計:Kotlin 由約 13,900 行降到約 1,500-2,500 行(粗估，未逐檔核對)。
+
+### NDK (route C), through the C target `AndroidBackendShim` / 經由 C target `AndroidBackendShim`
+
+| Today | NDK |
+|---|---|
+| FrameClockCallback.kt (Choreographer) | `AChoreographer_postFrameCallback64` |
+| Mesh3DSurfaceView.kt (GLSurfaceView, 629 lines) | `ANativeWindow_fromSurface` + EGL on a `SurfaceView` |
+| new: sensors | `ASensorManager` / `ASensorEventQueue` on an `ALooper` |
+| new: camera preview | `ACameraManager` / `ACameraCaptureSession` into an `ANativeWindow` |
+| font enumeration | `ASystemFontIterator`, `AFont_*` |
+| bitmap pixels | `AndroidBitmap_lockPixels` |
+
+## 3. Preconditions and risks / 先決條件與風險
+
+1. **JNI call cost.** Package.swift records that swift-java looks every method up by
+   name (P96's first frame, 2026-10-24). Route B moves per-frame hooks across JNI, so
+   method IDs are cached first (fork raliclo/swift-java, on a branch). Measured with
+   section 4 before and after.
+2. **No regression on any shipped backend.** Every phase keeps both Android CI sweep
+   parts and `testapp/androidUnitTests` green.
+3. **Drawing through JNI** costs one call per Canvas op. Heavy drawers are measured
+   one by one; if needed they draw into an `AndroidBitmap` from Swift or batch ops.
+4. **Local limits (measured 2026-12-17).** The local emulator is 37.2.12, older than
+   the 37.3.9 the sweep requires, and the external drive has about 64 GB free; one
+   Android build is about 7.5 GB. Subagents compile locally (at most 5 at once) and
+   test on CI.
+
+1. **JNI 呼叫成本**:swift-java 每次呼叫都以名稱查找方法(P96 第一幀,2026-10-24)。路線 B 讓每幀的 hook
+   跨 JNI,所以先快取 method ID(fork raliclo/swift-java 的分支),以第 4 節量測前後。
+2. **任何已發布 backend 都不得退步**:每個階段都要讓 Android CI 兩段 sweep 與 androidUnitTests 全綠。
+3. **經 JNI 繪圖**每個 Canvas 操作一次呼叫。重度繪圖者逐一量測，必要時改畫進 `AndroidBitmap` 或批次化。
+4. **本地限制(2026-12-17 實測)**:本地模擬器 37.2.12,比 sweep 要求的 37.3.9 舊;外接碟約剩 64 GB,一份
+   Android 建置約 7.5 GB。子 agent 在本地只編譯(同時最多 5 個),測試走 CI。
+
+## 4. Comparing performance on CI / 在 CI 上比較效能
+
+Runner-to-runner variance is larger than most of the differences we care about, so
+the comparison never sets one run against another. One job builds both refs and
+measures them on the same emulator, interleaved A B A B, N rounds.
+
+不同 runner 之間的差異，比我們關心的多數差距還大，所以比較從不拿一次 run 對另一次 run。由同一個 job
+建置兩個 ref,在同一台模擬器上交錯量測 A B A B,共 N 輪。
+
+- Workflow `perf-compare.yml`, `workflow_dispatch` with `base` (default develop),
+  `head`, `apps` (default `P2 P8 P96 P117 P132`), `rounds` (default 10).
+- Metrics per app and round: cold start to first frame (logcat `Displayed` and the
+  app's own first-frame log); frame time p50 / p90 / p99 and jank % from
+  `dumpsys gfxinfo <pkg> framestats` over a scripted scroll; the P132 bench numbers;
+  JNI calls per frame (counter compiled in under `SCUI_JNI_COUNT=1`); `dumpsys
+  meminfo` PSS; APK size and Kotlin line count (exact, not sampled).
+- Output: `perf-compare.csv2` (every sample) and a job-summary table with base
+  median, head median, change, and a bootstrap 95% interval. A change is reported
+  only when the interval excludes zero.
+- The same numbers on iOS, as a separate job, when an iOS change is in scope.
+
+- Workflow `perf-compare.yml`,以 `workflow_dispatch` 傳入 `base`(預設 develop)、`head`、`apps`
+  (預設 `P2 P8 P96 P117 P132`)、`rounds`(預設 10)。
+- 每支 app 每輪量測：冷啟動到第一幀;以腳本捲動時 `dumpsys gfxinfo framestats` 的幀時間 p50/p90/p99 與
+  jank 比例;P132 bench;每幀 JNI 呼叫數(`SCUI_JNI_COUNT=1` 時才編入的計數器);`dumpsys meminfo` PSS;
+  APK 大小與 Kotlin 行數(精確值，非取樣)。
+- 輸出:`perf-compare.csv2`(每個樣本)與 job summary 表格(base 中位數、head 中位數、變化、bootstrap
+  95% 區間)。只有區間不含 0 時才回報為差異。
+- iOS 有變更時，另開一個 job 量同樣的數字。
+
+## 5. Work split / 工作分配
+
+Each subagent works on its own branch from `Android-JNI`, compiles Android locally,
+pushes, and runs CI on its branch. I integrate each green branch into `Android-JNI`
+(rebase, linear history) and rerun the full CI there. Nothing goes to develop
+without the user's go.
+
+每個子 agent 由 `Android-JNI` 開自己的分支，在本地編譯 Android、推送，並在自己的分支上跑 CI。我把每個
+全綠的分支整合進 `Android-JNI`(rebase、線性歷史),並在那裡重跑完整 CI。沒有使用者同意，不進 develop。
+
+| Wave | Branch | Task | Depends on |
+|---|---|---|---|
+| 1 | `ajni-forwarders` | `SwiftViewGroup`, `SwiftView`, `SwiftEditText`, `SwiftCallback`, `SwiftActivityResults`, `SwiftDialogFragment` and their Swift bindings; move FrameClock, ViewOnClick and one container as proof | — |
+| 1 | `ajni-jni-cache` | swift-java method-ID cache (raliclo/swift-java branch) + pin on this branch | — |
+| 1 | `ajni-ndk-choreographer` | `AChoreographer` frame clock; delete FrameClockCallback.kt | — |
+| 1 | `ajni-ndk-mesh3d` | Mesh3D on `ANativeWindow` + EGL | — |
+| 1 | `ajni-perf-ci` | `perf-compare.yml` (section 4), `SCUI_JNI_COUNT`, first baseline | — |
+| 2 | `ajni-listeners` | all listener files → `SwiftCallback` | forwarders |
+| 2 | `ajni-containers-simple` | Representing, Focusable, CornerRadius, Hover, PointerHover, Geometric, Scroll, Split, ShortcutHost, KeyEvent | forwarders |
+| 2 | `ajni-containers-gesture` | ScrollGesture, ContinuousGesture, CustomContainer, CustomButton, ViewLabelToggleButton | forwarders |
+| 2 | `ajni-drawers` | PathView, GradientWidget, MaterialSymbols, VisualEffectContainer, TableContainer | forwarders |
+| 2 | `ajni-datepickers` | datepickers/* | forwarders |
+| 2 | `ajni-text-dialogs` | Custom/SecureEditText, AlertFragment, CustomSheet, popups, thinned widgets | forwarders |
+| 3 | `ajni-roothost` | RootScrollHost (1,031 lines), last | wave 2 |
+| 3 | `ajni-ndk-fonts-bitmaps` | `ASystemFontIterator`, `AndroidBitmap_*` | forwarders |
+| 4 | `dev-<feature>` (×10) | device features, section 6, all five backends | wave 3, and the user's answer on `.unavailable` |
+
+## 6. Device features: protocol design / 裝置功能：協定設計
+
+- **Two layers.** A `BackendFeatures.X` protocol (main-actor, callback-based, like
+  `FileOpenDialogs`) that each backend implements, and a public Swift API on top (an
+  environment action like `chooseFile`, an `AsyncSequence`, or a view modifier).
+  Where SwiftUI or an Apple framework already has a shape, it is mirrored.
+- **Device services follow the OS, not the UI toolkit.** Location on macOS is
+  CoreLocation whether the UI is AppKit or GTK; on Windows it is WinRT whether the UI
+  is WinUI or GTK. They live in a per-OS provider shared by both backends on that OS;
+  only presentation (pickers, prompts) needs the backend's window.
+- **No hardware is not "not implemented".** Every backend implements every protocol
+  (CLAUDE.md). A desktop without GPS or an accelerometer reports `.unavailable` at run
+  time, as iOS reports `isAccelerometerAvailable == false`. **Needs the user's
+  confirmation before wave 4.**
+- **One permission model.** `DevicePermission` (`.location(.whenInUse / .always)`,
+  `.camera`, `.microphone`, `.notifications`, `.motion`, `.contacts`) with `status`
+  and `request() async`. Android: `RequestPermission` through `SwiftActivityResults`
+  plus manifest entries; iOS: Info.plist usage strings; both generated from one list.
+- **Streams stop on cancellation** (battery).
+
+- **兩層**:每個 backend 實作的 `BackendFeatures.X` 協定，其上是公開 Swift API(environment action、
+  `AsyncSequence` 或 view modifier)。SwiftUI 或 Apple 框架已有的形狀就照著做。
+- **裝置服務跟著作業系統，不跟 UI toolkit**:同一 OS 上兩個 backend 共用一份 provider;只有呈現需要視窗。
+- **沒有硬體不等於沒實作**:桌機沒有 GPS 或加速度計時於執行期回報 `.unavailable`,如同 iOS 的
+  `isAccelerometerAvailable == false`。**第 4 波開始前需使用者確認。**
+- **單一權限模型**,Android 與 iOS 的宣告由同一份清單產生。
+- **取消即停止**(省電)。
+
+| Feature | Public API (proposed) | iOS | Android | macOS (AppKit + GTK) | Windows (WinUI + GTK) | Linux (GTK) |
+|---|---|---|---|---|---|---|
+| Location | `LocationUpdates(accuracy:distanceFilter:)`: `AsyncSequence<Location>`; `currentLocation()` | `CLLocationUpdate.liveUpdates`, `CLServiceSession` | platform `LocationManager` (FUSED_PROVIDER; no Play Services) | CoreLocation | `Geolocator` | GeoClue via portal `Location` |
+| Sensors | `MotionUpdates(.accelerometer / .gyroscope / .magnetometer / .deviceMotion, interval:)`; SI units, one axis convention | CoreMotion (g → m/s², sign aligned) | NDK `ASensorManager` | no motion hardware → `.unavailable` | `Windows.Devices.Sensors` | iio-sensor-proxy |
+| Camera capture | `@Environment(\.captureMedia)` → file URL + type | `UIImagePickerController(.camera)` | `ACTION_IMAGE_CAPTURE` via SwiftActivityResults + FileProvider, explicit grant | AVCapture sheet | `CameraCaptureUI` | portal `Camera` + PipeWire |
+| Camera preview | `CameraPreview(session:)` | AVFoundation | NDK `ACameraManager` | AVFoundation | MediaCapture | PipeWire |
+| Photo picker | `PhotosPicker`-shaped view + `@Environment(\.choosePhotos)` | `PHPickerViewController` | `PickVisualMedia` | `PHPickerViewController` | `FileOpenPicker` | portal FileChooser (images) |
+| Contact picker | `@Environment(\.chooseContacts)` → `[Contact]` | `CNContactPickerViewController` | API 37 `ACTION_PICK_CONTACTS`; API 36 `ACTION_PICK` | `CNContactPicker` | `ContactPicker` | Evolution Data Server — to verify |
+| Notifications | `Notifications.schedule(_:)`, `.ongoingProgress(...)` | `UNUserNotificationCenter`, ActivityKit | `NotificationManager`; API 37 `ProgressStyle` | `UNUserNotificationCenter` | Toast | portal `Notification` |
+| Haptics | `.sensoryFeedback(_:trigger:)` | `UIFeedbackGenerator` | `performHapticFeedback` / `Vibrator` | `NSHapticFeedbackManager` | → `.unavailable` (to verify) | → `.unavailable` (to verify) |
+| Biometrics | `@Environment(\.authenticate)`; `biometryType` | `LAContext` | `BiometricPrompt` via SwiftCallback | `LAContext` | `UserConsentVerifier` | fprintd / polkit — to verify |
+| Share | `ShareLink(item:)` + `@Environment(\.share)` | `UIActivityViewController` | `createChooser(ACTION_SEND)`, explicit grant | `NSSharingServicePicker` | `DataTransferManager` | portal — to verify |
+| Handoff | `.userActivity`, `.onContinueUserActivity` | `NSUserActivity` | API 37 `setHandoffEnabled` (36: `.unavailable`) | `NSUserActivity` | to verify | to verify |
+
+"To verify" cells are claims to demonstrate (CLAUDE.md) before any `.unavailable`.
+Each feature lands with a P-app, action files for five platforms and a SWEEP_APPS
+entry. CI drives most: `adb emu geo fix`, `simctl location set`, virtual sensors,
+`adb emu finger touch`, simulator biometric match; the iOS simulator has no camera.
+
+「to verify」的格子是要先證明的主張(CLAUDE.md)。每項功能落地時帶 P-app、五個平台的動作檔與 SWEEP_APPS。
+iOS 模擬器沒有相機。
+
+## 7. iOS 27 gaps (review, 2026-12-17) / iOS 27 缺口(審查,2026-12-17)
+
+CI builds iOS with Xcode 27 on an iOS 27 simulator (ci.yml). Verified against
+Apple's updates pages and the iOS 27 release notes unless marked otherwise.
+Not implemented here: these go to the user for assignment.
+
+CI 以 Xcode 27、iOS 27 模擬器建置 iOS。除另有標示外，均對照 Apple updates 頁與 iOS 27 release notes。
+此處不實作，交由使用者分派。
+
+**A. Build / launch with the iOS 27 SDK**
+- A1 scene life cycle is required: done (UIKitBackend.swift:573-584, SceneDelegate :688; template Info.plist has `UIApplicationSceneManifest`).
+- A2 **bug**: custom URL schemes are not received. URLs come from `launchOptions[.url]` (UIKitBackend.swift:607) and `application(_:open:options:)` (:621-631), which UIKit no longer calls under scenes; `scene(_:openURLContexts:)` / `connectionOptions.urlContexts` absent. `onOpenURL` misses `myapp://`.
+- A3 Swift Bundler's iOS Info.plist has no `UIApplicationSceneManifest` (generator code read; launch not tested).
+- A5 deprecated calls (warnings): `UIWindow()` (Window.swift:331, :336), `UIScreen.main` (4 places), `traitCollectionDidChange` (2).
+- A6 SwiftUI `@State` is a macro with init-once semantics; swift-cross-ui's `State.init(wrappedValue:)` re-evaluates on every rebuild. `FileDocument` deprecated in favour of `ReadableDocument` / `WritableDocument` / `Document`.
+
+**B. iOS 26 / 27 UI APIs missing**
+- Liquid Glass cannot be opted out of when building for iOS 27; no `glassEffect`, `GlassEffectContainer`, `.glass` button styles, materials.
+- TabView is a row of buttons, not `UITabBarController` (no glass tab bar, no minimise); toolbar has no spacer, bottom bar, overflow, `visibilityPriority`.
+- iOS 27: `reorderable` / `reorderContainer`, `swipeActions`, item-driven `alert` / `confirmationDialog`, `ContentBuilder`, document APIs, `ConcentricRectangle`, status-bar `toolbarVisibility`, iPhone Duo APIs: all absent.
+- `TextEditor` has no `AttributedString`; `WebView` has no `WebPage`.
+
+**C. Other platform gaps**
+- Dynamic Type absent (fixed point sizes, Font+UIFont.swift:33-35).
+- Accessibility partial: no actions, rotors, traits, heading, `accessibilityElement(children:)`.
+- No keyboard avoidance or `keyboardType`; no `ignoresSafeArea` / `safeAreaPadding`; no `searchable`.
+- No UIKit state restoration; no widgets, Live Activities, App Intents.
+- Present: `refreshable`, `scenePhase`, `SceneStorage`, `safeAreaInset`.
+
+## 8. Log / 紀錄
+
+- 2026-12-17: branch created; Kotlin inventory (81 files, 66 subclass/override); `Vendor/flutter` added (shallow, update = none, reference only); iOS 27 review; plan written.
