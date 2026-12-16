@@ -9,7 +9,7 @@ holds the views and listeners Swift cannot subclass through JNI: custom
 containers (`CustomContainer`, `ScrollContainer`, `RootScrollHost`,
 `ShortcutHostLayout`, `KeyEventContainer`, geometric and visual effect
 containers), controls (`CustomButton`, `CustomSlider`, `CustomEditText`,
-pickers), `PathView`, `Mesh3DSurfaceView`, `FrontWindows`,
+pickers), `PathView`, `Mesh3DSurfaceCallback` (the renderer itself is C since 2026-12-17), `FrontWindows`,
 `ScuiWindowActivity`, `OverlayService`, `AndroidBackendHelpers` and the
 listener classes that call back into Swift (`SwiftAction`, `SwiftObject`).
 Swift reaches them through AndroidKit/swift-java (swift-java-fork.md).
@@ -50,7 +50,7 @@ no Swift rebuild but does need a repackage: `test_android.zsh Pn` without
 
 `Sources/AndroidBackend/Kotlin/`(package `dev.swiftcrossui.androidbackend`)放的是 Swift 無法經 JNI 子類別化的 view 與
 listener:自訂容器(`CustomContainer`、`ScrollContainer`、`RootScrollHost`、`ShortcutHostLayout`、`KeyEventContainer`、幾何與
-視覺效果容器)、控制項(`CustomButton`、`CustomSlider`、`CustomEditText`、各種 picker)、`PathView`、`Mesh3DSurfaceView`、
+視覺效果容器)、控制項(`CustomButton`、`CustomSlider`、`CustomEditText`、各種 picker)、`PathView`、`Mesh3DSurfaceCallback`(renderer 本身自 2026-12-17 起是 C)、
 `FrontWindows`、`ScuiWindowActivity`、`OverlayService`、`AndroidBackendHelpers`,以及回呼 Swift 的 listener 類別(`SwiftAction`、
 `SwiftObject`)。Swift 經由 AndroidKit/swift-java 使用它們(swift-java-fork.md)。
 
