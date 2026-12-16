@@ -3168,13 +3168,21 @@ final class RadioGroup: NSStackView {
     private var buttons: [NSButton]
     var onChange: ((Int?) -> Void)?
 
+    /// Rounded up, per button. `naturalSize(of:)` truncates to whole points, and a radio
+    /// button laid out even half a point narrower than its title wraps it to two lines: at
+    /// scale 2, "BVX3 (Custom Format)" measured 162.5 wide, got 162, and grew from 16 to 32
+    /// tall in a group sized for one line, which squeezed the last radio to 2 points and
+    /// made it unclickable (lzfse-ui, reported by LZFSE2-M4, 2026-12-16).
+    /// 每個按鈕都無條件進位。`naturalSize(of:)` 會截成整數點，而 radio 按鈕只要比標題窄半點就會換成兩行:在
+    /// scale 2 下「BVX3 (Custom Format)」量得 162.5 寬、得到 162,在只容一行的群組裡由 16 長到 32 高，把最後一個
+    /// radio 擠成 2 點高而點不到(lzfse-ui,LZFSE2-M4 回報,2026-12-16)。
     override var intrinsicContentSize: NSSize {
         buttons.reduce(
-            into: NSSize(width: 0.0, height: max(0.0, spacing * Double(buttons.count - 1)))
+            into: NSSize(width: 0.0, height: max(0.0, (spacing * Double(buttons.count - 1)).rounded(.up)))
         ) { partialResult, button in
             let buttonIntrinsicSize = button.intrinsicContentSize
-            partialResult.width = max(partialResult.width, buttonIntrinsicSize.width)
-            partialResult.height += buttonIntrinsicSize.height
+            partialResult.width = max(partialResult.width, buttonIntrinsicSize.width.rounded(.up))
+            partialResult.height += buttonIntrinsicSize.height.rounded(.up)
         }
     }
 
@@ -3190,22 +3198,41 @@ final class RadioGroup: NSStackView {
         fatalError("not used")
     }
 
+    /// The title on one line: a title that does not fit is cut, not wrapped, so each
+    /// radio keeps the height the group measured. The attributed title's paragraph style
+    /// decides this -- with the button's own `lineBreakMode` or `usesSingleLineMode` set,
+    /// the title still wrapped (AppKitRadioGroupTests).
+    /// 標題只占一行：放不下的標題截斷而不換行，每個 radio 都保有群組量到的高度。決定這件事的是 attributed title 的
+    /// 段落樣式——設了按鈕自己的 `lineBreakMode` 或 `usesSingleLineMode`,標題仍會換行(AppKitRadioGroupTests)。
+    private static func oneLine(_ title: NSAttributedString) -> NSAttributedString {
+        let result = NSMutableAttributedString(attributedString: title)
+        let whole = NSRange(location: 0, length: result.length)
+        result.enumerateAttribute(.paragraphStyle, in: whole) { value, range, _ in
+            let style =
+                ((value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle)
+                ?? NSMutableParagraphStyle()
+            style.lineBreakMode = .byTruncatingTail
+            result.addAttribute(.paragraphStyle, value: style, range: range)
+        }
+        return result
+    }
+
     func update(options: [String], environment: EnvironmentValues) {
         for i in 0..<min(buttons.count, options.count) {
-            buttons[i].attributedTitle = AppKitBackend.attributedString(
+            buttons[i].attributedTitle = Self.oneLine(AppKitBackend.attributedString(
                 for: options[i],
                 in: environment
-            )
+            ))
             buttons[i].isEnabled = environment.isEnabled
         }
 
         if options.count > buttons.count {
             for i in buttons.count..<options.count {
                 let button = NSButton()
-                button.attributedTitle = AppKitBackend.attributedString(
+                button.attributedTitle = Self.oneLine(AppKitBackend.attributedString(
                     for: options[i],
                     in: environment
-                )
+                ))
                 button.isEnabled = environment.isEnabled
                 button.target = self
                 button.action = #selector(buttonClicked(sender:))
