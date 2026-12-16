@@ -140,7 +140,14 @@ print("frames=%s jank_pct=%s p50=%s p90=%s p99=%s sampled=%d" % (
 '
 }
 
-field() { print -r -- "$1" | grep -o "$2=[^ ]*" | head -1 | sed "s/^$2=//"; }
+# KEY=VALUE out of a line, by expansion rather than sed: KEY can hold a slash (ticks/s),
+# which as a sed delimiter dropped every P132 ticks/s sample (run 49910643102).
+# 以展開而非 sed 從一行取出 KEY=VALUE:KEY 可能含斜線(ticks/s),當成 sed 分隔符時每個 P132 ticks/s 樣本都被丟掉(run 49910643102)。
+field() {
+    [[ " $1" == *" $2="* ]] || return 0
+    local rest="${1#*$2=}"
+    print -r -- "${rest%% *}"
+}
 
 measure() {
     local ref="$1" app="$2" round="$3" order="$4"
