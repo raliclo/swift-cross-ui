@@ -1,0 +1,84 @@
+import AndroidKit
+import SwiftJava
+
+/// The Swift side of `Kotlin/SwiftCallback.kt`, which carries the notes: one Java object that
+/// implements every listener interface and hands each call to a Swift closure.
+///
+/// `Kotlin/SwiftCallback.kt` 的 Swift 側(說明在那個檔案裡):一個實作所有 listener 介面的 Java 物件，把每次呼叫交給
+/// 一個 Swift closure。
+@JavaClass("dev.swiftcrossui.androidbackend.SwiftCallback")
+class SwiftCallback: JavaObject {
+    @JavaMethod
+    @_nonoverride convenience init(_ handle: SwiftObject?, environment: JNIEnvironment? = nil)
+}
+
+extension SwiftCallback {
+    /// Which interface method fired; the values are `SwiftCallback.kt`'s companion constants and
+    /// must change with them.
+    /// 觸發的是哪個介面方法；數值即 `SwiftCallback.kt` 的 companion 常數，必須一起改。
+    struct Event: RawRepresentable, Equatable {
+        let rawValue: Int32
+
+        static let click = Event(rawValue: 1)
+        static let longClick = Event(rawValue: 2)
+        static let contextClick = Event(rawValue: 3)
+        static let touch = Event(rawValue: 4)
+        static let focusChange = Event(rawValue: 5)
+        static let key = Event(rawValue: 6)
+        static let unhandledKey = Event(rawValue: 7)
+        static let drag = Event(rawValue: 8)
+        static let checkedChange = Event(rawValue: 9)
+        static let menuItemClick = Event(rawValue: 10)
+        static let popupDismiss = Event(rawValue: 11)
+        static let itemSelected = Event(rawValue: 12)
+        static let nothingSelected = Event(rawValue: 13)
+        static let itemClick = Event(rawValue: 14)
+        static let dialogClick = Event(rawValue: 15)
+        static let dialogDismiss = Event(rawValue: 16)
+        static let dialogCancel = Event(rawValue: 17)
+        static let activityResult = Event(rawValue: 18)
+        static let run = Event(rawValue: 19)
+    }
+
+    /// The event and the callback's own arguments, boxed (an Int arrives as `java.lang.Integer`).
+    /// Returns the callback's result: nil for one that returns nothing; a Boolean callback treats
+    /// nil as false (`boolean(_:)` makes the value).
+    /// 事件與該回呼自己的參數(已裝箱;Int 以 `java.lang.Integer` 送達)。回傳該回呼的結果：沒有回傳值的回呼回傳 nil;
+    /// 回傳 Boolean 的回呼把 nil 視為 false(以 `boolean(_:)` 產生值)。
+    typealias Handler = (Event, [JavaObject?]) -> JavaObject?
+
+    convenience init(environment: JNIEnvironment? = nil, handler: @escaping Handler) {
+        let object = SwiftObject(handler, environment: environment)
+        self.init(object, environment: environment)
+    }
+
+    /// A `java.lang.Boolean` for a callback that returns one. 給回傳 Boolean 的回呼用的 `java.lang.Boolean`。
+    static func boolean(_ value: Bool, environment: JNIEnvironment? = nil) -> JavaObject? {
+        // swiftlint:disable:next force_try
+        try! JavaClass<JavaBoolean>(environment: environment).valueOf(value)
+    }
+
+    /// A `View.OnClickListener` that runs `action`; what `ViewOnClickListener.kt` was.
+    /// 執行 `action` 的 `View.OnClickListener`;即過去的 `ViewOnClickListener.kt`。
+    static func clickListener(
+        environment: JNIEnvironment? = nil,
+        action: @escaping () -> Void
+    ) -> AndroidView.View.OnClickListener? {
+        let callback = SwiftCallback(environment: environment) { event, _ in
+            if event == .click {
+                action()
+            }
+            return nil
+        }
+        return callback.as(AndroidView.View.OnClickListener.self)
+    }
+}
+
+@JavaImplementation("dev.swiftcrossui.androidbackend.SwiftCallback")
+extension SwiftCallback {
+    @JavaMethod
+    func swiftInvoke(_ handle: Int64, _ event: Int32, _ args: [JavaObject?]) -> JavaObject? {
+        let handler = Box.from(pointerValue: handle).value as! Handler
+        return handler(Event(rawValue: event), args)
+    }
+}
