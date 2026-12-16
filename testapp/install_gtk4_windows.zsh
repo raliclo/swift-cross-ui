@@ -350,10 +350,18 @@ else
     # directory, then copy -- the package's own layout stays out of the prefix.
     # .nupkg 就是 zip。只解出用到的兩個路徑到暫存目錄再複製——套件自己的目錄結構不進 prefix。
     rm -rf "$work/webview2"
-    unzip -q -o "$work/$webview2_package" \
-        'build/native/include/WebView2.h' \
-        'runtimes/win-x64/native/WebView2Loader.dll' \
-        -d "$work/webview2"
+    # The same fallback as the GTK archive above: runner image 20261207 has no unzip (run 49663318597,
+    # "command not found: unzip" here, 2026-12-15, after the GTK archive had extracted through tar.exe).
+    # 與上面 GTK 封包相同的備援：runner 映像 20261207 沒有 unzip(run 49663318597,2026-12-15,GTK 封包已經由 tar.exe
+    # 解開之後，這裡回報「command not found: unzip」)。
+    webview2_members=('build/native/include/WebView2.h' 'runtimes/win-x64/native/WebView2Loader.dll')
+    if command -v unzip >/dev/null 2>&1; then
+        unzip -q -o "$work/$webview2_package" "${webview2_members[@]}" -d "$work/webview2"
+    else
+        mkdir -p "$work/webview2"
+        /c/Windows/System32/tar.exe -xf "$(cygpath -w "$work/$webview2_package")" -C "$(cygpath -w "$work/webview2")" \
+            "${webview2_members[@]}"
+    fi
     mkdir -p "$prefix/include/webview2" "$prefix/bin"
     cp "$work/webview2/build/native/include/WebView2.h" "$prefix/include/webview2/"
     cp "$work/webview2/runtimes/win-x64/native/WebView2Loader.dll" "$prefix/bin/"
