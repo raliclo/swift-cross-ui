@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <android/looper.h>
+#include <android/choreographer.h>
 
 void android_log(int priority, const char *tag, const char *message) {
     __android_log_write(priority, tag, message);
@@ -102,4 +103,76 @@ int android_attach_main_queue_to_looper(void) {
         return -3;
     }
     return 0;
+}
+
+// The frame clock, replacing FrameClockCallback.kt (2026-12-17).
+//
+// The Kotlin class existed only because Choreographer.FrameCallback is a Java
+// interface Swift could not implement; the NDK exposes the same Choreographer
+// as a C function pointer, so the frame now reaches Swift with no JNI call and
+// no Kotlin object. The number is the same: AChoreographer's frameTimeNanos is
+// CLOCK_MONOTONIC nanoseconds, which is what System.nanoTime -- and so
+// Choreographer.doFrame -- reports.
+//
+// The NDK has no removeFrameCallback. A callback already posted when the clock
+// stops still fires once, so each post carries the generation it was armed
+// in, and a callback whose generation is not the current one returns without
+// calling Swift or re-arming. That is what removeFrameCallback gave the Kotlin
+// version: after stop, no handler call (P64 counts calls after stop).
+//
+// It re-arms BEFORE calling Swift, as the Kotlin version did, so whether the
+// clock keeps running is decided by `running`, not by what the handler does.
+// All state is touched only on the main thread, the Looper's thread.
+//
+// frame clock,取代 FrameClockCallback.kt(2026-12-17)。
+//
+// 那個 Kotlin 類別存在的唯一理由，是 Choreographer.FrameCallback 是 Swift 實作不了的 Java 介面;NDK 把同一個
+// Choreographer 以 C 函式指標公開，所以現在每一幀到達 Swift 不必經過任何 JNI 呼叫或 Kotlin 物件。數值相同：
+// AChoreographer 的 frameTimeNanos 是 CLOCK_MONOTONIC 奈秒，也就是 System.nanoTime——因而 Choreographer.doFrame
+// ——所回報的單位。
+//
+// NDK 沒有 removeFrameCallback。時鐘停下時已經投遞出去的 callback 仍會觸發一次，因此每次投遞都帶著它被掛上時的
+// 世代號，世代號不是目前值的 callback 直接返回，不呼叫 Swift 也不重新掛上。這正是 removeFrameCallback 給 Kotlin
+// 版本的效果:stop 之後不再呼叫 handler(P64 會計算 stop 之後的呼叫次數)。
+//
+// 它在呼叫 Swift **之前**重新掛上，與 Kotlin 版本相同，所以時鐘是否繼續由 `running` 決定，而不是由 handler 做了
+// 什麼決定。所有狀態只在主執行緒(Looper 的執行緒)上存取。
+static android_frame_clock_handler frame_clock_handler = NULL;
+static AChoreographer *frame_clock_choreographer = NULL;
+static uintptr_t frame_clock_generation = 0;
+static int frame_clock_running = 0;
+
+static void android_frame_clock_fired(int64_t frame_time_nanos, void *data) {
+    uintptr_t generation = (uintptr_t)data;
+    if (!frame_clock_running || generation != frame_clock_generation) {
+        return;
+    }
+    AChoreographer_postFrameCallback64(frame_clock_choreographer,
+                                       android_frame_clock_fired, data);
+    android_frame_clock_handler handler = frame_clock_handler;
+    if (handler != NULL) {
+        handler(frame_time_nanos);
+    }
+}
+
+int android_frame_clock_start(android_frame_clock_handler handler) {
+    if (frame_clock_running) {
+        return 0;
+    }
+    AChoreographer *choreographer = AChoreographer_getInstance();
+    if (choreographer == NULL) {
+        return -1;
+    }
+    frame_clock_choreographer = choreographer;
+    frame_clock_handler = handler;
+    frame_clock_generation += 1;
+    frame_clock_running = 1;
+    AChoreographer_postFrameCallback64(choreographer, android_frame_clock_fired,
+                                       (void *)frame_clock_generation);
+    return 0;
+}
+
+void android_frame_clock_stop(void) {
+    frame_clock_running = 0;
+    frame_clock_handler = NULL;
 }
