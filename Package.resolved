@@ -1,5 +1,5 @@
 {
-  "originHash" : "9a54235d9760c865df62c52504cbba1d3d44c589d0bcdde7c2499d0981a582c6",
+  "originHash" : "8d25199a090d1e022f8ffb98cec90b5caa67ea064ac5d324bac9b7278452dd47",
   "pins" : [
     {
       "identity" : "androidkit",
@@ -105,8 +105,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/raliclo/swift-java",
       "state" : {
-        "revision" : "e04c0ed6af98936ca6300e94be9a19869df418a2",
-        "version" : "0.5.1"
+        "revision" : "503008e90bbe71682b2fc4250cd8756ea53ac82c"
       }
     },
     {

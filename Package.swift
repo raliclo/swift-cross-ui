@@ -715,19 +715,19 @@ package.dependencies += [
         url: "https://github.com/moreSwift/AndroidKit",
         .upToNextMinor(from: "0.8.1")
     ),
-    // Our fork's 0.5.1 tag currently points to e04c0ed6, the same commit
-    // as the previous develop pin. For context:
-    // every call looks its method up by name (P96's first frame on Android,
-    // 2026-10-24). AndroidKit, SwiftJavaLang and SwiftKotlin still name
-    // stackotter's URL; the identity is the same, so SwiftPM builds this one for
-    // all of them and warns "Conflicting identity" once for each.
-    // 我們 fork 的 0.5.1 標籤與原 develop 鎖定的提交相同(e04c0ed6)。
-    // 每個呼叫都以名稱查找方法(P96 在 Android 上的第一幀,2026-10-24)。AndroidKit、SwiftJavaLang
-    // 與 SwiftKotlin 仍指向 stackotter 的網址；套件識別相同，所以 SwiftPM 讓它們全都使用這一份，並各警告一次
+    // Pinned by revision to raliclo/swift-java branch ajni-method-id-cache
+    // (503008e9, one commit on the fork's 0.5.1 tag e04c0ed6). It caches class
+    // refs, method IDs and field IDs; before it every call looked its method up
+    // by name (P96's first frame on Android, 2026-10-24). AndroidKit, SwiftJavaLang
+    // and SwiftKotlin still name stackotter's URL; the identity is the same, so SwiftPM
+    // builds this one for all of them and warns "Conflicting identity" once for each.
+    // 以 revision 鎖定 raliclo/swift-java 的 ajni-method-id-cache 分支(503008e9,fork 0.5.1 標籤 e04c0ed6 之上一個提交)。
+    // 它快取 class 參照、method ID 與 field ID;在此之前每個呼叫都以名稱查找方法(P96 在 Android 上的第一幀,2026-10-24)。
+    // AndroidKit、SwiftJavaLang 與 SwiftKotlin 仍指向 stackotter 的網址；套件識別相同，所以 SwiftPM 讓它們全都使用這一份，並各警告一次
     // 「Conflicting identity」。
     .package(
         url: "https://github.com/raliclo/swift-java",
-        exact: "0.5.1"
+        revision: "503008e90bbe71682b2fc4250cd8756ea53ac82c"
     ),
 ]
 
