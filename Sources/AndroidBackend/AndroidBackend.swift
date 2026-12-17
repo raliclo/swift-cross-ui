@@ -341,7 +341,7 @@ public final class AndroidBackend: BaseAppBackend {
     /// the shortcut table without casting back.
     /// 與 ``rootStack`` 是同一個 view,以它自己的型別另存一份,好讓 `setApplicationMenu` 不必再轉型
     /// 就能把快捷鍵表交給它。
-    nonisolated(unsafe) static var shortcutHost: ShortcutHostLayout?
+    nonisolated(unsafe) static var shortcutHost: SwiftLinearLayout?
 
     /// The app-menu shortcut listener, kept so the content view can be given it whichever order
     /// the two arrive in.
@@ -569,14 +569,14 @@ public final class AndroidBackend: BaseAppBackend {
         // content view,而 Android 的 `setContentView` 在活著的視窗上會丟棄它所替換掉的整棵 view
         // 樹——app 已建好的每一個 widget 都會在第一次出現 `.toolbar` 時被重建,捲動位置與輸入到
         // 一半的文字也隨之消失。一個恆常存在的 LinearLayout 只值一個 view。
-        // `ShortcutHostLayout`, not a plain `LinearLayout`, and the difference is one override.
+        // `ShortcutHostHooks`, not a plain `LinearLayout`, and the difference is one override.
         // It offers an unconsumed key to the app's shortcut table after the whole hierarchy has
         // declined it -- the same moment an unhandled-key listener would, one level lower, which
         // is the level an action file can reach. Its own header carries why that matters.
-        // 用 `ShortcutHostLayout` 而不是一個普通的 `LinearLayout`,差別只有一個覆寫。它會在整個階層都
+        // 用 `ShortcutHostHooks` 而不是一個普通的 `LinearLayout`,差別只有一個覆寫。它會在整個階層都
         // 拒絕一個按鍵之後,把它交給 app 的快捷鍵表——與 unhandled-key listener 同一個時刻,只是低一層,
         // 而那一層正是動作檔抵達得了的。為什麼這件事重要,寫在它自己的檔頭。
-        let stack = ShortcutHostLayout(context: Self.activity, environment: Self.env)
+        let stack = ShortcutHostHooks.makeStack(Self.activity, environment: Self.env)
         stack.setOrientation(try! JavaClass<AndroidKit.LinearLayout>().VERTICAL)
         let matchParentDimension = try! JavaClass<AndroidKit.ViewGroup.LayoutParams>().MATCH_PARENT
         stack.addView(
@@ -605,7 +605,7 @@ public final class AndroidBackend: BaseAppBackend {
         // The rows above the content change where the content starts; lay out again.
         // 內容上方的各列會改變內容的起點；重新排版。
         stack.setOnChromeChange(
-            SwiftAction(environment: Self.env) { [weak self, weak window] in
+            { [weak self, weak window] in
                 guard let self, let window else { return }
                 self.updateInsets(ofWindow: window)
                 window.resizeHandler?(self.size(ofWindow: window))
@@ -654,7 +654,7 @@ public final class AndroidBackend: BaseAppBackend {
         // inset in the stack; the content adds it only when it is alone there.
         // 內容上方有任何一列(標題、工具列或 refresh)時，狀態列的內縮由堆疊負責；只有內容獨自在那裡時才由內容自己加。
         let hasChrome =
-            (window.rootStack ?? Self.rootStack)?.as(ShortcutHostLayout.self)?.hasTopChrome()
+            (window.rootStack ?? Self.rootStack).map(ShortcutHostHooks.hasTopChrome)
                 ?? false
         let topInset =
             hasChrome ? 0 : Int(helpers.getSafeAreaTopInset(insetsActivity))
@@ -695,8 +695,8 @@ public final class AndroidBackend: BaseAppBackend {
         // this width rather than a fixed figure: the title's bar was taken as 44 and
         // a toolbar row not at all. 扣掉內容上方的各列(標題、工具列、refresh),以目前寬度量出而不是固定數字：
         // 原本標題列一律當成 44,工具列則完全沒扣。
-        let chrome = (window.rootStack ?? Self.rootStack)?.as(ShortcutHostLayout.self)?
-            .chromeHeightDp() ?? 0
+        let chrome = (window.rootStack ?? Self.rootStack).map(ShortcutHostHooks.chromeHeightDp)
+            ?? 0
         let height = Int(helpers.getSafeWindowHeight(sizeActivity)) - Int(chrome)
         return SIMD2(Int(width), Int(height))
     }
