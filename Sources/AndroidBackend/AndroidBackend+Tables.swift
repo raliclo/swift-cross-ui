@@ -5,7 +5,7 @@ import SwiftJava
 
 /// `Table` on Android.
 ///
-/// The geometry is in `TableContainer.kt`, including why this is a grid of
+/// The geometry is in `TableContainer.swift` (`TableHooks`), including why this is a grid of
 /// equal columns rather than Android's own `TableLayout`.
 ///
 /// Header cells are made here with the same `createTextView` and
@@ -15,7 +15,7 @@ import SwiftJava
 ///
 /// Android 上的 `Table`。
 ///
-/// 幾何計算位於 `TableContainer.kt`，其中也說明了為何此處採用等寬格線，而非 Android 自己的
+/// 幾何計算位於 `TableContainer.swift`(`TableHooks`),其中也說明了為何此處採用等寬格線，而非 Android 自己的
 /// `TableLayout`。
 ///
 /// header 的 cell 在此處是以 `createTextView` 與 `updateTextView` 建立的——與本 backend 中其他
@@ -35,10 +35,10 @@ extension AndroidBackend: BackendFeatures.Tables {
     public var defaultTableCellVerticalPadding: Int { -1 }
 
     public func createTable() -> Widget {
-        let table = TableContainer(Self.activity, environment: Self.env)
+        let hooks = TableHooks(environment: Self.env)
         let density = AndroidBackend.density { Self.activity.getResources().getDisplayMetrics().density }
-        table.setHeaderHeight(Self.layoutLength(Self.headerHeightInPoints, density: density))
-        return table.as(AndroidKit.View.self)!
+        hooks.headerHeight = Self.layoutLength(Self.headerHeightInPoints, density: density)
+        return SwiftViewGroup(Self.activity, hooks: hooks, environment: Self.env).as(AndroidKit.View.self)!
     }
 
     /// UIKitBackend's `TableWidget` uses the same 24, so the two phone backends
@@ -67,12 +67,12 @@ extension AndroidBackend: BackendFeatures.Tables {
         to labels: [String],
         environment: EnvironmentValues
     ) {
-        let table = table.as(TableContainer.self)!
-        table.clearHeaders()
+        let (view, hooks) = Self.tableHooks(table)
+        hooks.clearHeaders(view: view)
         for label in labels {
             let heading = createTextView()
             updateTextView(heading, content: label, environment: environment)
-            table.addHeader(heading)
+            hooks.addHeader(heading, view: view)
         }
     }
 
@@ -81,15 +81,19 @@ extension AndroidBackend: BackendFeatures.Tables {
         to cells: [Widget],
         withRowHeights rowHeights: [Int]
     ) {
-        let table = table.as(TableContainer.self)!
+        let (view, hooks) = Self.tableHooks(table)
         let density = AndroidBackend.density { Self.activity.getResources().getDisplayMetrics().density }
-        table.clearCells()
-        for height in rowHeights {
-            table.addRowHeight(Self.layoutLength(height, density: density))
-        }
-        for cell in cells {
-            table.addCell(cell)
-        }
+        hooks.setCells(
+            cells,
+            rowHeights: rowHeights.map { Self.layoutLength($0, density: density) },
+            view: view
+        )
+    }
+
+    /// A table made by `createTable`, and the hooks behind it. `createTable` 建立的表格，以及其背後的 hooks。
+    static func tableHooks(_ table: Widget) -> (SwiftViewGroup, TableHooks) {
+        let view = table.as(SwiftViewGroup.self)!
+        return (view, view.hooksObject(as: TableHooks.self)!)
     }
 
     public func setTextSelectability(ofTable table: Widget, to isSelectable: Bool) {

@@ -51,82 +51,58 @@ extension AndroidBackend {
             overrideStrokeStyle: overrideStrokeStyle
         )
 
-        let view = container.as(PathView.self)!
-        apply(fillStyle, to: view, stroke: false, environment: environment)
-        apply(strokeStyle, to: view, stroke: true, environment: environment)
+        let view = container.as(SwiftView.self)!
+        let hooks = view.hooksObject(as: PathViewHooks.self)!
+        hooks.setGradient(Self.gradientSpec(fillStyle, environment: environment), stroke: false, view: view)
+        hooks.setGradient(Self.gradientSpec(strokeStyle, environment: environment), stroke: true, view: view)
     }
 
-    /// Unit space throughout: `PathView` resolves against the path's own bounds
-    /// at draw time. See PathView.kt.
-    /// 全程使用單位空間：`PathView` 會在繪製時針對路徑自身的邊界框解析。見 PathView.kt。
-    private func apply(
+    /// Unit space throughout: `PathViewHooks` resolves against the path's own bounds when it
+    /// draws. See PathView.swift. `nil` for a flat colour.
+    ///
+    /// The stops travel with the spec now that the hooks are Swift: until 2026-12-17 each stop was
+    /// one JNI call to `PathView.kt` (`addGradientStop`), because that call took no arrays.
+    ///
+    /// 全程使用單位空間:`PathViewHooks` 繪製時針對路徑自身的邊界框解析。見 PathView.swift。平面色回傳 `nil`。
+    /// hooks 改為 Swift 之後，色標隨規格一起傳遞：2026-12-17 之前每個色標都是一次對 `PathView.kt` 的 JNI 呼叫
+    /// (`addGradientStop`),因為那個呼叫不收陣列。
+    private static func gradientSpec(
         _ style: ResolvedFillStyle,
-        to view: PathView,
-        stroke: Bool,
         environment: EnvironmentValues
-    ) {
+    ) -> PathViewHooks.GradientSpec? {
+        var spec: PathViewHooks.GradientSpec
+        let stops: [SwiftCrossUI.Gradient.Stop]
         switch style {
             case .color:
-                view.clearGradient(stroke)
+                return nil
 
             case .linearGradient(let gradient, let start, let end):
-                view.setGradient(
-                    stroke,
-                    false,
-                    Float(start.x),
-                    Float(start.y),
-                    Float(end.x),
-                    Float(end.y),
-                    0,
-                    0
-                )
-                addStops(of: gradient, to: view, stroke: stroke, environment: environment)
+                spec = PathViewHooks.GradientSpec(kind: .linear)
+                spec.ax = Float(start.x)
+                spec.ay = Float(start.y)
+                spec.bx = Float(end.x)
+                spec.by = Float(end.y)
+                stops = gradient.stops
 
             case .radialGradient(let gradient, let center, let startRadius, let endRadius):
-                view.setGradient(
-                    stroke,
-                    true,
-                    Float(center.x),
-                    Float(center.y),
-                    Float(center.x),
-                    Float(center.y),
-                    Float(startRadius),
-                    Float(endRadius)
-                )
-                addStops(of: gradient, to: view, stroke: stroke, environment: environment)
-            case .angularGradient(let gradient, let center, let startAngle, let endAngle):
-                view.setSweepGradient(stroke, Float(center.x), Float(center.y), Float(startAngle.degrees))
-                addStops(
-                    of: SwiftCrossUI.Gradient(
-                        stops: ResolvedFillStyle.angularTurnStops(
-                            gradient, startAngle: startAngle, endAngle: endAngle)),
-                    to: view, stroke: stroke, environment: environment
-                )
-        }
-    }
+                spec = PathViewHooks.GradientSpec(kind: .radial)
+                spec.ax = Float(center.x)
+                spec.ay = Float(center.y)
+                spec.bx = Float(center.x)
+                spec.by = Float(center.y)
+                spec.startRadius = Float(startRadius)
+                spec.endRadius = Float(endRadius)
+                stops = gradient.stops
 
-    /// One call per stop rather than two arrays.
-    ///
-    /// swift-java has no marshalling for `IntArray` and `FloatArray` here, and
-    /// a gradient has a handful of stops; the same shape as `TableContainer`'s
-    /// `addCell`.
-    ///
-    /// 每個 stop 一次呼叫，而不是傳兩個陣列。
-    ///
-    /// swift-java 在此處沒有 `IntArray` 與 `FloatArray` 的封送處理，而一個漸層只有寥寥數個 stop；
-    /// 與 `TableContainer` 的 `addCell` 是同一種形狀。
-    private func addStops(
-        of gradient: Gradient,
-        to view: PathView,
-        stroke: Bool,
-        environment: EnvironmentValues
-    ) {
-        for stop in gradient.stops {
-            view.addGradientStop(
-                stroke,
-                stop.color.resolve(in: environment).asColorInt(),
-                Float(stop.location)
-            )
+            case .angularGradient(let gradient, let center, let startAngle, let endAngle):
+                spec = PathViewHooks.GradientSpec(kind: .sweep)
+                spec.ax = Float(center.x)
+                spec.ay = Float(center.y)
+                spec.startDegrees = Float(startAngle.degrees)
+                stops = ResolvedFillStyle.angularTurnStops(gradient, startAngle: startAngle, endAngle: endAngle)
         }
+        spec.colors = stops.map { $0.color.resolve(in: environment).asColorInt() }
+        spec.positions = stops.map { Float($0.location) }
+        return spec
     }
 }

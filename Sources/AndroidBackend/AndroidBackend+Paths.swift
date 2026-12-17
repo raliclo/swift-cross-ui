@@ -23,7 +23,8 @@ extension AndroidBackend: BackendFeatures.Paths {
     }
 
     public func createPathWidget() -> Widget {
-        PathView(Self.activity, environment: Self.env)
+        let density = AndroidBackend.density { Self.activity.getResources().getDisplayMetrics().density }
+        return SwiftView(Self.activity, hooks: PathViewHooks(density: density), environment: Self.env)
             .as(AndroidKit.View.self)!
     }
 
@@ -73,7 +74,7 @@ extension AndroidBackend: BackendFeatures.Paths {
         path.strokePaint.setColor(strokeColor.asColorInt())
         path.fillPaint.setColor(fillColor.asColorInt())
 
-        container.as(PathView.self)!.set(
+        container.as(SwiftView.self)!.hooksObject(as: PathViewHooks.self)!.set(
             path: path.path,
             fillPaint: path.fillPaint,
             strokePaint: path.strokePaint

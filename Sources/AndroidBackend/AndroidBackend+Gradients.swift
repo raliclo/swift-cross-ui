@@ -5,7 +5,7 @@ import AndroidGraphics
 // swiftlint:disable force_try
 extension AndroidBackend: BackendFeatures.Gradients {
     public func createLinearGradientWidget() -> Widget {
-        GradientWidget(Self.activity, environment: Self.env)
+        SwiftView(Self.activity, hooks: GradientHooks(environment: Self.env), environment: Self.env)
             .as(AndroidKit.View.self)!
     }
 
@@ -40,7 +40,8 @@ extension AndroidBackend: BackendFeatures.Gradients {
             environment: Self.env
         )
 
-        widget.as(GradientWidget.self)!.set(
+        setGradientShader(
+            of: widget,
             shader: gradient,
             width: pxWidth,
             height: pxHeight
@@ -48,7 +49,7 @@ extension AndroidBackend: BackendFeatures.Gradients {
     }
 
     public func createRadialGradientWidget() -> Widget {
-        GradientWidget(Self.activity, environment: Self.env)
+        SwiftView(Self.activity, hooks: GradientHooks(environment: Self.env), environment: Self.env)
             .as(AndroidKit.View.self)!
     }
 
@@ -81,7 +82,7 @@ extension AndroidBackend: BackendFeatures.Gradients {
         let centerX = Float(gradient.center.x) * pxWidth
         let centerY = Float(gradient.center.y) * pxHeight
 
-        let gradient = CustomRadialGradient(
+        let gradient = AndroidGraphics.RadialGradient(
             centerX,
             centerY,
             Float(max(gradient.endRadius, gradient.startRadius, 1)) * density,
@@ -91,7 +92,8 @@ extension AndroidBackend: BackendFeatures.Gradients {
             environment: Self.env
         )
 
-        widget.as(GradientWidget.self)!.set(
+        setGradientShader(
+            of: widget,
             shader: gradient,
             width: pxWidth,
             height: pxHeight
@@ -99,7 +101,7 @@ extension AndroidBackend: BackendFeatures.Gradients {
     }
 
     public func createAngularGradientWidget() -> Widget {
-        GradientWidget(Self.activity, environment: Self.env)
+        SwiftView(Self.activity, hooks: GradientHooks(environment: Self.env), environment: Self.env)
             .as(AndroidKit.View.self)!
     }
 
@@ -139,9 +141,8 @@ extension AndroidBackend: BackendFeatures.Gradients {
         let scaleX: Float = 1.0
         let scaleY = Float(size.y) / Float(size.x)
 
-        let gradientWidget = widget.as(GradientWidget.self)!
-
-        gradientWidget.set(
+        let gradientWidget = setGradientShader(
+            of: widget,
             shader: gradient,
             width: pxWidth,
             height: pxHeight
@@ -154,6 +155,23 @@ extension AndroidBackend: BackendFeatures.Gradients {
             scaleX: scaleX,
             scaleY: scaleY
         )
+    }
+
+    /// Gives a gradient view (a `SwiftView` with `GradientHooks`) its shader and the rectangle it
+    /// fills, in pixels, and redraws it. Until 2026-12-17 this was `GradientWidget.kt`'s `set`.
+    /// 把 shader 與它填滿的矩形(像素)交給漸層 view(帶 `GradientHooks` 的 `SwiftView`)並重畫。2026-12-17 之前這是
+    /// `GradientWidget.kt` 的 `set`。
+    @discardableResult
+    private func setGradientShader(
+        of widget: Widget,
+        shader: AndroidGraphics.Shader,
+        width: Float,
+        height: Float
+    ) -> GradientHooks {
+        let view = widget.as(SwiftView.self)!
+        let hooks = view.hooksObject(as: GradientHooks.self)!
+        hooks.set(shader: shader, width: width, height: height, view: view)
+        return hooks
     }
 }
 // swiftlint:enable force_try

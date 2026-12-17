@@ -133,7 +133,7 @@ class AndroidBackendHelpers: JavaObject {
         _ activity: Activity?,
         _ bar: AndroidKit.LinearLayout?,
         _ label: String,
-        _ symbol: String,
+        _ glyph: AndroidKit.View?,
         _ enabled: Bool,
         _ action: SwiftAction?
     )
