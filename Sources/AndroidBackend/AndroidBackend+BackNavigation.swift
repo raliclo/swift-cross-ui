@@ -46,28 +46,22 @@ extension AndroidBackend: BackendFeatures.BackNavigation {
 }
 /// `BackendFeatures.SheetBackNavigation` on Android: a sheet is a Material bottom
 /// sheet dialog with its own `OnBackPressedDispatcher`, and the callback goes
-/// there (`Kotlin/CustomSheet.kt`). The activity never sees Back while the
+/// there (`SheetHooks` in `AndroidSheet.swift`, through the fragment's `.back` hook). The activity never sees Back while the
 /// dialog is in front, so the window's stacks are out of reach; with no stack
 /// in the sheet able to pop, Back cancels the sheet only if it is dismissable,
 /// as it did before.
 ///
 /// Android 上的 `BackendFeatures.SheetBackNavigation`:sheet 是有自己 `OnBackPressedDispatcher` 的 Material bottom sheet
-/// dialog,callback 掛在那裡(`Kotlin/CustomSheet.kt`)。dialog 在前景時 activity 收不到返回，因此視窗的堆疊碰不到；sheet
+/// dialog,callback 掛在那裡(`AndroidSheet.swift` 的 `SheetHooks`,經 fragment 的 `.back` hook)。dialog 在前景時 activity 收不到返回，因此視窗的堆疊碰不到；sheet
 /// 中沒有可彈出的堆疊時，返回只在 sheet 可關閉時取消它，與以往相同。
 extension AndroidBackend: BackendFeatures.SheetBackNavigation {
     public func setBackNavigationHandler(
         ofSheet sheet: Sheet,
         to action: (@MainActor () -> Bool)?
     ) {
-        let navigation = try? JavaClass<ScuiBackNavigation>()
-        sheet.setBackNavigationAction(
-            action.map { action in
-                SwiftAction(environment: Self.env) {
-                    if !action() {
-                        navigation?.notHandled()
-                    }
-                }
-            }
+        sheet.hooks.setBackAction(
+            action.map { action in { MainActor.assumeIsolated { action() } } },
+            fragment: sheet.fragment
         )
     }
 }

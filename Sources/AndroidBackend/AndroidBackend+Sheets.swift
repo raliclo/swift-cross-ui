@@ -2,14 +2,14 @@ import AndroidKit
 @_spi(Backends) import SwiftCrossUI
 
 extension AndroidBackend: BackendFeatures.Sheets {
-    public typealias Sheet = CustomSheet
+    public typealias Sheet = AndroidSheet
 
-    public func createSheet(content: Widget) -> CustomSheet {
-        CustomSheet(content, environment: Self.env)
+    public func createSheet(content: Widget) -> AndroidSheet {
+        AndroidSheet(content: content, environment: Self.env)
     }
 
-    public func size(ofSheet sheet: CustomSheet) -> SIMD2<Int> {
-        if let content = sheet.getContent() {
+    public func size(ofSheet sheet: AndroidSheet) -> SIMD2<Int> {
+        if let content = sheet.hooks.content {
             let width = helpers.getSafeWindowWidth(Self.activity)
             let widthMeasureSpec = (width & 0x3FFFFFFF) | 0x40000000
             content.measure(widthMeasureSpec, 0x3FFFFFFF)
@@ -21,24 +21,24 @@ extension AndroidBackend: BackendFeatures.Sheets {
         }
     }
 
-    public func presentSheet(_ sheet: CustomSheet, window: Window, parentSheet: CustomSheet?) {
+    public func presentSheet(_ sheet: AndroidSheet, window: Window, parentSheet: AndroidSheet?) {
         let fragmentManager =
-            parentSheet?.getChildFragmentManager()
+            parentSheet?.fragment.getChildFragmentManager()
             ?? presentingActivity(for: window).as(FragmentActivity.self)!
                 .getSupportFragmentManager()
-        sheet.show(fragmentManager, "CustomSheet")
+        sheet.fragment.show(fragmentManager, "CustomSheet")
     }
 
-    public func setPresentationFillsWindow(of sheet: CustomSheet, window: Window, _ fillsWindow: Bool) {
-        sheet.setFillsWindow(fillsWindow)
+    public func setPresentationFillsWindow(of sheet: AndroidSheet, window: Window, _ fillsWindow: Bool) {
+        sheet.hooks.setFillsWindow(fillsWindow, fragment: sheet.fragment)
     }
 
-    public func dismissSheet(_ sheet: CustomSheet, window: Window, parentSheet: CustomSheet?) {
-        sheet.dismiss()
+    public func dismissSheet(_ sheet: AndroidSheet, window: Window, parentSheet: AndroidSheet?) {
+        sheet.fragment.dismiss()
     }
 
     public func updateSheet(
-        _ sheet: CustomSheet,
+        _ sheet: AndroidSheet,
         window: Window,
         environment: EnvironmentValues,
         size: SIMD2<Int>,
@@ -49,10 +49,10 @@ extension AndroidBackend: BackendFeatures.Sheets {
         backgroundColor: SwiftCrossUI.Color.Resolved?,
         interactiveDismissDisabled: Bool
     ) {
-        // Corner radius, detents and the drag indicator: see CustomSheet.kt.
-        // 圓角、detents 與拖曳指示器：見 CustomSheet.kt。
+        // Corner radius, detents and the drag indicator: see AndroidSheet.swift.
+        // 圓角、detents 與拖曳指示器：見 AndroidSheet.swift。
 
-        sheet.setOnDismissListener(SwiftAction(environment: Self.env, action: onDismiss))
+        sheet.hooks.onDismiss = onDismiss
 
         let backgroundColorInt =
             if let backgroundColor {
@@ -95,10 +95,6 @@ extension AndroidBackend: BackendFeatures.Sheets {
             let nearest = heights.dropFirst().dropLast().min { abs($0 - middle) < abs($1 - middle) }!
             heights = [heights.first!, nearest, heights.last!]
         }
-        func detent(_ index: Int) -> Float {
-            index < heights.count ? Float(heights[index]) : -1
-        }
-
         // `.automatic` shows the handle when there is more than one detent to
         // drag between, the rule UIKitBackend follows.
         // `.automatic`:有一個以上的 detent 可拖曳時才顯示把手，與 UIKitBackend 的規則相同。
@@ -109,14 +105,13 @@ extension AndroidBackend: BackendFeatures.Sheets {
                 case .automatic: heights.count > 1
             }
 
-        sheet.update(
-            !interactiveDismissDisabled,
-            backgroundColorInt,
-            cornerRadius.map { Float($0) } ?? -1,
-            detent(0),
-            detent(1),
-            detent(2),
-            showsDragHandle
+        sheet.hooks.update(
+            fragment: sheet.fragment,
+            isDismissable: !interactiveDismissDisabled,
+            backgroundColor: backgroundColorInt,
+            cornerRadiusDp: cornerRadius.map { Float($0) } ?? -1,
+            detentsDp: heights.map { Float($0) },
+            showsDragHandle: showsDragHandle
         )
     }
 }
