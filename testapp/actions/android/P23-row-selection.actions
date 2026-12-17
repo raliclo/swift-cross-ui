@@ -49,3 +49,11 @@ click,173,273,,left,,,Clear selection -- the band must go,android
 sleep,,,,,,800000,,android
 click,64,273,,left,,,Select row 2 -- the framework writing into the backend; index 2 is the ID-3 row,android
 sleep,,,,,,1000000,let the invalidate reach the screen before the capture,android
+# Pixel expects, read 2026-12-17 from the Kotlin TableContainer on CI run 49978439132 (ajni-drawers-base),
+# before the drawing moved into Swift: the selection band behind the ID-3 row, and white above and below it.
+# 像素期望，2026-12-17 讀自繪圖移進 Swift 之前、Kotlin 版 TableContainer 的 CI run 49978439132(ajni-drawers-base):
+# ID-3 那一列後方的選取色帶，以及它上下的白色。
+# expect: pixel 300,1510 224,224,224 16 P23 SELECTION BAND
+# expect: pixel 1050,1490 224,224,224 16 P23 SELECTION BAND RIGHT
+# expect: pixel 300,1460 255,255,255 8 P23 ROW ABOVE UNSELECTED
+# expect: pixel 300,1560 255,255,255 8 P23 ROW BELOW UNSELECTED

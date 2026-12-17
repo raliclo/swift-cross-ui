@@ -116,3 +116,14 @@ action,x,y,origin,button,key,micros,note,platform
 sleep,,,,,,1800000,let all four shapes render,android
 click,252,205,,left,,,"the centre of the green control circle -- the process must survive and the measurement must still hold: the control circle is 77393 pixels of (52, 199, 89) in a 315 x 315 box, the ring is empty at (1010, 955), and all three gradient shapes are flat (255, 56, 60) with no second colour anywhere in them. REPLAYED 2026-09-03 and IT HOLDS TO THE PIXEL, WHICH MEANS THE APP FAILS ITS OWN TEST: no Abort message, and on a fresh launch the counts reproduce exactly -- control 77393 of (52, 199, 89), circle+gradient 40419 of (255, 56, 60), rectangle+gradient 99225 of it, ring 14026 with white at (1010, 955). Every shape census finds exactly two colours, the fill and the white background, so not one of the three gradients has a second colour in it. The shapes are right and the gradients are not there. SECOND RECORDING 2026-09-04: THE GRADIENTS ARE REAL AND THE APP NOW PASSES ITS OWN TEST. Down the left circle the colour runs (242, 60, 70) at y 820, (128, 96, 157) at y 960 and (15, 131, 244) at y 1100 -- red through purple to blue -- and the same ramp appears in the rectangle and, with a white centre at (1000, 960), in the ring. The control circle is still flat (52, 199, 89), which is what makes the other three readable as a change rather than a repaint. AndroidBackend now implements the gradient overload of `renderPath` with Android's own shaders; the start radius that `RadialGradient` has no parameter for is expressed by remapping the stop positions",android
 sleep,,,,,,1200000,"let anything the touch started finish, or fail",android
+# Pixel expects, read 2026-12-17 from the Kotlin PathView on CI run 49978439132 (ajni-drawers-base): the red-to-blue
+# ramp down the gradient circle and the rectangle, white outside the circle, and the flat control circle.
+# 像素期望，2026-12-17 讀自 Kotlin 版 PathView 的 CI run 49978439132(ajni-drawers-base):漸層圓與矩形由上而下的紅到藍、
+# 圓外的白色，以及平色的對照圓。
+# expect: pixel 258,385 237,62,74 24 P43 CIRCLE TOP
+# expect: pixel 258,520 127,96,158 24 P43 CIRCLE MIDDLE
+# expect: pixel 258,655 18,130,241 24 P43 CIRCLE BOTTOM
+# expect: pixel 110,380 255,255,255 8 P43 OUTSIDE THE CIRCLE
+# expect: pixel 657,520 52,199,89 16 P43 FLAT CONTROL
+# expect: pixel 1000,385 237,62,74 24 P43 RECTANGLE TOP
+# expect: pixel 1000,655 18,130,241 24 P43 RECTANGLE BOTTOM
