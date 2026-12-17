@@ -57,7 +57,7 @@ data="$(xcrun simctl get_app_container "$device" "$bundle" data)" || fail "no da
 mkdir -p "$data/Documents"
 log="$data/Documents/p78-debug-events.log"
 rm -f "$log"
-: > "$data/Documents/p78-debug"
+# The marker is not made here; see the replay below. 標記不在這裡建；見下方的重放。
 
 # The URLs are opened by the XCUITest runner (openurl rows), not simctl openurl: on iOS 27 a
 # custom scheme from simctl first asks "Open in debugTarget?" and nothing launches unattended
@@ -68,6 +68,12 @@ rm -f "$log"
 # scui-testapp://launch、等待，再於前景時開 scui-testapp://running。
 replay="$testapp/actions/ios/P78-received-twice.actions"
 zsh "$testapp/test_ios.zsh" P78 --no-build --actionfile "$replay" || fail "replay of ${replay:t} failed"
+# The data container is looked up again: the install in test_ios.zsh left the one above without
+# its Documents (run 49980197356), and the p78-debug marker is made there by the action file's
+# `# document-file` line. 重新查資料容器:test_ios.zsh 的安裝讓上面那個失去 Documents(run 49980197356),
+# p78-debug 標記由動作檔的 `# document-file` 列在那裡建立。
+data="$(xcrun simctl get_app_container "$device" "$bundle" data)" || fail "no data container for $bundle after the replay"
+log="$data/Documents/p78-debug-events.log"
 grep -aq 'RENDER COMPLETE' "$log" 2>/dev/null || fail "P78 never rendered with the marker set"
 print -r -- "== $log"
 cat "$log"

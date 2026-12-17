@@ -7,6 +7,9 @@ action,x,y,origin,button,key,micros,note,platform
 # P78 在 iOS 上:XCUITest runner 先結束 app,以冷啟動開 scui-testapp://launch(URL 隨 scene 連線送達),等待後在前景時開
 # scui-testapp://running(scene(_:openURLContexts:))。不用 simctl openurl:iOS 27 會先問「Open in debugTarget?」,無人值守時不會啟動。
 # 截圖應為 received 2,先 launch 後 running;test_support/p78_send_urls_ios.zsh 檢查紀錄。
+# The marker that turns on P78's log is made by test_ios.zsh after its install (document-file below).
+# 開啟 P78 紀錄的標記檔由 test_ios.zsh 在安裝之後建立(下方的 document-file)。
+# document-file: p78-debug
 terminate,,,,,,0,end the app so the next row launches it cold,ios
 openurl,,,,,scui-testapp://launch,0,cold launch with the URL,ios
 sleep,,,,,,8000000,let it launch and render,ios

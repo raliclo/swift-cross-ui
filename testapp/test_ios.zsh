@@ -547,6 +547,20 @@ if [ -n "$action_file" ]; then
     # 保留 Xcode 產生的 host 作為 UI-test target；測試方法再依固定 Bundle identifier
     # 啟動 debugTarget。
     xcrun simctl install "$device_name" "$bundle_dir"
+    # `# document-file: NAME` in an action file creates an empty Documents/NAME in the app's data
+    # container after the install above, for an app that turns diagnostics on when such a file is
+    # there (P78's p78-debug). Made here because a marker made before this script ran did not
+    # survive the install: Documents was gone by the replay (P78, run 49980197356).
+    # 動作檔中的 `# document-file: NAME` 在上面的安裝之後，於 app 的資料容器建立空的 Documents/NAME,給有這個
+    # 檔案就開啟診斷的 app 用(P78 的 p78-debug)。在這裡建，是因為本腳本執行前建的標記撐不過安裝：重放時
+    # Documents 已經不在了(P78,run 49980197356)。
+    for document_line in "${(@f)$(grep '^# document-file:' "$action_file")}"; do
+        document_name="${${document_line#\# document-file:}// /}"
+        [ -n "$document_name" ] || continue
+        document_dir="$(xcrun simctl get_app_container "$device_name" "$bundle_id" data)/Documents" || exit 1
+        mkdir -p "$document_dir" && : > "$document_dir/$document_name" || exit 1
+        printf '==> Created Documents/%s for %s (# document-file)\n' "$document_name" "$bundle_id"
+    done
     # The app's own stdout, into a file. Without it every `[Pn]` diagnostic line an
     # app prints under --debug is lost on iOS, and "the tap missed" cannot be told
     # from "the tap landed and the state did not reach the view" (P24, 2026-09-28).
