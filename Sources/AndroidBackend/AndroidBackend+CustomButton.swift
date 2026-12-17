@@ -163,7 +163,7 @@ extension AndroidBackend {
             GestureContainerConstants.wrapContent,
             GestureContainerConstants.gravityCenter,
             environment: Self.env
-        )
+        ).as(AndroidKit.ViewGroup.LayoutParams.self)!
     }
 
     public func buttonPadding(in environment: EnvironmentValues) -> SIMD2<Int> {
