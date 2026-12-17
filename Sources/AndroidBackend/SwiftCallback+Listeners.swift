@@ -466,7 +466,7 @@ extension SwiftCallback {
     // MARK: Keys and focus / 按鍵與焦點
 
     /// Application-menu shortcuts on Android, which has no menu bar to hang them on; see
-    /// `ApplicationShortcuts`. An `OnUnhandledKeyEventListener` (and `ShortcutHostLayout`'s
+    /// `ApplicationShortcuts`. An `OnUnhandledKeyEventListener` (and `ShortcutHostHooks`'s
     /// unhandled-key hook) rather than an `OnKeyListener`, so a key reaches the table only after
     /// every view in the hierarchy declined it.
     ///
@@ -475,7 +475,7 @@ extension SwiftCallback {
     /// the no-argument form applies the live meta state, where Ctrl-S maps to a control code or 0.
     ///
     /// Android 上的應用程式選單快捷鍵(見 `ApplicationShortcuts`)。用 `OnUnhandledKeyEventListener`(以及
-    /// `ShortcutHostLayout` 的 unhandled-key hook)而非 `OnKeyListener`,讓按鍵只在階層中每個 view 都拒絕之後才抵達快捷鍵表。
+    /// `ShortcutHostHooks` 的 unhandled-key hook)而非 `OnKeyListener`,讓按鍵只在階層中每個 view 都拒絕之後才抵達快捷鍵表。
     /// 只處理 ACTION_DOWN:一次按鍵送出 down 與 up,兩個都處理會讓每個快捷鍵執行兩次。`getUnicodeChar(0)` 是這個鍵在
     /// **沒有任何修飾鍵**時產生的字元：不帶引數的版本會套用當下的 meta state,Ctrl-S 在那裡對應到控制碼或 0。
     static func applicationShortcutListener(

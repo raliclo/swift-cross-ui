@@ -195,14 +195,14 @@ extension AndroidBackend: BackendFeatures.ApplicationMenus {
         // reach.** The decor listener is what a real keyboard uses; it runs from `ViewRootImpl`,
         // above anything an application can post to, so a replay never reaches it --
         // measured on 2026-09-23, P71's counters at 0/0/0 while `adb shell input keycombination`
-        // fired the same keys. `ShortcutHostLayout` consults the table at the same moment, after
+        // fired the same keys. `ShortcutHostHooks` consults the table at the same moment, after
         // the hierarchy has declined, one level lower. Whichever sees the key first answers, and
         // the content view is always first, so nothing fires twice.
         //
         // **而同一個 listener 也掛在 content view 上,那正是動作檔抵達得了的那一半。** decor 上的那個
         // 是真鍵盤走的路;它由 `ViewRootImpl` 執行,位於任何應用程式投遞得到的層級之上,因此一次重放
         // 永遠到不了它——2026-09-23 實測:P71 的計數器停在 0/0/0,而同樣那些按鍵用
-        // `adb shell input keycombination` 就觸發了。`ShortcutHostLayout` 在同一個時刻查那張表
+        // `adb shell input keycombination` 就觸發了。`ShortcutHostHooks` 在同一個時刻查那張表
         // ——階層都拒絕之後——只是低一層。誰先看到那個按鍵誰回答,而 content view 永遠先看到,
         // 因此不會有東西觸發兩次。
         Self.applicationShortcutListener = listener
