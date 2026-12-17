@@ -535,15 +535,19 @@ jobs:
     # the four popover arrow edges, and every picker style -- the widgets whose logic moved from Kotlin into Swift.
     # P11 P29 P31 P49 P50 P74 自 2026-12-17 起(ajni-text-dialogs):滑桿、文字編輯器、警示框、sheet、cover 與 popover、popover 的四個箭頭方向，
     # 以及每一種 picker 樣式——也就是邏輯由 Kotlin 移到 Swift 的那些 widget。
+    # P41 in part 1 and P90 in part 2 since 2026-12-17: the DatePicker apps, so that moving the pickers off Kotlin views onto
+    # SwiftView / SwiftViewGroup / SwiftCallback / SwiftDialogFragment (ajni-datepickers) is checked here; P41 also by expect lines.
+    # P41 自 2026-12-17 起在第 1 部分、P90 在第 2 部分：DatePicker 的 app,讓選擇器由 Kotlin view 改為
+    # SwiftView / SwiftViewGroup / SwiftCallback / SwiftDialogFragment(ajni-datepickers)在這裡受檢查;P41 另有 expect 行。
     name: android (${{ matrix.part }}/2)
     strategy:
       fail-fast: false
       matrix:
         include:
         - part: 1
-          apps: 'P2 P8 P11 P12 P30 P31 P39 P48 P49 P70 P76 P77 P86 P91 P95 P101 P114'
+          apps: 'P2 P8 P11 P12 P30 P31 P39 P41 P48 P49 P70 P76 P77 P86 P91 P95 P101 P114'
         - part: 2
-          apps: 'P29 P50 P74 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133'
+          apps: 'P29 P50 P74 P90 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
