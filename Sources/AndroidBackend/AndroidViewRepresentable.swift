@@ -133,39 +133,44 @@ extension AndroidViewRepresentable where Coordinator == Void {
     public func makeCoordinator() {}
 }
 
-@JavaClass(
-    "dev.swiftcrossui.androidbackend.RepresentingView",
-    extends: AndroidKit.FrameLayout.self
-)
-class RepresentingView: AndroidKit.FrameLayout {
-    @JavaMethod
-    convenience init(
-        _ activity: AndroidKit.Activity?,
-        environment: JNIEnvironment? = nil
-    )
-
-    @JavaMethod
-    func getSwiftContext() -> SwiftObject?
-
-    @JavaMethod
-    func setSwiftContext(_ swiftContext: SwiftObject?)
-
-    @JavaMethod
-    func getChild() -> AndroidKit.View?
-
-    @JavaMethod
-    func setChild(_ value: AndroidKit.View?)
+/// `AndroidViewRepresentable`'s container: a `SwiftViewGroup` with no hooks set, whose hooks
+/// object keeps the representable's context. It was `RepresentingView.kt` until 2026-12-17, a
+/// FrameLayout holding the context in a field and its one child filling it. The child is read back
+/// as child 0 rather than kept here: a reference from this object would be a JNI global reference
+/// to a view whose parent holds this object, which Java's collector cannot see through
+/// (`SwiftViewGroupHooks`).
+///
+/// `AndroidViewRepresentable` 的容器：一個不設任何 hook 的 `SwiftViewGroup`,由其 hooks 物件保存 representable 的
+/// context。2026-12-17 之前它是 `RepresentingView.kt`:一個以欄位保存 context、唯一子 view 填滿自己的 FrameLayout。
+/// 子 view 以第 0 個子 view 讀回，而不存在這裡：從這個物件指向它的參照，會是一個指向「其父 view 持有這個物件」之 view 的
+/// JNI 全域參照，Java 回收器看不穿(見 `SwiftViewGroupHooks`)。
+final class RepresentingHooks: SwiftViewGroupHooks {
+    let hooks: SwiftHooks = []
+    var context: Any?
 }
 
-extension RepresentingView {
+extension SwiftViewGroup {
+    /// The representable's view, or nil before the first update. representable 的 view;第一次更新前為 nil。
+    func representedChild() -> AndroidKit.View? {
+        getChildCount() > 0 ? getChildAt(0) : nil
+    }
+
+    /// Replaces the child with `child`, filling this view, as `RepresentingView.child`'s setter did.
+    /// 以 `child` 取代子 view 並填滿本 view,與 `RepresentingView.child` 的 setter 相同。
+    func setRepresentedChild(_ child: AndroidKit.View) {
+        removeAllViews()
+        addView(child, fillLayoutParams())
+    }
+
     @MainActor
     func updateAndGetSize<T: AndroidViewRepresentable>(
         environment: EnvironmentValues,
         proposedSize: ProposedViewSize,
         representable: T
     ) -> ViewSize {
+        let hooks = hooksObject(as: RepresentingHooks.self)!
         var context: T.Context
-        if let untypedContext = getSwiftContext()?.value() {
+        if let untypedContext = hooks.context {
             context = untypedContext as! T.Context
             context.environment = environment
         } else {
@@ -175,14 +180,14 @@ extension RepresentingView {
             )
         }
 
-        setSwiftContext(SwiftObject(context, environment: environment.jniEnv))
+        hooks.context = context
 
         let child: T.ViewType
-        if let untypedChild = getChild() {
+        if let untypedChild = representedChild() {
             child = untypedChild.as(T.ViewType.self)!
         } else {
             child = representable.makeAndroidView(context: context)
-            setChild(child)
+            setRepresentedChild(child)
         }
 
         representable.updateAndroidView(child, context: context)
@@ -215,8 +220,9 @@ extension SwiftCrossUI.View where Self: AndroidViewRepresentable {
         _: any ViewGraphNodeChildren,
         backend _: Backend
     ) -> Backend.Widget {
-        if let widget = RepresentingView(
+        if let widget = SwiftViewGroup(
             AndroidBackend.activity,
+            hooks: RepresentingHooks(),
             environment: AndroidBackend.env
         ) as? Backend.Widget {
             return widget
@@ -234,7 +240,7 @@ extension SwiftCrossUI.View where Self: AndroidViewRepresentable {
     ) -> ViewLayoutResult {
         // The native view may keep state per proposal. / 原生 view 可能保留各提議尺寸的狀態。
         LayoutReuse.markUnsafe()
-        let widget = (widget as! AndroidBackend.Widget).as(RepresentingView.self)!
+        let widget = (widget as! AndroidBackend.Widget).as(SwiftViewGroup.self)!
         let size = widget.updateAndGetSize(
             environment: environment,
             proposedSize: proposedSize,
@@ -242,8 +248,8 @@ extension SwiftCrossUI.View where Self: AndroidViewRepresentable {
         )
         if let children = children as? AndroidRepresentableChildren, children.dismantle == nil {
             children.dismantle = {
-                guard let child = widget.getChild()?.as(ViewType.self),
-                    let context = widget.getSwiftContext()?.value() as? Context
+                guard let child = widget.representedChild()?.as(ViewType.self),
+                    let context = widget.hooksObject(as: RepresentingHooks.self)?.context as? Context
                 else {
                     return
                 }
