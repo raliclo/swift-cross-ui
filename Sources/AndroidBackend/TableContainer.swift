@@ -275,13 +275,18 @@ final class TableHooks: SwiftViewGroupHooks {
                 // 有人要求排序時，標題列歸排序所有；否則歸取消選取——與 UIKitBackend 的 TableWidget 所做的區分相同。
                 if y < headerHeight, let sortHandler {
                     if let column = columnAt(Int32(event.getX()), width: view.getWidth()) {
-                        MainActor.assumeIsolated { sortHandler(column) }
+                        sortHandler(column)
                     }
                     return true
                 }
                 let tapped = rowAt(y)
                 if let selectionHandler {
-                    MainActor.assumeIsolated { selectionHandler(tapped) }
+                    // The hook runs on the UI thread, which is the main actor. The handler is a
+                    // plain closure, so it is called directly: wrapping it in assumeIsolated sends a
+                    // non-Sendable value into a @MainActor closure, which Swift 6 rejects (CI 2026-12-17).
+                    // hook 在 UI 執行緒上執行，也就是 main actor。handler 是普通 closure,所以直接呼叫；包進
+                    // assumeIsolated 會把非 Sendable 的值送進 @MainActor closure,Swift 6 會拒絕(CI 2026-12-17)。
+                    selectionHandler(tapped)
                 }
                 return true
             default:
