@@ -882,7 +882,7 @@ public final class AndroidBackend: BaseAppBackend {
                 // at density 160, so the 350dp calendar does not fit. `.wheel`
                 // was verified on the same device (2026-09-04): P41 draws
                 // Jul/Aug/Sep beside 23/24/25 with "2025-08-24" underneath, the
-                // same as on the phone. See `WheelDatePicker.kt`.
+                // same as on the phone. See `WheelPickerControl` in DatePickers.swift.
                 //
                 // 每個 device class 畫得出的 style 都要列出，因為 `datePickerStyle(_:)` 對 backend 未列出的
                 // style 會觸發 assert:P41 無條件要求 `.graphical`,會在啟動時終結；而一個像 P11 那樣先查詢
@@ -895,7 +895,7 @@ public final class AndroidBackend: BaseAppBackend {
                 // watch 保留 `.compact` 與 `.wheel`、不含 `.graphical`,是在 Wear OS 5 emulator 上量出來的：
                 // 它回報 320 x 640 點、density 160,因此 350dp 的日曆放不下。`.wheel` 在同一台裝置上驗證過
                 // (2026-09-04):P41 畫出 Jul/Aug/Sep 與 23/24/25,底下是「2025-08-24」,與手機上相同。
-                // 見 `WheelDatePicker.kt`。
+                // 見 DatePickers.swift 的 `WheelPickerControl`。
                 case 1:
                     deviceClass = .phone
                     supportedDatePickerStyles = [.automatic, .compact, .graphical, .wheel]

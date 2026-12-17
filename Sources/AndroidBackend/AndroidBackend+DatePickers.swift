@@ -2,9 +2,7 @@
 import AndroidKit
 import SwiftJava
 import Foundation
-import JavaTime
 
-// swiftlint:disable force_try
 extension AndroidBackend: BackendFeatures.DatePickers {
     public func createDatePicker() -> Widget {
         // TODO(bbrk24): Once DatePickerStyle is more like PickerStyle, the FrameLayout wrapper will
@@ -12,10 +10,13 @@ extension AndroidBackend: BackendFeatures.DatePickers {
         AndroidKit.FrameLayout(Self.activity, environment: Self.env)
     }
 
-    private static func getLocalDateTime(
+    /// The date's wall-clock fields in `timeZone`, with the ISO year (1 BC is year 0), as the
+    /// pickers read a `LocalDateTime`. / 該日期在 `timeZone` 中的牆上時鐘欄位，年份採 ISO(西元前 1 年為 0 年),
+    /// 與選擇器讀 `LocalDateTime` 的方式相同。
+    private static func getPickerDateTime(
         date: Foundation.Date,
         timeZone: Foundation.TimeZone
-    ) -> LocalDateTime {
+    ) -> PickerDateTime {
         var calendar = Foundation.Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
 
@@ -25,37 +26,35 @@ extension AndroidBackend: BackendFeatures.DatePickers {
         )
 
         // era 0 = BC, 1 = AD
-        let year = Int32(components.era == 0 ? 1 - components.year! : components.year!)
+        let year = components.era == 0 ? 1 - components.year! : components.year!
 
-        return try! JavaClass<LocalDateTime>().of(
-            year,
-            Int32(components.month!),
-            Int32(components.day!),
-            Int32(components.hour!),
-            Int32(components.minute!),
-            Int32(components.second!)
-        )!
+        return PickerDateTime(
+            date: PickerDate(year: year, month: components.month!, day: components.day!),
+            hour: components.hour!,
+            minute: components.minute!,
+            second: components.second!
+        )
     }
 
     private static func getFoundationDate(
-        localDateTime: LocalDateTime,
+        pickerDateTime: PickerDateTime,
         timeZone: Foundation.TimeZone
     ) -> Foundation.Date {
         var calendar = Foundation.Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
 
-        let year = localDateTime.getYear()
+        let year = pickerDateTime.date.year
 
         let components = DateComponents(
             calendar: calendar,
             timeZone: timeZone,
             era: year <= 0 ? 0 : 1,
-            year: Int(year <= 0 ? 1 - year : year),
-            month: Int(localDateTime.getMonthValue()),
-            day: Int(localDateTime.getDayOfMonth()),
-            hour: Int(localDateTime.getHour()),
-            minute: Int(localDateTime.getMinute()),
-            second: Int(localDateTime.getSecond())
+            year: year <= 0 ? 1 - year : year,
+            month: pickerDateTime.date.month,
+            day: pickerDateTime.date.day,
+            hour: pickerDateTime.hour,
+            minute: pickerDateTime.minute,
+            second: pickerDateTime.second
         )
 
         return calendar.date(from: components)!
@@ -70,71 +69,56 @@ extension AndroidBackend: BackendFeatures.DatePickers {
         onChange: @escaping (Foundation.Date) -> Void
     ) {
         let frame = datePicker.as(AndroidKit.FrameLayout.self)!
-        var datePicker = frame.getChildAt(0)?.as(AbstractDatePicker.self)
+        var control = PickerControl.of(frame.getChildAt(0))
+        let density = AndroidBackend.density { frame.getResources().getDisplayMetrics().density }
 
+        // Each style is a LinearLayout carrying its control (see `PickerControl`); a change
+        // of style replaces the frame's child, as it did when the styles were Kotlin classes.
+        // 每種樣式都是帶著其 control 的 LinearLayout(見 `PickerControl`);樣式改變時替換外框的子 view,
+        // 與這些樣式還是 Kotlin 類別時相同。
+        let make: ((AndroidKit.Context?, Float, JNIEnvironment?) -> AndroidKit.LinearLayout)?
         switch environment.backendDatePickerStyle {
             case .automatic, .compact:
-                var compactDatePicker = datePicker?.as(CompactDatePicker.self)
-
-                if compactDatePicker == nil {
-                    frame.removeAllViews()
-                    compactDatePicker = CompactDatePicker(
-                        Self.activity.as(FragmentActivity.self)!,
-                        environment: Self.env
-                    )
-                    datePicker = compactDatePicker
-                    frame.addView(compactDatePicker!)
-                }
+                make = control is CompactPickerControl ? nil : CompactPickerControl.make
             case .graphical:
-                if datePicker?.is(GraphicalDatePicker.self) != true {
-                    frame.removeAllViews()
-                    datePicker = GraphicalDatePicker(
-                        Self.activity,
-                        environment: Self.env
-                    )
-                    frame.addView(datePicker!)
-                }
+                make = control is GraphicalPickerControl ? nil : GraphicalPickerControl.make
             case .wheel:
-                // `datePickerMode="spinner"` can only be *set* in XML, but it
-                // can be *defaulted* by a theme, which needs no resource in this
-                // package. See `WheelDatePicker.kt`.
-                //
-                // `datePickerMode="spinner"` 確實只能在 XML 中被**設定**，但它可以被主題**預設**，
-                // 而那不需要本套件的任何資源。見 `WheelDatePicker.kt`。
-                if datePicker?.is(WheelDatePicker.self) != true {
-                    frame.removeAllViews()
-                    datePicker = WheelDatePicker(
-                        Self.activity,
-                        environment: Self.env
-                    )
-                    frame.addView(datePicker!)
-                }
+                // Drawn to UIDatePicker's wheel rather than with the platform's Holo spinners;
+                // see `WheelPickerControl`.
+                // 依 UIDatePicker 的滾輪繪製，而不是用平台的 Holo 滾輪；見 `WheelPickerControl`。
+                make = control is WheelPickerControl ? nil : WheelPickerControl.make
+        }
+        if let make {
+            frame.removeAllViews()
+            let layout = make(Self.activity, density, Self.env)
+            frame.addView(layout)
+            control = PickerControl.of(layout)
         }
 
-        guard let datePicker else {
+        guard let control else {
             preconditionFailure("datePicker must be set by switch above, but was not")
         }
 
         // Every style: the calendar and the wheels draw their own text. 每種樣式都要：月曆與滾輪自己畫文字。
-        datePicker.setForegroundColor(
+        control.setForegroundColor(
             environment.suggestedForegroundColor.resolve(in: environment).asColorInt()
         )
-        datePicker.setComponents(Int32(components.rawValue))
-        datePicker.setRange(
-            min: Self.getLocalDateTime(date: range.lowerBound, timeZone: environment.timeZone),
-            max: Self.getLocalDateTime(date: range.upperBound, timeZone: environment.timeZone)
+        control.setComponents(Int32(components.rawValue))
+        control.setRange(
+            min: Self.getPickerDateTime(date: range.lowerBound, timeZone: environment.timeZone),
+            max: Self.getPickerDateTime(date: range.upperBound, timeZone: environment.timeZone)
         )
-        datePicker.setValue(Self.getLocalDateTime(date: date, timeZone: environment.timeZone))
-        datePicker.setEnabled(environment.isEnabled)
-        datePicker.setLocale(getJavaLocale(for: environment.locale))
+        control.value = Self.getPickerDateTime(date: date, timeZone: environment.timeZone)
+        control.setEnabled(environment.isEnabled)
+        control.setLocale(PickerLocale.of(getJavaLocale(for: environment.locale)))
 
-        datePicker.setAction(SwiftAction(environment: Self.env) {
+        control.action = { [weak control] in
+            guard let control else { return }
             let date = Self.getFoundationDate(
-                localDateTime: datePicker.getValue()!,
+                pickerDateTime: control.value,
                 timeZone: environment.timeZone
             )
             onChange(date)
-        })
+        }
     }
 }
-// swiftlint:enable force_try
