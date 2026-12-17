@@ -10,6 +10,7 @@ import android.view.KeyEvent
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.AdapterView
 import android.widget.CompoundButton
 import android.widget.DatePicker
@@ -19,6 +20,8 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.TimePicker
 import androidx.activity.result.ActivityResultCallback
+import androidx.core.util.Consumer
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -67,6 +70,10 @@ class SwiftCallback(private val handle: SwiftObject) :
     Slider.OnSliderTouchListener,
     ActivityResultCallback<Any?>,
     LifecycleEventObserver,
+    View.OnAttachStateChangeListener,
+    ViewTreeObserver.OnGlobalFocusChangeListener,
+    DefaultLifecycleObserver,
+    Consumer<Any?>,
     Runnable,
     ValueAnimator.AnimatorUpdateListener,
     Animator.AnimatorListener,
@@ -205,6 +212,49 @@ class SwiftCallback(private val handle: SwiftObject) :
         invoke(TIME_SET, arrayOf<Any?>(view, hourOfDay, minute))
     }
 
+    override fun onViewAttachedToWindow(view: View) {
+        invoke(VIEW_ATTACHED, arrayOf<Any?>(view))
+    }
+
+    override fun onViewDetachedFromWindow(view: View) {
+        invoke(VIEW_DETACHED, arrayOf<Any?>(view))
+    }
+
+    override fun onGlobalFocusChanged(oldFocus: View?, newFocus: View?) {
+        invoke(GLOBAL_FOCUS_CHANGE, arrayOf<Any?>(oldFocus, newFocus))
+    }
+
+    // DefaultLifecycleObserver: onCreate keeps its empty default, so adding the observer to a
+    // started activity does not cross JNI for an event nothing asks for. With LifecycleEventObserver
+    // also implemented, androidx calls both: these and onStateChanged (LIFECYCLE_EVENT).
+    // DefaultLifecycleObserver:onCreate 保留空的預設實作，把 observer 加到已啟動的 activity 上時，不會為沒人要的事件跨 JNI。
+    // 同時實作 LifecycleEventObserver 時,androidx 兩者都呼叫：這些與 onStateChanged(LIFECYCLE_EVENT)。
+    override fun onStart(owner: LifecycleOwner) {
+        invoke(LIFECYCLE_START, arrayOf<Any?>(owner))
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        invoke(LIFECYCLE_RESUME, arrayOf<Any?>(owner))
+    }
+
+    override fun onPause(owner: LifecycleOwner) {
+        invoke(LIFECYCLE_PAUSE, arrayOf<Any?>(owner))
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        invoke(LIFECYCLE_STOP, arrayOf<Any?>(owner))
+    }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        invoke(LIFECYCLE_DESTROY, arrayOf<Any?>(owner))
+    }
+
+    // androidx.core.util.Consumer: ComponentActivity.addOnNewIntentListener and
+    // addOnConfigurationChangedListener. 用於 addOnNewIntentListener 與 addOnConfigurationChangedListener。
+    override fun accept(value: Any?) {
+        invoke(ACCEPT, arrayOf<Any?>(value))
+    }
+
     // Implemented in SwiftCallback.swift. 實作於 SwiftCallback.swift。
     private external fun swiftInvoke(handle: Long, event: Int, args: Array<Any?>): Any?
 
@@ -245,5 +295,14 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val ANIMATION_REPEAT = 33
         const val DATE_SET = 34
         const val TIME_SET = 35
+        const val VIEW_ATTACHED = 36
+        const val VIEW_DETACHED = 37
+        const val GLOBAL_FOCUS_CHANGE = 38
+        const val LIFECYCLE_START = 39
+        const val LIFECYCLE_RESUME = 40
+        const val LIFECYCLE_PAUSE = 41
+        const val LIFECYCLE_STOP = 42
+        const val LIFECYCLE_DESTROY = 43
+        const val ACCEPT = 44
     }
 }
