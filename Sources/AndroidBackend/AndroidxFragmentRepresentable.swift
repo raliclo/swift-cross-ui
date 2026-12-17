@@ -268,7 +268,7 @@ extension SwiftViewGroup {
             let transaction = manager.beginTransaction()!
             _ = transaction.setReorderingAllowed(true)
             _ = transaction.replace(containerView.getId(), fragment)
-            // P134 CAN-FAIL PROOF: the transaction is never committed. transaction.commitNow()
+            transaction.commitNow()
 
             let observer = SwiftCallback { event, args in
                 if event == .lifecycleEvent, args.count > 1 {
