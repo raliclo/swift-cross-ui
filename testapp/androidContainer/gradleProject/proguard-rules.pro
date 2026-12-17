@@ -8,12 +8,15 @@
 # Chip, MaterialButtonToggleGroup, ListAdapter, Variant, plus FragmentActivity, FragmentManager and Fragment
 # from Androidx.swift). A class that appears only in a kept method's signature must keep its name too:
 # with FragmentManager renamed, getSupportFragmentManager() was not found (NoSuchMethodError).
+# DialogFragment joined them on 2026-12-17: the alert and the sheet call its getDialog, getTheme,
+# setCancelable and dismiss on SwiftDialogFragment from Swift (AndroidAlert.swift, AndroidSheet.swift).
 # The rest of AndroidX and Material is reached through our Kotlin, which R8 reads.
 #
 # R8 的規則，用於 release 建置。Swift 透過 JNI 以類別與成員名稱取用 Java,R8 看不到，所以 Swift 指名的一切都必須保留名稱與成員：
 # 我們自己的全部 Kotlin、swift-java 的 Java 端，以及 AndroidX、Material、Kotlin runtime 以外的一切；AndroidX 與 Material
 # 之中，則是 AndroidBackend 的 Swift 直接指名的類別(2026-10-24 對照 AndroidKit 的 @JavaClass 名稱確認)。其餘的 AndroidX 與
 # Material 經由我們的 Kotlin 取用，R8 讀得到。只出現在保留方法簽章裡的類別也必須保留名稱，否則以簽章查找的 JNI 會找不到方法。
+# DialogFragment 於 2026-12-17 加入：alert 與 sheet 從 Swift 對 SwiftDialogFragment 呼叫它的 getDialog、getTheme、setCancelable 與 dismiss。
 
 -keep class !androidx.**,!com.google.android.material.**,!kotlin.**,!kotlinx.**,** { *; }
 -keep class com.google.android.material.chip.Chip { *; }
@@ -23,5 +26,6 @@
 -keep class androidx.fragment.app.FragmentActivity { *; }
 -keep class androidx.fragment.app.FragmentManager { *; }
 -keep class androidx.fragment.app.Fragment { *; }
+-keep class androidx.fragment.app.DialogFragment { *; }
 -keepclasseswithmembernames class * { native <methods>; }
 -dontwarn **
