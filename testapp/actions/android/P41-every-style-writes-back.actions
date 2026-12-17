@@ -1,0 +1,53 @@
+action,x,y,origin,button,key,micros,note,platform
+# P41 on Android: every native date picker style writes an edit back to its binding (2026-12-17).
+# Written when the pickers moved from Kotlin views onto SwiftView, SwiftViewGroup, SwiftCallback and
+# SwiftDialogFragment (branch ajni-datepickers). No Android action file had an expect line on P41 or P90,
+# so a port that drew every picker and dropped every edit would have passed the sweep.
+#
+# Offsets are points from the centre of each cell's label. The picker starts 4 below the label (VStack
+# spacing 4) and the label is about 17 high, so the picker's top is about 12.5 below the label's centre.
+# - .graphical: August 2025 starts on a Friday and en_US weeks start on Sunday, so the 25th is column 1,
+#   row 4: x 22.7 + 45.43 = 68 and y 104 + 4 * 38 = 256 from the calendar's top (InlineCalendarHooks).
+#   The label is about 60 wide, so its centre is 30 in: +38, +269.
+# - The wheels: the row below a wheel's selection is 31 below its middle (radius 100, 18.2 degrees apart)
+#   and the wheel is 216 high, so that row is 12.5 + 108 + 31 = about 152 below the label's centre; a
+#   tap there turns the wheel one row. x lands in the column: the month column of en_US spans 15-145,
+#   the minutes 120-186, the day column of the date-and-time wheel 0-145 (TimeWheelsHooks.placements).
+# - .wheel time logs in the emulator's zone, which this file does not assume, so only the event is required.
+# - .automatic: its date field opens the platform DatePickerDialog; the year header, then 2026, then OK.
+#   The first field labelled "Aug 24, 2025" is that of .automatic, so the line may name .automatic or
+#   .compact; either is the compact field and its dialog, and the expect names only the date.
+# Not measured on an emulator before it was written: the refactor's agents start none, and the first
+# CI run of the branch is the measurement.
+#
+# P41 在 Android 上：每一種原生日期選擇器樣式都把編輯寫回其繫結(2026-12-17)。在選擇器由 Kotlin view 改為
+# SwiftView、SwiftViewGroup、SwiftCallback 與 SwiftDialogFragment 時寫成(ajni-datepickers 分支)。之前沒有任何
+# Android 動作檔對 P41 或 P90 有 expect 行，所以一個畫出所有選擇器卻丟掉所有編輯的移植也會通過 sweep。
+# 位移是距各格標籤中心的點數。選擇器在標籤下方 4(VStack spacing 4),標籤高約 17,所以選擇器頂端約在標籤中心下方 12.5。
+# .graphical:2025 年 8 月 1 日是星期五,en_US 一週從星期日開始，所以 25 日在第 1 欄、第 4 列：距月曆頂端
+# x 22.7 + 45.43 = 68、y 104 + 4 * 38 = 256。滾輪：選取列下方那一列在中央下方 31(半徑 100、相隔 18.2 度),
+# 滾輪高 216,所以該列在標籤中心下方約 12.5 + 108 + 31 = 152,按一下滾輪轉一列。.wheel time 以 emulator 的時區記錄，
+# 本檔不假設時區，所以只要求事件發生。.automatic:日期欄位開啟平台的 DatePickerDialog,按年份標頭、2026、OK。
+# 寫成前未在 emulator 上量測：重構的代理不啟動任何 emulator,分支的第一次 CI 就是量測。
+# expect: log-contains .graphical -> 2025-08-25
+# expect: log-contains .wheel -> 2025-09-24
+# expect: log-contains .wheel time ->
+# expect: log-contains .wheel date+time -> 2025-08-25
+# expect: log-contains -> 2026-08-24
+sleep,,,,,,3500000,let P41 lay out (P41-turn-the-month-wheel.actions measured 3.5 seconds),android
+taplabel,38,269,,,.graphical,,the 25th of August in the calendar,android
+sleep,,,,,,1000000,let the calendar redraw,android
+taplabel,60,152,,,.wheel,,the row below the month wheel's selection: Aug to Sep,android
+sleep,,,,,,1000000,let the wheel settle,android
+taplabel,120,152,,,.wheel time,,the row below the minute wheel's selection: one minute on,android
+sleep,,,,,,1000000,let the wheel settle,android
+taplabel,53,152,,,.wheel date+time,,the row below the day column's selection: Sun Aug 24 to Mon Aug 25,android
+sleep,,,,,,1000000,let the wheel settle,android
+taplabel,,,,,"Aug 24, 2025",,the .automatic date field: opens the DatePickerDialog,android
+sleep,,,,,,1500000,let the dialog open,android
+taplabel,,,,,2025,,the dialog's year header: shows the year list,android
+sleep,,,,,,1000000,let the year list show,android
+taplabel,,,,,2026,,the next year,android
+sleep,,,,,,1000000,let the calendar come back,android
+taplabel,,,,,OK,,set the date: 2026-08-24,android
+sleep,,,,,,1500000,let the dialog close and the readout repaint,android
