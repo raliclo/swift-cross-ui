@@ -45,6 +45,8 @@ extension SwiftCallback {
         static let sliderValueChange = Event(rawValue: 24)
         static let sliderStartTouch = Event(rawValue: 25)
         static let sliderStopTouch = Event(rawValue: 26)
+        static let scrollChange = Event(rawValue: 27)
+        static let lifecycleEvent = Event(rawValue: 28)
         static let animationUpdate = Event(rawValue: 29)
         static let animationStart = Event(rawValue: 30)
         static let animationEnd = Event(rawValue: 31)

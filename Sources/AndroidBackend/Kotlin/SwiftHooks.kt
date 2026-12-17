@@ -32,4 +32,6 @@ object SwiftHooks {
     const val TEXT_CHANGED = 1 shl 17
     const val INPUT_CONNECTION = 1 shl 18
     const val KEY_PRE_IME = 1 shl 19
+    /** [SwiftLinearLayout] only: onViewAdded / onViewRemoved. 僅 [SwiftLinearLayout]:onViewAdded / onViewRemoved。 */
+    const val CHILD_CHANGED = 1 shl 20
 }
