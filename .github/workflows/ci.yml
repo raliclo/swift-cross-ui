@@ -40,9 +40,9 @@ on:
         type: boolean
         default: false
       only:
-        # android: only the android job (both parts) and lint, for the ajni-* branches of the
+        # android: only the android job (all four parts) and lint, for the ajni-* branches of the
         # Android-JNI refactor (the user, 2026-12-17); Android-JNI itself runs everything.
-        # android:只跑 android(兩段)與 lint,供 Android-JNI 重構的 ajni-* 分支使用(使用者,2026-12-17);
+        # android:只跑 android(四段)與 lint,供 Android-JNI 重構的 ajni-* 分支使用(使用者,2026-12-17);
         # Android-JNI 本身仍跑全部。
         description: 'Which jobs: all, or android (android + lint)'
         type: choice
@@ -535,19 +535,27 @@ jobs:
     # the four popover arrow edges, and every picker style -- the widgets whose logic moved from Kotlin into Swift.
     # P11 P29 P31 P49 P50 P74 自 2026-12-17 起(ajni-text-dialogs):滑桿、文字編輯器、警示框、sheet、cover 與 popover、popover 的四個箭頭方向，
     # 以及每一種 picker 樣式——也就是邏輯由 Kotlin 移到 Swift 的那些 widget。
-    # P41 in part 1 and P90 in part 2 since 2026-12-17: the DatePicker apps, so that moving the pickers off Kotlin views onto
+    # Four parts since 2026-12-17: part 1 of two reached 105 of its 120 minutes with 18 apps (CI 50011085964), at about
+    # 5 minutes an app, and the wave-2 branches add about 14 more. Each part now has 9-10 apps; P119's check stays in part 1.
+    # 自 2026-12-17 起分成四部分：兩部分時第 1 部分 18 支 app 用了 120 分鐘上限中的 105 分鐘(CI 50011085964),每支約 5 分鐘，
+    # 而 wave 2 的分支還會再加約 14 支。現在每部分 9-10 支;P119 的檢查仍在第 1 部分。
+    # P41 and P90 since 2026-12-17 (now parts 1 and 3): the DatePicker apps, so that moving the pickers off Kotlin views onto
     # SwiftView / SwiftViewGroup / SwiftCallback / SwiftDialogFragment (ajni-datepickers) is checked here; P41 also by expect lines.
-    # P41 自 2026-12-17 起在第 1 部分、P90 在第 2 部分：DatePicker 的 app,讓選擇器由 Kotlin view 改為
+    # P41 與 P90 自 2026-12-17 起(現在在第 1 與第 3 部分):DatePicker 的 app,讓選擇器由 Kotlin view 改為
     # SwiftView / SwiftViewGroup / SwiftCallback / SwiftDialogFragment(ajni-datepickers)在這裡受檢查;P41 另有 expect 行。
-    name: android (${{ matrix.part }}/2)
+    name: android (${{ matrix.part }}/4)
     strategy:
       fail-fast: false
       matrix:
         include:
         - part: 1
-          apps: 'P2 P8 P11 P12 P30 P31 P39 P41 P48 P49 P70 P76 P77 P86 P91 P95 P101 P114'
+          apps: 'P2 P8 P11 P12 P30 P31 P39 P41 P48'
         - part: 2
-          apps: 'P29 P50 P74 P90 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133'
+          apps: 'P49 P70 P76 P77 P86 P91 P95 P101 P114'
+        - part: 3
+          apps: 'P29 P50 P74 P90 P116 P120 P121 P122 P123 P124'
+        - part: 4
+          apps: 'P125 P126 P127 P128 P129 P130 P131 P132 P133'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -651,15 +659,15 @@ jobs:
     - name: Android staged-save JVM regression tests
       run: testapp/androidContainer/gradleProject/gradlew --project-dir testapp/androidUnitTests --no-daemon test
 
-    # Which apps this part sweeps: the matrix list, or with full=true every Android action file's app, split in two by position.
-    # 這一部分要 sweep 的 app:matrix 的清單；full=true 時則是每個 Android 動作檔的 app,依順序分成兩半。
+    # Which apps this part sweeps: the matrix list, or with full=true every Android action file's app, split in four by position.
+    # 這一部分要 sweep 的 app:matrix 的清單；full=true 時則是每個 Android 動作檔的 app,依順序分成四份。
     - name: Apps for this part
       shell: bash
       run: |
         if [ "$SWEEP_APPS" = all ]; then
           all=($(ls testapp/actions/android/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u | sort -k1.2n))
-          h=$(( (${#all[@]} + 1) / 2 ))
-          if [ "$SWEEP_PART" = 1 ]; then apps="${all[*]:0:h}"; else apps="${all[*]:h}"; fi
+          q=$(( (${#all[@]} + 3) / 4 ))
+          apps="${all[*]:$(( (SWEEP_PART - 1) * q )):q}"
         else apps=$SWEEP_APPS; fi
         test -n "$apps"
         echo "this part: $apps"
