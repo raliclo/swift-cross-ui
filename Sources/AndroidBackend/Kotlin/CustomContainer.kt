@@ -154,7 +154,7 @@ class CustomContainer(val activity: Activity) : ViewGroup(activity) {
     // 只把觸控交給邊界包含該點的子元件，所以排到父容器邊緣之外的 view 看得到卻點不到:P41 的第二欄起點在視窗預設寬度之外,
     // 在 Android 上收不到點擊,UIKitBackend 的收得到(2026-10-10)。沒有子元件以一般方式接下 ACTION_DOWN 時，就把它交給
     // 該點落在其外的每個子容器(最上層的先);那個容器對自己的子元件做同樣的事，接下的那個取得這次手勢的其餘事件。
-    // A child drawn through an animation matrix -- a GeometricEffectContainer
+    // A child drawn through an animation matrix -- a geometric-effect SwiftViewGroup
     // carrying .offset, .scaleEffect, .rotationEffect or a transition -- is
     // touched where it is drawn. Android hit-tests a child by its layout bounds
     // and getMatrix(), and the animation matrix is in neither, so a card thrown
@@ -166,20 +166,21 @@ class CustomContainer(val activity: Activity) : ViewGroup(activity) {
     // finger, and remapping through its new matrix would make every drag
     // distance zero.
     // 經由 animation matrix 畫出的子元件——帶著 .offset、.scaleEffect、.rotationEffect 或轉場的
-    // GeometricEffectContainer——畫在哪裡就在哪裡被觸碰。Android 以子元件的版面邊界與 getMatrix() 判定觸控，
+    // 幾何效果的 SwiftViewGroup——畫在哪裡就在哪裡被觸碰。Android 以子元件的版面邊界與 getMatrix() 判定觸控，
     // 而 animation matrix 不在兩者之中，所以一張被拋到 300 點外的卡片，在它離開的地方收得到觸控，在它所在之處
     // 卻收不到(P108,平板 AVD,2026-10-19)。ACTION_DOWN 時，把觸控點經由每個這種子元件的反矩陣換算(最上層的先),
     // 點落在其畫出範圍內的子元件以它自己的座標接下觸控。這次手勢的其餘事件沿用同一個換算：被拖曳的 view 會在手指下
     // 移動，若改用它新的矩陣換算，每一段拖曳距離都會是零。
-    private var transformedTarget: GeometricEffectContainer? = null
+    private var transformedTarget: SwiftViewGroup? = null
     private val transformedMapping = Matrix()
 
-    private fun forwardTransformed(child: GeometricEffectContainer, ev: MotionEvent): Boolean {
+    private fun forwardTransformed(child: SwiftViewGroup, ev: MotionEvent): Boolean {
         val copy = MotionEvent.obtain(ev)
         copy.transform(transformedMapping)
-        child.touchFromParent = true
-        val handled = child.dispatchTouchEvent(copy)
-        child.touchFromParent = false
+        // superDispatchTouchEvent: past the child's own refusal of a touch hit-tested at its layout
+        // bounds (GeometricEffectHooks).
+        // superDispatchTouchEvent:越過子元件對「以版面邊界判定之觸控」的拒收(GeometricEffectHooks)。
+        val handled = child.superDispatchTouchEvent(copy)
         copy.recycle()
         return handled
     }
@@ -195,7 +196,8 @@ class CustomContainer(val activity: Activity) : ViewGroup(activity) {
             if (child.visibility != View.VISIBLE) continue
             val x = ev.x + scrollX - child.x
             val y = ev.y + scrollY - child.y
-            val transformed = child as? GeometricEffectContainer
+            val transformed = child as? SwiftViewGroup
+            // Only a geometric-effect SwiftViewGroup has one. 帶 animation matrix 的 SwiftViewGroup 只有幾何效果的那一種。
             val drawn = transformed?.animationMatrix
             if (transformed == null || drawn == null) {
                 if (x >= 0 && y >= 0 && x < child.width && y < child.height) return false
