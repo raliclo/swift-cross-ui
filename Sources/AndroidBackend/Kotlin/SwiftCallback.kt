@@ -19,6 +19,9 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.TimePicker
 import androidx.activity.result.ActivityResultCallback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.slider.Slider
 
 /**
@@ -47,6 +50,7 @@ class SwiftCallback(private val handle: SwiftObject) :
     View.OnKeyListener,
     View.OnUnhandledKeyEventListener,
     View.OnDragListener,
+    View.OnScrollChangeListener,
     CompoundButton.OnCheckedChangeListener,
     MenuItem.OnMenuItemClickListener,
     PopupWindow.OnDismissListener,
@@ -62,6 +66,7 @@ class SwiftCallback(private val handle: SwiftObject) :
     Slider.OnChangeListener,
     Slider.OnSliderTouchListener,
     ActivityResultCallback<Any?>,
+    LifecycleEventObserver,
     Runnable,
     ValueAnimator.AnimatorUpdateListener,
     Animator.AnimatorListener,
@@ -131,6 +136,14 @@ class SwiftCallback(private val handle: SwiftObject) :
 
     override fun onActivityResult(result: Any?) {
         invoke(ACTIVITY_RESULT, arrayOf<Any?>(result))
+    }
+
+    override fun onScrollChange(view: View, scrollX: Int, scrollY: Int, oldScrollX: Int, oldScrollY: Int) {
+        invoke(SCROLL_CHANGE, arrayOf<Any?>(view, scrollX, scrollY, oldScrollX, oldScrollY))
+    }
+
+    override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+        invoke(LIFECYCLE_EVENT, arrayOf<Any?>(source, event))
     }
 
     override fun run() {
@@ -223,6 +236,8 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val SLIDER_VALUE_CHANGE = 24
         const val SLIDER_START_TOUCH = 25
         const val SLIDER_STOP_TOUCH = 26
+        const val SCROLL_CHANGE = 27
+        const val LIFECYCLE_EVENT = 28
         const val ANIMATION_UPDATE = 29
         const val ANIMATION_START = 30
         const val ANIMATION_END = 31

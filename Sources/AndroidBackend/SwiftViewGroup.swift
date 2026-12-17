@@ -31,6 +31,8 @@ struct SwiftHooks: OptionSet {
     static let textChanged = SwiftHooks(rawValue: 1 << 17)
     static let inputConnection = SwiftHooks(rawValue: 1 << 18)
     static let keyPreIme = SwiftHooks(rawValue: 1 << 19)
+    /// `SwiftLinearLayout` only: onViewAdded / onViewRemoved. 僅 `SwiftLinearLayout`:onViewAdded / onViewRemoved。
+    static let childChanged = SwiftHooks(rawValue: 1 << 20)
 }
 
 /// The hooks object behind a `SwiftViewGroup`. Each method runs only when its bit is in `hooks`;
