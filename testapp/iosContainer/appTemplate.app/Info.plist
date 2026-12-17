@@ -20,6 +20,18 @@
 	<array>
 		<string>iPhoneSimulator</string>
 	</array>
+	<!-- scui-testapp://, the scheme every Android test app declares too (Bundler.android.toml); P78 opens it (A2, 2026-12-17). / 每支 Android 測試 app 也宣告的 scheme;P78 會開啟它。 -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.swiftcrossui.testapp</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>scui-testapp</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>0.1.0</string>
 	<key>MinimumOSVersion</key>

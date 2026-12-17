@@ -1,0 +1,7 @@
+action,x,y,origin,button,key,micros,note,platform
+# P78 on iOS: .onOpenURL for the URL the app is opened with and for one sent while it runs (A2, 2026-12-17).
+# An action file has no action that opens a URL, so this only holds the window for the capture; the pass is
+# test_support/p78_send_urls_ios.zsh: simctl openurl scui-testapp://launch cold, then scui-testapp://running -> "received 1: launch", "received 2: running".
+# Launched this way the capture reads "received 0" by design. No coordinates.
+# P78 在 iOS 上:action 檔沒有開啟 URL 的動作，本檔只讓視窗停留以供截圖；通過條件由 test_support/p78_send_urls_ios.zsh 驗證(received 2,先 launch 後 running)。以本檔啟動時截圖本來就是 received 0。
+sleep,,,,,,4000000,hold for the capture,ios

@@ -34,7 +34,16 @@ import SwiftCrossUI
 // `BackendFeatures.IncomingURLs`。
 
 enum P78Diagnostics {
-    static let isEnabled = CommandLine.arguments.contains("--debug")
+    static let isEnabled = CommandLine.arguments.contains("--debug") || hasMarker
+    /// The app's Documents directory. An iOS app launched by a URL (`simctl openurl`)
+    /// gets no arguments, so `--debug` cannot reach it: p78_send_urls_ios.zsh puts a
+    /// `p78-debug` file here first, and the log is written here, where simctl can read it.
+    /// App 的 Documents 目錄。由 URL 啟動的 iOS app(`simctl openurl`)拿不到任何參數，`--debug` 傳不進去:
+    /// p78_send_urls_ios.zsh 先在這裡放一個 `p78-debug` 檔，紀錄也寫在這裡，讓 simctl 讀得到。
+    static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    static let hasMarker = documents.map {
+        FileManager.default.fileExists(atPath: $0.appendingPathComponent("p78-debug").path)
+    } ?? false
     nonisolated(unsafe) private static var didAnnounceRender = false
 
     static func write(_ message: String) {
@@ -44,6 +53,7 @@ enum P78Diagnostics {
         guard let data = "P78 \(Date()) \(message)\n".data(using: .utf8) else { return }
         let url = URL(
             fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
+                ?? (hasMarker ? documents?.path : nil)
                 ?? FileManager.default.currentDirectoryPath
         )
         .appendingPathComponent("p78-debug-events.log")

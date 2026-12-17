@@ -458,6 +458,14 @@ jobs:
       if: matrix.part == 1
       run: zsh testapp/test_support/ci_p119_mobile.zsh --ios
 
+    # P78 opens URLs instead of replaying its action file: one cold, one while it runs. Under scenes these
+    # come through the connection options and scene(_:openURLContexts:), which UIKitBackend did not use
+    # before 2026-12-17 (A2). / P78 不重放動作檔，而是開啟 URL:一個冷啟動、一個在執行中。在 scene 下它們經由連線選項
+    # 與 scene(_:openURLContexts:) 進來，而 UIKitBackend 在 2026-12-17 之前沒有使用它們(A2)。
+    - name: P78 receives URLs
+      if: matrix.part == 1
+      run: zsh testapp/test_support/p78_send_urls_ios.zsh
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
