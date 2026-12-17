@@ -545,17 +545,21 @@ jobs:
     # and the CustomContainer touch paths they share with buttons (P10 elevation order, P41 overflow taps, P108 a touch through an animation matrix, P67 button names); P65 and P72 by expect lines.
     # P65(第 1 部分)、P67(第 2 部分)、P10 P72(第 3 部分)、P108(第 4 部分)自 2026-12-17 起(ajni-containers-gesture):手勢容器(P65 拖曳、縮放、旋轉;P72 捲動),
     # 以及它們與按鈕共用的 CustomContainer 觸控路徑(P10 elevation 順序、P41 溢出點擊、P108 經 animation matrix 的觸控、P67 按鈕名稱);P65 與 P72 另有 expect 行。
+    # P16 (part 1), P71 (part 2), P19 P55 (part 3) since 2026-12-17 (ajni-listeners): list selection, unhandled-key, menu item and
+    # button press listeners now run their logic in Swift through SwiftCallback; each file has a log-contains expect only that listener meets.
+    # P16(第 1 部分)、P71(第 2 部分)、P19 P55(第 3 部分)自 2026-12-17 起(ajni-listeners):清單選取、unhandled-key、選單項目與按鈕按壓的
+    # listener 現經由 SwiftCallback 在 Swift 中執行；每個檔案都有一行只有該 listener 能滿足的 log-contains 預期。
     name: android (${{ matrix.part }}/4)
     strategy:
       fail-fast: false
       matrix:
         include:
         - part: 1
-          apps: 'P2 P8 P11 P12 P23 P30 P31 P39 P41 P43 P48 P65'
+          apps: 'P2 P8 P11 P12 P16 P23 P30 P31 P39 P41 P43 P48 P65'
         - part: 2
-          apps: 'P47 P49 P53 P67 P70 P76 P77 P86 P91 P95 P101 P114'
+          apps: 'P47 P49 P53 P67 P70 P71 P76 P77 P86 P91 P95 P101 P114'
         - part: 3
-          apps: 'P10 P29 P50 P72 P74 P90 P116 P120 P121 P122 P123 P124'
+          apps: 'P10 P19 P29 P50 P55 P72 P74 P90 P116 P120 P121 P122 P123 P124'
         - part: 4
           apps: 'P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134'
     runs-on: ubuntu-24.04
