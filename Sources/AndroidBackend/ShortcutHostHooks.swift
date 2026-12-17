@@ -1,14 +1,6 @@
 import AndroidKit
 import SwiftJava
 
-extension SwiftUnhandledKeyListener {
-    /// The listener's `View.OnUnhandledKeyEventListener` method, which carries the ACTION_DOWN
-    /// guard and the `getUnicodeChar(0)` decision before it asks the shortcut table.
-    /// listener 的 `View.OnUnhandledKeyEventListener` 方法：先做 ACTION_DOWN 守衛與 `getUnicodeChar(0)` 的抉擇，再去查快捷鍵表。
-    @JavaMethod
-    func onUnhandledKeyEvent(_ view: AndroidKit.View?, _ event: AndroidView.KeyEvent?) -> Bool
-}
-
 /// The window's content view: a `SwiftLinearLayout` with one addition, it offers an unconsumed key
 /// to the app's shortcut table before giving up on it. It was `ShortcutHostLayout.kt` until
 /// 2026-12-17; the steps are the same, moved into Swift. It is a LinearLayout, not a
@@ -31,7 +23,7 @@ extension SwiftUnhandledKeyListener {
 /// **Nothing fires twice.** Returning true here makes `mView.dispatchKeyEvent` return true, so
 /// `ViewRootImpl` stops before the unhandled-key manager.
 ///
-/// It holds the listener rather than asking the table itself: `SwiftUnhandledKeyListener` already
+/// It holds the listener rather than asking the table itself: `SwiftCallback.applicationShortcutListener` already
 /// carries the ACTION_DOWN guard and the `getUnicodeChar(0)` decision, and a second copy of those
 /// is a second place for them to drift.
 ///
@@ -43,12 +35,12 @@ extension SwiftUnhandledKeyListener {
 /// 才執行 unhandled-key manager,比任何 app 投遞得到的層級高一層;`Instrumentation.sendKeySync` 需要 app 持有不了的
 /// INJECT_EVENTS。**這個做法保留語意、降低高度**:`superDispatchKeyEvent` 先跑，只有在整個 view 階層都拒絕之後才查那張表。
 /// **不會有東西觸發兩次**:此處回傳 true 會讓 `ViewRootImpl` 在 unhandled-key manager 之前就停了。它**持有**那個 listener,
-/// 而不是自己去查表:`SwiftUnhandledKeyListener` 已經帶著 ACTION_DOWN 的守衛與 `getUnicodeChar(0)` 的抉擇，再抄一份就是多一個
+/// 而不是自己去查表:`SwiftCallback.applicationShortcutListener` 已經帶著 ACTION_DOWN 的守衛與 `getUnicodeChar(0)` 的抉擇，再抄一份就是多一個
 /// 讓它們漂移的地方。
 final class ShortcutHostHooks: SwiftLinearLayoutHooks {
     let hooks: SwiftHooks = [.key, .attach, .childChanged]
 
-    var shortcutListener: SwiftUnhandledKeyListener?
+    var shortcutListener: AndroidKit.View.OnUnhandledKeyEventListener?
 
     // **The rows above the content start below the status bar, whichever row is first.**
     // Only the navigation title kept clear of it, by padding itself; a `.toolbar` row or
@@ -196,7 +188,7 @@ final class ShortcutHostHooks: SwiftLinearLayoutHooks {
 
 extension SwiftLinearLayout {
     /// The root stack's shortcut listener (`ShortcutHostHooks`). 根堆疊的快捷鍵 listener(`ShortcutHostHooks`)。
-    func setShortcutListener(_ listener: SwiftUnhandledKeyListener?) {
+    func setShortcutListener(_ listener: AndroidKit.View.OnUnhandledKeyEventListener?) {
         hooksObject(as: ShortcutHostHooks.self)?.shortcutListener = listener
     }
 

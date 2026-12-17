@@ -1,3 +1,4 @@
+import AndroidKit
 import Foundation
 @_spi(Backends) import SwiftCrossUI
 import SwiftJava
@@ -9,16 +10,14 @@ extension AndroidBackend: BackendFeatures.FileOpenDialogs {
         window: Window?,
         resultHandler handleResult: @escaping (DialogResult<[Foundation.URL]>) -> Void
     ) {
-        let startingFolder = fileDialogOptions.initialDirectory.map {
-            JavaString($0.absoluteString, environment: Self.env)
-        }
+        let startingFolder = fileDialogOptions.initialDirectory?.absoluteString
 
         if openDialogOptions.allowSelectingFiles {
-            let options = FilesActivityContract.Options(
-                openDialogOptions.allowMultipleSelections,
-                fileDialogOptions.allowedContentTypes.flatMap(\.mimeTypes),
-                startingFolder,
-                fileDialogOptions.allowedContentTypes.flatMap { $0.fileExtensions + $0.conformingFileExtensions },
+            let request = OpenDocumentsRequest(
+                allowMultiple: openDialogOptions.allowMultipleSelections,
+                mimeTypes: fileDialogOptions.allowedContentTypes.flatMap(\.mimeTypes),
+                rootDirectory: startingFolder,
+                extensions: fileDialogOptions.allowedContentTypes.flatMap { $0.fileExtensions + $0.conformingFileExtensions },
                 environment: Self.env
             )
             let openHelpers = helpers
@@ -43,7 +42,11 @@ extension AndroidBackend: BackendFeatures.FileOpenDialogs {
                 }
                 handleResult(urls.isEmpty ? .cancelled : .success(urls))
             }
-            helpers.launchFilesActivityFrom(presentingActivity(for: window), options)
+            launchFileDialog(from: presentingActivity(for: window), .startActivity, input: request.intent) { result in
+                Self.deliverOpenedDocuments(
+                    request.uriStrings(from: result, resolver: Self.activity.getContentResolver())
+                )
+            }
         } else if openDialogOptions.allowSelectingDirectories {
             Self.folderDialogCallback = { url in
                 if let url {
@@ -52,7 +55,12 @@ extension AndroidBackend: BackendFeatures.FileOpenDialogs {
                     handleResult(.cancelled)
                 }
             }
-            helpers.launchFolderActivityFrom(presentingActivity(for: window), startingFolder)
+            let initialURI = startingFolder.flatMap {
+                try? JavaClass<AndroidUri>(environment: Self.env).parse($0)
+            }
+            launchFileDialog(from: presentingActivity(for: window), .openDocumentTree, input: initialURI) { result in
+                Self.deliverChosenFolder(result?.toString())
+            }
         } else {
             preconditionFailure("Neither file nor directory selection allowed?!")
         }

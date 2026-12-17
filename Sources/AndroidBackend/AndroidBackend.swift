@@ -356,7 +356,7 @@ public final class AndroidBackend: BaseAppBackend {
     /// `setApplicationMenu` 與視窗的 content view 是由不同的階段建立的,而兩者都不保證先到:
     /// 開場那一輪是「選單先設、還沒有 content view」,而之後的重建則是 content view 已經在了。
     /// 存起來,兩種順序就都以「同一個東西被掛上」收尾,而不是其中一種靜默地什麼都沒掛。
-    nonisolated(unsafe) static var applicationShortcutListener: SwiftUnhandledKeyListener?
+    nonisolated(unsafe) static var applicationShortcutListener: AndroidKit.View.OnUnhandledKeyEventListener?
 
     var helpers: AndroidBackendHelpers
 
@@ -380,53 +380,9 @@ public final class AndroidBackend: BaseAppBackend {
 
         let fragmentActivity = Self.activity.as(FragmentActivity.self)!
 
-        let filesCallback = FilesActivityCallback(environment: Self.env)
-        let filesAction = SwiftAction(environment: Self.env) {
-            let urls = filesCallback.getUrlStrings()
-            // A string Foundation cannot parse is logged and left out, not fatal:
-            // one odd URI from a document provider must not end the app.
-            // Foundation 解析不了的字串會被記錄並略過，而不是中止：文件提供者給的一個怪 URI 不該結束 app。
-            AndroidBackend.fileDialogCallback?(urls.compactMap {
-                guard let url = Foundation.URL(string: $0) else {
-                    log("file dialog: could not convert Uri to Foundation.URL, skipped: \($0)")
-                    return nil
-                }
-                return url
-            })
-            AndroidBackend.fileDialogCallback = nil
-        }
-        filesCallback.setAction(filesAction)
-
-        let folderCallback = FolderActivityCallback(environment: Self.env)
-        let folderAction = SwiftAction(environment: Self.env) {
-            let url = folderCallback.getUrlString()?.toString()
-            // As above; the handler gets nil, the same as a cancelled dialog.
-            // 同上;handler 收到 nil,與取消對話框相同。
-            AndroidBackend.folderDialogCallback?(url.flatMap {
-                guard let url = Foundation.URL(string: $0) else {
-                    log("folder dialog: could not convert Uri to Foundation.URL: \($0)")
-                    return nil
-                }
-                return url
-            })
-            AndroidBackend.folderDialogCallback = nil
-        }
-        folderCallback.setAction(folderAction)
-
-        helpers.registerActivityResults(fragmentActivity, filesCallback, folderCallback)
-
-        let saveCallback = FolderActivityCallback(environment: Self.env)
-        let saveAction = SwiftAction(environment: Self.env) {
-            let uri = saveCallback.getUrlString()?.toString()
-            AndroidBackend.saveDialogCallback?(uri)
-            AndroidBackend.saveDialogCallback = nil
-        }
-        saveCallback.setAction(saveAction)
-        helpers.registerSaveResult(fragmentActivity, saveCallback)
-
-        // The generic launchers (SwiftActivityResults.kt), registered at the same point as the
-        // three above: registerForActivityResult is refused once the activity has started.
-        // 通用的 launcher(SwiftActivityResults.kt),與上面三個在同一時間點註冊:activity 啟動後
+        // The activity-result launchers (SwiftActivityResults.kt), the file dialogs' included:
+        // registerForActivityResult is refused once the activity has started.
+        // activity result 的 launcher(SwiftActivityResults.kt),檔案對話框也在其中:activity 啟動後
         // registerForActivityResult 就會被拒絕。
         try! JavaClass<SwiftActivityResults>(environment: Self.env).register(fragmentActivity)
     }
@@ -434,12 +390,11 @@ public final class AndroidBackend: BaseAppBackend {
     public convenience init(delegate: any ActivityDelegate) {
         self.init()
 
-        let delegateObject = SwiftObject(delegate, environment: Self.env)
         let castedActivity = Self.activity.as(FragmentActivity.self)!
 
-        // ActivityListener.init connects it to the Activity, which keeps it alive without Swift
+        // installActivityListener connects it to the Activity, which keeps it alive without Swift
         // needing to keep any references to it.
-        _ = ActivityListener(castedActivity, delegateObject, environment: Self.env)
+        SwiftCallback.installActivityListener(on: castedActivity, delegate: delegate, environment: Self.env)
 
         delegate.onCreate(of: castedActivity, env: Self.env)
     }

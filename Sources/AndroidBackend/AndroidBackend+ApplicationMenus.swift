@@ -1,28 +1,11 @@
 import AndroidKit
 import SwiftCrossUI
 
-@JavaClass(
-    "dev.swiftcrossui.androidbackend.SwiftUnhandledKeyListener",
-    implements: AndroidKit.View.OnUnhandledKeyEventListener.self
-)
-class SwiftUnhandledKeyListener: JavaObject {
-    @JavaMethod
-    @_nonoverride convenience init(_ id: Int32, environment: JNIEnvironment? = nil)
-}
-
-@JavaImplementation("dev.swiftcrossui.androidbackend.SwiftUnhandledKeyListener")
-extension SwiftUnhandledKeyListener {
-    @JavaMethod
-    func swiftUnhandledKey(_ id: Int32, _ unicodeChar: Int32, _ metaState: Int32) -> Bool {
-        ApplicationShortcuts.handle(id: id, unicodeChar: unicodeChar, metaState: metaState)
-    }
-}
-
 /// The shortcuts a `CommandMenu` contributes, and the key that fires one.
 ///
-/// A JNI native method carries no captured state, so the table lives here and
-/// the listener carries a key into it -- the same arrangement `FocusHandlers`
-/// uses.
+/// The listener carries an id into this table rather than the entries
+/// themselves: the table is replaced on every scene-graph refresh, while the
+/// decor-view listener is added once and has to keep seeing the latest one.
 ///
 /// `nonisolated(unsafe)` for the reason that one gives: every access is on the
 /// Android main thread -- registration from the scene graph, delivery from a
@@ -30,8 +13,8 @@ extension SwiftUnhandledKeyListener {
 ///
 /// 一個 `CommandMenu` 所貢獻的快捷鍵,以及觸發其中之一的那個按鍵。
 ///
-/// 一個 JNI native method 不帶任何被捕捉的狀態,因此這張表住在這裡,而那個 listener 帶著一把進入它的
-/// 鍵——與 `FocusHandlers` 是同一種安排。
+/// listener 帶的是進入這張表的 id,而不是項目本身：表在每次 scene graph 更新時被取代，而 decor view 上的 listener
+/// 只加一次，必須一直看到最新的那張。
 ///
 /// `nonisolated(unsafe)` 的理由與那邊所給的相同:每一次存取都在 Android 主執行緒上——註冊來自
 /// scene graph,送達來自一次 view 回呼——而這個型別在別處無從觸及。
@@ -207,7 +190,7 @@ extension AndroidBackend: BackendFeatures.ApplicationMenus {
         // 每個快捷鍵計數器都是零。decor 的 listener 仍然只能加一次,因為 `addOnUnhandledKeyEventListener`
         // 是**附加**的,每次刷新加一個會讓每個動作執行「場景圖被重建過幾次」那麼多次;而
         // `setShortcutListener` 是**替換**,因此每次都呼叫不花什麼。
-        let listener = SwiftUnhandledKeyListener(id, environment: Self.env)
+        let listener = SwiftCallback.applicationShortcutListener(id: id, environment: Self.env)
         // **And the same listener on the content view, which is the half an action file can
         // reach.** The decor listener is what a real keyboard uses; it runs from `ViewRootImpl`,
         // above anything an application can post to, so a replay never reaches it --
@@ -243,7 +226,7 @@ extension AndroidBackend: BackendFeatures.ApplicationMenus {
         // 背後的表,而那才是真正會變的部分。
         Self.activity.getWindow()?.getDecorView()?
             .addOnUnhandledKeyEventListener(
-                listener.as(AndroidKit.View.OnUnhandledKeyEventListener.self)
+                listener
             )
 
     }

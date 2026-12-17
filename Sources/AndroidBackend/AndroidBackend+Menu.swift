@@ -17,18 +17,6 @@ extension AndroidKit.PopupMenu {
     func getMenu() -> AndroidKit.Menu!
 }
 
-@JavaClass(
-    "dev.swiftcrossui.androidbackend.CustomMenuItemClickListener",
-    implements: AndroidKit.MenuItem.OnMenuItemClickListener.self
-)
-class CustomMenuItemClickListener: JavaObject {
-    @JavaMethod
-    convenience init(
-        _ action: SwiftAction!,
-        environment: JNIEnvironment? = nil
-    )
-}
-
 // Note: This implementation relies on the fact that SwiftCrossUI::Menu.commit always calls
 // updatePopoverMenu before calling updateButton. If that is changed,
 // AndroidBackend.Menu.realizeMenu needs to be moved to be called in updatePopoverMenu instead of
@@ -141,13 +129,12 @@ extension AndroidBackend: BackendFeatures.AttachedMenus {
                     }
 
                     if environment.isEnabled {
-                        let onClick = CustomMenuItemClickListener(
-                            SwiftAction(environment: env) { action?() },
-                            environment: env
-                        )
+                        let onClick = SwiftCallback.menuItemClickListener(environment: env) {
+                            action?()
+                        }
 
                         _ = menuItem.setOnMenuItemClickListener(
-                            onClick.as(MenuItem.OnMenuItemClickListener.self)
+                            onClick
                         )
                     }
                 case .toggle(let label, let value, let onChange):
@@ -162,13 +149,12 @@ extension AndroidBackend: BackendFeatures.AttachedMenus {
                     .setChecked(value)!
 
                     if environment.isEnabled {
-                        let onClick = CustomMenuItemClickListener(
-                            SwiftAction(environment: env) { onChange(!value) },
-                            environment: env
-                        )
+                        let onClick = SwiftCallback.menuItemClickListener(environment: env) {
+                            onChange(!value)
+                        }
 
                         _ = menuItem.setOnMenuItemClickListener(
-                            onClick.as(MenuItem.OnMenuItemClickListener.self)
+                            onClick
                         )
                     }
                 case .separator:

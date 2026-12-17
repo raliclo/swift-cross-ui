@@ -1,35 +1,6 @@
 import AndroidKit
 import SwiftCrossUI
 
-@JavaClass(
-    "dev.swiftcrossui.androidbackend.SwiftFocusChangeListener",
-    implements: AndroidKit.ViewTreeObserver.OnGlobalFocusChangeListener.self
-)
-class SwiftFocusChangeListener: JavaObject {
-    @JavaMethod
-    @_nonoverride convenience init(_ id: Int32, environment: JNIEnvironment? = nil)
-
-    /// Adds the listener to the view, which puts it on its window's observer while attached.
-    /// 把 listener 加到 view 上；view 附加期間會把它放到所屬視窗的 observer 上。
-    @JavaMethod
-    func install(_ view: AndroidKit.View?)
-}
-
-extension JavaClass<SwiftFocusChangeListener> {
-    @JavaStaticMethod
-    func unfocus(_ view: AndroidKit.View?)
-}
-
-@JavaImplementation("dev.swiftcrossui.androidbackend.SwiftFocusChangeListener")
-extension SwiftFocusChangeListener {
-    /// `false` tells the listener its id is gone, and it takes itself off.
-    /// `false` 告訴 listener 它的 id 已不存在，它便把自己拿掉。
-    @JavaMethod
-    func swiftFocusChanged(_ id: Int32) -> Bool {
-        FocusHandlers.recheck(id: id)
-    }
-}
-
 /// The Swift side of the focus listener's id.
 ///
 /// A JNI native method carries no captured state, so the handler cannot travel
@@ -205,7 +176,12 @@ extension AndroidBackend: BackendFeatures.FocusableViews {
 
     public func unfocus(_ widget: Widget) {
         guard widget.hasFocus() else { return }
-        (try? JavaClass<SwiftFocusChangeListener>())?.unfocus(widget)
+        widget.clearFocus()
+        // Clearing the editor focus must also dismiss its input method.
+        // 清除編輯器焦點時，也必須關閉它的輸入法。
+        if let ime = try? JavaClass<WindowInsetsType>(environment: Self.env).ime() {
+            widget.getWindowInsetsController()?.hide(ime)
+        }
     }
 
     /// Whether this view or something inside it has the focus.
@@ -238,7 +214,7 @@ extension AndroidBackend: BackendFeatures.FocusableViews {
         // as many times as there had been frames.
         //
         // On the view tree observer, not on the view. `setOnFocusChangeListener`
-        // reports only the view it is set on -- see the Kotlin file for the
+        // reports only the view it is set on -- see `SwiftCallback.installGlobalFocusListener` for the
         // measurement that ruled it out.
         //
         // 只安裝一次,不是每幀一次:每一次版面計算都加一個 listener,不只會每幀配置一個 Java 物件,
@@ -246,16 +222,18 @@ extension AndroidBackend: BackendFeatures.FocusableViews {
         // 那麼多次。
         //
         // 掛在 view tree observer 上,不是掛在 view 上。`setOnFocusChangeListener` 只回報它被設定的
-        // 那個 view——排除它的那次量測見那個 Kotlin 檔案。
+        // 那個 view——排除它的那次量測見 `SwiftCallback.installGlobalFocusListener`。
         //
         // **Installed on the view, which adds it to its window's observer while
         // attached and takes it off when detached.** It used to go straight onto
         // `getViewTreeObserver()` and stay there for the life of the window,
         // reporting an id whose watch held the view strongly: neither the view
-        // nor the listener could ever be freed. See the Kotlin file.
+        // nor the listener could ever be freed. See `SwiftCallback.installGlobalFocusListener`.
         // **裝在 view 上，由 view 在附加期間把它加進所屬視窗的 observer、分離時拿掉。** 它原本直接掛在
         // `getViewTreeObserver()` 上，與視窗同壽，回報一個「其 watch 強參照著 view」的 id:view 與 listener
-        // 都永遠無法被釋放。見那個 Kotlin 檔案。
-        SwiftFocusChangeListener(id, environment: Self.env).install(widget)
+        // 都永遠無法被釋放。見 `SwiftCallback.installGlobalFocusListener`。
+        SwiftCallback.installGlobalFocusListener(on: widget, environment: Self.env) {
+            FocusHandlers.recheck(id: id)
+        }
     }
 }

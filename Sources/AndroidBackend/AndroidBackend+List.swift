@@ -94,21 +94,6 @@ extension CustomListAdapter {
     }
 }
 
-@JavaClass(
-    "dev.swiftcrossui.androidbackend.lists.ListItemSelectedListener",
-    implements: AndroidKit.AdapterView.OnItemSelectedListener.self
-)
-class ListItemSelectedListener: JavaObject {
-    @JavaMethod
-    @_nonoverride convenience init(environment: JNIEnvironment? = nil)
-
-    @JavaMethod
-    func getSelectedPosition() -> Int32
-
-    @JavaMethod
-    func setAction(_ action: SwiftAction?)
-}
-
 // swiftlint:disable force_try
 
 // implements BackendFeatures.SelectableListViews
@@ -131,10 +116,10 @@ extension AndroidBackend {
 
         // One object, registered twice. Which of the two callbacks fires
         // depends on how the row was reached, and on a phone it is always the
-        // click one -- see ListItemSelectedListener.
+        // click one -- see SwiftCallback.listSelectionListener.
         // 同一個物件，註冊兩次。兩個 callback 中哪一個會被觸發，取決於該列是以何種方式被抵達的，
-        // 而在手機上永遠是 click 那一個——見 ListItemSelectedListener。
-        let listener = ListItemSelectedListener(environment: Self.env)
+        // 而在手機上永遠是 click 那一個——見 SwiftCallback.listSelectionListener。
+        let listener = SwiftCallback.listSelectionListener(environment: Self.env)
         listView
             .setOnItemSelectedListener(
                 listener.as(AndroidKit.AdapterView.OnItemSelectedListener.self)
@@ -218,13 +203,9 @@ extension AndroidBackend {
     ) {
         let listener = listView.as(AndroidKit.ListView.self)!
             .getOnItemSelectedListener()!
-            .as(ListItemSelectedListener.self)!
+            .as(SwiftCallback.self)!
 
-        listener.setAction(
-            SwiftAction(environment: Self.env) {
-                action(Int(listener.getSelectedPosition()))
-            }
-        )
+        SwiftCallback.setListSelectionAction(action, on: listener, environment: Self.env)
     }
 
     public func setSelectedItem(

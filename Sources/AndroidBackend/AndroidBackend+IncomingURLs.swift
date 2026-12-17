@@ -10,13 +10,13 @@ import SwiftJava
 /// the data of the intent that started the activity, which is read once when
 /// the handler is first set. An app *already running* -- `singleTop`, or a
 /// link opened while it is in front -- gets `onNewIntent`, which reaches Swift
-/// through an `ActivityListener` this file installs whether or not the app
+/// through an activity listener (`SwiftCallback.installActivityListener`) this file installs whether or not the app
 /// passed its own `ActivityDelegate`. URLs that arrive before the view graph
 /// sets its handler are queued and replayed, as UIKitBackend does.
 ///
 /// `BackendFeatures.IncomingURLs`:app 被開啟時帶的 URL,以及執行中送給它的每一個 URL。來源有兩個，因為
 /// Android 有兩個：被連結**啟動**的 app,從啟動 activity 的那個 intent 的 data 取得，於第一次設定處理器時讀一次；
-/// **已在執行**的 app 收到 `onNewIntent`,經由本檔安裝的 `ActivityListener` 到達 Swift——不論 app 有沒有傳入自己的
+/// **已在執行**的 app 收到 `onNewIntent`,經由本檔安裝的 activity listener(`SwiftCallback.installActivityListener`)到達 Swift——不論 app 有沒有傳入自己的
 /// `ActivityDelegate`。在 view graph 設定處理器之前抵達的 URL 會先排隊、之後重播，與 UIKitBackend 相同。
 extension AndroidBackend: BackendFeatures.IncomingURLs {
     public func setIncomingURLHandler(to action: @escaping (URL) -> Void) {
@@ -70,9 +70,9 @@ extension AndroidBackend: BackendFeatures.IncomingURLs {
         let listener = IncomingURLListener(helpers: helpers)
         // Kept alive by the activity, as `init(delegate:)` relies on too.
         // 由 activity 保持存活，與 `init(delegate:)` 所依賴的相同。
-        _ = ActivityListener(
-            activity.as(FragmentActivity.self)!,
-            SwiftObject(listener, environment: env),
+        SwiftCallback.installActivityListener(
+            on: activity.as(FragmentActivity.self)!,
+            delegate: listener,
             environment: env
         )
     }
@@ -80,9 +80,9 @@ extension AndroidBackend: BackendFeatures.IncomingURLs {
 
 /// Hands `onNewIntent`'s URL to the backend.
 /// 把 `onNewIntent` 的 URL 交給 backend。
-/// `@unchecked Sendable` as `ActivityListener` is: it is only ever called on
+/// `@unchecked Sendable` as the activity listener is: it is only ever called on
 /// the main thread, from the activity's callbacks.
-/// `@unchecked Sendable`,與 `ActivityListener` 相同：它只會在主執行緒上、從 activity 的回呼被呼叫。
+/// `@unchecked Sendable`,與 activity listener 相同：它只會在主執行緒上、從 activity 的回呼被呼叫。
 final class IncomingURLListener: ActivityDelegate, @unchecked Sendable {
     let helpers: AndroidBackendHelpers
 
@@ -91,10 +91,10 @@ final class IncomingURLListener: ActivityDelegate, @unchecked Sendable {
     }
 
     func onNewIntent(for activity: FragmentActivity, intent: Intent, env: JNIEnvironment?) {
-        // On the main thread already -- `ActivityListener.onNewIntent` runs this
+        // On the main thread already -- `SwiftCallback.installActivityListener` runs this
         // inside `MainActor.assumeIsolated` -- but the protocol requirement is
         // nonisolated, so it is said again here.
-        // 已在主執行緒上——`ActivityListener.onNewIntent` 在 `MainActor.assumeIsolated` 內呼叫此處——
+        // 已在主執行緒上——`SwiftCallback.installActivityListener` 在 `MainActor.assumeIsolated` 內呼叫此處——
         // 但協定要求是 nonisolated,所以這裡再宣告一次。
         MainActor.assumeIsolated {
             if let url = AndroidBackend.url(in: intent, helpers: helpers) {

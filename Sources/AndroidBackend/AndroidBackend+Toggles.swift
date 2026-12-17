@@ -52,14 +52,13 @@ extension AndroidBackend {
     ) {
         button.setEnabled(environment.isEnabled)
 
-        let action = SwiftAction(environment: Self.env) {
+        let listener = SwiftCallback.checkedChangeListener(environment: Self.env) {
             let checked = button.isChecked()
             onChange(checked)
         }
-        let listener = CustomOnCheckedChangeListener(action, environment: Self.env)
 
         button.setOnCheckedChangeListener(
-            listener.as(AndroidKit.CompoundButton.OnCheckedChangeListener.self)!
+            listener
         )
     }
 

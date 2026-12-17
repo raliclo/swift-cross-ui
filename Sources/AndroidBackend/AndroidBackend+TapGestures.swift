@@ -26,8 +26,7 @@ extension AndroidBackend: BackendFeatures.TapGestures {
             case .secondary:
                 if environment.isEnabled {
                     tapGestureTarget.setOnTouchListener(
-                        SecondaryClickListener(action: action, environment: Self.env)
-                            .as(AndroidKit.View.OnTouchListener.self)!
+                        SwiftCallback.secondaryClickListener(environment: Self.env, action: action)
                     )
                 } else {
                     tapGestureTarget.setOnTouchListener(nil)
@@ -35,8 +34,7 @@ extension AndroidBackend: BackendFeatures.TapGestures {
             case .longPress:
                 if environment.isEnabled {
                     tapGestureTarget.setOnLongClickListener(
-                        ViewOnLongClickListener(action: action, environment: Self.env)
-                            .as(AndroidKit.View.OnLongClickListener.self)!
+                        SwiftCallback.longClickListener(environment: Self.env, action: action)
                     )
                 } else {
                     tapGestureTarget.setOnLongClickListener(nil)
