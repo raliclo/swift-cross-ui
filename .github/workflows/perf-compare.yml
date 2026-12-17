@@ -13,8 +13,8 @@
 #       [-f apps='P2 P8 P96 P117 P132'] [-f rounds=10]
 #
 # Output: perf-compare.csv2 (every sample, artifact perf-compare) and a job-summary
-# table with base median, head median, change and a bootstrap 95% interval; a change
-# is reported only when the interval excludes zero (perf_compare_summary.zsh).
+# table with base median, head median, change, a bootstrap 95% interval and an exact
+# rank-sum p; a change is reported only when its Holm-Bonferroni adjusted p over every tested row is below 0.05 (perf_compare_summary.zsh).
 # The emulator has no GPU (swiftshader), so frame times are CPU rendering: compare
 # them only within one run.
 #
@@ -22,7 +22,7 @@
 # 模擬器上交錯量測(perf_compare_android.zsh)。環境與 ci.yml 的 android job 相同：同樣的 runner、KVM、模擬器映像與
 # profile、Swift 6.4.3 及其 Android SDK、NDK、csv2 與 Gradle 快取。量測腳本取自觸發本 workflow 的 ref;每個 ref 用
 # 它自己的 compile.zsh 與 package_android.zsh 建置。輸出:perf-compare.csv2(每個樣本，artifact perf-compare)與 job
-# summary 表格(base 中位數、head 中位數、變化、bootstrap 95% 區間),只有區間不含 0 時才回報變化。模擬器沒有 GPU
+# summary 表格(base 中位數、head 中位數、變化、bootstrap 95% 區間、精確秩和 p),只有在所有受檢列上做 Holm-Bonferroni 校正後 p 仍低於 0.05 時才回報變化。模擬器沒有 GPU
 # (swiftshader),幀時間是 CPU 繪製的時間：只能在同一次 run 之內比較。
 name: Perf compare
 
