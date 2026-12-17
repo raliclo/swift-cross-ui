@@ -17,6 +17,11 @@
 # CustomSlider, so material.slider is kept as well (2026-12-17).
 # The fragment container's FragmentTransaction, FragmentContainerView and androidx.lifecycle classes joined them on 2026-12-17 (below).
 # The rest of AndroidX and Material is reached through our Kotlin, which R8 reads.
+# 2026-12-17 (ajni-listeners): the activity, lifecycle, Consumer and ActivityResult calls moved from
+# Kotlin to Swift, so ComponentActivity (getLifecycle, addOnNewIntentListener,
+# addOnConfigurationChangedListener), Lifecycle, LifecycleObserver, Consumer and ActivityResult are
+# named from Swift now. Without these rules every app died at launch with SIGILL
+# (CI 49984132862).
 #
 # R8 的規則，用於 release 建置。Swift 透過 JNI 以類別與成員名稱取用 Java,R8 看不到，所以 Swift 指名的一切都必須保留名稱與成員：
 # 我們自己的全部 Kotlin、swift-java 的 Java 端，以及 AndroidX、Material、Kotlin runtime 以外的一切；AndroidX 與 Material
@@ -28,6 +33,8 @@
 # AndroidxFragmentRepresentable's container (AndroidxFragmentRepresentable.swift) names FragmentTransaction, FragmentContainerView,
 # Lifecycle and LifecycleObserver from Swift, and reads Lifecycle.Event by its name, so they are kept too (2026-12-17).
 # AndroidxFragmentRepresentable 的容器(AndroidxFragmentRepresentable.swift)從 Swift 指名 FragmentTransaction、FragmentContainerView、Lifecycle 與 LifecycleObserver,並以名稱讀 Lifecycle.Event,所以一併保留(2026-12-17)。
+# 2026-12-17(ajni-listeners):activity、lifecycle、Consumer 與 ActivityResult 的呼叫由 Kotlin 移到 Swift,所以 ComponentActivity、
+# Lifecycle、LifecycleObserver、Consumer 與 ActivityResult 現在由 Swift 指名；沒有這些規則時每支 app 一啟動就因 SIGILL 結束(CI 49984132862)。
 
 -keep class !androidx.**,!com.google.android.material.**,!kotlin.**,!kotlinx.**,** { *; }
 -keep class com.google.android.material.chip.Chip { *; }
@@ -53,5 +60,10 @@
 # symbols moved out of Kotlin (MaterialSymbols.kt was what R8 saw calling it). / MaterialSymbolView.swift 自 2026-12-17
 # 起指名它(Material 符號移出 Kotlin;之前 R8 看到的呼叫者是 MaterialSymbols.kt)。
 -keep class androidx.core.graphics.PathParser { *; }
+-keep class androidx.activity.ComponentActivity { *; }
+-keep class androidx.core.app.ComponentActivity { *; }
+-keep interface androidx.lifecycle.DefaultLifecycleObserver { *; }
+-keep interface androidx.core.util.Consumer { *; }
+-keep class androidx.activity.result.ActivityResult { *; }
 -keepclasseswithmembernames class * { native <methods>; }
 -dontwarn **
