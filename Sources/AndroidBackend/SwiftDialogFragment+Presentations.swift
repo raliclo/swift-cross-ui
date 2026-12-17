@@ -30,6 +30,11 @@ extension SwiftDialogFragment {
 
     @JavaMethod
     func getChildFragmentManager() -> AndroidxFragmentManager?
+
+    /// DialogFragment.show, for a nested sheet in its parent's child FragmentManager.
+    /// DialogFragment.show,讓巢狀 sheet 顯示在父 sheet 的 child FragmentManager 中。
+    @JavaMethod
+    func show(_ manager: AndroidxFragmentManager?, _ tag: String)
 }
 
 /// `android.app.Dialog` methods whose Java signatures name `android.view` types, which
