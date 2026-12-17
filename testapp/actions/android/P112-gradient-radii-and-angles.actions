@@ -5,3 +5,17 @@ action,x,y,origin,button,key,micros,note,platform
 # api36b AVD (phone); no coordinates, so it runs on any device.
 # P112 在 Android 上:以點為單位的 RadialGradient 半徑，以及作為形狀與文字樣式的 AngularGradient。app 自己執行步驟(或啟動時就呈現全部內容)並記錄;本檔什麼都不按，只讓 app 保持開啟。通過條件見 testapp/P112.swift 的檔頭，從 logcat 與最終截圖讀取。
 sleep,,,,,,5000000,let P112 run,android
+# Pixel expects, read 2026-12-17 from the Kotlin PathView on CI run 49978439132 (ajni-drawers-base). The two
+# radial MIDPOINTS move if the radii stop being scaled by the density or the stops stop being remapped.
+# 像素期望，2026-12-17 讀自 Kotlin 版 PathView 的 CI run 49978439132(ajni-drawers-base)。若半徑不再乘上 density、
+# 或 stop 不再重新對應，兩個放射漸層的中段點就會移動。
+# expect: pixel 157,497 255,0,0 16 P112 RADIAL SMALL CENTRE
+# expect: pixel 157,420 138,0,117 30 P112 RADIAL SMALL MIDPOINT
+# expect: pixel 60,400 0,0,255 16 P112 RADIAL SMALL OUTSIDE
+# expect: pixel 682,549 255,0,0 16 P112 RADIAL WIDE CENTRE
+# expect: pixel 682,470 126,0,129 30 P112 RADIAL WIDE MIDPOINT
+# expect: pixel 100,820 0,88,167 30 P112 ANGULAR RECT UPPER LEFT
+# expect: pixel 420,940 207,48,0 30 P112 ANGULAR RECT LOWER RIGHT
+# expect: pixel 640,980 0,233,22 30 P112 ANGULAR CIRCLE LOWER LEFT
+# expect: pixel 250,1300 165,0,90 30 P112 ROTATED CIRCLE
+# expect: pixel 450,1330 65,0,190 30 P112 ROTATED SQUARE

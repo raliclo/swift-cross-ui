@@ -10,3 +10,14 @@ action,x,y,origin,button,key,micros,note,platform
 # P47 在 Android 上:表中每一個符號都畫出來。沒有要按的——斷言是畫面:36 個字形、沒有一個畫成名字,
 # 未知名稱畫成它自己的文字。
 sleep,,,,,,2500000,"let P47 draw the 36 symbols -- read the grid and the unknown name drawn as text",android
+# Pixel expects, read 2026-12-17 from the Kotlin MaterialSymbolView on CI run 49978439132 (ajni-drawers-base):
+# strokes of add, batteryLow, settings and clear, the hollow top of batteryLow, and the Label glyph.
+# 像素期望，2026-12-17 讀自 Kotlin 版 MaterialSymbolView 的 CI run 49978439132(ajni-drawers-base):
+# add、batteryLow、settings 與 clear 的筆畫,batteryLow 中空的上半部，以及 Label 的字形。
+# expect: pixel 70,745 20,20,20 40 P47 ADD GLYPH
+# expect: pixel 40,745 255,255,255 16 P47 BESIDE ADD
+# expect: pixel 445,885 0,0,0 40 P47 BATTERYLOW FILL
+# expect: pixel 445,860 255,255,255 16 P47 BATTERYLOW EMPTY TOP
+# expect: pixel 88,1258 0,0,0 40 P47 SETTINGS GLYPH
+# expect: pixel 312,1387 0,0,0 40 P47 CLEAR GLYPH
+# expect: pixel 70,1606 20,20,20 40 P47 LABEL ADD GLYPH

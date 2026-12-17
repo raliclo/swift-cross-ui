@@ -33,3 +33,11 @@ click,46,96,,left,,,"Add again -- add must become 2",android
 sleep,,,,,,500000,let the counter redraw,android
 click,397,96,,left,,,"the Delete button (trailing) -- trash must become 1, add must stay at 2",android
 sleep,,,,,,1200000,settle before the photograph,android
+# Pixel expects, read 2026-12-17 from the Kotlin toolbar glyphs on CI run 49978439132 (ajni-drawers-base): the info
+# and trash glyphs at the trailing end, in the theme text colour. Not the add glyph: with no toolbar the actualView
+# button rises to y 184 and its text is dark at (78,183) too, so a point there cannot fail (measured on the P47 capture).
+# 像素期望，2026-12-17 讀自 Kotlin 版工具列字形的 CI run 49978439132(ajni-drawers-base):尾端的 info 與 trash 字形，
+# 用的是主題文字色。不用 add 字形：沒有工具列時 actualView 按鈕會升到 y 184,(78,183) 也是深色文字，該點不可能失敗(以 P47 擷圖量得)。
+# expect: pixel 884,190 73,73,76 48 P53 TOOLBAR INFO GLYPH
+# expect: pixel 986,200 101,100,103 48 P53 TOOLBAR TRASH GLYPH
+# expect: pixel 1000,183 255,255,255 16 P53 INSIDE THE TRASH GLYPH
