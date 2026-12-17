@@ -27,6 +27,15 @@ extension AndroidKit.PopupWindow {
 
     @JavaMethod
     func isShowing() -> Bool
+
+    /// `setBackgroundDrawable` and `showAtLocation`, which AndroidKit leaves out: the tail
+    /// (`AndroidPopover.applyArrow`) and the side placement (`AndroidPopover.showBeside`).
+    /// AndroidKit 沒綁的 `setBackgroundDrawable` 與 `showAtLocation`:用於尾巴與側邊定位。
+    @JavaMethod
+    func setBackgroundDrawable(_ background: AndroidKit.Drawable?)
+
+    @JavaMethod
+    func showAtLocation(_ parent: AndroidKit.View?, _ gravity: Int32, _ x: Int32, _ y: Int32)
 }
 
 /// `PopupWindow`, anchored to the widget the modifier is attached to.
@@ -45,16 +54,15 @@ extension AndroidKit.PopupWindow {
 /// 那兩項行為:它必須接收觸控,而觸碰它以外之處必須把它關掉。兩者都在 ``createPopover(content:)``
 /// 中設定,而且都不是預設值。
 extension AndroidBackend: BackendFeatures.Popovers {
-    public typealias Popover = CustomPopupWindow
+    public typealias Popover = AndroidPopover
 
-    public func createPopover(content: Widget) -> CustomPopupWindow {
-        // A subclass, for one field: which side was asked for. See
-        // `CustomPopupWindow.kt` -- `PopupWindow` has no placement property, so
-        // the preference has to be remembered from when it is set until the
-        // popup is shown.
-        // 用一個子類別,只為了一個欄位:被要求的是哪一側。見 `CustomPopupWindow.kt`
-        // ——`PopupWindow` 沒有表示位置的屬性,因此那個偏好必須從「被設定時」一路記到「popup 被顯示時」。
-        let popup = CustomPopupWindow(Self.activity, environment: Self.env)
+    public func createPopover(content: Widget) -> AndroidPopover {
+        // A wrapper, for what `PopupWindow` has no property for: the side asked for, the
+        // panel colour the tail is drawn in, and the fit. See `AndroidPopover.swift`.
+        // 一層包裝，為了 `PopupWindow` 沒有屬性可存的東西：被要求的那一側、尾巴所用的面板顏色，
+        // 以及放不放得下。見 `AndroidPopover.swift`。
+        let popover = AndroidPopover(activity: Self.activity, environment: Self.env)
+        let popup = popover.popup
         popup.setContentView(content)
 
         // Focusable so it receives touches at all, and outside-touchable so a
@@ -65,11 +73,11 @@ extension AndroidBackend: BackendFeatures.Popovers {
         popup.setFocusable(true)
         popup.setOutsideTouchable(true)
 
-        return popup
+        return popover
     }
 
     public func updatePopover(
-        _ popover: CustomPopupWindow,
+        _ popover: AndroidPopover,
         environment: EnvironmentValues,
         size: SIMD2<Int>,
         backgroundColor: SwiftCrossUI.Color.Resolved?,
@@ -102,7 +110,7 @@ extension AndroidBackend: BackendFeatures.Popovers {
         // `nil` 會畫成透明，而不是還原平台預設值；這**確實**是與另外四個 backend 的差異：一個 view 的
         // 背景色沒有「未設定」這種狀態，只有顏色。其下的視窗仍然提供 popup 自身的背景，因此這塊面板
         // 不會變成一個洞。
-        popover.as(PopupWindowContent.self)?.getContentView()?
+        popover.popup.as(PopupWindowContent.self)?.getContentView()?
             .setBackgroundColor(backgroundColor?.asColorInt() ?? 0)
 
         // The same colour again, on the popup itself, because the tail is drawn
@@ -112,24 +120,24 @@ extension AndroidBackend: BackendFeatures.Popovers {
         // 同一個顏色再設一次,設在 popup 自己身上,因為尾巴是由 popup 的背景繪製的,它必須是**面板的**
         // 顏色,而不是它背後那個視窗的顏色。`nil` 時交由 popup 去解析主題自己的背景色——那也正是該情況下
         // 面板所顯示的顏色。
-        popover.setPanelColor(backgroundColor?.asColorInt() ?? 0, backgroundColor != nil)
+        popover.panelColor = backgroundColor?.asColorInt()
 
         let density = environment.androidActivity.getResources()
             .getDisplayMetrics().density
-        popover.setWidth(Self.layoutLength(size.x, density: density))
-        popover.setHeight(Self.layoutLength(size.y, density: density))
+        popover.popup.setWidth(Self.layoutLength(size.x, density: density))
+        popover.popup.setHeight(Self.layoutLength(size.y, density: density))
 
         let action = SwiftAction(environment: Self.env) {
             onDismiss()
         }
-        popover.setOnDismissListener(
+        popover.popup.setOnDismissListener(
             CustomPopupDismissListener(action, environment: Self.env)
                 .as(AndroidKit.PopupWindow.OnDismissListener.self)
         )
     }
 
     public func presentPopover(
-        _ popover: CustomPopupWindow,
+        _ popover: AndroidPopover,
         relativeTo anchor: Widget,
         window: Window
     ) {
@@ -194,28 +202,28 @@ extension AndroidBackend: BackendFeatures.Popovers {
         // 沒有 environment;而本 backend 中「點與像素之間的唯一換算」發生在最後一刻,與 synthesiser 相同。
         let density = Self.activity?.getResources()?.getDisplayMetrics()?.density ?? 1
         let arrowPixels = Int32((8.0 * Double(density)).rounded())
-        let resolved = popover.resolveEdge(anchor, popover.getPreferredEdge(), arrowPixels)
-        popover.applyArrow(resolved, arrowPixels, anchorWidth, anchorHeight)
+        let resolved = popover.resolveEdge(anchor: anchor, requested: popover.preferredEdge, arrowPx: arrowPixels)
+        popover.applyArrow(edge: resolved, arrowPx: arrowPixels, anchorWidthPx: anchorWidth, anchorHeightPx: anchorHeight)
 
-        let popupHeight = popover.getHeight()
+        let popupHeight = popover.popup.getHeight()
 
         switch Self.edge(forPreference: resolved) {
             case .top:
-                popover.showAsDropDown(anchor, 0, -(anchorHeight + popupHeight))
+                popover.popup.showAsDropDown(anchor, 0, -(anchorHeight + popupHeight))
             case .bottom:
-                popover.showAsDropDown(anchor, 0, 0)
+                popover.popup.showAsDropDown(anchor, 0, 0)
             case .leading, .trailing:
-                // Placed and clamped in Kotlin, with the arrow following --
-                // see CustomPopupWindow.showBeside.
-                // 在 Kotlin 中定位並夾住，箭頭跟著走——見 CustomPopupWindow.showBeside。
-                popover.showBeside(anchor, resolved, arrowPixels)
+                // Placed and clamped, with the arrow following --
+                // see AndroidPopover.showBeside.
+                // 定位並夾住，箭頭跟著走——見 AndroidPopover.showBeside。
+                popover.showBeside(anchor: anchor, edge: resolved, arrowPx: arrowPixels)
             case nil:
-                popover.showAsDropDown(anchor)
+                popover.popup.showAsDropDown(anchor)
         }
     }
 
-    /// The stored number, as an ``SwiftCrossUI/Edge``. See `CustomPopupWindow.kt`.
-    /// 存下的那個數字,轉回 ``SwiftCrossUI/Edge``。見 `CustomPopupWindow.kt`。
+    /// The stored number, as an ``SwiftCrossUI/Edge``. See `AndroidPopover.swift`.
+    /// 存下的那個數字,轉回 ``SwiftCrossUI/Edge``。見 `AndroidPopover.swift`。
     private static func edge(forPreference value: Int32) -> SwiftCrossUI.Edge? {
         switch value {
             case 1: return .top
@@ -236,12 +244,12 @@ extension AndroidBackend: BackendFeatures.Popovers {
         }
     }
 
-    public func dismissPopover(_ popover: CustomPopupWindow, window: Window) {
-        popover.dismiss()
+    public func dismissPopover(_ popover: AndroidPopover, window: Window) {
+        popover.popup.dismiss()
     }
 
-    public func size(ofPopover popover: CustomPopupWindow) -> SIMD2<Int> {
-        SIMD2(Int(popover.getWidth()), Int(popover.getHeight()))
+    public func size(ofPopover popover: AndroidPopover) -> SIMD2<Int> {
+        SIMD2(Int(popover.popup.getWidth()), Int(popover.popup.getHeight()))
     }
 }
 
@@ -262,7 +270,7 @@ extension AndroidBackend: BackendFeatures.PopoverArrowEdges {
     /// `GtkPopover.position`、WinUI 設定 `Flyout.placement`、AppKit 與 UIKit 各自把一個邊傳給呈現
     /// popover 的那個呼叫。`PopupWindow` 三者皆無:它只會「掉在錨點下方」,而其餘每一側都是同一個呼叫
     /// 加上一個位移。
-    public func setPreferredArrowEdge(ofPopover popover: CustomPopupWindow, to edge: Edge?) {
-        popover.setPreferredEdge(Self.preference(for: edge))
+    public func setPreferredArrowEdge(ofPopover popover: AndroidPopover, to edge: Edge?) {
+        popover.preferredEdge = Self.preference(for: edge)
     }
 }
