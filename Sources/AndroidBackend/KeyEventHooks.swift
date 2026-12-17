@@ -129,7 +129,8 @@ final class KeyEventHooks: SwiftViewGroupHooks {
                 Self.phaseDown
             }
         let keyCode = event.getKeyCode()
-        let isModifier = (try? JavaClass<AndroidView.KeyEvent>())?.isModifierKey(keyCode) ?? false
+        // swiftlint:disable:next force_try
+        let isModifier = try! JavaClass<AndroidView.KeyEvent>().isModifierKey(keyCode)
         // `getUnicodeChar(0)` asks which key this is, ignoring what is held; the no-argument form
         // asks what it produced. `SwiftUnhandledKeyListener` records the same distinction, and
         // `KeyPress` is written in exactly these two halves.
