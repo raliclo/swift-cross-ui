@@ -1,4 +1,7 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains selected Science
+# Written by P16.loggedSelection when SwiftCallback.listSelectionListener reports the tap (2026-12-17, ajni-listeners); a listener that does not call into Swift leaves it UNMET.
+# 由 P16.loggedSelection 在 SwiftCallback.listSelectionListener 回報點擊時寫出(2026-12-17,ajni-listeners);不呼叫 Swift 的 listener 會讓它 UNMET。
 # P16 on Android: press a sidebar row and check that the detail pane follows
 # (#160's neighbour -- the split view itself, not its initial size).
 #
