@@ -64,7 +64,7 @@ final class TextInputHooks: SwiftEditTextHooks {
     func setText(_ view: SwiftEditText, _ text: String) {
         isSettingText = true
         defer { isSettingText = false }
-        view.setText(AndroidBackend.charSequence(from: text))
+        view.setText(javaCharSequence(text, environment: view.javaEnvironment))
     }
 
     // ---- submit / 送出
@@ -325,4 +325,13 @@ final class TextInputHooks: SwiftEditTextHooks {
 class InputMethodManager: JavaObject {
     @JavaMethod
     func restartInput(_ view: AndroidKit.View?)
+}
+
+/// A Java CharSequence holding `string`. `AndroidBackend.charSequence(from:)` is main-actor
+/// isolated (it reads `AndroidBackend.env`); the hooks objects are called from JNI callbacks that
+/// are not, so they pass the environment of the view they are setting (CI 49979436461, 2026-12-17).
+/// 一個裝著 `string` 的 Java CharSequence。`AndroidBackend.charSequence(from:)` 隔離於 main actor(它讀
+/// `AndroidBackend.env`);hooks 物件從非隔離的 JNI callback 被呼叫，所以傳入所設定之 view 的 environment。
+func javaCharSequence(_ string: String, environment: JNIEnvironment?) -> CharSequence {
+    JavaString(string, environment: environment).as(CharSequence.self)!
 }

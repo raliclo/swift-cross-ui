@@ -53,7 +53,7 @@ final class AlertHooks: SwiftDialogFragmentHooks {
 
     func update(title: String, buttons: [String]) {
         self.title = title
-        titleView?.setText(AndroidBackend.charSequence(from: title))
+        titleView?.setText(javaCharSequence(title, environment: titleView?.javaEnvironment))
         self.buttons = buttons
         setButtons()
     }
@@ -89,7 +89,7 @@ final class AlertHooks: SwiftDialogFragmentHooks {
         titleView.setLayoutParams(titleLayoutParams.as(AndroidKit.ViewGroup.LayoutParams.self))
         titleView.setGravity(Self.gravityStartTop)
         if let title {
-            titleView.setText(AndroidBackend.charSequence(from: title))
+            titleView.setText(javaCharSequence(title, environment: titleView.javaEnvironment))
         }
         self.titleView = titleView
         rootView.addView(titleView)
@@ -123,7 +123,7 @@ final class AlertHooks: SwiftDialogFragmentHooks {
         let context = buttonContainer.getContext()
         for (index, text) in buttons.enumerated() {
             let button = AndroidKit.Button(context, environment: environment)
-            button.setText(AndroidBackend.charSequence(from: text))
+            button.setText(javaCharSequence(text, environment: environment))
             button.setBackgroundColor(0)  // 0 = transparent / 透明
             let fragmentReference = fragmentReference
             button.setOnClickListener(
