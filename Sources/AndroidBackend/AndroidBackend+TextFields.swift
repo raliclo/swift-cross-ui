@@ -128,7 +128,7 @@ extension AndroidBackend {
         apply(environment.backendTextFieldStyle, to: editText, key: textField, in: environment)
     }
 
-    /// Gives a `CustomEditText` one of the four ``BackendTextFieldStyle``
+    /// Gives a text field (a `SwiftEditText`) one of the four ``BackendTextFieldStyle``
     /// shapes.
     ///
     /// Android is the only one of the five with no border property at all.

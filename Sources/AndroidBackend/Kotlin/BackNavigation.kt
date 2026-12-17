@@ -85,9 +85,10 @@ object ScuiBackNavigation {
 
     /**
      * Runs a Back handler; if Swift calls notHandled() from inside it, `letThrough` disables the
-     * callback that ran it and dispatches Back again. Used by windows here and by CustomSheet.
+     * callback that ran it and dispatches Back again. Used by windows here (the sheet does the same
+     * in Swift since 2026-12-17: SheetHooks in AndroidSheet.swift).
      * 執行一個返回 handler;若 Swift 在其中呼叫 notHandled(),`letThrough` 停用執行它的 callback 並再派送一次返回。
-     * 由這裡的視窗與 CustomSheet 使用。
+     * 由這裡的視窗使用(sheet 自 2026-12-17 起在 Swift 中做同樣的事:AndroidSheet.swift 的 SheetHooks)。
      */
     fun dispatch(action: SwiftAction, letThrough: () -> Unit) {
         this.letThrough = letThrough
