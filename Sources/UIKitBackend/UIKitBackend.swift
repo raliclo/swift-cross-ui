@@ -741,6 +741,15 @@ open class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         {
             onReceiveURL(url)
         }
+
+        // A URL the app was launched with: under scenes it comes here, not in
+        // `launchOptions[.url]` (A2, 2026-12-17). / 啟動 app 時帶的 URL:在 scene 下它出現在這裡，而不是
+        // `launchOptions[.url]`(A2,2026-12-17)。
+        if let onReceiveURL = UIKitBackend.onReceiveURL {
+            for context in connectionOptions.urlContexts {
+                onReceiveURL(context.url)
+            }
+        }
     }
 
     open func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
@@ -748,6 +757,23 @@ open class SceneDelegate: UIResponder, UIWindowSceneDelegate {
            let url = userActivity.webpageURL
         {
             onReceiveURL(url)
+        }
+    }
+
+    /// Delivers URLs opened while the scene is connected, such as a custom scheme
+    /// (`myapp://`) opened from another app. Under the scene life cycle UIKit calls this
+    /// and not `application(_:open:options:)`, so before it was here `onOpenURL` heard
+    /// no custom-scheme URL on iOS (Android-JNI plan, iOS 27 review A2, 2026-12-17).
+    /// 傳遞 scene 已連線時開啟的 URL,例如由其他 app 開啟的自訂 scheme(`myapp://`)。在 scene 生命週期下 UIKit
+    /// 呼叫的是這個方法而不是 `application(_:open:options:)`,所以在加上它之前,iOS 上的 `onOpenURL` 收不到任何
+    /// 自訂 scheme 的 URL(Android-JNI 計畫,iOS 27 審查 A2,2026-12-17)。
+    ///
+    /// - Important: If you override this method in a subclass, call
+    /// `super.scene(scene, openURLContexts: URLContexts)`.
+    open func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        guard let onReceiveURL = UIKitBackend.onReceiveURL else { return }
+        for context in URLContexts {
+            onReceiveURL(context.url)
         }
     }
 
