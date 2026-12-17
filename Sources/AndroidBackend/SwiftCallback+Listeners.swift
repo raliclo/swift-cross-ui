@@ -654,7 +654,16 @@ extension SwiftCallback {
     ) {
         let weakActivity = JavaWeakReference(activity, environment: environment)
         let callback = SwiftCallback(environment: environment) { event, args in
-            guard let activity = weakActivity.get()?.as(FragmentActivity.self) else { return nil }
+            // Android calls these on the main thread, so handing the JNI objects and the delegate
+            // into MainActor.assumeIsolated does not cross threads. Without the nonisolated(unsafe)
+            // copies Swift 6 refused the sends (CI 49977669754, 2026-12-17).
+            // Android 在主執行緒上呼叫這些，所以把 JNI 物件與 delegate 交給 MainActor.assumeIsolated 不會跨執行緒;
+            // 沒有 nonisolated(unsafe) 副本時 Swift 6 拒絕這些傳送(CI 49977669754,2026-12-17)。
+            nonisolated(unsafe) let delegate = delegate
+            nonisolated(unsafe) let args = args
+            // The activity itself is read from the weak reference below. 下方由弱參照取得 activity 本身。
+            guard let found = weakActivity.get()?.as(FragmentActivity.self) else { return nil }
+            nonisolated(unsafe) let activity = found
             MainActor.assumeIsolated {
                 let env = AndroidBackend.env
                 switch event {
