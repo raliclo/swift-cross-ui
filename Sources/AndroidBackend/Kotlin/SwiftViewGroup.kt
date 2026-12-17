@@ -49,8 +49,13 @@ import dev.swiftcrossui.androidbackend.SwiftHooks.TOUCH
  * `super*` 方法接回平台行為。基底是 FrameLayout 而非 ViewGroup:ViewGroup.onLayout 是抽象的，未設遮罩的 layout hook
  * 需要可退回的 `super`;而這個類別要取代的每個容器都是子 view 填滿自己的 FrameLayout(下方的
  * `generateDefaultLayoutParams`,與它們各自的寫法相同)。
+ *
+ * Open so that a type other Kotlin code tests with `is` can stay a type while its logic moves to
+ * Swift: `CustomContainer` is a subclass that adds only its LayoutParams type (2026-12-17).
+ * 設為 open,讓其他 Kotlin 程式以 `is` 檢查的型別在邏輯移到 Swift 之後仍是一個型別:`CustomContainer` 是只多了
+ * 它的 LayoutParams 型別的子類別(2026-12-17)。
  */
-class SwiftViewGroup(context: Context, val handle: SwiftObject?, hooks: Int) :
+open class SwiftViewGroup(context: Context, val handle: SwiftObject?, hooks: Int) :
     FrameLayout(context) {
     /** 0 when there is no Swift object; every hook then calls `super`. 沒有 Swift 物件時為 0,所有 hook 都呼叫 `super`。 */
     private val handlePointer: Long = handle?.pointerValue ?: 0L
