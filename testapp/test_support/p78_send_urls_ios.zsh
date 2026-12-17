@@ -26,7 +26,30 @@ shots="$testapp/output/screenshots"
 mkdir -p "$shots"
 device="${IOS_SIM_DEVICE:-swift-cross-ui}"
 bundle=dev.swiftcrossui.testapp.debugTarget
-fail() { print -u2 -r -- "ios: FAIL -- $*"; exit 1; }
+# On failure, what is needed to tell "the URL never launched the app" from "the app
+# ran but wrote its log elsewhere", since nobody can watch the CI simulator: the
+# installed URL types, Documents, whether the process is alive, the simulator log
+# lines about the scheme or the app, and a screenshot (a system prompt shows there).
+# 失敗時印出分辨「URL 沒把 app 叫起來」與「app 有跑但紀錄寫到別處」所需的資訊，因為沒人看得到 CI 的模擬器：
+# 已安裝的 URL types、Documents、行程是否還在、模擬器 log 中有關此 scheme 或此 app 的行，以及一張截圖(系統確認框會出現在那裡)。
+diagnose() {
+    print -r -- "== P78 diagnostics"
+    local app_dir
+    app_dir="$(xcrun simctl get_app_container "$device" "$bundle" app 2>/dev/null)"
+    print -r -- "-- installed URL types ($app_dir)"
+    [ -n "$app_dir" ] && plutil -extract CFBundleURLTypes xml1 -o - "$app_dir/Info.plist" 2>&1
+    print -r -- "-- Documents"
+    [ -n "${data:-}" ] && ls -la "$data/Documents" 2>&1
+    [ -n "${log:-}" ] && [ -f "$log" ] && { print -r -- "-- $log"; cat "$log"; }
+    print -r -- "-- process"
+    xcrun simctl spawn "$device" launchctl list 2>/dev/null | grep -i debugTarget
+    print -r -- "-- simulator log, last 3 minutes"
+    xcrun simctl spawn "$device" log show --last 3m --style compact \
+        --predicate 'eventMessage CONTAINS[c] "scui-testapp" OR process == "debugTarget" OR (process == "SpringBoard" AND eventMessage CONTAINS[c] "openURL")' \
+        2>&1 | grep -v -E "InterfaceStyle|KeyboardScene|ScenePostSettings" | tail -120
+    xcrun simctl io "$device" screenshot --type=png "$shots/p78-ios-fail-$(date +%Y%m%d-%H%M%S).png" >/dev/null 2>&1
+}
+fail() { print -u2 -r -- "ios: FAIL -- $*"; diagnose; exit 1; }
 
 zsh "$testapp/test_ios.zsh" P78 --no-showtime || fail "build or install failed"
 xcrun simctl terminate "$device" "$bundle" >/dev/null 2>&1
