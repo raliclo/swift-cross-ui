@@ -95,9 +95,9 @@ public enum TextDragSelectionPhase: String, Sendable {
 ///
 /// **One state machine, used by the backends that see raw pointer events**
 /// (AppKit, GTK, WinUI). UIKit has `UILongPressGestureRecognizer`, which makes
-/// the same decision with the system's own numbers; Android's lives in Kotlin
-/// (`CustomEditText.kt`), with the same rules, because the touch events never
-/// cross into Swift.
+/// the same decision with the system's own numbers; Android's is the text
+/// field's touch hook (`TextInputHooks.swift`), with the same rules and the
+/// platform's timeout and slop, written out there rather than shared.
 ///
 /// The rules, in order:
 ///   - moving more than ``maximumDistance`` before ``minimumDuration`` is an
@@ -111,8 +111,8 @@ public enum TextDragSelectionPhase: String, Sendable {
 ///
 /// 每個 backend 對一次按壓所做的判斷：這是一次會選取的長按，還是屬於 toolkit 的一般點擊或拖曳?**一個狀態機，
 /// 給看得到原始指標事件的 backend 使用**(AppKit、GTK、WinUI)。UIKit 有 `UILongPressGestureRecognizer`,
-/// 以系統自己的數字做同一個判斷;Android 的在 Kotlin(`CustomEditText.kt`),規則相同，因為觸控事件從不進入
-/// Swift。規則依序：在 ``minimumDuration`` 之前移動超過 ``maximumDistance`` 是一般拖曳(捲動、toolkit 自己的
+/// 以系統自己的數字做同一個判斷;Android 的是文字欄位的 touch hook(`TextInputHooks.swift`),規則相同、用平台的逾時與 slop,
+/// 在那裡另寫一份而不共用。規則依序：在 ``minimumDuration`` 之前移動超過 ``maximumDistance`` 是一般拖曳(捲動、toolkit 自己的
 /// 拖曳選取),回 ``Event/passThrough``;到 ``minimumDuration`` 時仍按著且仍在附近，回兩端都在按壓點的
 /// ``Event/select(anchor:extent:)``——插入點放在手指所在處;之後每次移動是 ``Event/extend(to:)``,放開是
 /// ``Event/finish``;沒有計時器的 backend 則在下一個事件才得知：在 ``minimumDuration`` 之後、從未放行過的

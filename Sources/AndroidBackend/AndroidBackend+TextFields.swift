@@ -5,7 +5,28 @@ import SwiftJava
 // implements BackendFeatures.TextFields & BackendFeatures.SecureFields & BackendFeatures.TextEditors
 extension AndroidBackend {
     public func createTextField() -> Widget {
-        let field = CustomEditText(activity: Self.activity, environment: Self.env)
+        makeTextInput(isSecure: false)
+    }
+
+    /// A `SwiftEditText` driven by `TextInputHooks`, with the editor-action listener that
+    /// submits, already plain (see `makePlain`). What `CustomEditText(activity:)` and
+    /// `SecureEditText(activity:)` built until 2026-12-17.
+    /// 由 `TextInputHooks` 驅動的 `SwiftEditText`,帶有負責送出的編輯器動作 listener,一開始就是 plain(見 `makePlain`)。
+    /// 即 2026-12-17 之前 `CustomEditText(activity:)` 與 `SecureEditText(activity:)` 建出的東西。
+    func makeTextInput(isSecure: Bool) -> SwiftEditText {
+        let hooks = TextInputHooks(isSecure: isSecure)
+        let field = SwiftEditText(Self.activity, hooks: hooks, environment: Self.env)
+        // Every field has the listener, as CustomEditText installed it in its init; it
+        // returns false unless the action submits and a handler is set.
+        // 每個欄位都有這個 listener,如同 CustomEditText 在 init 中安裝的;除非該動作會送出且有 handler,否則回傳 false。
+        let listener = SwiftCallback(environment: Self.env) { event, args in
+            guard event == .editorAction, args.count >= 2,
+                let view = args[0]?.as(AndroidKit.TextView.self),
+                let actionId = args[1]?.as(JavaInteger.self)?.intValue()
+            else { return nil }
+            return SwiftCallback.boolean(hooks.editorAction(view, actionId: actionId))
+        }
+        field.setOnEditorActionListener(listener.as(AndroidKit.TextView.OnEditorActionListener.self))
         Self.makePlain(field)
         return field
     }
@@ -18,7 +39,7 @@ extension AndroidBackend {
     /// 一開始就是 `.automatic`/`.plain`:沒有背景、沒有內縮、沒有最小高度。核心在套用樣式(`commit`)之前就量測
     /// 欄位(`computeLayout`),所以帶著主題底線建立的欄位被排成 45 dp 高，樣式拿掉底線之後仍維持那個高度:P31 的文字
     /// 底下留著一段空白欄位(2026-10-10)。
-    static func makePlain(_ field: CustomEditText) {
+    static func makePlain(_ field: AndroidKit.EditText) {
         field.setBackground(nil)
         field.setPadding(0, 0, 0, 0)
         field.setMinHeight(0)
@@ -26,38 +47,27 @@ extension AndroidBackend {
     }
 
     private func updateTextField(
-        _ textField: CustomEditText,
+        _ textField: SwiftEditText,
         placeholder: String,
         environment: EnvironmentValues,
         onChange: @escaping (String) -> Void,
         onSubmit: (() -> Void)?,
         isMultiline: Bool
     ) {
+        let hooks = textField.hooksObject(as: TextInputHooks.self)!
         textField.setHint(Self.charSequence(from: placeholder))
-        textField.setOnChange(
-            SwiftAction(environment: Self.env) {
-                // Don't take textField as a weak reference, because otherwise it
-                // gets dropped immediately (it's not actually held anywhere; it's
-                // just a wrapper around a Java class instance). This doesn't cause
-                // a reference cycle because textField doesn't hold the SwiftAction,
-                // (Java does).
-                let content = textField.getText().toString()
-                onChange(content)
-            }
-        )
+        // The text arrives with the change: TextView passes its whole buffer to onTextChanged.
+        // 文字隨變更一起送達:TextView 把整個緩衝區傳給 onTextChanged。
+        hooks.onChange = onChange
         textField.setEnabled(environment.isEnabled)
         textField.setMaxLines(isMultiline ? .max : 1)
 
         let expectedInputType = environment.textContentType.toInputType(isMultiline: isMultiline)
         if textField.getInputType() != expectedInputType {
-            textField.setInputType(expectedInputType)
+            hooks.applyInputType(textField, expectedInputType)
         }
 
-        if let onSubmit {
-            textField.setOnSubmit(SwiftAction(environment: Self.env, action: onSubmit))
-        } else {
-            textField.setOnSubmit(nil)
-        }
+        hooks.setOnSubmit(textField, onSubmit)
         // Disabled, the text in the default colour at 30% unless the app chose
         // one, as UIKitBackend's resolvedForegroundColor colours a text field and
         // a text editor: P29's disabled editor read black on Android, grey on
@@ -86,7 +96,7 @@ extension AndroidBackend {
         onChange: @escaping (String) -> Void,
         onSubmit: @escaping () -> Void
     ) {
-        let editText = textField.as(CustomEditText.self)!
+        let editText = textField.as(SwiftEditText.self)!
         updateTextField(
             editText,
             placeholder: placeholder,
@@ -103,8 +113,8 @@ extension AndroidBackend {
         //
         // `updateSecureField` does route through here, so a secure field runs
         // this too -- always with `.automatic`, because `SecureField` does not
-        // set `backendTextFieldStyle`. That costs one `restoreDefaultChrome()`
-        // per update and changes nothing, which is the correct behaviour for a
+        // set `backendTextFieldStyle`. `apply` returns early once the style
+        // and scheme are unchanged, which is the correct behaviour for a
         // control with no style to choose.
         //
         // 在此 overload 中套用，而非在上方那個私有的共用實作中。`updateTextEditor` 同樣會呼叫該共用
@@ -112,8 +122,8 @@ extension AndroidBackend {
         // **輸入框**的樣式，等於每次更新都把文字編輯器剛拿掉的外框裝飾又裝回去。
         //
         // `updateSecureField` 確實會經過這裡，因此安全欄位也會執行到——且永遠是 `.automatic`，
-        // 因為 `SecureField` 不會設定 `backendTextFieldStyle`。其代價是每次更新多一次
-        // `restoreDefaultChrome()`，且不改變任何東西；對一個沒有樣式可選的控制項而言，這正是
+        // 因為 `SecureField` 不會設定 `backendTextFieldStyle`。樣式與配色不變時 `apply` 會提早返回；
+        // 對一個沒有樣式可選的控制項而言，這正是
         // 正確的行為。
         apply(environment.backendTextFieldStyle, to: editText, key: textField, in: environment)
     }
@@ -134,10 +144,10 @@ extension AndroidBackend {
     ///
     /// - **Padding travels with it.** A background `Drawable` supplies a
     ///   `View`'s padding on Android, so swapping the background silently
-    ///   changes the text inset. Every arm here sets padding explicitly; the
-    ///   `automatic` arm restores the saved pair together, which is why
-    ///   `restoreDefaultChrome()` exists on the Kotlin side rather than a bare
-    ///   background getter.
+    ///   changes the text inset. Every arm here sets padding explicitly, and
+    ///   `.automatic` is `.plain`: no background and no padding. (The saved
+    ///   theme chrome, CustomEditText.restoreDefaultChrome, had no caller and went
+    ///   with that class on 2026-12-17.)
     /// - **Everything is in pixels.** `GradientDrawable` takes device pixels,
     ///   not dp, so a 1dp stroke on a 3x screen must be passed as 3. The
     ///   density comes from the display metrics, the same conversion
@@ -158,9 +168,9 @@ extension AndroidBackend {
     /// 「背景即邊框」帶來兩項後果，而兩者都很容易弄錯：
     ///
     /// - **padding 會跟著一起走。** 在 Android 上，背景 `Drawable` 會提供 `View` 的 padding，因此
-    ///   替換背景也會悄悄改變文字的內縮。此處每一個分支都明確設定 padding；`automatic` 分支則把
-    ///   存下的那一對一併還原，這正是 Kotlin 端存在 `restoreDefaultChrome()`、而不是一個單純
-    ///   background getter 的原因。
+    ///   替換背景也會悄悄改變文字的內縮。此處每一個分支都明確設定 padding;`.automatic` 即 `.plain`:沒有背景、
+    ///   沒有 padding。(存下的主題外框 CustomEditText.restoreDefaultChrome 沒有呼叫者，2026-12-17 隨該類別
+    ///   一併移除。)
     /// - **一切都以像素計。** `GradientDrawable` 收的是裝置像素而非 dp，因此 1dp 的描邊在 3 倍螢幕
     ///   上必須以 3 傳入。density 取自 display metrics，與
     ///   `AndroidBackend+CornerRadius.swift` 所做的換算(`AndroidBackend.density`)相同。
@@ -189,7 +199,7 @@ extension AndroidBackend {
 
     private func apply(
         _ style: BackendTextFieldStyle,
-        to textField: CustomEditText,
+        to textField: SwiftEditText,
         // The widget the core holds: `as` makes a new wrapper per call, which a `LastSet` cannot key on.
         key: AnyObject,
         in environment: EnvironmentValues
@@ -271,8 +281,8 @@ extension AndroidBackend {
     }
 
     public func setContent(ofTextField textField: Widget, to content: String) {
-        let textField = textField.as(CustomEditText.self)!
-        textField.setTextFromSwift(content)
+        let textField = textField.as(SwiftEditText.self)!
+        textField.hooksObject(as: TextInputHooks.self)!.setText(textField, content)
     }
 
     public func getContent(ofTextField textField: Widget) -> String {
@@ -281,9 +291,7 @@ extension AndroidBackend {
     }
 
     public func createSecureField() -> Widget {
-        let field = SecureEditText(activity: Self.activity, environment: Self.env)
-        Self.makePlain(field)
-        return field
+        makeTextInput(isSecure: true)
     }
 
     public func updateSecureField(
@@ -311,9 +319,7 @@ extension AndroidBackend {
     }
 
     public func createTextEditor() -> Widget {
-        let editText = CustomEditText(activity: Self.activity, environment: Self.env)
-        Self.makePlain(editText)
-        return editText
+        makeTextInput(isSecure: false)
     }
 
     public func updateTextEditor(
@@ -322,7 +328,7 @@ extension AndroidBackend {
         onChange: @escaping (String) -> Void
     ) {
         updateTextField(
-            textEditor.as(CustomEditText.self)!,
+            textEditor.as(SwiftEditText.self)!,
             placeholder: "",
             environment: environment,
             onChange: onChange,
