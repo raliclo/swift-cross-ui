@@ -131,10 +131,10 @@ final class ScrollHooks: SwiftViewGroupHooks {
             if depth > 0, let current = node {
                 node = AndroidKit.FrameLayout(javaHolder: current.javaHolder).getChildAt(0)
             }
-            guard let node else { break }
+            guard let scrollView = node else { break }
             switch axis {
-                case .vertical: offset.y = node.getScrollY()
-                case .horizontal: offset.x = node.getScrollX()
+                case .vertical: offset.y = scrollView.getScrollY()
+                case .horizontal: offset.x = scrollView.getScrollX()
             }
         }
         return offset
