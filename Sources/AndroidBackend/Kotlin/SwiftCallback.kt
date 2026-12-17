@@ -9,7 +9,11 @@ import android.view.View
 import android.widget.AdapterView
 import android.widget.CompoundButton
 import android.widget.PopupWindow
+import android.widget.NumberPicker
+import android.widget.RadioGroup
+import android.widget.TextView
 import androidx.activity.result.ActivityResultCallback
+import com.google.android.material.slider.Slider
 
 /**
  * One listener class for every Android callback interface; what happens is decided in Swift.
@@ -45,6 +49,12 @@ class SwiftCallback(private val handle: SwiftObject) :
     DialogInterface.OnClickListener,
     DialogInterface.OnDismissListener,
     DialogInterface.OnCancelListener,
+    TextView.OnEditorActionListener,
+    RadioGroup.OnCheckedChangeListener,
+    NumberPicker.OnValueChangeListener,
+    DialogInterface.OnShowListener,
+    Slider.OnChangeListener,
+    Slider.OnSliderTouchListener,
     ActivityResultCallback<Any?>,
     Runnable {
     private val handlePointer: Long = handle.pointerValue
@@ -117,6 +127,33 @@ class SwiftCallback(private val handle: SwiftObject) :
         invoke(RUN, arrayOf<Any?>())
     }
 
+    override fun onEditorAction(view: TextView?, actionId: Int, event: KeyEvent?) =
+        invokeBoolean(EDITOR_ACTION, arrayOf<Any?>(view, actionId, event))
+
+    override fun onCheckedChanged(group: RadioGroup, checkedId: Int) {
+        invoke(RADIO_CHECKED_CHANGE, arrayOf<Any?>(group, checkedId))
+    }
+
+    override fun onValueChange(picker: NumberPicker, oldVal: Int, newVal: Int) {
+        invoke(NUMBER_VALUE_CHANGE, arrayOf<Any?>(picker, oldVal, newVal))
+    }
+
+    override fun onShow(dialog: DialogInterface?) {
+        invoke(DIALOG_SHOW, arrayOf<Any?>(dialog))
+    }
+
+    override fun onValueChange(slider: Slider, value: Float, fromUser: Boolean) {
+        invoke(SLIDER_VALUE_CHANGE, arrayOf<Any?>(slider, value, fromUser))
+    }
+
+    override fun onStartTrackingTouch(slider: Slider) {
+        invoke(SLIDER_START_TOUCH, arrayOf<Any?>(slider))
+    }
+
+    override fun onStopTrackingTouch(slider: Slider) {
+        invoke(SLIDER_STOP_TOUCH, arrayOf<Any?>(slider))
+    }
+
     // Implemented in SwiftCallback.swift. 實作於 SwiftCallback.swift。
     private external fun swiftInvoke(handle: Long, event: Int, args: Array<Any?>): Any?
 
@@ -141,5 +178,12 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val DIALOG_CANCEL = 17
         const val ACTIVITY_RESULT = 18
         const val RUN = 19
+        const val EDITOR_ACTION = 20
+        const val RADIO_CHECKED_CHANGE = 21
+        const val NUMBER_VALUE_CHANGE = 22
+        const val DIALOG_SHOW = 23
+        const val SLIDER_VALUE_CHANGE = 24
+        const val SLIDER_START_TOUCH = 25
+        const val SLIDER_STOP_TOUCH = 26
     }
 }

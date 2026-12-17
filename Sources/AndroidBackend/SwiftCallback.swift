@@ -38,6 +38,13 @@ extension SwiftCallback {
         static let dialogCancel = Event(rawValue: 17)
         static let activityResult = Event(rawValue: 18)
         static let run = Event(rawValue: 19)
+        static let editorAction = Event(rawValue: 20)
+        static let radioCheckedChange = Event(rawValue: 21)
+        static let numberValueChange = Event(rawValue: 22)
+        static let dialogShow = Event(rawValue: 23)
+        static let sliderValueChange = Event(rawValue: 24)
+        static let sliderStartTouch = Event(rawValue: 25)
+        static let sliderStopTouch = Event(rawValue: 26)
     }
 
     /// The event and the callback's own arguments, boxed (an Int arrives as `java.lang.Integer`).

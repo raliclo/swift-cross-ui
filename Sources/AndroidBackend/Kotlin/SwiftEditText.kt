@@ -6,7 +6,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import androidx.appcompat.widget.AppCompatEditText
+import android.widget.EditText
 import dev.swiftcrossui.androidbackend.SwiftHooks.INPUT_CONNECTION
 import dev.swiftcrossui.androidbackend.SwiftHooks.KEY
 import dev.swiftcrossui.androidbackend.SwiftHooks.KEY_PRE_IME
@@ -21,11 +21,17 @@ import dev.swiftcrossui.androidbackend.SwiftHooks.TOUCH
  * TextView calls `onTextChanged` from its own constructor, before [hooks] is assigned; [hooks] is
  * still 0 then, so that call goes to `super` and never reaches Swift.
  *
+ * The base is the platform EditText, not AppCompatEditText: the fields it replaces (CustomEditText,
+ * SecureEditText) were platform EditTexts, and AppCompat brings its own background drawable and
+ * padding, which `.automatic` restores (ajni-text-dialogs, 2026-12-17).
+ *
  * 一個不含邏輯、hook 由 Swift 實作的文字欄位(`SwiftEditText.swift`);與 [SwiftViewGroup] 的安排相同。TextView 在
  * 自己的建構式中就會呼叫 `onTextChanged`,那時 [hooks] 尚未指定、仍為 0,所以那次呼叫走 `super`,不會到 Swift。
+ * 基底是平台的 EditText 而非 AppCompatEditText:它取代的欄位(CustomEditText、SecureEditText)是平台 EditText,
+ * 而 AppCompat 帶有自己的背景 drawable 與 padding,`.automatic` 會還原它們(ajni-text-dialogs,2026-12-17)。
  */
 class SwiftEditText(context: Context, val handle: SwiftObject?, hooks: Int) :
-    AppCompatEditText(context) {
+    EditText(context) {
     private val handlePointer: Long = handle?.pointerValue ?: 0L
 
     var hooks: Int = 0
