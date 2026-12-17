@@ -5,7 +5,7 @@
 #   zsh testapp/test_support/p78_send_urls_ios.zsh            the simulator IOS_SIM_DEVICE names
 #   zsh testapp/test_support/p78_send_urls_ios.zsh --help
 #
-# Builds and installs P78 (test_ios.zsh P78). Under the scene life cycle the two URLs reach the app
+# Builds P78, then replays actions/ios/P78-received-twice.actions, whose openurl rows the XCUITest runner performs. Under the scene life cycle the two URLs reach the app
 # in different places -- the launch URL in the scene's connection options, the second in
 # scene(_:openURLContexts:) -- and before 2026-12-17 neither was delivered (A2), which is why both are
 # sent. A URL launch passes no arguments, so a p78-debug file in the app's Documents turns its log on.
@@ -14,7 +14,7 @@
 # P78 在 iOS 上的通過條件：以一個 URL 冷啟動，app 在前景時再送第二個，檢查紀錄有「received 2」,先 launch 後
 # running。在 scene 生命週期下兩個 URL 從不同地方進來(啟動 URL 在 scene 的連線選項裡，第二個經
 # scene(_:openURLContexts:)),2026-12-17 之前兩者都沒有被傳遞(A2),所以兩個都送。URL 啟動不帶參數，因此由 app
-# Documents 裡的 p78-debug 檔開啟紀錄。通過時以 0 結束。
+# Documents 裡的 p78-debug 檔開啟紀錄。URL 由 XCUITest runner 依 actions/ios/P78-received-twice.actions 的 openurl 列開啟。通過時以 0 結束。
 script_path="${0:A}"
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
     sed -n '2,12p' "$script_path" | sed 's/^# \{0,1\}//'
@@ -59,19 +59,19 @@ log="$data/Documents/p78-debug-events.log"
 rm -f "$log"
 : > "$data/Documents/p78-debug"
 
-# Cold: the app is not running, so the URL arrives with the scene's connection.
-# 冷啟動:app 未執行，所以 URL 隨 scene 的連線一起進來。
-xcrun simctl openurl "$device" scui-testapp://launch || fail "openurl launch"
-SECONDS=0
-until grep -aq 'RENDER COMPLETE' "$log" 2>/dev/null; do
-    [ "$SECONDS" -lt 60 ] || fail "P78 did not render within 60 s"
-    sleep 1
-done
-sleep 2
-# Running: the scene is connected, so the URL goes to scene(_:openURLContexts:).
-# 執行中:scene 已連線，所以 URL 交給 scene(_:openURLContexts:)。
-xcrun simctl openurl "$device" scui-testapp://running || fail "openurl running"
-sleep 4
+# The URLs are opened by the XCUITest runner (openurl rows), not simctl openurl: on iOS 27 a
+# custom scheme from simctl first asks "Open in debugTarget?" and nothing launches unattended
+# (run 49968191518). The file ends the app, opens scui-testapp://launch cold, waits, then opens
+# scui-testapp://running while it is in front.
+# URL 由 XCUITest runner 開啟(openurl 列),不用 simctl openurl:iOS 27 上 simctl 的自訂 scheme 會先問
+# 「Open in debugTarget?」,無人值守時什麼都不會啟動(run 49968191518)。動作檔先結束 app、以冷啟動開
+# scui-testapp://launch、等待，再於前景時開 scui-testapp://running。
+replay="$testapp/actions/ios/P78-received-twice.actions"
+zsh "$testapp/test_ios.zsh" P78 --no-build --actionfile "$replay" || fail "replay of ${replay:t} failed"
+grep -aq 'RENDER COMPLETE' "$log" 2>/dev/null || fail "P78 never rendered with the marker set"
+print -r -- "== $log"
+cat "$log"
+print -r -- "=="
 
 xcrun simctl io "$device" screenshot --type=png "$shots/p78-ios-final-$(date +%Y%m%d-%H%M%S).png" >/dev/null 2>&1
 xcrun simctl terminate "$device" "$bundle" >/dev/null 2>&1

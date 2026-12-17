@@ -326,6 +326,37 @@ final class ActionFileUITests: XCTestCase {
                                 .utf8
                         )
                     )
+                case "terminate":
+                    // Ends the app under test, so a following `openurl` launches it cold
+                    // and the URL arrives with the scene connection (P78, A2, 2026-12-17).
+                    // 結束受測 app,讓後面的 `openurl` 以冷啟動開它，URL 隨 scene 連線送達(P78,A2,2026-12-17)。
+                    app.terminate()
+                    frontApp = app
+                    FileHandle.standardError.write(Data("-actionfile: terminated \(bundleIdentifier)\n".utf8))
+                case "openurl":
+                    // Opens the `key` URL with the app under test: launched cold if it is
+                    // not running, delivered to the running scene if it is. `simctl openurl`
+                    // cannot do this unattended on iOS 27: a custom scheme first shows
+                    // "Open in debugTarget?" and nothing launches until someone taps Open
+                    // (CI screenshot p78-ios-fail-20261217-043850.png, run 49968191518). If
+                    // that prompt appears here too, it is answered and the log says so.
+                    // 以受測 app 開啟 `key` 的 URL:未執行時冷啟動，執行中時送進現有 scene。iOS 27 上 `simctl openurl`
+                    // 無法無人值守做到：自訂 scheme 會先跳出「Open in debugTarget?」,沒人按 Open 就什麼都不會啟動
+                    // (CI 截圖 p78-ios-fail-20261217-043850.png,run 49968191518)。若這裡也跳出該確認框，就替它按下並記錄。
+                    guard let url = URL(string: action.key), url.scheme != nil else {
+                        throw ActionFileError.unsupported("openurl '\(action.key)': not a URL", action.line)
+                    }
+                    guard #available(iOS 16.4, *) else {
+                        throw ActionFileError.unsupported("openurl needs iOS 16.4 (XCUIApplication.open)", action.line)
+                    }
+                    app.open(url)
+                    let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+                    let confirmed = confirm.waitForExistence(timeout: 3)
+                    if confirmed { confirm.tap() }
+                    frontApp = app
+                    FileHandle.standardError.write(
+                        Data("-actionfile: opened \(action.key)\(confirmed ? " (confirmed in SpringBoard)" : "")\n".utf8)
+                    )
                 case "taplabel":
                     // Taps the first hittable element labelled `key` in whichever
                     // app is frontmost. Other apps' layouts differ by device and

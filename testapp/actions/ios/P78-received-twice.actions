@@ -1,7 +1,14 @@
 action,x,y,origin,button,key,micros,note,platform
 # P78 on iOS: .onOpenURL for the URL the app is opened with and for one sent while it runs (A2, 2026-12-17).
-# An action file has no action that opens a URL, so this only holds the window for the capture; the pass is
-# test_support/p78_send_urls_ios.zsh: simctl openurl scui-testapp://launch cold, then scui-testapp://running -> "received 1: launch", "received 2: running".
-# Launched this way the capture reads "received 0" by design. No coordinates.
-# P78 在 iOS 上:action 檔沒有開啟 URL 的動作，本檔只讓視窗停留以供截圖；通過條件由 test_support/p78_send_urls_ios.zsh 驗證(received 2,先 launch 後 running)。以本檔啟動時截圖本來就是 received 0。
+# The XCUITest runner ends the app, opens scui-testapp://launch cold (the URL arrives with the scene connection),
+# waits, then opens scui-testapp://running while it is in front (scene(_:openURLContexts:)). Not simctl openurl:
+# on iOS 27 that first asks "Open in debugTarget?" and nothing launches unattended (run 49968191518).
+# The capture reads "received 2", launch then running; test_support/p78_send_urls_ios.zsh checks the log. No coordinates.
+# P78 在 iOS 上:XCUITest runner 先結束 app,以冷啟動開 scui-testapp://launch(URL 隨 scene 連線送達),等待後在前景時開
+# scui-testapp://running(scene(_:openURLContexts:))。不用 simctl openurl:iOS 27 會先問「Open in debugTarget?」,無人值守時不會啟動。
+# 截圖應為 received 2,先 launch 後 running;test_support/p78_send_urls_ios.zsh 檢查紀錄。
+terminate,,,,,,0,end the app so the next row launches it cold,ios
+openurl,,,,,scui-testapp://launch,0,cold launch with the URL,ios
+sleep,,,,,,8000000,let it launch and render,ios
+openurl,,,,,scui-testapp://running,0,a second URL while it is in front,ios
 sleep,,,,,,4000000,hold for the capture,ios
