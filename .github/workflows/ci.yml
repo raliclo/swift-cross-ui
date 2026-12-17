@@ -543,19 +543,21 @@ jobs:
     # SwiftView / SwiftViewGroup / SwiftCallback / SwiftDialogFragment (ajni-datepickers) is checked here; P41 also by expect lines.
     # P41 與 P90 自 2026-12-17 起(現在在第 1 與第 3 部分):DatePicker 的 app,讓選擇器由 Kotlin view 改為
     # SwiftView / SwiftViewGroup / SwiftCallback / SwiftDialogFragment(ajni-datepickers)在這裡受檢查;P41 另有 expect 行。
+    # P23 P43 (part 1), P47 P53 (part 2), P112 (part 4) since 2026-12-17: the drawers moved from Kotlin into Swift (ajni-drawers), with pixel expects.
+    # P23 P43(第 1 部分)、P47 P53(第 2 部分)、P112(第 4 部分)自 2026-12-17 起：由 Kotlin 移到 Swift 的繪圖類別(ajni-drawers),附像素預期。
     name: android (${{ matrix.part }}/4)
     strategy:
       fail-fast: false
       matrix:
         include:
         - part: 1
-          apps: 'P2 P8 P11 P12 P30 P31 P39 P41 P48'
+          apps: 'P2 P8 P11 P12 P23 P30 P31 P39 P41 P43 P48'
         - part: 2
-          apps: 'P49 P70 P76 P77 P86 P91 P95 P101 P114'
+          apps: 'P47 P49 P53 P70 P76 P77 P86 P91 P95 P101 P114'
         - part: 3
           apps: 'P29 P50 P74 P90 P116 P120 P121 P122 P123 P124'
         - part: 4
-          apps: 'P125 P126 P127 P128 P129 P130 P131 P132 P133'
+          apps: 'P112 P125 P126 P127 P128 P129 P130 P131 P132 P133'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
