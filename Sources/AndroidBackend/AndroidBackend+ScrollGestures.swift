@@ -31,7 +31,7 @@ import SwiftCrossUI
 /// Android 是第一個「這個旗標真的分得出兩種裝置」的 backend。
 extension AndroidBackend: BackendFeatures.ScrollGestures {
     public func createScrollGestureTarget(wrapping child: Widget) -> Widget {
-        let container = ScrollGestureContainer(context: Self.activity)
+        let container = SwiftViewGroup(Self.activity, hooks: ScrollGestureHooks(), environment: Self.env)
         container.addView(child)
         return container.as(AndroidKit.View.self)!
     }
@@ -42,24 +42,21 @@ extension AndroidBackend: BackendFeatures.ScrollGestures {
         onChange: @escaping (ScrollGestureValue) -> Void,
         onEnd: @escaping (ScrollGestureValue) -> Void
     ) {
-        let target = target.as(ScrollGestureContainer.self)!
-        let value = { @MainActor in
+        let hooks = target.as(SwiftViewGroup.self)!.hooksObject(as: ScrollGestureHooks.self)!
+        let value = { (hooks: ScrollGestureHooks) in
             ScrollGestureValue(
-                delta: SIMD2(Double(target.getDeltaX()), Double(target.getDeltaY())),
-                translation: SIMD2(
-                    Double(target.getTravelX()),
-                    Double(target.getTravelY())
-                ),
-                isPrecise: target.isPrecise()
+                delta: SIMD2(Double(hooks.deltaX), Double(hooks.deltaY)),
+                translation: SIMD2(Double(hooks.travelX), Double(hooks.travelY)),
+                isPrecise: hooks.isPrecise
             )
         }
-        target.setOnChange(
+        // Touch events arrive on the main thread, where SwiftCrossUI runs.
+        // 觸控事件在主執行緒送達,SwiftCrossUI 也在那裡執行。
+        hooks.onChange =
             environment.isEnabled
-                ? SwiftAction(action: { MainActor.assumeIsolated { onChange(value()) } }) : nil
-        )
-        target.setOnEnd(
+            ? { hooks in MainActor.assumeIsolated { onChange(value(hooks)) } } : nil
+        hooks.onEnd =
             environment.isEnabled
-                ? SwiftAction(action: { MainActor.assumeIsolated { onEnd(value()) } }) : nil
-        )
+            ? { hooks in MainActor.assumeIsolated { onEnd(value(hooks)) } } : nil
     }
 }

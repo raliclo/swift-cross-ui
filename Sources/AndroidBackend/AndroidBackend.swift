@@ -1044,7 +1044,7 @@ extension AndroidBackend {
     public func show(widget: Widget) {}
 
     public func createContainer() -> Widget {
-        CustomContainer(Self.activity, environment: Self.env)
+        CustomContainer.make(Self.activity, environment: Self.env)
             .as(AndroidKit.View.self)!
     }
 

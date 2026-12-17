@@ -25,6 +25,6 @@ extension AndroidBackend: BackendFeatures.ZIndices {
         } else {
             Self.drawingOrders.forget(container)
         }
-        custom.setDrawingOrder((order ?? []).map { Int32($0) })
+        custom.hooksObject(as: CustomContainerHooks.self)?.setDrawingOrder((order ?? []).map { Int32($0) }, of: custom)
     }
 }

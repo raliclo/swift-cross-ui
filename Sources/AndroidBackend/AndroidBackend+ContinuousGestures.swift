@@ -6,7 +6,7 @@ extension AndroidBackend: BackendFeatures.DragGestures,
     BackendFeatures.RotateGestures
 {
     public func createDragGestureTarget(wrapping child: Widget) -> Widget {
-        container(wrapping: child, kind: 0)
+        container(wrapping: child, kind: .drag)
     }
 
     public func updateDragGestureTarget(
@@ -15,38 +15,17 @@ extension AndroidBackend: BackendFeatures.DragGestures,
         onChange: @escaping (DragGestureValue) -> Void,
         onEnd: @escaping (DragGestureValue) -> Void
     ) {
-        let target = target.as(ContinuousGestureContainer.self)!
-        // Weakly, through Java: the container holds these actions, and a captured
-        // wrapper would be a JNI global reference back to it -- a cycle neither
-        // collector can free. See `JavaWeakReference`.
-        // 經由 Java 弱參照:容器持有這些 action,被捕捉的包裝物件會是指回它的 JNI 全域參照——兩邊的回收機制
-        // 都釋放不了的循環。見 `JavaWeakReference`。
-        let weakTarget = JavaWeakReference(target, environment: Self.env)
-        let value = { @MainActor () -> DragGestureValue? in
-            guard let target = weakTarget.get()?.as(ContinuousGestureContainer.self) else {
-                return nil
-            }
-            return DragGestureValue(
-                startLocation: SIMD2(Double(target.getStartX()), Double(target.getStartY())),
-                location: SIMD2(Double(target.getCurrentX()), Double(target.getCurrentY()))
+        let value = { (hooks: ContinuousGestureHooks) in
+            DragGestureValue(
+                startLocation: SIMD2(Double(hooks.startX), Double(hooks.startY)),
+                location: SIMD2(Double(hooks.currentX), Double(hooks.currentY))
             )
         }
-        target.setOnChange(
-            environment.isEnabled
-                ? SwiftAction(action: {
-                    MainActor.assumeIsolated { if let value = value() { onChange(value) } }
-                }) : nil
-        )
-        target.setOnEnd(
-            environment.isEnabled
-                ? SwiftAction(action: {
-                    MainActor.assumeIsolated { if let value = value() { onEnd(value) } }
-                }) : nil
-        )
+        update(target, environment: environment, onChange: onChange, onEnd: onEnd, value: value)
     }
 
     public func createMagnifyGestureTarget(wrapping child: Widget) -> Widget {
-        container(wrapping: child, kind: 1)
+        container(wrapping: child, kind: .magnify)
     }
 
     public func updateMagnifyGestureTarget(
@@ -55,30 +34,14 @@ extension AndroidBackend: BackendFeatures.DragGestures,
         onChange: @escaping (MagnifyGestureValue) -> Void,
         onEnd: @escaping (MagnifyGestureValue) -> Void
     ) {
-        let target = target.as(ContinuousGestureContainer.self)!
-        let weakTarget = JavaWeakReference(target, environment: Self.env)
-        let value = { @MainActor () -> MagnifyGestureValue? in
-            guard let target = weakTarget.get()?.as(ContinuousGestureContainer.self) else {
-                return nil
-            }
-            return MagnifyGestureValue(magnification: Double(target.getMagnification()))
+        let value = { (hooks: ContinuousGestureHooks) in
+            MagnifyGestureValue(magnification: Double(hooks.magnification))
         }
-        target.setOnChange(
-            environment.isEnabled
-                ? SwiftAction(action: {
-                    MainActor.assumeIsolated { if let value = value() { onChange(value) } }
-                }) : nil
-        )
-        target.setOnEnd(
-            environment.isEnabled
-                ? SwiftAction(action: {
-                    MainActor.assumeIsolated { if let value = value() { onEnd(value) } }
-                }) : nil
-        )
+        update(target, environment: environment, onChange: onChange, onEnd: onEnd, value: value)
     }
 
     public func createRotateGestureTarget(wrapping child: Widget) -> Widget {
-        container(wrapping: child, kind: 2)
+        container(wrapping: child, kind: .rotate)
     }
 
     public func updateRotateGestureTarget(
@@ -87,32 +50,36 @@ extension AndroidBackend: BackendFeatures.DragGestures,
         onChange: @escaping (RotateGestureValue) -> Void,
         onEnd: @escaping (RotateGestureValue) -> Void
     ) {
-        let target = target.as(ContinuousGestureContainer.self)!
-        let weakTarget = JavaWeakReference(target, environment: Self.env)
-        let value = { @MainActor () -> RotateGestureValue? in
-            guard let target = weakTarget.get()?.as(ContinuousGestureContainer.self) else {
-                return nil
-            }
-            return RotateGestureValue(radians: Double(target.getRadians()))
+        let value = { (hooks: ContinuousGestureHooks) in
+            RotateGestureValue(radians: Double(hooks.radians))
         }
-        target.setOnChange(
-            environment.isEnabled
-                ? SwiftAction(action: {
-                    MainActor.assumeIsolated { if let value = value() { onChange(value) } }
-                }) : nil
-        )
-        target.setOnEnd(
-            environment.isEnabled
-                ? SwiftAction(action: {
-                    MainActor.assumeIsolated { if let value = value() { onEnd(value) } }
-                }) : nil
-        )
+        update(target, environment: environment, onChange: onChange, onEnd: onEnd, value: value)
     }
 
-    private func container(wrapping child: Widget, kind: Int32) -> Widget {
-        let container = ContinuousGestureContainer(
-            context: Self.activity,
-            kind: kind
+    /// The values are read from the hooks object the callbacks are handed, so nothing here holds
+    /// the view; touch events arrive on the main thread, where SwiftCrossUI runs.
+    /// 數值從交給回呼的 hooks 物件讀取，因此這裡沒有任何東西持有 view;觸控事件在主執行緒送達,SwiftCrossUI 也在那裡執行。
+    private func update<Value>(
+        _ target: Widget,
+        environment: EnvironmentValues,
+        onChange: @escaping (Value) -> Void,
+        onEnd: @escaping (Value) -> Void,
+        value: @escaping (ContinuousGestureHooks) -> Value
+    ) {
+        let hooks = target.as(SwiftViewGroup.self)!.hooksObject(as: ContinuousGestureHooks.self)!
+        hooks.onChange =
+            environment.isEnabled
+            ? { hooks in MainActor.assumeIsolated { onChange(value(hooks)) } } : nil
+        hooks.onEnd =
+            environment.isEnabled
+            ? { hooks in MainActor.assumeIsolated { onEnd(value(hooks)) } } : nil
+    }
+
+    private func container(wrapping child: Widget, kind: ContinuousGestureHooks.Kind) -> Widget {
+        let container = SwiftViewGroup(
+            Self.activity,
+            hooks: ContinuousGestureHooks(kind: kind),
+            environment: Self.env
         )
         container.addView(child)
         return container.as(AndroidKit.View.self)!
