@@ -10,6 +10,13 @@ import SwiftJava
 class SwiftCallback: JavaObject {
     @JavaMethod
     @_nonoverride convenience init(_ handle: SwiftObject?, environment: JNIEnvironment? = nil)
+
+    /// Runs the Swift closure with `event` and `args` as if a listener method had fired; lets
+    /// Swift send a message to the state a handler captured (an event id no interface uses).
+    /// 以 `event` 與 `args` 執行 Swift closure,如同某個 listener 方法觸發;讓 Swift 能把訊息送給 handler 捕捉的
+    /// 狀態(用一個沒有介面使用的事件編號)。
+    @JavaMethod
+    func invoke(_ event: Int32, _ args: [JavaObject?]) -> JavaObject?
 }
 
 extension SwiftCallback {
@@ -54,6 +61,15 @@ extension SwiftCallback {
         static let animationRepeat = Event(rawValue: 33)
         static let dateSet = Event(rawValue: 34)
         static let timeSet = Event(rawValue: 35)
+        static let viewAttached = Event(rawValue: 36)
+        static let viewDetached = Event(rawValue: 37)
+        static let globalFocusChange = Event(rawValue: 38)
+        static let lifecycleStart = Event(rawValue: 39)
+        static let lifecycleResume = Event(rawValue: 40)
+        static let lifecyclePause = Event(rawValue: 41)
+        static let lifecycleStop = Event(rawValue: 42)
+        static let lifecycleDestroy = Event(rawValue: 43)
+        static let accept = Event(rawValue: 44)
     }
 
     /// The event and the callback's own arguments, boxed (an Int arrives as `java.lang.Integer`).
