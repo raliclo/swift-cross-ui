@@ -1,0 +1,11 @@
+action,x,y,origin,button,key,micros,note,platform
+# P134 hosts a native view through a representable -- on Android an androidx Fragment
+# (AndroidxFragmentRepresentable), elsewhere the backend's own label -- and logs its
+# verdict; nothing is pressed. The screenshot shows the line "P134 fragment content"
+# under "Below, in a native view:", and "P134 PASS" near the top.
+#
+# expect: log-contains P134 PASS
+#
+# P134 經由 representable 承載一個原生 view(Android 上是 androidx Fragment,其他平台是 backend 自己的標籤)並記下結果，
+# 不按任何東西。截圖中「Below, in a native view:」下方顯示「P134 fragment content」,上方顯示「P134 PASS」。
+sleep,,,,,,8000000,let the fragment start and the verdict show,ios
