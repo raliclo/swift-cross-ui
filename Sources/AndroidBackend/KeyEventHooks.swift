@@ -132,10 +132,10 @@ final class KeyEventHooks: SwiftViewGroupHooks {
         // swiftlint:disable:next force_try
         let isModifier = try! JavaClass<AndroidView.KeyEvent>().isModifierKey(keyCode)
         // `getUnicodeChar(0)` asks which key this is, ignoring what is held; the no-argument form
-        // asks what it produced. `SwiftUnhandledKeyListener` records the same distinction, and
+        // asks what it produced. `SwiftCallback.applicationShortcutListener` records the same distinction, and
         // `KeyPress` is written in exactly these two halves.
         // `getUnicodeChar(0)` 問的是「這是哪一個鍵」,與按著什麼無關;不帶引數的那個問的是「它產生了什麼」。
-        // `SwiftUnhandledKeyListener` 記載了同一個分別，而 `KeyPress` 正是由這兩半寫成的。
+        // `SwiftCallback.applicationShortcutListener` 記載了同一個分別，而 `KeyPress` 正是由這兩半寫成的。
         onKey(
             KeyEventSnapshot(
                 phase: phase,

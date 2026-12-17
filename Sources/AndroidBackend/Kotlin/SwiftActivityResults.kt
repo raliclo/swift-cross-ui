@@ -19,15 +19,15 @@ import java.lang.ref.WeakReference
  * the input and reads the result.
  *
  * A request from a window after the first is launched from that window's own registry, once, and
- * unregistered with its result, so the system UI returns to that window (the reason
- * `AndroidBackendHelpers.launchOnce` exists).
+ * unregistered with its result, so the system UI returns to that window (as
+ * `AndroidBackendHelpers.launchOnce` did until 2026-12-17).
  *
  * 每個 contract 一個 activity result launcher,在第一個 activity 啟動前註冊。`registerForActivityResult` 只允許在
  * activity 到達 STARTED 之前呼叫，所以選擇器或權限要求無法在使用者提出時才註冊。下方每個 contract 都由
  * `AndroidBackend.init` 註冊一次；要求以編號指定 contract 並帶一個 [SwiftCallback];結果以
  * `SwiftCallback.ACTIVITY_RESULT` 送達，參數為 `[result, contract]`。輸入與結果都是 contract 自己的型別、不做轉換:
  * 由 Swift 建立輸入、讀取結果。第一個之後的視窗提出的要求，從該視窗自己的 registry 啟動一次、拿到結果就註銷，讓系統
- * UI 回到那個視窗(`AndroidBackendHelpers.launchOnce` 存在的理由)。
+ * UI 回到那個視窗(2026-12-17 之前 `AndroidBackendHelpers.launchOnce` 也是這樣做)。
  */
 object SwiftActivityResults {
     /** Intent -> ActivityResult. */

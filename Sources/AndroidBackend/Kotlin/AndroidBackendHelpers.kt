@@ -1282,8 +1282,8 @@ class AndroidBackendHelpers {
     // TextView 會是狀態列裡的灰色小字(P50,2026-10-11)。
     fun styleNavigationTitle(activity: Activity, label: android.widget.TextView) {
         val density = activity.resources.displayMetrics.density
-        // The status-bar inset is the root stack's (ShortcutHostLayout), not this label's.
-        // 狀態列的內縮由根堆疊(ShortcutHostLayout)負責，不是這個標籤。
+        // The status-bar inset is the root stack's (ShortcutHostHooks), not this label's.
+        // 狀態列的內縮由根堆疊(ShortcutHostHooks)負責，不是這個標籤。
         label.gravity = android.view.Gravity.CENTER
         label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17f)
         label.typeface =
