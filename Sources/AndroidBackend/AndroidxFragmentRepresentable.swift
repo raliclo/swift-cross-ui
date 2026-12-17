@@ -186,8 +186,22 @@ extension AndroidxFragment {
 /// tag(在 Java 側),而不存在這裡:fragment 的 view 是本容器的後代，從這個物件指向它的參照，會是一個指向「其祖先持有這個
 /// 物件」之物的 JNI 全域參照(見 `SwiftViewGroupHooks`)。
 final class FragmentRepresentingHooks: SwiftViewGroupHooks {
-    let hooks: SwiftHooks = []
+    private(set) var hooks: SwiftHooks = []
     var context: Any?
+
+    /// The transaction still to run, held only while the container is not in a window.
+    ///
+    /// `FragmentManager` finds the container view with the activity's `findViewById`, so a
+    /// transaction committed while the container is outside the window throws "No view found
+    /// for id". `computeLayout` runs before the parent adds the widget, so the first
+    /// `setFragment` usually finds it detached; the transaction then waits for `.attach`. What is
+    /// held is the manager (the activity's, not a view) and the two actions, never a view.
+    ///
+    /// 尚待執行的 transaction,只在容器還不在視窗裡時持有。`FragmentManager` 以 activity 的 `findViewById` 找容器 view,
+    /// 所以容器在視窗外時提交的 transaction 會丟出「No view found for id」。`computeLayout` 在父節點加入 widget 之前執行，
+    /// 所以第一次 `setFragment` 通常遇到的是尚未附加的容器;transaction 於是等到 `.attach`。持有的是 manager(屬於 activity,
+    /// 不是 view)與兩個 action,從不持有 view。
+    private var pending: ((SwiftViewGroup) -> Void)?
 
     /// A container holding its FragmentContainerView, as `FragmentRepresentingView`'s initialiser
     /// made it. 裝著其 FragmentContainerView 的容器，與 `FragmentRepresentingView` 的初始化方式相同。
@@ -199,6 +213,26 @@ final class FragmentRepresentingHooks: SwiftViewGroupHooks {
         containerView.setLayoutParams(container.fillLayoutParams())
         container.addView(containerView)
         return container
+    }
+
+    /// Runs `commit` now if the container is in a window, else on attach.
+    /// 容器在視窗裡就立即執行 `commit`,否則於附加時執行。
+    fileprivate func whenAttached(_ view: SwiftViewGroup, _ commit: @escaping (SwiftViewGroup) -> Void) {
+        if view.isAttachedToWindow() {
+            commit(view)
+        } else {
+            pending = commit
+            hooks = [.attach]
+            view.setHooks(hooks.rawValue)
+        }
+    }
+
+    func attached(_ view: SwiftViewGroup, _ attached: Bool) {
+        guard attached, let commit = pending else { return }
+        pending = nil
+        hooks = []
+        view.setHooks(hooks.rawValue)
+        commit(view)
     }
 }
 
@@ -214,34 +248,40 @@ extension SwiftViewGroup {
         fragmentContainerView().getTag()?.as(AndroidxFragment.self)
     }
 
-    /// `FragmentRepresentingView.set`: the fragment replaces whatever the container view held, now,
-    /// and its ON_START / ON_DESTROY run the two actions.
-    /// 即 `FragmentRepresentingView.set`:fragment 立即取代容器 view 原本裝的東西，它的 ON_START / ON_DESTROY 執行兩個 action。
+    /// `FragmentRepresentingView.set`: the fragment replaces whatever the container view held,
+    /// and its ON_START / ON_DESTROY run the two actions. The fragment is recorded at once, so a
+    /// second layout does not make another; the transaction runs once the container is in a
+    /// window (`FragmentRepresentingHooks.whenAttached`).
+    /// 即 `FragmentRepresentingView.set`:fragment 取代容器 view 原本裝的東西，它的 ON_START / ON_DESTROY 執行兩個 action。
+    /// fragment 立即記下，第二次排版不會再做一個;transaction 在容器進入視窗後執行(`whenAttached`)。
     fileprivate func setFragment(
         _ fragment: AndroidxFragment,
         manager: AndroidxFragmentManager,
         onStart: @escaping () -> Void,
         onDestroy: @escaping () -> Void
     ) {
-        let containerView = fragmentContainerView()
-        containerView.setTag(fragment.as(JavaObject.self))
+        fragmentContainerView().setTag(fragment.as(JavaObject.self))
+        hooksObject(as: FragmentRepresentingHooks.self)!.whenAttached(self) { view in
+            let containerView = view.fragmentContainerView()
+            guard let fragment = view.representedFragment() else { return }
 
-        let transaction = manager.beginTransaction()!
-        _ = transaction.setReorderingAllowed(true)
-        _ = transaction.replace(containerView.getId(), fragment)
-        transaction.commitNow()
+            let transaction = manager.beginTransaction()!
+            _ = transaction.setReorderingAllowed(true)
+            _ = transaction.replace(containerView.getId(), fragment)
+            transaction.commitNow()
 
-        let observer = SwiftCallback { event, args in
-            if event == .lifecycleEvent, args.count > 1 {
-                switch args[1]?.toString() ?? "" {
-                    case "ON_START": onStart()
-                    case "ON_DESTROY": onDestroy()
-                    default: break
+            let observer = SwiftCallback { event, args in
+                if event == .lifecycleEvent, args.count > 1 {
+                    switch args[1]?.toString() ?? "" {
+                        case "ON_START": onStart()
+                        case "ON_DESTROY": onDestroy()
+                        default: break
+                    }
                 }
+                return nil
             }
-            return nil
+            fragment.getLifecycle()?.addObserver(observer.as(AndroidxLifecycleObserver.self))
         }
-        fragment.getLifecycle()?.addObserver(observer.as(AndroidxLifecycleObserver.self))
     }
 
     @MainActor

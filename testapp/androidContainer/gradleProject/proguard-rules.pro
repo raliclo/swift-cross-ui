@@ -15,6 +15,7 @@
 # FrontWindows.add's signature), so they are kept too (2026-12-17).
 # The slider's bounds, tint and value are Material BaseSlider methods that Swift calls on
 # CustomSlider, so material.slider is kept as well (2026-12-17).
+# The fragment container's FragmentTransaction, FragmentContainerView and androidx.lifecycle classes joined them on 2026-12-17 (below).
 # The rest of AndroidX and Material is reached through our Kotlin, which R8 reads.
 #
 # R8 的規則，用於 release 建置。Swift 透過 JNI 以類別與成員名稱取用 Java,R8 看不到，所以 Swift 指名的一切都必須保留名稱與成員：
@@ -24,6 +25,9 @@
 # DialogFragment 於 2026-12-17 加入：alert 與 sheet 從 Swift 對 SwiftDialogFragment 呼叫它的 getDialog、getTheme、setCancelable 與 dismiss。
 # sheet(AndroidSheet.swift)也指名 Material 的 bottomsheet 與 shape 類別，以及 androidx 的 ComponentDialog、OnBackPressedDispatcher 與 OnBackPressedDispatcherOwner(後者在 FrontWindows.add 的簽章裡),所以一併保留(2026-12-17)。
 # slider 的範圍、tint 與目前值由 Swift 在 CustomSlider 上呼叫 Material BaseSlider 的方法，所以 material.slider 也保留(2026-12-17)。
+# AndroidxFragmentRepresentable's container (AndroidxFragmentRepresentable.swift) names FragmentTransaction, FragmentContainerView,
+# Lifecycle and LifecycleObserver from Swift, and reads Lifecycle.Event by its name, so they are kept too (2026-12-17).
+# AndroidxFragmentRepresentable 的容器(AndroidxFragmentRepresentable.swift)從 Swift 指名 FragmentTransaction、FragmentContainerView、Lifecycle 與 LifecycleObserver,並以名稱讀 Lifecycle.Event,所以一併保留(2026-12-17)。
 
 -keep class !androidx.**,!com.google.android.material.**,!kotlin.**,!kotlinx.**,** { *; }
 -keep class com.google.android.material.chip.Chip { *; }
@@ -34,6 +38,11 @@
 -keep class androidx.fragment.app.FragmentManager { *; }
 -keep class androidx.fragment.app.Fragment { *; }
 -keep class androidx.fragment.app.DialogFragment { *; }
+-keep class androidx.fragment.app.FragmentTransaction { *; }
+-keep class androidx.fragment.app.FragmentContainerView { *; }
+-keep class androidx.lifecycle.Lifecycle { *; }
+-keep class androidx.lifecycle.Lifecycle$* { *; }
+-keep interface androidx.lifecycle.LifecycleObserver { *; }
 -keep class androidx.activity.ComponentDialog { *; }
 -keep class androidx.activity.OnBackPressedDispatcher { *; }
 -keep interface androidx.activity.OnBackPressedDispatcherOwner { *; }
