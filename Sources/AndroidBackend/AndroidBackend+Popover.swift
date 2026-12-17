@@ -127,12 +127,10 @@ extension AndroidBackend: BackendFeatures.Popovers {
         popover.popup.setWidth(Self.layoutLength(size.x, density: density))
         popover.popup.setHeight(Self.layoutLength(size.y, density: density))
 
-        let action = SwiftAction(environment: Self.env) {
-            onDismiss()
-        }
         popover.popup.setOnDismissListener(
-            CustomPopupDismissListener(action, environment: Self.env)
-                .as(AndroidKit.PopupWindow.OnDismissListener.self)
+            SwiftCallback.popupDismissListener(environment: Self.env) {
+                onDismiss()
+            }
         )
     }
 

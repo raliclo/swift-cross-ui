@@ -99,12 +99,10 @@ extension AndroidBackend: BackendFeatures.ContextMenus {
         }
 
         target.setOnLongClickListener(
-            ViewOnLongClickListener(action: raise, environment: Self.env)
-                .as(AndroidKit.View.OnLongClickListener.self)!
+            SwiftCallback.longClickListener(environment: Self.env, action: raise)
         )
         target.setOnContextClickListener(
-            ViewOnContextClickListener(action: raise, environment: Self.env)
-                .as(AndroidKit.View.OnContextClickListener.self)!
+            SwiftCallback.contextClickListener(environment: Self.env, action: raise)
         )
     }
 }

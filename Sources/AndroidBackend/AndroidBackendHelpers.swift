@@ -206,34 +206,6 @@ class AndroidBackendHelpers: JavaObject {
     func getIntentDataString(_ intent: Intent?) -> JavaString?
 
     @JavaMethod
-    func registerActivityResults(
-        _ activity: FragmentActivity!,
-        _ filesCallback: FilesActivityCallback!,
-        _ folderCallback: FolderActivityCallback!,
-    )
-
-    @JavaMethod
-    func launchFilesActivity(_ options: FilesActivityContract.Options!)
-
-    @JavaMethod
-    func launchFolderActivity(_ urlString: JavaString?)
-
-    @JavaMethod
-    func registerSaveResult(_ activity: FragmentActivity!, _ callback: FolderActivityCallback!)
-
-    @JavaMethod
-    func launchSaveActivity(_ defaultName: String)
-
-    @JavaMethod
-    func launchFilesActivityFrom(_ activity: Activity?, _ options: FilesActivityContract.Options!)
-
-    @JavaMethod
-    func launchFolderActivityFrom(_ activity: Activity?, _ urlString: JavaString?)
-
-    @JavaMethod
-    func launchSaveActivityFrom(_ activity: Activity?, _ defaultName: String)
-
-    @JavaMethod
     func stagingPathForSave(_ activity: Activity?, _ uriString: String, _ name: String)
         -> JavaString?
 

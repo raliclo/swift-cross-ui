@@ -66,7 +66,13 @@ extension AndroidBackend: BackendFeatures.FileSaveDialogs {
             }
             handleResult(.success(Foundation.URL(fileURLWithPath: path)))
         }
-        helpers.launchSaveActivityFrom(presentingActivity(for: window), name)
+        launchFileDialog(
+            from: presentingActivity(for: window),
+            .createDocument,
+            input: JavaString(name, environment: Self.env)
+        ) { result in
+            Self.deliverSavedDocument(result?.toString())
+        }
     }
 }
 

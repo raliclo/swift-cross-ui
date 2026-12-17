@@ -21,12 +21,12 @@ import SwiftJava
 /// for it. So the touch stream is read directly, and `isPressed()` is used only
 /// to seed a freshly installed listener.
 ///
-/// **Why a Kotlin `View.OnTouchListener` and not something Swift-only.**
-/// Implementing a Java interface from Swift needs a real JVM class; this tree
-/// does that with a Kotlin file per listener, and `SecondaryClickListener.kt`
-/// already implements this exact interface for `.onTapGesture(.secondary)`. The
-/// mechanics of the press live in `ButtonPressListener.kt`, which records why it
-/// never consumes an event and how it decides the finger has left the button.
+/// **Why a `View.OnTouchListener`.** Implementing a Java interface from Swift
+/// needs a real JVM class; `SwiftCallback` is that class for every listener in
+/// this backend, and `SwiftCallback.secondaryClickListener` already uses this
+/// exact interface for `.onTapGesture(.secondary)`. The mechanics of the press
+/// live in `SwiftCallback.buttonPressListener` (`SwiftCallback+Listeners.swift`),
+/// which records why it never consumes an event and how it decides the finger has left the button.
 ///
 /// **The one collision, stated rather than hidden.** A `View` has room for a
 /// single `OnTouchListener`, and `updateTapGestureTarget` sets one for a
@@ -52,10 +52,10 @@ import SwiftJava
 /// `View.onTouchEvent` 會維護它，連放棄的情況也包含在內，但 Android 並未為它公開任何 callback。因此
 /// 此處直接讀取觸控串流，而 `isPressed()` 僅用於為一個剛安裝的 listener 設定初始值。
 ///
-/// **為何採用 Kotlin 的 `View.OnTouchListener` 而非純 Swift 的做法。** 從 Swift 實作一個 Java
-/// interface 需要一個真正的 JVM 類別；本樹的做法是每個 listener 一個 Kotlin 檔案，而
-/// `SecondaryClickListener.kt` 早已為 `.onTapGesture(.secondary)` 實作了同一個 interface。按壓的
-/// 具體機制位於 `ButtonPressListener.kt`，該檔記錄了它為何從不消耗事件，以及它如何判定手指已離開按鈕。
+/// **為何採用 `View.OnTouchListener`。** 從 Swift 實作一個 Java interface 需要一個真正的 JVM 類別；
+/// `SwiftCallback` 就是本 backend 每個 listener 的那個類別，而 `SwiftCallback.secondaryClickListener`
+/// 早已為 `.onTapGesture(.secondary)` 使用同一個 interface。按壓的具體機制位於
+/// `SwiftCallback.buttonPressListener`(`SwiftCallback+Listeners.swift`),那裡記錄了它為何從不消耗事件，以及它如何判定手指已離開按鈕。
 ///
 /// **唯一的衝突——如實陳述而非隱藏。** 一個 `View` 只有一個 `OnTouchListener` 的位置，而
 /// `updateTapGestureTarget` 會在它拿到的（未經包裝的）widget 上為 secondary tap 設定一個
@@ -90,43 +90,14 @@ extension AndroidBackend: BackendFeatures.ButtonPressState {
         // 這個形狀的代價是舊 listener 所持有的狀態，而 `isPressed()` 正是用來支付它的：一個在按壓
         // 進行到一半時才安裝的 listener，一開始就知道手指是按下的，因此隨後把它拖離按鈕仍會回報
         // `false`。
-        let listener = ButtonPressListener(
-            SwiftAction(environment: Self.env) { handler(true) },
-            SwiftAction(environment: Self.env) { handler(false) },
-            button.isPressed(),
-            environment: Self.env
+        let listener = SwiftCallback.buttonPressListener(
+            initiallyDown: button.isPressed(),
+            environment: Self.env,
+            handler: handler
         )
 
         button.setOnTouchListener(
-            listener.as(AndroidKit.View.OnTouchListener.self)!
+            listener
         )
     }
-}
-
-/// The Swift face of `ButtonPressListener.kt`.
-///
-/// Shaped after `SecondaryClickListener` (`SecondaryClickListener.swift:4`),
-/// which binds the other `View.OnTouchListener` in this backend. Two
-/// `SwiftAction`s rather than one taking a `Bool`, because `SwiftAction` wraps a
-/// `() -> Void` and nothing else (`SwiftAction.swift:5`); `HoverContainer` splits
-/// its `Bool` the same way, into `setEnterAction`/`setExitAction`.
-///
-/// `ButtonPressListener.kt` 的 Swift 面。
-///
-/// 形狀比照 `SecondaryClickListener`（`SecondaryClickListener.swift:4`）——本 backend 中另一個
-/// `View.OnTouchListener` 的繫結。使用兩個 `SwiftAction` 而非一個帶 `Bool` 的，因為 `SwiftAction`
-/// 包裝的就只有 `() -> Void`（`SwiftAction.swift:5`）；`HoverContainer` 也是以同樣方式把它的 `Bool`
-/// 拆成 `setEnterAction`/`setExitAction`。
-@JavaClass(
-    "dev.swiftcrossui.androidbackend.ButtonPressListener",
-    implements: AndroidKit.View.OnTouchListener.self
-)
-class ButtonPressListener: JavaObject {
-    @JavaMethod
-    convenience init(
-        _ pressedAction: SwiftAction?,
-        _ releasedAction: SwiftAction?,
-        _ initiallyDown: Bool,
-        environment: JNIEnvironment? = nil
-    )
 }
