@@ -1461,17 +1461,17 @@ extension AndroidBackend {
     // built around it -- and an unimplemented backend entry point does not
     // degrade the view, it ends the process.
     //
-    // The geometry lives in `SplitContainer.kt`, which also records why this is
+    // The geometry lives in `SplitHooks.swift`, which also records why this is
     // two columns side by side rather than Android's usual drawer.
     //
     // `NavigationSplitView` 不是框架中的選配部分——P16 整支 app 就是圍繞它建立的——而一個未實作的
     // backend 進入點並不會讓該 view 降級，它會終結整個行程。
     //
-    // 幾何計算位於 `SplitContainer.kt`，該檔同時記錄了此處為何採用左右兩欄並排，而非 Android 慣用的
+    // 幾何計算位於 `SplitHooks.swift`，該檔同時記錄了此處為何採用左右兩欄並排，而非 Android 慣用的
     // 抽屜式做法。
     public func createSplitView(leadingChild: Widget, trailingChild: Widget) -> Widget {
-        let split = SplitContainer(Self.activity, environment: Self.env)
-        split.setChildren(leadingChild, trailingChild)
+        let split = SwiftViewGroup(Self.activity, hooks: SplitHooks(), environment: Self.env)
+        split.hooksObject(as: SplitHooks.self)!.setChildren(split, leading: leadingChild, trailing: trailingChild)
         return split.as(AndroidKit.View.self)!
     }
 
@@ -1479,12 +1479,12 @@ extension AndroidBackend {
         ofSplitView splitView: Widget,
         to action: @escaping () -> Void
     ) {
-        splitView.as(SplitContainer.self)!.setResizeHandler(
-            SwiftAction(environment: Self.env, action: action)
+        splitView.as(SwiftViewGroup.self)!.hooksObject(as: SplitHooks.self)!.setResizeHandler(
+            action
         )
     }
 
-    // Both of these cross the unit boundary. `SplitContainer` works in pixels
+    // Both of these cross the unit boundary. `SplitHooks` works in pixels
     // because `layoutParams` does; SwiftCrossUI works in points. An
     // unconverted pixel count would tell the layout system a 288-pixel sidebar
     // is 288 points wide, when at density 2.625 it is 110 -- the sidebar's rows
@@ -1492,13 +1492,14 @@ extension AndroidBackend {
     // off at the divider in a way that looks like a clipping bug rather than a
     // unit bug.
     //
-    // 這兩個函式都跨越了單位邊界。`SplitContainer` 以像素運作，因為 `layoutParams` 就是像素；
+    // 這兩個函式都跨越了單位邊界。`SplitHooks` 以像素運作，因為 `layoutParams` 就是像素；
     // SwiftCrossUI 則以點運作。未經換算就回傳像素值，等於告訴版面系統 288 像素的側欄有 288 點寬，
     // 而在 density 2.625 下它其實是 110 點——側欄中的列會以「兩倍半於它實際擁有的寬度」來排版，
     // 並在分隔線處被切斷，看起來像裁切問題而非單位問題。
     public func sidebarWidth(ofSplitView splitView: Widget) -> Int {
         let density = AndroidBackend.density { splitView.getResources().getDisplayMetrics().density }
-        let pixels = splitView.as(SplitContainer.self)!.resolvedSidebarWidth()
+        let split = splitView.as(SwiftViewGroup.self)!
+        let pixels = split.hooksObject(as: SplitHooks.self)!.resolvedSidebarWidth(split)
         return Int((Double(pixels) / Double(density)).rounded())
     }
 
@@ -1519,7 +1520,9 @@ extension AndroidBackend {
         // 系統會送來的值；`Float(Int.max) * 2.625` 放不進 `Int32`，該轉換會 trap——那會使「未設上限
         // 的側欄」這個預設情況，成為唯一會崩潰的情況。
         let pixelLimit = Int(Int32.max)
-        splitView.as(SplitContainer.self)!.setSidebarWidthBounds(
+        let split = splitView.as(SwiftViewGroup.self)!
+        split.hooksObject(as: SplitHooks.self)!.setSidebarWidthBounds(
+            split,
             Self.layoutLength(min(minimumWidth, pixelLimit), density: density),
             maximumWidth >= pixelLimit
                 ? Int32.max
