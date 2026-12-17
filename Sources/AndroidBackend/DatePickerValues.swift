@@ -12,7 +12,9 @@ import SwiftJava
 /// 一個沒有時區的 ISO(proleptic)日期：2026-12-17 之前 Kotlin 選擇器裡的 `java.time.LocalDate`。日期運算照抄
 /// `LocalDate`(`toEpochDay`、`ofEpochDay`、`plusYears`),所以月份天數、閏年與星期都和過去相同；它是純 Swift,
 /// 不花任何 JNI 呼叫。
-struct PickerDate: Hashable, Comparable {
+// `Swift.Comparable`: AndroidKit brings a `Comparable` of its own (java.lang.Comparable).
+// `Swift.Comparable`:AndroidKit 自帶一個 `Comparable`(java.lang.Comparable)。
+struct PickerDate: Hashable, Swift.Comparable {
     var year: Int
     var month: Int
     var day: Int
@@ -122,7 +124,7 @@ struct PickerDate: Hashable, Comparable {
 
 /// A date and a time of day to the second: `java.time.LocalDateTime` as the pickers used it.
 /// 精確到秒的日期與時間：選擇器所用的 `java.time.LocalDateTime`。
-struct PickerDateTime: Hashable, Comparable {
+struct PickerDateTime: Hashable, Swift.Comparable {
     var date: PickerDate
     var hour: Int
     var minute: Int

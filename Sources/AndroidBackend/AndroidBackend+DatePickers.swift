@@ -76,21 +76,30 @@ extension AndroidBackend: BackendFeatures.DatePickers {
         // of style replaces the frame's child, as it did when the styles were Kotlin classes.
         // 每種樣式都是帶著其 control 的 LinearLayout(見 `PickerControl`);樣式改變時替換外框的子 view,
         // 與這些樣式還是 Kotlin 類別時相同。
-        let make: ((AndroidKit.Context?, Float, JNIEnvironment?) -> AndroidKit.LinearLayout)?
+        let wanted: PickerControl.Type
         switch environment.backendDatePickerStyle {
             case .automatic, .compact:
-                make = control is CompactPickerControl ? nil : CompactPickerControl.make
+                wanted = CompactPickerControl.self
             case .graphical:
-                make = control is GraphicalPickerControl ? nil : GraphicalPickerControl.make
+                wanted = GraphicalPickerControl.self
             case .wheel:
                 // Drawn to UIDatePicker's wheel rather than with the platform's Holo spinners;
                 // see `WheelPickerControl`.
                 // 依 UIDatePicker 的滾輪繪製，而不是用平台的 Holo 滾輪；見 `WheelPickerControl`。
-                make = control is WheelPickerControl ? nil : WheelPickerControl.make
+                wanted = WheelPickerControl.self
         }
-        if let make {
+        if let current = control, type(of: current) == wanted {
+            // The style this frame already shows. / 外框已經顯示的樣式。
+        } else {
             frame.removeAllViews()
-            let layout = make(Self.activity, density, Self.env)
+            let layout: AndroidKit.LinearLayout
+            if wanted == CompactPickerControl.self {
+                layout = CompactPickerControl.make(Self.activity, density: density, environment: Self.env)
+            } else if wanted == GraphicalPickerControl.self {
+                layout = GraphicalPickerControl.make(Self.activity, density: density, environment: Self.env)
+            } else {
+                layout = WheelPickerControl.make(Self.activity, density: density, environment: Self.env)
+            }
             frame.addView(layout)
             control = PickerControl.of(layout)
         }
