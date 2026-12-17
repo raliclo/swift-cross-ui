@@ -45,6 +45,13 @@ extension SwiftCallback {
         static let sliderValueChange = Event(rawValue: 24)
         static let sliderStartTouch = Event(rawValue: 25)
         static let sliderStopTouch = Event(rawValue: 26)
+        static let animationUpdate = Event(rawValue: 29)
+        static let animationStart = Event(rawValue: 30)
+        static let animationEnd = Event(rawValue: 31)
+        static let animationCancel = Event(rawValue: 32)
+        static let animationRepeat = Event(rawValue: 33)
+        static let dateSet = Event(rawValue: 34)
+        static let timeSet = Event(rawValue: 35)
     }
 
     /// The event and the callback's own arguments, boxed (an Int arrives as `java.lang.Integer`).
