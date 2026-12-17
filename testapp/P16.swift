@@ -102,6 +102,19 @@ struct P16RootView: View {
     @State var selectedArea: P16Area?
     @State var columns = P16Columns.two
 
+    // The lists write their selection through this, so a replay can see it in the events log:
+    // "selected Science" is the android expect line for the list item listener (2026-12-17).
+    // 清單經由這裡寫入選取，讓重放能在事件 log 中看到:「selected Science」是 Android 清單項目 listener 的預期行(2026-12-17)。
+    var loggedSelection: Binding<P16Area?> {
+        Binding(
+            get: { selectedArea },
+            set: { area in
+                selectedArea = area
+                P16Diagnostics.write("selected \(area?.rawValue ?? "nothing")")
+            }
+        )
+    }
+
     // Deliberately unrelated to the split view's structure. Changing it is a
     // state change and nothing else, which is exactly what #160 says is enough
     // to make the layout correct itself.
@@ -145,7 +158,7 @@ struct P16RootView: View {
         SideBySideSplitView {
             VStack {
                 P16PaneSize(label: "sidebar")
-                List(P16Area.allCases, selection: $selectedArea) { area in
+                List(P16Area.allCases, selection: loggedSelection) { area in
                     HStack {
                         // TEAL, NOT PURPLE, AND NOT ANY PINK.
                         //
@@ -197,7 +210,7 @@ struct P16RootView: View {
         SideBySideSplitView {
             VStack {
                 P16PaneSize(label: "sidebar")
-                List(P16Area.allCases, selection: $selectedArea) { area in
+                List(P16Area.allCases, selection: loggedSelection) { area in
                     Text(area.rawValue)
                 }
                 Spacer()
