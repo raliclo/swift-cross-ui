@@ -531,15 +531,19 @@ jobs:
     # so that moving Mesh3D off GLSurfaceView onto ANativeWindow + EGL (ajni-ndk-mesh3d) is checked here; P86 also by pixel expectations.
     # P76 P77 P86 P95 自 2026-12-17 起在第 1 部分：Mesh3DView 的 app(線與點、百萬頂點、半透明、填滿視窗的 view),
     # 讓 Mesh3D 由 GLSurfaceView 改為 ANativeWindow + EGL(ajni-ndk-mesh3d)在這裡受檢查;P86 另有像素預期。
+    # P11 P29 P31 P49 P50 P74 since 2026-12-17 (ajni-text-dialogs): sliders, a text editor, alerts, sheet, cover and popover,
+    # the four popover arrow edges, and every picker style -- the widgets whose logic moved from Kotlin into Swift.
+    # P11 P29 P31 P49 P50 P74 自 2026-12-17 起(ajni-text-dialogs):滑桿、文字編輯器、警示框、sheet、cover 與 popover、popover 的四個箭頭方向，
+    # 以及每一種 picker 樣式——也就是邏輯由 Kotlin 移到 Swift 的那些 widget。
     name: android (${{ matrix.part }}/2)
     strategy:
       fail-fast: false
       matrix:
         include:
         - part: 1
-          apps: 'P2 P8 P12 P30 P39 P48 P70 P76 P77 P86 P91 P95 P101 P114'
+          apps: 'P2 P8 P11 P12 P30 P31 P39 P48 P49 P70 P76 P77 P86 P91 P95 P101 P114'
         - part: 2
-          apps: 'P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133'
+          apps: 'P29 P50 P74 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
