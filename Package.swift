@@ -799,7 +799,10 @@ if androidBackendSupported {
         // 與 SCUI_DEBUG 一樣在求值 manifest 時讀取;兩者任一改變時 compile.zsh 會清掉快取的 manifest。
         .target(
             name: "AndroidBackendShim",
-            cSettings: env["SCUI_JNI_COUNT"] == "1" ? [.define("SCUI_JNI_COUNT")] : []
+            // perf-jnicount-on: the counter is always compiled in, so perf-compare can measure its cost
+            // against Android-JNI with jni_count off. Not for Android-JNI or develop.
+            // perf-jnicount-on:計數器一律編入，讓 perf-compare 在 jni_count 關閉時對照 Android-JNI 量出它的代價。不進 Android-JNI 或 develop。
+            cSettings: [.define("SCUI_JNI_COUNT")]
         ),
     ]
 }
