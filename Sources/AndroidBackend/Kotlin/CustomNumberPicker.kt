@@ -3,11 +3,15 @@ package dev.swiftcrossui.androidbackend
 import android.app.Activity
 import android.widget.NumberPicker
 
+/**
+ * `.wheel`: a NumberPicker that asks for UIKit's wheel size. Only the measure override is here;
+ * the options, the listener and the enabled state are set from Swift (AndroidBackend+Pickers.swift,
+ * since 2026-12-17).
+ *
+ * `.wheel`:要求 UIKit 滾輪尺寸的 NumberPicker。這裡只有 measure 覆寫；選項、listener 與啟用狀態由 Swift 設定
+ * (AndroidBackend+Pickers.swift,自 2026-12-17)。
+ */
 class CustomNumberPicker(activity: Activity) : NumberPicker(activity) {
-    init {
-        minValue = 0
-    }
-
     // A NumberPicker asks for 64 x 180 dp; UIKit's wheel (UIPickerView) is 320 x 216 pt, and
     // the same Picker took a fifth of the width on Android that it took on iOS (P74,
     // 2026-10-12). The wheel asks for UIKit's size and still yields to a smaller offer.
@@ -26,14 +30,5 @@ class CustomNumberPicker(activity: Activity) : NumberPicker(activity) {
             resolve((320 * density).toInt(), widthMeasureSpec),
             resolve((216 * density).toInt(), heightMeasureSpec),
         )
-    }
-
-    fun update(onChange: SwiftAction, options: Array<String>, isEnabled: Boolean) {
-        maxValue = options.size
-        displayedValues = arrayOf("") + options
-
-        setOnValueChangedListener { _, _, _ -> onChange.call() }
-
-        setEnabled(isEnabled)
     }
 }

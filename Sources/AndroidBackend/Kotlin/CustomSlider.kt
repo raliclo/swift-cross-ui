@@ -6,47 +6,30 @@ import android.view.ViewConfiguration
 import com.google.android.material.slider.Slider
 import kotlin.math.abs
 
+/**
+ * The Material Slider of `Slider`. Its listeners, bounds and tint are set from Swift
+ * (AndroidBackend+Sliders.swift, since 2026-12-17). Kotlin keeps three things: the touch override
+ * below, the label formatter (it runs on every draw of the value label, so it does not cross JNI),
+ * and [listen], which adds one SwiftCallback as both listeners because `addOnChangeListener` takes
+ * a generic parameter whose erased JNI signature is not worth pinning from Swift.
+ *
+ * `Slider` 的 Material Slider。listener、範圍與 tint 由 Swift 設定(AndroidBackend+Sliders.swift,自 2026-12-17)。
+ * Kotlin 保留三件事：下方的觸控覆寫、標籤格式器(數值標籤每次繪製都會執行，所以不跨 JNI),以及 [listen]——它把一個
+ * SwiftCallback 同時加為兩個 listener,因為 `addOnChangeListener` 的參數是泛型，其抹除後的 JNI 簽章不值得從 Swift 釘死。
+ */
 class CustomSlider(activity: Activity) : Slider(activity) {
-    var action: SwiftAction? = null
-
-    // Two actions rather than one carrying a Bool.
-    //
-    // `SwiftAction` calls back with no arguments, and adding a Bool-carrying
-    // variant would mean a new JNI bridge type for a value with two states.
-    // Material's Slider reports the two edges separately anyway --
-    // `onStartTrackingTouch` and `onStopTrackingTouch` -- so the shape here
-    // matches the shape of what the platform reports.
-    //
-    // 使用兩個 action，而不是一個帶 Bool 的。
-    //
-    // `SwiftAction` 的回呼不帶參數，而為了一個只有兩種狀態的值去新增一個「帶 Bool」的變體，
-    // 等於為它新增一個 JNI 橋接型別。反正 Material 的 Slider 本來就分別回報那兩個邊界
-    // ——`onStartTrackingTouch` 與 `onStopTrackingTouch`——因此此處的形狀與平台回報的形狀一致。
-    var editingBeganAction: SwiftAction? = null
-    var editingEndedAction: SwiftAction? = null
-
-    private var places = 7
+    /** Decimal places of the value label; set with the bounds. 數值標籤的小數位數，隨範圍設定。 */
+    var places = 7
 
     init {
-        addOnChangeListener { _, _, fromUser ->
-            if (fromUser) {
-                action?.call()
-            }
-        }
-
-        addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
-            override fun onStartTrackingTouch(slider: Slider) {
-                editingBeganAction?.call()
-            }
-
-            override fun onStopTrackingTouch(slider: Slider) {
-                editingEndedAction?.call()
-            }
-        })
-
         isTickVisible = false
 
         setLabelFormatter { String.format("%.${places}f", it.toDouble()) }
+    }
+
+    fun listen(callback: SwiftCallback) {
+        addOnChangeListener(callback)
+        addOnSliderTouchListener(callback)
     }
 
     private var downX = 0f
@@ -109,36 +92,5 @@ class CustomSlider(activity: Activity) : Slider(activity) {
                 }
         }
         return super.onTouchEvent(event)
-    }
-
-    fun setBounds(min: Float, max: Float, places: Int) {
-        this.places = places
-        valueFrom = min
-        valueTo = max
-    }
-
-    // The theme's own colours, kept so a tint of 0 can give them back.
-    // 主題自己的顏色，保留下來讓 tint 為 0 時可以還原。
-    private val themeTrackActive = trackActiveTintList
-    private val themeThumb = thumbTintList
-    private val themeHalo = haloTintList
-    private var appliedTint = 0
-
-    // The active track, the thumb and its halo in the SwiftCrossUI tint, as
-    // Material draws them in colorPrimary; 0 restores the theme's.
-    // 已作用的軌道、滑塊與其光暈用 SwiftCrossUI 的 tint,如同 Material 以 colorPrimary 繪製它們;0 還原主題的顏色。
-    fun setTint(tint: Int) {
-        if (tint == appliedTint) return
-        appliedTint = tint
-        if (tint == 0) {
-            trackActiveTintList = themeTrackActive
-            thumbTintList = themeThumb
-            haloTintList = themeHalo
-        } else {
-            trackActiveTintList = android.content.res.ColorStateList.valueOf(tint)
-            thumbTintList = android.content.res.ColorStateList.valueOf(tint)
-            haloTintList =
-                android.content.res.ColorStateList.valueOf((tint and 0x00FFFFFF) or 0x3D000000)
-        }
     }
 }

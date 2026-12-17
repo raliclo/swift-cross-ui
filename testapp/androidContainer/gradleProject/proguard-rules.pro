@@ -13,6 +13,8 @@
 # The sheet (AndroidSheet.swift) also names Material's bottomsheet and shape classes and androidx
 # ComponentDialog, OnBackPressedDispatcher and OnBackPressedDispatcherOwner (the last is in
 # FrontWindows.add's signature), so they are kept too (2026-12-17).
+# The slider's bounds, tint and value are Material BaseSlider methods that Swift calls on
+# CustomSlider, so material.slider is kept as well (2026-12-17).
 # The rest of AndroidX and Material is reached through our Kotlin, which R8 reads.
 #
 # R8 的規則，用於 release 建置。Swift 透過 JNI 以類別與成員名稱取用 Java,R8 看不到，所以 Swift 指名的一切都必須保留名稱與成員：
@@ -21,6 +23,7 @@
 # Material 經由我們的 Kotlin 取用，R8 讀得到。只出現在保留方法簽章裡的類別也必須保留名稱，否則以簽章查找的 JNI 會找不到方法。
 # DialogFragment 於 2026-12-17 加入：alert 與 sheet 從 Swift 對 SwiftDialogFragment 呼叫它的 getDialog、getTheme、setCancelable 與 dismiss。
 # sheet(AndroidSheet.swift)也指名 Material 的 bottomsheet 與 shape 類別，以及 androidx 的 ComponentDialog、OnBackPressedDispatcher 與 OnBackPressedDispatcherOwner(後者在 FrontWindows.add 的簽章裡),所以一併保留(2026-12-17)。
+# slider 的範圍、tint 與目前值由 Swift 在 CustomSlider 上呼叫 Material BaseSlider 的方法，所以 material.slider 也保留(2026-12-17)。
 
 -keep class !androidx.**,!com.google.android.material.**,!kotlin.**,!kotlinx.**,** { *; }
 -keep class com.google.android.material.chip.Chip { *; }
@@ -36,5 +39,6 @@
 -keep interface androidx.activity.OnBackPressedDispatcherOwner { *; }
 -keep class com.google.android.material.bottomsheet.** { *; }
 -keep class com.google.android.material.shape.** { *; }
+-keep class com.google.android.material.slider.** { *; }
 -keepclasseswithmembernames class * { native <methods>; }
 -dontwarn **
