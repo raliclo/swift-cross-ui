@@ -557,6 +557,8 @@ jobs:
     # button press listeners now run their logic in Swift through SwiftCallback; each file has a log-contains expect only that listener meets.
     # P16(第 1 部分)、P71(第 2 部分)、P19 P55(第 3 部分)自 2026-12-17 起(ajni-listeners):清單選取、unhandled-key、選單項目與按鈕按壓的
     # listener 現經由 SwiftCallback 在 Swift 中執行；每個檔案都有一行只有該 listener 能滿足的 log-contains 預期。
+    # P103 in part 4 since 2026-12-17 (ajni-listeners): the long-press listener, now in Swift; its action file is measured for pixel_6.
+    # P103 自 2026-12-17 起在第 4 部分(ajni-listeners):長按 listener 現在在 Swift 中；它的動作檔依 pixel_6 量測。
     name: android (${{ matrix.part }}/4)
     strategy:
       fail-fast: false
@@ -569,7 +571,7 @@ jobs:
         - part: 3
           apps: 'P10 P19 P29 P50 P55 P72 P74 P90 P116 P120 P121 P122 P123 P124'
         - part: 4
-          apps: 'P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134'
+          apps: 'P103 P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
