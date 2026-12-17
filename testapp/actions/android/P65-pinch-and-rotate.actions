@@ -1,4 +1,8 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains magnify ENDED:
+# expect: log-contains rotate ENDED:
+# Added 2026-12-17 for the Android-JNI move of the magnify and rotate containers into Swift: each gesture must reach its end callback.
+# 2026-12-17 為 Android-JNI 把縮放與旋轉容器移進 Swift 而加:每個手勢都必須抵達它的結束回呼。
 # P65 #32: magnify and rotate on Android, DRIVEN.
 #
 # Two contacts, built here rather than borrowed: Android's replay posts its own

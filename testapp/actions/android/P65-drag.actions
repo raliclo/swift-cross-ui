@@ -1,4 +1,8 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains drag ended:
+# expect: log-contains translation (80, 0)
+# Added 2026-12-17 for the Android-JNI move of the drag container into Swift: the end callback must arrive, carrying the 80-point translation.
+# 2026-12-17 為 Android-JNI 把拖曳容器移進 Swift 而加:結束回呼必須抵達，且帶著 80 點的位移。
 # P65 on Android: is a drag reported in POINTS, as the protocol says, or in pixels?
 #
 # **The translation is the assertion, and it is the only figure here that does
