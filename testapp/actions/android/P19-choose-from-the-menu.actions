@@ -1,4 +1,7 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains clicked: second button item
+# Written by the item action that SwiftCallback.menuItemClickListener calls (2026-12-17, ajni-listeners); a listener that does not call it leaves this UNMET.
+# 由 SwiftCallback.menuItemClickListener 呼叫的項目動作寫出(2026-12-17,ajni-listeners);不呼叫它的 listener 會讓這行 UNMET。
 # P19 on Android: items chosen from the flat menu, by label. The menu is a platform PopupMenu; FrontWindows finds it
 # through WindowInspector (1ba5e444), so taplabel reaches its rows.
 # Pass: after the toggle, "toggle item -> true"; after the second open, "last action -> second button item".

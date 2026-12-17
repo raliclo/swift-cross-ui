@@ -1,4 +1,7 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains draw with isPressed=true
+# Written only when SwiftCallback.buttonPressListener reports the hold (2026-12-17, ajni-listeners); a listener that never reports true leaves it UNMET while clicks still count.
+# 只有 SwiftCallback.buttonPressListener 回報按住時才會寫出(2026-12-17,ajni-listeners);從不回報 true 的 listener 會讓它 UNMET,而點擊照樣計數。
 # P55 on Android: HOLD the button twice, and why a tap is not enough here.
 #
 # Measured 2026-09-09 from p55-android-final-20260909-104130.png. Emulator
