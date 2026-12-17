@@ -2,40 +2,35 @@ import AndroidKit
 @_spi(Backends) import SwiftCrossUI
 
 extension AndroidBackend: BackendFeatures.Alerts {
-    public typealias Alert = AlertFragment
+    public typealias Alert = AndroidAlert
 
-    public func createAlert() -> AlertFragment {
-        AlertFragment(environment: Self.env)
+    public func createAlert() -> AndroidAlert {
+        AndroidAlert(environment: Self.env)
     }
 
     public func updateAlert(
-        _ alert: AlertFragment,
+        _ alert: AndroidAlert,
         title: String,
         actionLabels: [String],
         environment: EnvironmentValues
     ) {
-        alert.update(title, actionLabels)
+        alert.hooks.update(title: title, buttons: actionLabels)
     }
 
     public func showAlert(
-        _ alert: AlertFragment,
+        _ alert: AndroidAlert,
         window: Window?,
         responseHandler handleResponse: @escaping (Int) -> Void
     ) {
-        let action = SwiftAction(environment: Self.env) {
-            let index = alert.getButtonIndex()
-            handleResponse(Int(index))
-        }
-
-        alert.setAction(action)
+        alert.hooks.responseHandler = handleResponse
         // The alert's window's activity: from a later window, its own
         // ScuiWindowActivity, so the alert shows over that window.
         // alert 所屬視窗的 activity:來自之後的視窗時是它自己的 ScuiWindowActivity,讓 alert 顯示在那個視窗上。
         let fragmentActivity = presentingActivity(for: window).as(FragmentActivity.self)!
-        alert.show(fragmentActivity.getSupportFragmentManager(), "AlertFragment")
+        alert.fragment.showIn(fragmentActivity, "AlertFragment")
     }
 
-    public func dismissAlert(_ alert: AlertFragment, window: Window?) {
-        alert.dismiss()
+    public func dismissAlert(_ alert: AndroidAlert, window: Window?) {
+        alert.fragment.dismiss()
     }
 }
