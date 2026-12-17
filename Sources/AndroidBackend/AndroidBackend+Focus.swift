@@ -195,7 +195,7 @@ extension AndroidBackend: BackendFeatures.FocusableViews {
     public func focus(_ widget: Widget) -> Bool {
         // `.focusable(false)` is a refusal, not something to switch back on here.
         // `.focusable(false)` 是拒絕，不是要在這裡重新打開的東西。
-        if let container = widget.as(FocusableContainer.self), !container.getFocusableNow() {
+        if let hooks = widget.as(SwiftViewGroup.self)?.hooksObject(as: FocusableHooks.self), !hooks.focusableNow {
             return false
         }
         widget.setFocusable(true)

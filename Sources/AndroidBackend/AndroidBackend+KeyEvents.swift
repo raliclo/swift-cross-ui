@@ -4,16 +4,16 @@ import SwiftCrossUI
 /// `.onKeyPress` on Android.
 ///
 /// **A container that takes focus, because a view that cannot be focused receives no keys.**
-/// `KeyEventContainer.kt` carries the two halves and why each is needed; this file is the mapping
+/// `KeyEventHooks.swift` carries the two halves and why each is needed; this file is the mapping
 /// between Android's `KeyEvent` and ``KeyPress``.
 ///
 /// Android 上的 `.onKeyPress`。
 ///
 /// **一個會取得焦點的容器,因為一個無法被聚焦的 view 收不到任何按鍵。** 那兩半以及各自的必要性寫在
-/// `KeyEventContainer.kt`;本檔是 Android `KeyEvent` 與 ``KeyPress`` 之間的對照。
+/// `KeyEventHooks.swift`;本檔是 Android `KeyEvent` 與 ``KeyPress`` 之間的對照。
 extension AndroidBackend: BackendFeatures.KeyEvents {
     public func createKeyEventTarget(wrapping child: Widget) -> Widget {
-        let container = KeyEventContainer(context: Self.activity)
+        let container = KeyEventHooks.makeContainer(Self.activity, environment: Self.env)
         container.addView(child)
         return container.as(AndroidKit.View.self)!
     }
@@ -23,24 +23,26 @@ extension AndroidBackend: BackendFeatures.KeyEvents {
         environment: EnvironmentValues,
         onKey: @escaping (KeyPress) -> Void
     ) {
-        let target = target.as(KeyEventContainer.self)!
+        let target = target.as(SwiftViewGroup.self)!
+        let hooks = target.hooksObject(as: KeyEventHooks.self)!
         guard environment.isEnabled else {
-            target.setOnKey(nil)
+            hooks.setOnKey(nil, view: target)
             return
         }
-        target.setOnKey(
-            SwiftAction(action: {
+        hooks.setOnKey(
+            { event in
                 MainActor.assumeIsolated {
-                    onKey(Self.keyPress(from: target))
+                    onKey(Self.keyPress(from: event))
                 }
-            })
+            },
+            view: target
         )
     }
 
-    private static func keyPress(from target: KeyEventContainer) -> KeyPress {
-        let modifiers = modifiers(fromMetaState: target.getMetaState())
+    private static func keyPress(from target: KeyEventSnapshot) -> KeyPress {
+        let modifiers = modifiers(fromMetaState: target.metaState)
         let phase: KeyPress.Phase =
-            switch target.getPhase() {
+            switch target.phase {
                 case 1: .up
                 case 2: .repeat
                 default: .down
@@ -53,12 +55,12 @@ extension AndroidBackend: BackendFeatures.KeyEvents {
         // 一次修飾鍵變化以 `key == nil` 回報,那正是 ``KeyPress`` 為它下的定義。Android 把 Shift 當成
         // 一個帶有自己 keycode 的普通按鍵事件送出,因此與 AppKit 不同——那裡 `flagsChanged` 是獨立的
         // callback,phase 必須靠比較兩個修飾鍵集合推導出來——此處的 phase 就是該事件自己的 action。
-        guard !target.isModifier() else {
+        guard !target.isModifier else {
             return KeyPress(key: nil, characters: "", modifiers: modifiers, phase: phase)
         }
 
-        let key = keyEquivalent(keyCode: target.getKeyCode(), bareChar: target.getBareChar())
-        let typed = target.getTypedChar()
+        let key = keyEquivalent(keyCode: target.keyCode, bareChar: target.bareChar)
+        let typed = target.typedChar
         let characters =
             typed > 0 && typed < 0x11_0000
                 ? String(UnicodeScalar(UInt32(typed)) ?? " ")
