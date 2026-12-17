@@ -40,5 +40,9 @@
 -keep class com.google.android.material.bottomsheet.** { *; }
 -keep class com.google.android.material.shape.** { *; }
 -keep class com.google.android.material.slider.** { *; }
+# androidx.core.graphics.PathParser: named by MaterialSymbolView.swift since 2026-12-17, when the Material
+# symbols moved out of Kotlin (MaterialSymbols.kt was what R8 saw calling it). / MaterialSymbolView.swift 自 2026-12-17
+# 起指名它(Material 符號移出 Kotlin;之前 R8 看到的呼叫者是 MaterialSymbols.kt)。
+-keep class androidx.core.graphics.PathParser { *; }
 -keepclasseswithmembernames class * { native <methods>; }
 -dontwarn **

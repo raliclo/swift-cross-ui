@@ -1405,7 +1405,7 @@ class AndroidBackendHelpers {
         activity: Activity,
         bar: android.widget.LinearLayout,
         label: String,
-        symbol: String,
+        glyph: View?,
         enabled: Boolean,
         action: SwiftAction,
     ) {
@@ -1423,10 +1423,12 @@ class AndroidBackendHelpers {
             true,
         )
 
-        val glyph = MaterialSymbolView(activity)
+        // The symbol comes from Swift already drawn in textColorPrimary (MaterialSymbolView.swift,
+        // since 2026-12-17); null when the item has none Material Symbols draws, so the label shows.
+        // 符號由 Swift 建好、已是 textColorPrimary(MaterialSymbolView.swift,自 2026-12-17);項目沒有 Material Symbols
+        // 畫得出的符號時為 null,於是顯示標籤。
         val item: View
-        if (symbol.isNotEmpty() && glyph.setSymbol(symbol)) {
-            glyph.setColor(color)
+        if (glyph != null) {
             val frame = android.widget.FrameLayout(activity)
             val inner = Math.round(24 * density)
             frame.addView(

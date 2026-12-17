@@ -119,11 +119,23 @@ extension AndroidBackend: BackendFeatures.Toolbars {
                 placedSpacer = true
             }
             let action = item.action
+            // The symbol in the primary text colour, as the Kotlin helper resolved it until 2026-12-17
+            // (black when the theme has none); nil, and the label shows.
+            // 以主要文字色畫的符號，與 2026-12-17 之前 Kotlin helper 的解析相同(主題沒有時為黑色);nil 時顯示標籤。
+            let glyph = item.systemImage.flatMap { SystemSymbol.named($0)?.name }.flatMap { name in
+                SwiftView.materialSymbol(
+                    name,
+                    color: Self.activity.themeColor(AndroidAttributes.textColorPrimary)
+                        ?? Int32(bitPattern: 0xFF00_0000),
+                    context: Self.activity,
+                    environment: Self.env
+                )
+            }
             helpers.addToolbarItem(
                 Self.activity,
                 bar,
                 item.label,
-                item.systemImage.flatMap { SystemSymbol.named($0)?.name } ?? "",
+                glyph,
                 item.isEnabled,
                 SwiftAction(environment: Self.env) { action() }
             )

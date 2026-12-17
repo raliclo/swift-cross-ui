@@ -55,12 +55,13 @@ extension AndroidBackend {
         removeAllChildren(of: symbolView)
 
         let child: Widget
-        // Material Symbols first; see MaterialSymbols.kt for why. 先用 Material Symbols;理由見 MaterialSymbols.kt。
-        let material = MaterialSymbolView(Self.activity, environment: Self.env)
-        if material.setSymbol(symbol.name) {
-            material.setColor(
-                environment.suggestedForegroundColor.resolve(in: environment).asColorInt()
-            )
+        // Material Symbols first; see MaterialSymbolPaths.swift for why. 先用 Material Symbols;理由見 MaterialSymbolPaths.swift。
+        if let material = SwiftView.materialSymbol(
+            symbol.name,
+            color: environment.suggestedForegroundColor.resolve(in: environment).asColorInt(),
+            context: Self.activity,
+            environment: Self.env
+        ) {
             child = material.as(Widget.self)!
         } else if let resourceId = Self.drawableId(for: symbol, in: environment) {
             let imageView = AndroidKit.ImageView(Self.activity, environment: Self.env)
@@ -161,7 +162,7 @@ extension AndroidBackend {
     /// 值——因此在此處、在唯一知道它意謂「不存在」的地方，把它對應為 `nil`，而不是讓它以一個看起來
     /// 可用的數字被四處傳遞。
     static func hasMaterialSymbol(_ symbol: SystemSymbol) -> Bool {
-        (try? JavaClass<MaterialSymbols>(environment: Self.env))?.has(symbol.name) ?? false
+        MaterialSymbolPaths.has(symbol.name)
     }
 
     static func drawableId(
