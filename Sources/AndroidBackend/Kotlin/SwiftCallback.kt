@@ -1,5 +1,9 @@
 package dev.swiftcrossui.androidbackend
 
+import android.animation.Animator
+import android.animation.ValueAnimator
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.DialogInterface
 import android.view.DragEvent
 import android.view.KeyEvent
@@ -8,10 +12,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.AdapterView
 import android.widget.CompoundButton
+import android.widget.DatePicker
 import android.widget.PopupWindow
 import android.widget.NumberPicker
 import android.widget.RadioGroup
 import android.widget.TextView
+import android.widget.TimePicker
 import androidx.activity.result.ActivityResultCallback
 import com.google.android.material.slider.Slider
 
@@ -56,7 +62,11 @@ class SwiftCallback(private val handle: SwiftObject) :
     Slider.OnChangeListener,
     Slider.OnSliderTouchListener,
     ActivityResultCallback<Any?>,
-    Runnable {
+    Runnable,
+    ValueAnimator.AnimatorUpdateListener,
+    Animator.AnimatorListener,
+    DatePickerDialog.OnDateSetListener,
+    TimePickerDialog.OnTimeSetListener {
     private val handlePointer: Long = handle.pointerValue
 
     fun invoke(event: Int, args: Array<Any?>): Any? = swiftInvoke(handlePointer, event, args)
@@ -154,6 +164,34 @@ class SwiftCallback(private val handle: SwiftObject) :
         invoke(SLIDER_STOP_TOUCH, arrayOf<Any?>(slider))
     }
 
+    override fun onAnimationUpdate(animation: ValueAnimator) {
+        invoke(ANIMATION_UPDATE, arrayOf<Any?>(animation))
+    }
+
+    override fun onAnimationStart(animation: Animator) {
+        invoke(ANIMATION_START, arrayOf<Any?>(animation))
+    }
+
+    override fun onAnimationEnd(animation: Animator) {
+        invoke(ANIMATION_END, arrayOf<Any?>(animation))
+    }
+
+    override fun onAnimationCancel(animation: Animator) {
+        invoke(ANIMATION_CANCEL, arrayOf<Any?>(animation))
+    }
+
+    override fun onAnimationRepeat(animation: Animator) {
+        invoke(ANIMATION_REPEAT, arrayOf<Any?>(animation))
+    }
+
+    override fun onDateSet(view: DatePicker?, year: Int, month: Int, dayOfMonth: Int) {
+        invoke(DATE_SET, arrayOf<Any?>(view, year, month, dayOfMonth))
+    }
+
+    override fun onTimeSet(view: TimePicker?, hourOfDay: Int, minute: Int) {
+        invoke(TIME_SET, arrayOf<Any?>(view, hourOfDay, minute))
+    }
+
     // Implemented in SwiftCallback.swift. 實作於 SwiftCallback.swift。
     private external fun swiftInvoke(handle: Long, event: Int, args: Array<Any?>): Any?
 
@@ -185,5 +223,12 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val SLIDER_VALUE_CHANGE = 24
         const val SLIDER_START_TOUCH = 25
         const val SLIDER_STOP_TOUCH = 26
+        const val ANIMATION_UPDATE = 29
+        const val ANIMATION_START = 30
+        const val ANIMATION_END = 31
+        const val ANIMATION_CANCEL = 32
+        const val ANIMATION_REPEAT = 33
+        const val DATE_SET = 34
+        const val TIME_SET = 35
     }
 }
