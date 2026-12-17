@@ -1,4 +1,8 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains -> 2.600
+# expect: log-contains -> 3.400
+# Added 2026-12-17 for the Android-JNI move of the scroll container into Swift: the drag-as-scroll must bring the distance to 2.600 and back to 3.400.
+# 2026-12-17 為 Android-JNI 把捲動容器移進 Swift 而加:以拖曳代替的捲動必須把距離帶到 2.600 再回到 3.400。
 # P72 on Android: does a drag over the mesh view scroll it, and do arrow keys reach it?
 #
 # Measured 2026-09-22 from testapp/output/screenshots/p72-android-final-20260922-092754.png.
