@@ -1,4 +1,8 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains PLAIN fired, now 1
+# expect: log-contains SHIFTED fired, now 1
+# Both written by SwiftCallback.applicationShortcutListener (2026-12-17, ajni-listeners): with no unhandled-key listener the counters stay 0 and both lines are UNMET.
+# 兩行都由 SwiftCallback.applicationShortcutListener 觸發(2026-12-17,ajni-listeners):沒有 unhandled-key listener 時計數器停在 0,兩行皆 UNMET。
 # P71 on Android: do menu shortcuts fire with no menu open, and does a DISABLED
 # item stay silent?
 #
