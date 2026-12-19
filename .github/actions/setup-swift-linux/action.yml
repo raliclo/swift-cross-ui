@@ -33,7 +33,18 @@ runs:
         curl -fsSL --retry 5 --retry-all-errors -o "$tarball.sig" "$url.sig"
         export GNUPGHOME="$RUNNER_TEMP/swift-gnupg"
         mkdir -p -m 700 "$GNUPGHOME"
-        curl -fsSL --retry 5 --retry-all-errors https://swift.org/keys/all-keys.asc | gpg --batch --import -
+        # Fetched to a file and checked before import: one runner got a 200 that was not a key
+        # block ("gpg: no valid OpenPGP data found", run 50439073267). Retried, never skipped.
+        # 先存檔並確認是金鑰再匯入：曾有 runner 拿到 200 卻不是金鑰的回應(run 50439073267)。會重試，不會略過。
+        keys="$RUNNER_TEMP/swift-all-keys.asc"
+        for i in 1 2 3 4 5; do
+          curl -fsSL --retry 5 --retry-all-errors -o "$keys" https://www.swift.org/keys/all-keys.asc || true
+          if head -1 "$keys" 2>/dev/null | grep -q '^-----BEGIN PGP PUBLIC KEY BLOCK-----'; then break; fi
+          echo "attempt $i: not a key block: $(head -c 200 "$keys" 2>/dev/null | tr -cd '[:print:]')"
+          [ "$i" -lt 5 ] || { echo "::error::swift.org/keys/all-keys.asc gave no key block in 5 attempts"; exit 1; }
+          sleep $((i * 10))
+        done
+        gpg --batch --import "$keys"
         gpg --batch --verify "$tarball.sig" "$tarball"
         dest="$RUNNER_TEMP/swift-$V"
         mkdir -p "$dest"
