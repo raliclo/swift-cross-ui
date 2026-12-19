@@ -42,6 +42,39 @@ public struct LocalNotification: Sendable, Hashable, Identifiable {
         )
     }
 
+    /// Fires `interval` after it is scheduled: `after: .seconds(30 * 60)`.
+    /// 排程後經過 `interval` 觸發，例如 `after: .seconds(30 * 60)`。
+    @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+    public init(
+        id: String,
+        title: String,
+        subtitle: String? = nil,
+        body: String,
+        userInfo: [String: String] = [:],
+        after interval: Duration
+    ) {
+        let parts = interval.components
+        self.init(
+            id: id, title: title, subtitle: subtitle, body: body, userInfo: userInfo,
+            trigger: .timeInterval(Double(parts.seconds) + Double(parts.attoseconds) / 1e18)
+        )
+    }
+
+    /// Fires at `date`. / 在 `date` 觸發。
+    public init(
+        id: String,
+        title: String,
+        subtitle: String? = nil,
+        body: String,
+        userInfo: [String: String] = [:],
+        at date: Date
+    ) {
+        self.init(
+            id: id, title: title, subtitle: subtitle, body: body, userInfo: userInfo,
+            trigger: .date(date)
+        )
+    }
+
     /// The moment the notification fires, counting a time interval from `now`.
     /// 通知觸發的時刻;時間間隔由 `now` 起算。
     public func fireDate(from now: Date = Date()) -> Date {
@@ -112,6 +145,52 @@ public enum Notifications {
         backendName = "\(type(of: backend))"
         self.backend = backend as? any BackendFeatures.LocalNotifications
         NotificationResponses.install(backend)
+        simulateResponseIfRequested()
+    }
+
+    /// `SCUI_SIMULATE_NOTIFICATION_RESPONSE=<id>` plays a tap on the notification
+    /// `<id>` through the same ``NotificationResponses/deliver(_:)`` a real tap takes,
+    /// so a test can drive the response path where clicking a system banner cannot
+    /// be automated. Its userInfo is the pending notification's with that id, or
+    /// `SCUI_SIMULATE_NOTIFICATION_USERINFO` (a JSON object of strings) when set.
+    /// `SCUI_SIMULATE_NOTIFICATION_RESPONSE_DELAY=<seconds>` delivers it that long
+    /// after start, as a tap while running (`launchedApp == false`); without it the
+    /// response is delivered at once, as a cold-start tap (`launchedApp == true`).
+    ///
+    /// `SCUI_SIMULATE_NOTIFICATION_RESPONSE=<id>` 以真點擊走的同一個 ``NotificationResponses/deliver(_:)`` 模擬點擊
+    /// 通知 `<id>`,讓測試能在無法自動點擊系統橫幅的平台驅動回應路徑。userInfo 取自該 id 的待發通知，或設定時取
+    /// `SCUI_SIMULATE_NOTIFICATION_USERINFO`(字串 JSON 物件)。設了 `SCUI_SIMULATE_NOTIFICATION_RESPONSE_DELAY=<秒>`
+    /// 時於啟動後該秒數送出，視為執行中的點擊(`launchedApp == false`);沒設則立刻送出，視為冷啟動點擊(`launchedApp == true`)。
+    private static func simulateResponseIfRequested() {
+        // Each also as an argument, `--simulate-notification-response=<id>`,
+        // `--simulate-notification-userinfo=<json>`, `--simulate-notification-delay=<s>`:
+        // an action file's `# launch-args:` reaches every platform, the environment does not.
+        // 也可用參數:動作檔的 `# launch-args:` 到得了每個平台，環境變數則不然。
+        func value(_ variable: String, _ flag: String) -> String? {
+            let argument = CommandLine.arguments.last { $0.hasPrefix("--\(flag)=") }
+            return argument.map { String($0.dropFirst(flag.count + 3)) } ?? ProcessInfo.processInfo.environment[variable]
+        }
+        guard let id = value("SCUI_SIMULATE_NOTIFICATION_RESPONSE", "simulate-notification-response"),
+            !id.isEmpty
+        else { return }
+        let given = value("SCUI_SIMULATE_NOTIFICATION_USERINFO", "simulate-notification-userinfo").flatMap {
+            try? JSONDecoder().decode([String: String].self, from: Data($0.utf8))
+        }
+        let delay = value("SCUI_SIMULATE_NOTIFICATION_RESPONSE_DELAY", "simulate-notification-delay")
+            .flatMap(Double.init)
+        Task { @MainActor in
+            if let delay { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            var userInfo = given ?? [:]
+            if given == nil {
+                userInfo = await pending().first(where: { $0.id == id })?.content.userInfo ?? [:]
+            }
+            logger.notice("simulated notification response", metadata: ["id": "\(id)"])
+            NotificationResponses.deliver(
+                NotificationResponse(
+                    notificationID: id, userInfo: userInfo, action: .open, launchedApp: delay == nil
+                )
+            )
+        }
     }
 
     private static func requireBackend() throws -> any BackendFeatures.LocalNotifications {
@@ -121,6 +200,13 @@ public enum Notifications {
             )
         }
         return backend
+    }
+
+    /// Every notification response from now on; see ``NotificationResponses/stream()``
+    /// for the cold-start ordering it gives an app that restores state in `.task` first.
+    /// 從現在起的每個通知回應；冷啟動時的順序見 ``NotificationResponses/stream()``。
+    public static var responses: AsyncStream<NotificationResponse> {
+        NotificationResponses.stream()
     }
 
     /// The current permission, without asking. / 目前的權限，不詢問。
