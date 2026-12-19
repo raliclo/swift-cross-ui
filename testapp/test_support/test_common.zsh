@@ -1626,7 +1626,7 @@ run_windows() {
     ( cd "$out" || exit 1
       win_result=0
       env SCUI_DEBUG_EVENTS_DIR="$events_dir_win" ${(z)app_env} \
-          "./$win_exe" ${(z)args} >"$actionfile_log" 2>&1 || win_result=$?
+          "./$win_exe" "${(@Q)${(z)args}}" >"$actionfile_log" 2>&1 || win_result=$?
       printf "launch: %s exited %d / 行程結束碼 %d\n" "$win_exe" "$win_result" "$win_result" >>"$actionfile_log"
       exit "$win_result" ) &
 
@@ -1962,7 +1962,7 @@ run_macos() {
     : > "$events_dir/$log_name"
     local action_log="$out/$actionfile_log"
     : > "$action_log"
-    local args=( ${(z)app_args} )
+    local args=( "${(@Q)${(z)app_args}}" )
     if [ -n "$action_file" ]; then
         action_file="${action_file:A}"
         args+=( -actionfile "$action_file" )
@@ -2370,7 +2370,7 @@ run_ios() {
     # `-rows 500` 的 iOS 檔案(P34)根本無法經由 test.zsh 執行——而把 `--` 交給 test.zsh 則會在這裡以
     # 「Unknown option」停下。test_ios.zsh 在 `--` 之後接收 app 參數。
     if [ -n "${TEST_APP_ARGS:-}" ]; then
-        args+=(-- ${(z)TEST_APP_ARGS})
+        args+=(-- "${(@Q)${(z)TEST_APP_ARGS}}")
     fi
     exec zsh "$script_dir/test_ios.zsh" "$app" "${args[@]}"
 }

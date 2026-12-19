@@ -431,7 +431,7 @@ capture() {
 # 以 `--steps-after 6` 讓步驟在 runner 附加之後才開始。
 if [ -n "$action_file" ]; then
     for line in "${(@f)$(grep '^# app-args:' "$action_file")}"; do
-        [ -n "$line" ] && app_args+=(${=${line#\# app-args:}})
+        [ -n "$line" ] && app_args+=("${(@Q)${(z)${line#\# app-args:}}}")
     done
 fi
 

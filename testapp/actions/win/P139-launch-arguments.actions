@@ -1,0 +1,10 @@
+action,x,y,origin,button,key,micros,note,platform
+# P139 on win: launch arguments holding a space, a quote and nothing arrive as one argument each.
+# The values are double-quoted because double quotes mean the same thing in every harness:
+# zsh `${(@Q)${(z)...}}` on macOS, iOS, Linux and Windows, the Windows command line, and
+# AndroidBackend's LaunchArgumentWords. A run of the same line without the quotes logs
+# "P139 FAIL (--title got [Dr], want [Dr Lin]; ...)".
+# P139 在 win 上：含空白、含引號與空的啟動參數各以一個參數抵達。值用雙引號，因為雙引號在每個 harness 意義相同。
+# launch-args: --title "Dr Lin" --quote "say \"hi\"" --empty ""
+# expect: log-contains P139 PASS
+sleep,,,,,,3000000,let the arguments be checked and the verdict show,windows
