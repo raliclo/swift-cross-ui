@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Set up swift_tar
+        uses: ./.github/actions/setup-swift-tar
       - name: Install GTK and csv2
         run: |
           brew install pkg-config gtk4 displayplacer
@@ -28,7 +30,7 @@ jobs:
           curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
           shasum -a 256 -c "$f.sha256"
           mkdir -p "$RUNNER_TEMP/csv2"
-          zstd -dc "$f" | tar -x -C "$RUNNER_TEMP/csv2"
+          swift_tar -x -f "$f" -C "$RUNNER_TEMP/csv2"
           bin=$(find "$RUNNER_TEMP/csv2" -type f -name csv2 -perm -u+x)
           test -n "$bin"
           echo "${bin%/*}" >> "$GITHUB_PATH"

@@ -1,0 +1,56 @@
+# Puts swift_tar on PATH. swift_tar is the one tool CI uses to compress and
+# decompress (the user, 2026-12-19): csv2's release, the Swift Android SDK, the
+# GTK and WebView2 packages on Windows.
+#
+# **One exception, and it cannot be removed here: swift_tar's own release.** It is
+# published as .tar.zst, so the runner's zstd and tar open it once. Everything after
+# that goes through swift_tar, and the step proves the binary works by listing its
+# own release archive with it.
+#
+# 把 swift_tar 放上 PATH。swift_tar 是 CI 壓縮與解壓唯一使用的工具(使用者，2026-12-19):csv2 的 release、
+# Swift Android SDK、Windows 上的 GTK 與 WebView2 套件。
+#
+# **唯一的例外，而且在這裡無法移除:swift_tar 自己的 release。** 它以 .tar.zst 發布，所以由 runner 的 zstd
+# 與 tar 打開一次。之後一律經由 swift_tar,本步驟並用它列出自己的 release 檔，證明這個執行檔可用。
+name: Set up swift_tar
+description: Download, verify and put swift_tar on PATH
+inputs:
+  version:
+    description: swift_tar release, without the v
+    default: "0.2.2"
+runs:
+  using: composite
+  steps:
+    - name: Install swift_tar
+      shell: bash
+      env:
+        SWIFT_TAR_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        v="$SWIFT_TAR_VERSION"
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          macOS-ARM64) p=macos-arm64 ;;
+          macOS-X64) p=macos-x86_64 ;;
+          Linux-X64) p=linux-x86_64-musl ;;
+          Linux-ARM64) p=linux-aarch64-musl ;;
+          Windows-X64) p=windows-x86_64 ;;
+          Windows-ARM64) p=windows-arm64 ;;
+          *) echo "::error::no swift_tar build for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+        esac
+        f="swift_tar-$v-$p.tar.zst"
+        dir="$RUNNER_TEMP/swift_tar"
+        if [ "$RUNNER_OS" = Windows ]; then dir="$(cygpath -u "$RUNNER_TEMP")/swift_tar"; fi
+        mkdir -p "$dir"
+        cd "$dir"
+        url="https://github.com/raliclo/swift_tar/releases/download/v$v/$f"
+        curl -fsSLO --retry 5 --retry-all-errors "$url"
+        curl -fsSLO --retry 5 --retry-all-errors "$url.sha256"
+        if command -v sha256sum >/dev/null 2>&1; then sha256sum -c "$f.sha256"; else shasum -a 256 -c "$f.sha256"; fi
+        # The bootstrap: the only archive in CI not opened by swift_tar (see the top of this file).
+        # 自舉：CI 中唯一不經 swift_tar 打開的封存檔(見本檔開頭)。
+        zstd -dc "$f" | tar -x
+        bin=$(find "$dir" -type f \( -name swift_tar -o -iname swift_tar.exe \) | head -1)
+        test -n "$bin"
+        "$bin" --version
+        "$bin" -t -f "$f" > /dev/null
+        if [ "$RUNNER_OS" = Windows ]; then cygpath -w "${bin%/*}" >> "$GITHUB_PATH"; else echo "${bin%/*}" >> "$GITHUB_PATH"; fi

@@ -175,15 +175,12 @@ else
     # The bundle unpacks as bin/, lib/, include/ at the top level, so it goes
     # straight into the prefix.
     # 套件解壓後頂層即為 bin/、lib/、include/，因此直接解到 prefix。
-    # Runner image 20261207 has no unzip in Git Bash (run 48695338832: "command not found:
-    # unzip", 2026-12-11); Windows' own bsdtar reads a zip, so it is the fallback.
-    # Runner 映像 20261207 的 Git Bash 沒有 unzip(run 48695338832,2026-12-11);Windows 內建的 bsdtar
-    # 也能讀 zip,因此作為備援。
-    if command -v unzip >/dev/null 2>&1; then
-        unzip -q -o "$work/$archive" -d "$prefix"
-    else
-        /c/Windows/System32/tar.exe -xf "$(cygpath -w "$work/$archive")" -C "$(cygpath -w "$prefix")"
-    fi
+    # swift_tar opens it (the user, 2026-12-19: swift_tar is the one archive tool in CI). It
+    # replaces unzip, which runner image 20261207 lacks (run 48695338832), and the System32
+    # tar.exe fallback; there is no fallback now, so a missing swift_tar says so here.
+    # 由 swift_tar 解開(使用者,2026-12-19:swift_tar 是 CI 中唯一的封存工具)。它取代了 runner 映像 20261207
+    # 沒有的 unzip(run 48695338832)與 System32 tar.exe 備援；現在沒有備援，少了 swift_tar 就在這裡說明。
+    swift_tar -x -f "$(cygpath -w "$work/$archive")" -C "$(cygpath -w "$prefix")"
     printf '%s\n' "$version" > "$marker"
 fi
 
@@ -346,22 +343,15 @@ else
     if [ ! -s "$work/$webview2_package" ]; then
         curl -fL --progress-bar -o "$work/$webview2_package" "$webview2_url"
     fi
-    # A .nupkg is a zip. Extract only the two paths used, into a scratch
-    # directory, then copy -- the package's own layout stays out of the prefix.
-    # .nupkg 就是 zip。只解出用到的兩個路徑到暫存目錄再複製——套件自己的目錄結構不進 prefix。
+    # A .nupkg is a zip. It is extracted into a scratch directory and only the two files used are
+    # copied -- the package's own layout stays out of the prefix.
+    # .nupkg 就是 zip。解到暫存目錄後只複製用到的兩個檔案——套件自己的目錄結構不進 prefix。
     rm -rf "$work/webview2"
-    # The same fallback as the GTK archive above: runner image 20261207 has no unzip (run 49663318597,
-    # "command not found: unzip" here, 2026-12-15, after the GTK archive had extracted through tar.exe).
-    # 與上面 GTK 封包相同的備援：runner 映像 20261207 沒有 unzip(run 49663318597,2026-12-15,GTK 封包已經由 tar.exe
-    # 解開之後，這裡回報「command not found: unzip」)。
-    webview2_members=('build/native/include/WebView2.h' 'runtimes/win-x64/native/WebView2Loader.dll')
-    if command -v unzip >/dev/null 2>&1; then
-        unzip -q -o "$work/$webview2_package" "${webview2_members[@]}" -d "$work/webview2"
-    else
-        mkdir -p "$work/webview2"
-        /c/Windows/System32/tar.exe -xf "$(cygpath -w "$work/$webview2_package")" -C "$(cygpath -w "$work/webview2")" \
-            "${webview2_members[@]}"
-    fi
+    # swift_tar, as for the GTK archive above. It does not yet take member names for a ZIP, so the
+    # whole package goes into the scratch directory and only the two files used are copied.
+    # 與上面 GTK 封包相同，由 swift_tar 解開。它對 ZIP 還不支援指定成員，所以整個套件解到暫存目錄，只複製用到的兩個檔案。
+    mkdir -p "$work/webview2"
+    swift_tar -x -f "$(cygpath -w "$work/$webview2_package")" -C "$(cygpath -w "$work/webview2")"
     mkdir -p "$prefix/include/webview2" "$prefix/bin"
     cp "$work/webview2/build/native/include/WebView2.h" "$prefix/include/webview2/"
     cp "$work/webview2/runtimes/win-x64/native/WebView2Loader.dll" "$prefix/bin/"
