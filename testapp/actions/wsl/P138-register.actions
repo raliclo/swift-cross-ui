@@ -1,0 +1,14 @@
+action,x,y,origin,button,key,micros,note,platform
+# P138 registers for remote push and logs a verdict; nothing is pressed. PASS means registration
+# answered: a token, or the push service's own answer (.notConfigured -- no aps-environment
+# entitlement, Firebase config or Azure app id; .serviceUnavailable -- no distributor; .platform with
+# the service's words). FAIL means the backend does not implement BackendFeatures.RemoteNotifications
+# or nothing answered. The screenshot shows the token or the answer, and "P138 PASS".
+# Linux / WSL GtkBackend: UnifiedPush over D-Bus; without a distributor on the bus, .serviceUnavailable. p138_push_linux.zsh runs KUnifiedPush.
+#
+# expect: log-contains P138 PASS
+#
+# P138 註冊遠端推播並記下結果，不按任何東西。PASS 代表註冊有回答:token,或推播服務自己的回答。FAIL 代表 backend 沒有實作
+# BackendFeatures.RemoteNotifications,或沒有任何回答。截圖顯示 token 或回答，以及「P138 PASS」。
+# Linux / WSL GtkBackend:經 D-Bus 的 UnifiedPush;bus 上沒有 distributor 時為 .serviceUnavailable。p138_push_linux.zsh 執行 KUnifiedPush。
+sleep,,,,,,12000000,let registration answer and the verdict show,gtk
