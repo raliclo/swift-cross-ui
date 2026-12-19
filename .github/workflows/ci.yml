@@ -877,27 +877,21 @@ jobs:
     - name: Allow WebKit's sandbox
       run: if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
 
-    # A Secret Service for SecureStorage (P136 and SecureStorageTests): a session bus, and gnome-keyring on it with
-    # its login keyring unlocked by an empty password from stdin. Both keep running for the later steps, which reach
-    # them through DBUS_SESSION_BUS_ADDRESS in GITHUB_ENV. secret-tool stores and reads one probe first, so a keyring
-    # that did not come up fails here, named, and not later as a P136 failure.
-    # SecureStorage(P136 與 SecureStorageTests)用的 Secret Service:一條 session bus,上面跑 gnome-keyring,其 login keyring
-    # 以 stdin 給的空密碼解鎖。兩者在後續步驟中繼續執行，經 GITHUB_ENV 的 DBUS_SESSION_BUS_ADDRESS 取用。secret-tool 先存讀一筆探測值，
-    # keyring 沒起來時就在這裡具名失敗，而不是之後變成 P136 的失敗。
+    # A Secret Service for SecureStorage (P136 and SecureStorageTests): test_support/with_secret_service.zsh runs a
+    # command under a private session bus with gnome-keyring and a secret-tool probe. CI kills a step's orphans at its
+    # end (run 50421317194), so the Test and sweep steps below each run under it; this step only checks it comes up,
+    # so a keyring that does not fails here, named.
+    # SecureStorage(P136 與 SecureStorageTests)用的 Secret Service:test_support/with_secret_service.zsh 在私有 session bus
+    # 上跑 gnome-keyring 並以 secret-tool 探測後才執行指令。CI 在步驟結束時殺掉孤兒行程(run 50421317194),所以下方的 Test 與 sweep
+    # 步驟各自在它之下執行；本步驟只檢查它起得來，起不來就在這裡具名失敗。
     - name: Secret Service (gnome-keyring on a session bus)
-      run: |
-        eval "$(dbus-launch --sh-syntax)"
-        printf %s "" | gnome-keyring-daemon --unlock --components=secrets
-        echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
-        printf %s ci-probe | secret-tool store --label="CI probe" scui-ci probe
-        test "$(secret-tool lookup scui-ci probe)" = ci-probe
-        secret-tool clear scui-ci probe
+      run: zsh testapp/test_support/with_secret_service.zsh true
 
     - name: Build GtkBackend
       run: SCUI_HOST_BACKENDS_ONLY=1 swift build --target GtkBackend
 
     - name: Test
-      run: SCUI_HOST_BACKENDS_ONLY=1 SCUI_SECURE_STORE_TESTS=1 xvfb-run --auto-servernum swift test
+      run: SCUI_HOST_BACKENDS_ONLY=1 SCUI_SECURE_STORE_TESTS=1 zsh testapp/test_support/with_secret_service.zsh xvfb-run --auto-servernum swift test
 
     # compile.zsh records each executable in output/build-manifest.csv2 through csv2.
     # compile.zsh 經由 csv2 把每個執行檔記進 output/build-manifest.csv2。
@@ -957,7 +951,7 @@ jobs:
     - name: Linux sweep (GtkBackend, openbox on Xvfb)
       run: |
         if [ "$SWEEP_APPS" = all ]; then set --; else set -- $SWEEP_APPS; fi
-        xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" \
+        zsh testapp/test_support/with_secret_service.zsh xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" \
           zsh -c 'openbox >/dev/null 2>&1 & for i in {1..60}; do
               xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id" && break; sleep 0.5
             done
