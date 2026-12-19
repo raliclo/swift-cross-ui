@@ -176,7 +176,7 @@ private func webView2CoreFactory<Factory: WindowsFoundation.IInspectable>(
     return try factory!.queryInterface()
 }
 
-private struct WebView2CoreLoadError: Error, CustomStringConvertible {
+private struct WebView2CoreLoadError: Swift.Error, CustomStringConvertible {
     var step: String
     var code: DWORD
     var description: String { "Microsoft.Web.WebView2.Core.dll: \(step) failed, error \(code)" }
