@@ -350,6 +350,9 @@ public final class DummyBackend:
 
     public var incomingURLHandler: ((URL) -> Void)?
     public var appPhase = AppPhase.active
+    /// What notification calls recorded; see DummyBackend+Notifications.swift.
+    /// 通知呼叫的紀錄;見 DummyBackend+Notifications.swift。
+    public let notificationState = DummyNotificationState()
 
     public init() {}
 }

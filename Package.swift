@@ -488,7 +488,7 @@ let package = Package(
         ),
         .target(
             name: "AppKitBackend",
-            dependencies: ["SwiftCrossUI", "SwiftCrossUIMetal"]
+            dependencies: ["SwiftCrossUI", "SwiftCrossUIMetal", "NotificationProviders"]
                 + (debugFeaturesEnabled ? ["InputEvent"] : []),
             swiftSettings: debugSwiftSettings
         ),
@@ -502,7 +502,7 @@ let package = Package(
             // 僅在 debug 功能開啟時才依賴 InputEvent。「連依賴一起移除」而非「只移除程式碼」，
             // 正是此邏輯必須位於 manifest 中的全部理由：SwiftPM 無法讓 target 帶條件，但 manifest
             // 本身就是 Swift，因此該清單可由環境變數建構，release 建置根本不會連結該模組。
-            dependencies: ["SwiftCrossUI", "Gtk", "CGtk", "DebugFeatures"]
+            dependencies: ["SwiftCrossUI", "Gtk", "CGtk", "DebugFeatures", "NotificationProviders"]
                 + (debugFeaturesEnabled ? ["InputEvent"] : []),
             swiftSettings: debugSwiftSettings
         ),
@@ -604,13 +604,14 @@ let package = Package(
         // 什麼都沒印,在有人去翻 manifest 而非翻程式碼之前,已經花掉一次重建與一次模擬器執行。
         .target(
             name: "UIKitBackend",
-            dependencies: ["SwiftCrossUI", "SwiftCrossUIMetal"],
+            dependencies: ["SwiftCrossUI", "SwiftCrossUIMetal", "NotificationProviders"],
             swiftSettings: debugSwiftSettings
         ),
         .target(
             name: "WinUIBackend",
             dependencies: [
                 "SwiftCrossUI",
+                "NotificationProviders",
                 "WinUIInterop",
                 // Added 2026-09-09 so this backend can say when a platform call
                 // failed, instead of swallowing it with `try?`. GtkBackend has
@@ -659,6 +660,26 @@ let package = Package(
             ]
         ),
         .target(name: "DummyBackend", dependencies: ["SwiftCrossUI"]),
+        // Per-OS notification providers, shared by both backends on one OS (testapp/plan/plan-android-jni.md
+        // section 6): UNUserNotificationCenter for AppKit, UIKit and GTK on macOS; Windows toasts for WinUI
+        // and GTK on Windows. Linux (GTK only) and Android (one backend) keep theirs in the backend.
+        // 各 OS 的通知 provider,由同一 OS 上的兩個 backend 共用:macOS 上 AppKit、UIKit 與 GTK 用
+        // UNUserNotificationCenter;Windows 上 WinUI 與 GTK 用 Windows toast。Linux(只有 GTK)與 Android(一個 backend)放在 backend 裡。
+        .target(
+            name: "NotificationProviders",
+            dependencies: ["SwiftCrossUI", "CWindowsNotifications"]
+        ),
+        // Windows.UI.Notifications through WRL behind a C interface; empty off Windows.
+        // 經由 WRL、以 C 介面包裝的 Windows.UI.Notifications;非 Windows 平台為空。
+        .target(
+            name: "CWindowsNotifications",
+            linkerSettings: [
+                .linkedLibrary("runtimeobject", .when(platforms: [.windows])),
+                .linkedLibrary("ole32", .when(platforms: [.windows])),
+                .linkedLibrary("shell32", .when(platforms: [.windows])),
+                .linkedLibrary("advapi32", .when(platforms: [.windows])),
+            ]
+        ),
 
         .executableTarget(
             name: "LayoutPerformanceBenchmark",
