@@ -63,7 +63,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P137' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -216,7 +216,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P137' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -380,7 +380,7 @@ jobs:
         - part: 1
           apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116'
         - part: 2
-          apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134'
+          apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P137'
     runs-on: xcode-27
     timeout-minutes: 120
     env:
@@ -563,7 +563,7 @@ jobs:
         - part: 3
           apps: 'P10 P19 P29 P50 P55 P72 P74 P90 P116 P120 P121 P122 P123 P124'
         - part: 4
-          apps: 'P103 P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134'
+          apps: 'P103 P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P137'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -697,6 +697,7 @@ jobs:
           mkdir -p testapp/output && zsh testapp/sweep_android.zsh $PART_APPS 2>&1 | tee testapp/output/android-sweep-stdout.txt
           [ "$SWEEP_PART" != 1 ] || zsh testapp/test_support/ci_p119_mobile.zsh --android
           case " $PART_APPS " in *" P132 "*) zsh testapp/test_support/ci_p132_bench_mobile.zsh --android testapp/output/p132-bench-android.log 12 || echo "P132 bench failed (log only)" ;; esac
+          case " $PART_APPS " in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
 
     # Saved even when a row fails, but only once P2 was packaged: a cache from a failed download would
     # be incomplete, and its key is never written again.
@@ -752,7 +753,7 @@ jobs:
     # 垂直捲動到不了外層，而 WSL 的 4.22.4 在純 Xvfb 與加 openbox 時都通過(todo.md);develop 要求 GTK 4.22(gtk_helpers.c);4.14 由 Ubuntu-24-04-branch 支援。
     runs-on: ubuntu-26.04
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P137' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -773,7 +774,7 @@ jobs:
     - name: Install GTK and a virtual X display
       run: |
         sudo apt-get update
-        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox xcompmgr
+        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox xcompmgr dbus dunst
 
     - name: Build GtkBackend
       run: SCUI_HOST_BACKENDS_ONLY=1 swift build --target GtkBackend
@@ -836,11 +837,14 @@ jobs:
     # with no window manager, and its window was never mapped (CI run 46517132332).
     # openbox 在根視窗上宣告自己之後 sweep 才開始,30 秒內沒有宣告則此步驟失敗：固定等 2 秒曾讓第一支 app(P101)在沒有視窗管理員時
     # 啟動，其視窗從未映射(CI run 46517132332)。
+    # Under a session bus with dunst as its notification server, as a desktop session has: P137
+    # posts through it, and without one it reports notifications unavailable and fails (2026-12-19).
+    # 在有 session bus、以 dunst 為通知伺服器的環境下執行，如同桌面 session:P137 經由它送出通知，沒有它就回報不可用並失敗(2026-12-19)。
     - name: Linux sweep (GtkBackend, openbox on Xvfb)
       run: |
         if [ "$SWEEP_APPS" = all ]; then set --; else set -- $SWEEP_APPS; fi
         xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" \
-          zsh -c 'openbox >/dev/null 2>&1 & for i in {1..60}; do
+          dbus-run-session -- zsh -c 'openbox >/dev/null 2>&1 & dunst >/dev/null 2>&1 & for i in {1..60}; do
               xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id" && break; sleep 0.5
             done
             if ! xprop -root _NET_SUPPORTING_WM_CHECK | grep "window id"; then
@@ -903,7 +907,7 @@ jobs:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P137' }}
     defaults:
       run:
         shell: pwsh
@@ -1184,7 +1188,7 @@ jobs:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P137' }}
     defaults:
       run:
         shell: pwsh

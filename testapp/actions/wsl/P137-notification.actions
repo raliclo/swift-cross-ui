@@ -1,0 +1,15 @@
+action,x,y,origin,button,key,micros,note,platform
+# P137 schedules a local notification ("P137 appointment", 5 s out) and one it cancels at once,
+# then checks what the OS reports: pending right after scheduling, the OS's delivered list after
+# the fire date, the cancelled one never shown. Nothing is pressed; "P137 PASS" is the verdict.
+# Written 2026-12-19 with BackendFeatures.LocalNotifications.
+# Linux GtkBackend: GNotification through the session's notification server (dunst on CI); the real
+# click arrives as the server's ActionInvoked; here it is simulated 3 s after launch through the same deliver path.
+# launch-args: --simulate-notification-response=p137-reminder --simulate-notification-delay=3
+#
+# expect: log-contains P137 PASS
+#
+# P137 排程一則本機通知(「P137 appointment」,5 秒後)與一則立刻取消的通知，再檢查 OS 的回報：排程後的待發清單、
+# 觸發後 OS 的已顯示清單、被取消的那則從未出現。不按任何東西;「P137 PASS」是結果。2026-12-19 隨 BackendFeatures.LocalNotifications 撰寫。
+# Linux GtkBackend:經 session 的通知伺服器(CI 上是 dunst)送出 GNotification;點擊於啟動 3 秒後經真點擊同一條 deliver 路徑模擬。
+sleep,,,,,,22000000,schedule; the OS shows it about 5 s later; wait for the verdict,gtk
