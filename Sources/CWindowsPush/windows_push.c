@@ -9,6 +9,7 @@
 #include <string.h>
 #include <windows.h>
 #include <inspectable.h>
+#include <eventtoken.h>  // EventRegistrationToken: not pulled in by inspectable.h in C / C 下 inspectable.h 不帶入
 #include <roapi.h>
 #include <winstring.h>
 
