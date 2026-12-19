@@ -649,13 +649,13 @@ fi
 # The arguments a file needs, read from the file, and TEST_APP_ARGS -- the two
 # ways macOS and iOS already get them (sweep_apple.zsh, test_common.zsh). Android
 # took neither until 2026-09-30, so P38's fixed `-url data:...` page and P34's
-# `-rows 500` could not reach the app here, and a file carrying them replayed
-# against the defaults. `scui_args` is split on whitespace, which is why the
+# against the defaults. `scui_args` is split with sh quoting since 2026-12-19
+# (LaunchArgumentWords); the P38 page stays percent-encoded, which needs no quoting.
 # P38 page is percent-encoded rather than quoted.
 #
 # 檔案所需的參數從檔案本身讀出,另加 TEST_APP_ARGS——正是 macOS 與 iOS 已經取得它們的兩條路
 # (sweep_apple.zsh、test_common.zsh)。2026-09-30 之前 Android 兩者都不讀,所以 P38 固定的
-# `-url data:...` 頁面與 P34 的 `-rows 500` 到不了這裡的 app,帶著它們的檔案是對著預設值重放的。
+# `scui_args` 自 2026-12-19 起以 sh 的引號規則切分(LaunchArgumentWords);P38 的頁面維持百分比編碼，不需要引號。
 # `scui_args` 以空白切分,這正是 P38 的頁面採百分比編碼而不是加引號的原因。
 #
 # `if`, not `[ ... ] && ...`: under `set -e` a false test as the last command of
