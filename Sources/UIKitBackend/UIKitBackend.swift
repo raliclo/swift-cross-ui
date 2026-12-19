@@ -630,6 +630,45 @@ open class ApplicationDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    /// The APNs device token arrived. Overrides should call `super` so
+    /// ``RemoteNotifications/register(preferring:)`` completes.
+    /// APNs 裝置 token 抵達。覆寫時應呼叫 `super`,讓 `RemoteNotifications.register` 完成。
+    open func application(
+        _ application: UIApplication,
+        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+    ) {
+        UIKitBackend.pushRegistration.finish(.success(.apns(deviceToken: deviceToken)))
+    }
+
+    /// Registering with APNs failed -- without an `aps-environment`
+    /// entitlement it always does. Overrides should call `super`.
+    /// 向 APNs 註冊失敗——沒有 `aps-environment` entitlement 時一定失敗。覆寫時應呼叫 `super`。
+    open func application(
+        _ application: UIApplication,
+        didFailToRegisterForRemoteNotificationsWithError error: any Error
+    ) {
+        UIKitBackend.pushRegistration.finish(
+            .failure(PushRegistrationWaiters.appleRegistrationError(error))
+        )
+    }
+
+    /// A push reached the running app. Only a push that arrives while the
+    /// app is active goes to `.onRemoteNotification`; one that woke it in the
+    /// background (`content-available`) was shown by the OS, or is silent.
+    /// Overrides should call `super`.
+    /// 推播抵達執行中的 app。只有 app 在前景時抵達的推播送到 `.onRemoteNotification`;在背景喚醒它的
+    /// (`content-available`)已由 OS 顯示，或是靜默推播。覆寫時應呼叫 `super`。
+    open func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        if application.applicationState == .active {
+            UIKitBackend.deliverRemoteNotification(RemoteNotification(apnsUserInfo: userInfo))
+        }
+        completionHandler(.noData)
+    }
+
     /// Map a menu's label to its identifier.
     ///
     /// The commands API only gives control over the label of each menu. Override this method if
