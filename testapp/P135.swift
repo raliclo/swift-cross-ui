@@ -155,25 +155,32 @@ enum P135 {
           const within = (promise, name, ms) => Promise.race([promise, new Promise((_, reject) =>
             setTimeout(() => reject({ name: name + "-never-settled(" + document.visibilityState + (document.hasFocus() ? ",focused" : ",unfocused") + ")" }), ms))]);
           let asked = "";
+          let listed = true;
           try {
             if (!navigator.mediaDevices) {
               report("error:no-mediaDevices,secure=" + window.isSecureContext);
               return;
             }
             const devices = await within(navigator.mediaDevices.enumerateDevices(), "enumerateDevices", 6000);
-            const camera = devices.some((d) => d.kind === "videoinput");
-            const microphone = devices.some((d) => d.kind === "audioinput");
-            asked = (camera ? "camera" : "") + (camera && microphone ? "+" : "") + (microphone ? "microphone" : "");
+            let camera = devices.some((d) => d.kind === "videoinput");
+            let microphone = devices.some((d) => d.kind === "audioinput");
             if (!camera && !microphone) {
-              report("nodevices");
-              return;
+              // An engine may list nothing before permission is given; ask for both, and
+              // call it no devices only if getUserMedia then finds none. 引擎可能在授權前什麼都不列出;
+              // 仍索取兩者，只有 getUserMedia 也找不到時才算沒有裝置。
+              listed = false; camera = true; microphone = true;
             }
+            asked = (camera ? "camera" : "") + (camera && microphone ? "+" : "") + (microphone ? "microphone" : "");
             const stream = await within(navigator.mediaDevices.getUserMedia({ video: camera, audio: microphone }), "getUserMedia", 12000);
             const video = stream.getVideoTracks().length;
             const audio = stream.getAudioTracks().length;
             stream.getTracks().forEach((track) => track.stop());
             report("ok,asked=" + asked + ",video=" + video + ",audio=" + audio);
           } catch (error) {
+            if (!listed && (error.name === "NotFoundError" || error.name === "OverconstrainedError")) {
+              report("nodevices,error=" + error.name);
+              return;
+            }
             report("error:" + error.name + ",asked=" + asked);
           }
         })();
@@ -214,7 +221,7 @@ enum P135 {
         guard let result else {
             return "P135 FAIL (no result from the page within the time; \(summary))"
         }
-        if result == "nodevices" {
+        if result.hasPrefix("nodevices") {
             // The variables the fake devices depend on, so a run without devices says
             // whether the test aid reached the engine. 假裝置所依賴的變數，讓沒有裝置的執行說明測試輔助是否送達引擎。
             let environment = ProcessInfo.processInfo.environment
