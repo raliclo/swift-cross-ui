@@ -100,9 +100,16 @@ sleep 5
 if grep -aq 'received 1:' "$log"; then fail "a push arrived before one was sent"; fi
 print -r -- "linux: negative control -- nothing sent, received 0 (the check fails without a push)"
 
-curl -fsS --retry 3 -X POST --data-binary '{"title":"P138 title","body":"P138 body","p138":"ci"}' "$endpoint" \
-    | sed 's/^/linux: push server answered: /'
-print
+# ntfy answers 507 (error 50701) to a UnifiedPush topic until the distributor's subscription is
+# live, so retry for up to 90 s. / ntfy 在 distributor 的訂閱生效前對 UnifiedPush topic 回 507(50701),最多重試 90 秒。
+for attempt in {1..18}; do
+    code=$(curl -sS -o "$out/p138-linux-post.txt" -w '%{http_code}' -X POST \
+        --data-binary '{"title":"P138 title","body":"P138 body","p138":"ci"}' "$endpoint" || echo 000)
+    print -r -- "linux: POST attempt $attempt -> HTTP $code $(head -c 200 "$out/p138-linux-post.txt" 2>/dev/null)"
+    [[ "$code" == 2* ]] && break
+    sleep 5
+done
+[[ "$code" == 2* ]] || fail "the push server did not accept the push (HTTP $code)"
 wait_for "$log" 'received 1:' 30 || fail "the push POSTed to $endpoint did not reach .onRemoteNotification"
 got="$(grep -ao 'received 1: [^(]*' "$log" | head -1 | sed 's/ *$//')"
 if [[ "$got" == "received 1: P138 title|P138 body|p138=ci" ]]; then
