@@ -251,6 +251,35 @@ public enum NotificationResponses {
         listeners[token] = nil
     }
 
+    /// Every response from the moment of the call, as an `AsyncStream`. For an
+    /// app that has to finish work before it can act on a tap -- restore a login
+    /// in `.task` -- when the tap is what launched it: start iterating after that
+    /// work, and the tap held since launch is the first element.
+    ///
+    ///     .task {
+    ///         await session.restore()
+    ///         for await response in Notifications.responses { open(response) }
+    ///     }
+    ///
+    /// Held responses go to the first listener, stream or
+    /// ``View/onNotificationResponse(perform:)``, whichever starts first; an app
+    /// that needs this ordering should not also put `.onNotificationResponse` on
+    /// a view that appears before its `.task` finishes. The stream ends, and stops
+    /// listening, when the task iterating it is cancelled.
+    ///
+    /// 從呼叫那一刻起的每個回應，以 `AsyncStream` 提供。給「必須先做完某件事(例如在 `.task` 裡恢復登入)才能處理點擊」
+    /// 且該點擊正是啟動 app 的那一次的情況：在那件事之後才開始迭代，自啟動以來保留的點擊就是第一個元素。保留的回應交給
+    /// 最先開始的聆聽者(stream 或 ``View/onNotificationResponse(perform:)``);需要這個順序的 app 不應同時在
+    /// `.task` 完成前就出現的 view 上放 `.onNotificationResponse`。迭代它的 task 被取消時 stream 結束並停止聆聽。
+    public static func stream() -> AsyncStream<NotificationResponse> {
+        let (stream, continuation) = AsyncStream<NotificationResponse>.makeStream()
+        let token = addListener { continuation.yield($0) }
+        continuation.onTermination = { _ in
+            Task { @MainActor in NotificationResponses.removeListener(token) }
+        }
+        return stream
+    }
+
     /// Points `backend`'s response handler here. Called by the app at start;
     /// a second call with the same backend does nothing.
     /// 把 `backend` 的回應 handler 指到這裡。app 啟動時呼叫；同一 backend 再呼叫不做事。
