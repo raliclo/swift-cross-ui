@@ -1,9 +1,10 @@
+import CWinRT
 import Foundation
 @_spi(Backends) import SwiftCrossUI
-import WebView2Core
+@_spi(WinRTInternal) import WebView2Core
 import WinSDK
 import WinUI
-import WindowsFoundation
+@_spi(WinRTInternal) import WindowsFoundation
 
 extension WinUIBackend: BackendFeatures.WebViewMediaCapture {
     public func updateWebViewMediaCapture(
@@ -97,13 +98,25 @@ extension WebViewWidget {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("scui-webview2-media-test-\(GetCurrentProcessId())")
             .withUnsafeFileSystemRepresentation { String(cString: $0!) }
-        let options = CoreWebView2EnvironmentOptions()
-        options.additionalBrowserArguments = arguments
-        logWebViewDiagnostic("WebView2: media test aid \(arguments), user data \(folder)")
-        guard let operation = try? CoreWebView2Environment.createWithOptionsAsync("", folder, options) else {
-            logger.warning("WebView2: CreateWithOptionsAsync threw immediately")
+        let operation: WindowsFoundation.AnyIAsyncOperation<CoreWebView2Environment?>
+        do {
+            let optionsFactory: WindowsFoundation.IActivationFactory = try webView2CoreFactory(
+                "Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions"
+            )
+            let options = CoreWebView2EnvironmentOptions(fromAbi: try optionsFactory.ActivateInstance())
+            options.additionalBrowserArguments = arguments
+            let statics: __ABI_Microsoft_Web_WebView2_Core.ICoreWebView2EnvironmentStatics =
+                try webView2CoreFactory("Microsoft.Web.WebView2.Core.CoreWebView2Environment")
+            guard let created = try statics.CreateWithOptionsAsync("", folder, options) else {
+                logger.warning("WebView2: CreateWithOptionsAsync returned no operation")
+                return
+            }
+            operation = created
+        } catch {
+            logger.warning("WebView2: the media test environment could not be requested: \(error)")
             return
         }
+        logWebViewDiagnostic("WebView2: media test aid \(arguments), user data \(folder)")
         environmentPromise = operation
         operation.completed = { [weak self] operation, status in
             guard let self else { return }
@@ -118,4 +131,53 @@ extension WebViewWidget {
             self.watchCore(promise)
         }
     }
+}
+
+/// The activation factory of a `Microsoft.Web.WebView2.Core` class, from the
+/// `Microsoft.Web.WebView2.Core.dll` compile.zsh puts beside the exe.
+///
+/// Not `RoGetActivationFactory`, which is what the generated
+/// `CoreWebView2EnvironmentOptions()` and `CoreWebView2Environment` statics call:
+/// on CI run 50457625102 (windows job 155689683170) that call stopped P135 with
+/// `Microsoft.Web.WebView2.Core.swift:2560: Fatal error: 'try!' expression
+/// unexpectedly raised an error: 0x8007007e - The specified module could not be
+/// found.` 0x8007007e is a found registration whose DLL did not load, not a class
+/// that is not registered (that would be REGDB_E_CLASSNOTREG); the Windows App SDK
+/// 2.x framework package no longer carries this DLL (see compile.zsh), so the
+/// registration resolves to a file that is not there. The DLL itself imports only
+/// system libraries (llvm-objdump -p), so loading it from beside the exe and
+/// asking its `DllGetActivationFactory` reaches the same classes.
+///
+/// `Microsoft.Web.WebView2.Core` 類別的 activation factory,取自 compile.zsh 放在 exe 旁的
+/// `Microsoft.Web.WebView2.Core.dll`。不用 `RoGetActivationFactory`(生成的 `CoreWebView2EnvironmentOptions()`
+/// 與 `CoreWebView2Environment` statics 呼叫的就是它):CI run 50457625102(windows job 155689683170)中，該呼叫以
+/// `0x8007007e - The specified module could not be found.` 讓 P135 中止。0x8007007e 表示找到了註冊、但其 DLL 載入
+/// 失敗，而不是類別未註冊(那會是 REGDB_E_CLASSNOTREG);Windows App SDK 2.x 的 framework 套件已不附這個 DLL
+/// (見 compile.zsh),所以註冊指向一個不存在的檔案。這個 DLL 只匯入系統函式庫(llvm-objdump -p),因此從 exe 旁
+/// 載入並向它的 `DllGetActivationFactory` 要，就能取得同樣的類別。
+private func webView2CoreFactory<Factory: WindowsFoundation.IInspectable>(
+    _ className: String
+) throws -> Factory {
+    typealias GetFactory = @convention(c) (
+        HSTRING?, UnsafeMutablePointer<UnsafeMutableRawPointer?>?
+    ) -> HRESULT
+    let module = "Microsoft.Web.WebView2.Core.dll".withCString(encodedAs: UTF16.self) { LoadLibraryW($0) }
+    guard let module else {
+        throw WebView2CoreLoadError(step: "LoadLibraryW", code: GetLastError())
+    }
+    guard let symbol = GetProcAddress(module, "DllGetActivationFactory") else {
+        throw WebView2CoreLoadError(step: "GetProcAddress", code: GetLastError())
+    }
+    let getFactory = unsafeBitCast(symbol, to: GetFactory.self)
+    let name = try HString(className)
+    let (factory) = try ComPtrs.initialize(to: C_IInspectable.self) { factoryAbi in
+        try CHECKED(getFactory(name.get(), &factoryAbi))
+    }
+    return try factory!.queryInterface()
+}
+
+private struct WebView2CoreLoadError: Error, CustomStringConvertible {
+    var step: String
+    var code: DWORD
+    var description: String { "Microsoft.Web.WebView2.Core.dll: \(step) failed, error \(code)" }
 }
