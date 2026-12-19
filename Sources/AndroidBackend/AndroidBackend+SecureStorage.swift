@@ -156,19 +156,19 @@ public struct AndroidKeystoreSecureStorageProvider: SecureStorageProvider {
 
     /// The service's key, made on first use. / 該 service 的 key,第一次使用時建立。
     static func key(service: String, create: Bool) throws -> JavaSecurityKey? {
-        let alias = alias(service: service)
+        let name = alias(service: service)
         guard let store = try JavaClass<JavaKeyStore>().getInstance(keystore) else {
             throw SecureStorageError.system(
                 store: "Android Keystore", operation: "KeyStore.getInstance",
                 code: "null", message: "no \(keystore) provider")
         }
         try store.load(nil)
-        if try store.containsAlias(alias) {
-            return try store.getKey(alias, [])
+        if try store.containsAlias(name) {
+            return try store.getKey(name, [])
         }
         guard create else { return nil }
         guard
-            let spec = JavaKeyGenParameterSpecBuilder(alias, purposes)
+            let spec = JavaKeyGenParameterSpecBuilder(name, purposes)
                 .setBlockModes(["GCM"])?
                 .setEncryptionPaddings(["NoPadding"])?
                 .setKeySize(256)?
@@ -177,7 +177,7 @@ public struct AndroidKeystoreSecureStorageProvider: SecureStorageProvider {
         else {
             throw SecureStorageError.system(
                 store: "Android Keystore", operation: "KeyGenerator",
-                code: "null", message: "could not make the key generator for \(alias)")
+                code: "null", message: "could not make the key generator for \(name)")
         }
         try generator.initialize(spec.as(JavaAlgorithmParameterSpec.self))
         return try generator.generateKey()
