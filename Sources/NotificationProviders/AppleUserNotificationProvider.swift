@@ -26,6 +26,11 @@
         private var held: [NotificationResponse] = []
         private var activatedAt: Date?
 
+        /// A remote push that arrives while the app is in front (BackendFeatures.RemoteNotifications):
+        /// the backend delivers it to `.onRemoteNotification` and it is not shown as a banner.
+        /// 前景抵達的遠端推播：由 backend 送到 `.onRemoteNotification`,不顯示橫幅。
+        public var pushInFront: (@MainActor (RemoteNotification) -> Void)?
+
         /// The reason `UNUserNotificationCenter` cannot be used, or `nil`.
         /// 不能使用 `UNUserNotificationCenter` 的原因，或 `nil`。
         private var unavailableReason: String? {
@@ -240,7 +245,23 @@
             withCompletionHandler completionHandler:
                 @escaping @Sendable (UNNotificationPresentationOptions) -> Void
         ) {
-            completionHandler([.banner, .list, .sound])
+            // A push in front goes to .onRemoteNotification through the backend, not to a banner.
+            // 前景推播經 backend 送到 .onRemoteNotification,不顯示橫幅。
+            guard notification.request.trigger is UNPushNotificationTrigger else {
+                completionHandler([.banner, .list, .sound])
+                return
+            }
+            let push = RemoteNotification(
+                apnsUserInfo: notification.request.content.userInfo, id: notification.request.identifier
+            )
+            Task { @MainActor in
+                if let pushInFront = AppleUserNotificationProvider.shared.pushInFront {
+                    pushInFront(push)
+                    completionHandler([])
+                } else {
+                    completionHandler([.banner, .list, .sound])
+                }
+            }
         }
 
         public nonisolated func userNotificationCenter(

@@ -7,6 +7,7 @@ import GtkCHelpers
 #if os(macOS)
     import AppKit
     import ObjectiveC
+    import NotificationProviders
 #endif
 #if os(Windows)
     import WindowsPush
@@ -72,6 +73,10 @@ extension GtkBackend: BackendFeatures.RemoteNotifications {
     ) {
         #if os(macOS)
             GtkApplePush.handler = action
+            AppleUserNotificationProvider.shared.pushInFront = { notification in
+                guard !GtkApplePush.isRepeat(notification) else { return }
+                action(notification)
+            }
         #elseif os(Windows)
             // runInMainThread is nonisolated: the push arrives on a thread-pool thread.
             // runInMainThread 是 nonisolated 的：推播在 thread pool 執行緒上抵達。
@@ -96,6 +101,21 @@ extension GtkBackend: BackendFeatures.RemoteNotifications {
     enum GtkApplePush {
         static let waiters = PushRegistrationWaiters(service: "APNs")
         static var handler: (@MainActor (RemoteNotification) -> Void)?
+        /// The last push delivered: a push in front can reach both the app delegate and willPresent.
+        /// 最後送出的推播：前景推播可能同時到達 app delegate 與 willPresent。
+        private static var lastDelivered: (payload: String, at: Date)?
+
+        /// Whether this push was just delivered; records it otherwise. / 是否剛送過；否則記下。
+        static func isRepeat(_ notification: RemoteNotification) -> Bool {
+            if let last = lastDelivered, last.payload == notification.rawPayload,
+                Date().timeIntervalSince(last.at) < 5
+            {
+                return true
+            }
+            lastDelivered = (notification.rawPayload, Date())
+            return false
+        }
+
         private static var installed = false
         /// Holds the delegate made here when GTK had none. / GTK 沒有 delegate 時，保存這裡建立的那個。
         private static var fallbackDelegate: NSObject?
@@ -147,6 +167,7 @@ extension GtkBackend: BackendFeatures.RemoteNotifications {
                     let notification = RemoteNotification(
                         apnsUserInfo: userInfo as? [AnyHashable: Any] ?? [:]
                     )
+                    guard !GtkApplePush.isRepeat(notification) else { return }
                     if let handler = GtkApplePush.handler {
                         handler(notification)
                     } else {
