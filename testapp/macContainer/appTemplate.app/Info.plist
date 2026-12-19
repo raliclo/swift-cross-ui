@@ -22,5 +22,9 @@
 	<string>27.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>A web page in this app asked to use the camera (webViewMediaCapture).</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>A web page in this app asked to use the microphone (webViewMediaCapture).</string>
 </dict>
 </plist>

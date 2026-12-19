@@ -533,6 +533,25 @@ capture() {
 print "==> Installing $apk_path"
 ANDROID_SERIAL="$serial" "$adb" install -r "$apk_path" >/dev/null
 ANDROID_SERIAL="$serial" "$adb" shell am force-stop "$package_id" || true
+# `# grant-permissions: CAMERA RECORD_AUDIO` in an action file: runtime permissions
+# granted with pm grant before the launch, so the system's permission dialog -- the
+# platform's window, not the app's -- does not cover the app during a replay. The
+# app's own path still runs: AndroidBackend checks checkSelfPermission, finds both
+# held and grants the page without launching RequestMultiplePermissions. A name
+# without a dot is android.permission.NAME. Added 2026-12-19 for P135.
+# 動作檔中的 `# grant-permissions: CAMERA RECORD_AUDIO`:啟動前以 pm grant 授予執行期權限，讓系統的權限對話框(平台的
+# 視窗，不是 app 的)在重放時不會蓋住 app。app 自己的路徑照樣執行:AndroidBackend 以 checkSelfPermission 確認兩者
+# 都已持有，便不啟動 RequestMultiplePermissions 直接授予頁面。不含點的名稱即 android.permission.NAME。2026-12-19 為 P135 加入。
+if [ -n "$action_file" ]; then
+    grant_line="$(grep -m1 -E '^# *grant-permissions:' "$action_file" | sed -E 's/^# *grant-permissions: *//' || true)"
+    for permission in ${=grant_line}; do
+        if [[ "$permission" != *.* ]]; then
+            permission="android.permission.$permission"
+        fi
+        print "==> Granting $permission"
+        ANDROID_SERIAL="$serial" "$adb" shell pm grant "$package_id" "$permission"
+    done
+fi
 # Stylus handwriting off. With it on, Gboard answers a synthesised tap in a text
 # field with a full-screen "Try out your stylus" sheet, and seven captures of
 # the 2026-10-02 sweep (P2 P9 P15 P21 P31 P32 P36) photographed that sheet.
