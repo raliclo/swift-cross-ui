@@ -219,12 +219,40 @@ extern "C" int scui_toast_initialize(
     return S_OK;
 }
 
+// The switches the Settings app writes, read when ToastNotifier.Setting cannot answer.
+//
+// For an unpackaged process whose AUMID exists only in the registry (no Start menu shortcut),
+// get_Setting fails with 0x80070490 ELEMENT_NOT_FOUND -- measured on windows-latest, CI run
+// 50432324922 -- while showing and scheduling toasts under that AUMID work. Settings > System >
+// Notifications keeps its switches here: PushNotifications\ToastEnabled for all apps, and
+// Notifications\Settings\<AUMID>\Enabled per app; a missing value means on.
+// 設定 app 寫下的開關，在 ToastNotifier.Setting 回答不了時讀取。AUMID 只存在於登錄(沒有開始功能表捷徑)
+// 的未封裝行程，get_Setting 會以 0x80070490 失敗(windows-latest、CI run 50432324922 實測),但以該 AUMID 顯示與
+// 排程 toast 都可運作。設定 > 系統 > 通知把開關放在這裡：全部 app 一個、每個 app 一個；值不存在表示開啟。
+static DWORD readDword(const std::wstring &key, const wchar_t *name, DWORD fallback) {
+    DWORD value = 0, size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_DWORD, nullptr, &value, &size)
+        != ERROR_SUCCESS)
+        return fallback;
+    return value;
+}
+
+static int settingFromRegistry() {
+    const std::wstring base = L"Software\\Microsoft\\Windows\\CurrentVersion\\";
+    if (readDword(base + L"PushNotifications", L"ToastEnabled", 1) == 0)
+        return 2;  // NotificationSetting_DisabledForUser
+    if (readDword(base + L"Notifications\\Settings\\" + g_aumid, L"Enabled", 1) == 0)
+        return 1;  // NotificationSetting_DisabledForApplication
+    return 0;  // NotificationSetting_Enabled
+}
+
 extern "C" int scui_toast_setting(void) {
     ComPtr<Notif::IToastNotifier> toastNotifier;
     HRESULT hr = notifier(toastNotifier);
     if (FAILED(hr)) return hr;
     Notif::NotificationSetting setting;
     hr = toastNotifier->get_Setting(&setting);
+    if (hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) && !g_packaged) return settingFromRegistry();
     if (FAILED(hr)) return hr;
     return (int)setting;
 }
