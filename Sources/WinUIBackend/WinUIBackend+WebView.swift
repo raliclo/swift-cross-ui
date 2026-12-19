@@ -3,6 +3,7 @@ import Foundation
 import WinSDK
 import WinUI
 import WindowsFoundation
+import WebView2Core
 
 private let webViewDiagnosticsEnabled =
     CommandLine.arguments.contains("--debug")
@@ -59,8 +60,10 @@ extension WinUIBackend: BackendFeatures.WebViews {
 /// Navigation is observed through the `Source` dependency property rather than
 /// the control's `NavigationStarting` event. Both would work, but the event's
 /// argument type (`CoreWebView2NavigationStartingEventArgs`) lives in the
-/// `WebView2Core` module, which `WinUIBackend` does not depend on; reading
-/// `Source` keeps every type used here inside `WinUI`. `Source` is the control's
+/// `WebView2Core` module, which `WinUIBackend` did not depend on when this was
+/// written (it does since 2026-12-19, for `PermissionRequested` -- see
+/// WinUIBackend+WebViewMediaCapture.swift); reading `Source` keeps navigation
+/// inside `WinUI`. `Source` is the control's
 /// own record of the top-level document, and it is updated for user-initiated
 /// navigation as well as for navigation this backend asks for, which is exactly
 /// the set of transitions `onNavigate` is meant to report.
@@ -100,6 +103,12 @@ final class WebViewWidget: WinUI.Grid {
     /// 控制項本身,刻意不子類別化。見本型別的文件。
     let control = WinUI.WebView2()
     var onNavigate: ((URL) -> Void)?
+    /// Decides camera and microphone requests (WinUIBackend+WebViewMediaCapture.swift).
+    /// 決定相機與麥克風請求(WinUIBackend+WebViewMediaCapture.swift)。
+    var mediaCapturePolicy = WebViewMediaCapturePolicy(handler: nil, onOutcome: nil)
+    /// The `PermissionRequested` subscription, kept for as long as the widget.
+    /// `PermissionRequested` 的訂閱，與 widget 同壽。
+    var permissionRegistration: WindowsFoundation.EventCleanup?
 
     private var startedCore = false
     /// Held so the async operation is not released the moment the call that
@@ -267,6 +276,7 @@ final class WebViewWidget: WinUI.Grid {
         // `.compile-work-gtk4/...`);該模組有重編，並不證明被改的那份有被編到。
         logWebViewDiagnostic("WebView2: apartment at beginEnsureCore \(comApartmentDescription())")
 
+        useMockMediaDevicesIfAsked()
         guard let promise = try? control.ensureCoreWebView2Async() else {
             logger.warning("WebView2: EnsureCoreWebView2Async threw immediately")
             return
@@ -301,7 +311,7 @@ final class WebViewWidget: WinUI.Grid {
                 return
             }
             logWebViewDiagnostic("WebView2: the browser process started")
-            _ = self
+            self?.listenForMediaCapture()
         }
     }
 
