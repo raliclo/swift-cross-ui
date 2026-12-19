@@ -80,7 +80,7 @@ wsl_events_dir="/home/lowei/proj/swift-cross-ui/testapp/debug-events"
 mac_bundle_root="$script_dir/.macApp"
 mac_template_dir="$script_dir/macContainer/appTemplate.app"
 mac_bundle_dir="$mac_bundle_root/debugTarget.app"
-mac_bundle_executable="$mac_bundle_dir/debugTarget"
+mac_bundle_executable="$mac_bundle_dir/Contents/MacOS/debugTarget"
 mac_app_pid=""
 do_build=1
 summary_pattern="${TEST_SUMMARY_PATTERN:-RENDER COMPLETE|content:|geometry|size|scroll|Scroll|#}"
@@ -2031,9 +2031,10 @@ run_macos() {
     #
     # 這也意味著 AppStorage 是共用的：`p0LaunchCount` 位於同一個 domain，因此 P0 把其他每一支 app
     # 的啟動都算成了自己的。
-    mkdir -p "$mac_bundle_dir"
-    cp "$mac_template_dir/Info.plist" "$mac_bundle_dir/Info.plist"
-    cp "$mac_template_dir/PkgInfo" "$mac_bundle_dir/PkgInfo"
+    rm -rf "$mac_bundle_dir"
+    mkdir -p "${mac_bundle_executable:h}"
+    cp "$mac_template_dir/Info.plist" "$mac_bundle_dir/Contents/Info.plist"
+    cp "$mac_template_dir/PkgInfo" "$mac_bundle_dir/Contents/PkgInfo"
     # Lowercased, because a bundle identifier is matched case-insensitively by
     # Launch Services but stored as written, and two spellings of one app would
     # be two domains.
@@ -2041,7 +2042,7 @@ run_macos() {
     # 同一支 app 的兩種寫法會變成兩個 domain。
     local bundle_id="dev.swiftcrossui.testapp.${app:l}"
     /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle_id" \
-        "$mac_bundle_dir/Info.plist" >/dev/null
+        "$mac_bundle_dir/Contents/Info.plist" >/dev/null
     printf '    bundle identifier: %s\n' "$bundle_id"
     # **Saved window frames are dropped before every launch**, so a window opens at
     # its scene's defaultSize on AppKit as it does on GTK, Windows and WSL, none of
@@ -2073,6 +2074,23 @@ run_macos() {
     rm -f "$mac_bundle_executable"
     cp "$out/$mac_exe" "$mac_bundle_executable"
     chmod +x "$mac_bundle_executable"
+    # **The bundle is laid out as macOS expects (Contents/MacOS) and sealed with an ad-hoc
+    # signature**, because UNUserNotificationCenter refuses anything less. Measured 2026-12-19 with
+    # P137 on macOS 27, same binary, provisional authorization requested:
+    #     flat bundle (exe beside Info.plist), linker signature only  -> UNErrorDomain Code=1 "(null)"
+    #     flat bundle, `codesign -s -` on the bundle                   -> Code=1 "Notifications are not allowed for this application"
+    #     Contents/MacOS, linker signature only                         -> Code=1 "(null)"
+    #     Contents/MacOS, `codesign -s -`, on a normal volume           -> provisional, delivered
+    #     the same under /private/tmp                                   -> Code=1
+    # Launched by exec or by `open`, registered with lsregister or not: no difference. The seal
+    # costs a second and changes nothing else an app sees.
+    # **bundle 依 macOS 預期的結構(Contents/MacOS)擺放並以 ad-hoc 簽章封存**,因為 UNUserNotificationCenter 不接受更少的。
+    # 2026-12-19 以 P137 在 macOS 27 上實測(同一個 binary,要求 provisional 授權):扁平 bundle 只有 linker 簽章 -> Code=1;
+    # 扁平 bundle 加 `codesign -s -` -> Code=1「Notifications are not allowed」;Contents/MacOS 只有 linker 簽章 -> Code=1;
+    # Contents/MacOS 加 `codesign -s -`、放在一般磁碟區 -> provisional、送達；同樣放在 /private/tmp -> Code=1。以 exec 或
+    # `open` 啟動、有沒有 lsregister 都一樣。封存約花一秒，對 app 看得到的其他東西沒有影響。
+    codesign --force --sign - "$mac_bundle_dir" >/dev/null 2>&1 \
+        || printf '    !! ad-hoc signing of %s failed; notifications will be refused\n' "$mac_bundle_dir" >&2
 
     printf '==> Launching %s on macOS from .macApp/debugTarget.app\n' "$app"
     # A plain POSIX path here: this is a native macOS binary and there is no MSYS
