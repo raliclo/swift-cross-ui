@@ -2,6 +2,8 @@ package dev.swiftcrossui.androidbackend
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 
@@ -32,6 +34,16 @@ import android.webkit.WebViewClient
 class CustomWebView(activity: Activity) : WebView(activity) {
     var onNavigate: SwiftAction? = null
 
+    /// Receives each camera/microphone request through `accept(request)` (the
+    /// `Consumer` interface, so `SwiftCallback` needs no new event); the decision
+    /// and the runtime permissions are Swift's (AndroidBackend+WebViewMediaCapture.swift).
+    /// Null denies, which is what a `WebChromeClient` without this override does.
+    ///
+    /// 每個相機/麥克風請求經 `accept(request)` 交給它(`Consumer` 介面，所以 `SwiftCallback` 不必新增事件);決定與
+    /// 執行期權限都在 Swift(AndroidBackend+WebViewMediaCapture.swift)。為 null 時拒絕——沒有這個 override 的
+    /// `WebChromeClient` 就是這樣做的。
+    var onPermissionRequest: SwiftCallback? = null
+
     var loadingUrl: String? = null
         private set
 
@@ -44,7 +56,33 @@ class CustomWebView(activity: Activity) : WebView(activity) {
                 }
             }
 
+        // WebChromeClient is a class, not an interface, so SwiftCallback cannot be
+        // it; this subclass only forwards.
+        // WebChromeClient 是類別而非介面,SwiftCallback 無法扮演它；這個子類別只負責轉交。
+        webChromeClient =
+            object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    val callback = this@CustomWebView.onPermissionRequest
+                    if (callback == null) {
+                        request.deny()
+                    } else {
+                        callback.accept(request)
+                    }
+                }
+            }
+
         settings.javaScriptEnabled = true
+        // A page the app wrote to its own files (P135) is a file:// URL, which
+        // API 30+ refuses unless allowed. Only the top-level load: file access FROM
+        // file URLs stays off. Autoplay without a gesture lets a camera preview
+        // start (a video call shows its own preview), and DOM storage is what web
+        // apps such as Jitsi Meet keep their settings in.
+        // app 寫進自己檔案區的頁面(P135)是 file:// URL,API 30 起除非允許否則拒絕。只開放頂層載入:從 file URL
+        // 存取檔案仍然關閉。不需手勢的自動播放讓相機預覽能開始(視訊通話會顯示自己的預覽),DOM storage 是 Jitsi Meet
+        // 這類網頁 app 保存設定之處。
+        settings.allowFileAccess = true
+        settings.mediaPlaybackRequiresUserGesture = false
+        settings.domStorageEnabled = true
     }
 
     override fun loadUrl(url: String) {
