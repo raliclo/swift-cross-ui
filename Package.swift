@@ -502,7 +502,7 @@ let package = Package(
             // 僅在 debug 功能開啟時才依賴 InputEvent。「連依賴一起移除」而非「只移除程式碼」，
             // 正是此邏輯必須位於 manifest 中的全部理由：SwiftPM 無法讓 target 帶條件，但 manifest
             // 本身就是 Swift，因此該清單可由環境變數建構，release 建置根本不會連結該模組。
-            dependencies: ["SwiftCrossUI", "Gtk", "CGtk", "DebugFeatures", "NotificationProviders"]
+            dependencies: ["SwiftCrossUI", "Gtk", "CGtk", "DebugFeatures", "NotificationProviders", "WindowsPush"]
                 + (debugFeaturesEnabled ? ["InputEvent"] : []),
             swiftSettings: debugSwiftSettings
         ),
@@ -612,6 +612,7 @@ let package = Package(
             dependencies: [
                 "SwiftCrossUI",
                 "NotificationProviders",
+                "WindowsPush",
                 "WinUIInterop",
                 // Added 2026-09-09 so this backend can say when a platform call
                 // failed, instead of swallowing it with `try?`. GtkBackend has
@@ -663,6 +664,19 @@ let package = Package(
             ]
         ),
         .target(name: "DummyBackend", dependencies: ["SwiftCrossUI"]),
+        // WNS for both backends on Windows (remote push, ajni-push): the Swift provider and,
+        // under it, the Windows App SDK PushNotificationManager over the raw WinRT ABI in C.
+        // Both are empty off Windows, so GtkBackend on Linux and macOS links nothing new.
+        // Windows 上兩個 backend 的 WNS(遠端推播,ajni-push):Swift provider,以及其下以 C 直接走 WinRT ABI 的
+        // Windows App SDK PushNotificationManager。非 Windows 平台兩者皆為空，所以 Linux 與 macOS 上的 GtkBackend 不多連結任何東西。
+        .target(name: "WindowsPush", dependencies: ["SwiftCrossUI", "CWindowsPush"]),
+        .target(
+            name: "CWindowsPush",
+            linkerSettings: [
+                .linkedLibrary("runtimeobject", .when(platforms: [.windows])),
+                .linkedLibrary("ole32", .when(platforms: [.windows])),
+            ]
+        ),
         // Per-OS notification providers, shared by both backends on one OS (testapp/plan/plan-android-jni.md
         // section 6): UNUserNotificationCenter for AppKit, UIKit and GTK on macOS; Windows toasts for WinUI
         // and GTK on Windows. Linux (GTK only) and Android (one backend) keep theirs in the backend.
@@ -808,7 +822,7 @@ if androidBackendSupported {
                     condition: .when(platforms: [.android])
                 ),
             ],
-            exclude: ["Kotlin"],
+            exclude: ["Kotlin", "KotlinFirebase"],
             // `debugSwiftSettings`, as AppKitBackend and GtkBackend have.
             //
             // Without it `#if SCUI_DEBUG` is never true in this target, so the
