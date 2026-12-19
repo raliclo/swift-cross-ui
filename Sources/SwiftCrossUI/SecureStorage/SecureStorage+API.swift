@@ -59,8 +59,9 @@ public struct SecureStorage: Sendable {
         try provider.setSecret(data, service: service, key: key)
     }
 
-    /// The value stored for `key`, or `nil` when there is none.
-    /// `key` 所存的值；沒有時為 `nil`。
+    /// The value stored for `key`, or `nil` when there is none -- and only then: a
+    /// store that is locked, refuses this app or is not there throws (see
+    /// ``SecureStorageError``). `key` 所存的值；沒有時為 `nil`——而且只有這時：存放區被鎖住、拒絕此 app 或不存在時丟出錯誤。
     public func data(for key: String) throws -> Data? {
         try Self.validate(key)
         return try provider.secret(service: service, key: key)
@@ -130,35 +131,6 @@ public protocol SecureStorageProvider: Sendable {
     /// Removes the value for `key` under `service`; no value is not an error.
     /// 移除 `service` 下 `key` 的值；沒有值不算錯誤。
     func removeSecret(service: String, key: String) throws
-}
-
-/// Why a ``SecureStorage`` call failed. ``SecureStorage`` 呼叫失敗的原因。
-public enum SecureStorageError: Error, CustomStringConvertible, Equatable {
-    /// The key was empty. key 是空的。
-    case emptyKey
-    /// The stored value is not UTF-8 text. 存放的值不是 UTF-8 文字。
-    case notUTF8(key: String)
-    /// The operating system's store refused the call; `code` is its own status
-    /// (`OSStatus`, a Win32 error, a GError code or a Java exception's class),
-    /// `message` its text. 作業系統的存放區拒絕了呼叫;`code` 是它自己的狀態碼，`message` 是它的說明。
-    case system(store: String, operation: String, code: String, message: String)
-    /// The backend in use has no secure store: only backends outside the
-    /// shipped five (Curses, LVGL, Qt) can say this.
-    /// 使用中的 backend 沒有安全存放區：只有已發布的五個 backend 以外的(Curses、LVGL、Qt)會如此回報。
-    case unavailable(backend: String)
-
-    public var description: String {
-        switch self {
-            case .emptyKey:
-                "secure storage: the key is empty"
-            case .notUTF8(let key):
-                "secure storage: the value for '\(key)' is not UTF-8"
-            case .system(let store, let operation, let code, let message):
-                "secure storage: \(store) \(operation) failed (\(code)): \(message)"
-            case .unavailable(let backend):
-                "secure storage: \(backend) has no secure store"
-        }
-    }
 }
 
 /// Keeps values in memory, for the lifetime of the process: DummyBackend's

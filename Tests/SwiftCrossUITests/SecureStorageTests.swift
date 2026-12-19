@@ -1,5 +1,8 @@
 import DummyBackend
 import Foundation
+#if canImport(Security)
+    import Security
+#endif
 import Testing
 
 @_spi(Backends) @testable import SwiftCrossUI
@@ -149,6 +152,29 @@ struct SecureStorageTests {
             try exerciseSecureStorage(
                 SecureStorage(service: "dev.swiftcrossui.tests.\(UUID().uuidString)", provider: provider)
             )
+        }
+
+        @Test("Keychain statuses become distinguishable errors; an ad-hoc test runner opens its items")
+        func keychainErrorKinds() {
+            let provider = KeychainSecureStorageProvider()
+            // swift test runs an ad-hoc (or linker-signed) binary. / swift test 執行的是 ad-hoc(或連結器簽署)的執行檔。
+            #expect(provider.adHocItemsOpenToAnyApp)
+            func kind(_ status: OSStatus) -> String {
+                switch provider.failure("op", status) {
+                    case .locked: "locked"
+                    case .accessDenied: "accessDenied"
+                    case .storeUnavailable: "storeUnavailable"
+                    case .failed: "failed"
+                    default: "other"
+                }
+            }
+            #expect(kind(errSecInteractionNotAllowed) == "locked")
+            #expect(kind(errSecAuthFailed) == "accessDenied")
+            #expect(kind(errSecInvalidOwnerEdit) == "accessDenied")
+            #expect(kind(errSecMissingEntitlement) == "accessDenied")
+            #expect(kind(errSecNoSuchKeychain) == "storeUnavailable")
+            #expect(kind(errSecParam) == "failed")
+            #expect(provider.failure("op", errSecAuthFailed).systemError?.code == "OSStatus -25293")
         }
     #endif
 

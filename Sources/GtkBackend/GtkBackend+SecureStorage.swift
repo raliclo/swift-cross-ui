@@ -36,12 +36,24 @@ extension GtkBackend: BackendFeatures.SecureStorage {
     public struct LibsecretSecureStorageProvider: SecureStorageProvider {
         public init() {}
 
-        static func failure(_ operation: String, _ message: UnsafeMutablePointer<CChar>?) -> SecureStorageError {
+        /// The error for a negative status of gtk_secret_storage.c (see its header).
+        /// gtk_secret_storage.c 負值狀態對應的錯誤(見其標頭)。
+        static func failure(
+            _ operation: String, _ status: Int32, _ message: UnsafeMutablePointer<CChar>?
+        ) -> SecureStorageError {
+            let kind: SecureStorageError.Kind
+            switch status {
+                case -2: kind = .storeUnavailable
+                case -3: kind = .locked
+                case -4: kind = .accessDenied
+                default: kind = .failed
+            }
             defer { scui_secret_free(message) }
             return .system(
+                kind,
                 store: "Secret Service (libsecret)",
                 operation: operation,
-                code: "libsecret",
+                code: "status \(status)",
                 message: message.map { String(cString: $0) } ?? "no message"
             )
         }
@@ -52,7 +64,7 @@ extension GtkBackend: BackendFeatures.SecureStorage {
                 service, key, "\(service) \(key)", data.base64EncodedString(), &message
             )
             if status != 1 {
-                throw Self.failure("store", message)
+                throw Self.failure("store", status, message)
             }
         }
 
@@ -76,14 +88,15 @@ extension GtkBackend: BackendFeatures.SecureStorage {
                 case 0:
                     return nil
                 default:
-                    throw Self.failure("lookup", message)
+                    throw Self.failure("lookup", status, message)
             }
         }
 
         public func removeSecret(service: String, key: String) throws {
             var message: UnsafeMutablePointer<CChar>?
-            if scui_secret_clear(service, key, &message) != 1 {
-                throw Self.failure("clear", message)
+            let status = scui_secret_clear(service, key, &message)
+            if status != 1 {
+                throw Self.failure("clear", status, message)
             }
         }
     }

@@ -24,7 +24,16 @@
         }
 
         func failure(_ operation: String, _ error: DWORD) -> SecureStorageError {
-            .system(
+            // No logon session: a service or a session without a loaded user profile has no
+            // credential store. / 沒有登入工作階段：服務或沒有載入使用者設定檔的工作階段沒有憑證存放區。
+            let kind: SecureStorageError.Kind
+            switch error {
+                case DWORD(ERROR_NO_SUCH_LOGON_SESSION): kind = .storeUnavailable
+                case DWORD(ERROR_ACCESS_DENIED): kind = .accessDenied
+                default: kind = .failed
+            }
+            return .system(
+                kind,
                 store: "Credential Manager",
                 operation: operation,
                 code: "Win32 error \(error)",
