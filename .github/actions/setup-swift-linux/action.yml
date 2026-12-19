@@ -1,0 +1,43 @@
+# Installs a Swift toolchain on an Ubuntu runner from swift.org, unpacked by swift_tar
+# (the user, 2026-12-19: swift_tar is the one tool CI uses to decompress). It
+# replaces SwiftyLab/setup-swift on Linux, which unpacks the same .tar.gz itself.
+# The download is checked against swift.org's signature with its published keys
+# before anything is extracted.
+#
+# macOS keeps SwiftyLab/setup-swift: the toolchain there is a xar .pkg, a format
+# swift_tar 0.2.2 does not read ("unrecognized (not tar)", measured 2026-12-19).
+#
+# 在 Ubuntu runner 上從 swift.org 安裝 Swift 工具鏈，由 swift_tar 解開(使用者,2026-12-19)。它取代 Linux 上的
+# SwiftyLab/setup-swift(後者自己解開同一個 .tar.gz)。解開之前先以 swift.org 公布的金鑰核對簽章。
+# macOS 仍用 SwiftyLab/setup-swift:那裡的工具鏈是 xar 格式的 .pkg,swift_tar 0.2.2 讀不了(2026-12-19 實測)。
+name: Set up Swift on Linux with swift_tar
+description: Download, verify and unpack a swift.org toolchain with swift_tar
+inputs:
+  swift-version:
+    description: A release such as 6.4.3
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        V: ${{ inputs.swift-version }}
+      run: |
+        set -euo pipefail
+        . /etc/os-release
+        test "$ID" = ubuntu || { echo "::error::setup-swift-linux supports Ubuntu, not $ID"; exit 1; }
+        plat="ubuntu$VERSION_ID"                       # ubuntu24.04
+        url="https://download.swift.org/swift-$V-release/${plat//./}/swift-$V-RELEASE/swift-$V-RELEASE-$plat.tar.gz"
+        tarball="$RUNNER_TEMP/swift-$V.tar.gz"
+        curl -fsSL --retry 5 --retry-all-errors -o "$tarball" "$url"
+        curl -fsSL --retry 5 --retry-all-errors -o "$tarball.sig" "$url.sig"
+        export GNUPGHOME="$RUNNER_TEMP/swift-gnupg"
+        mkdir -p -m 700 "$GNUPGHOME"
+        curl -fsSL --retry 5 --retry-all-errors https://swift.org/keys/all-keys.asc | gpg --batch --import -
+        gpg --batch --verify "$tarball.sig" "$tarball"
+        dest="$RUNNER_TEMP/swift-$V"
+        mkdir -p "$dest"
+        swift_tar -x -f "$tarball" -C "$dest" --strip-components 1
+        : > "$tarball"   # emptied, not removed: 1.1 GB the job no longer needs / 清空而不刪除
+        "$dest/usr/bin/swift" --version
+        echo "$dest/usr/bin" >> "$GITHUB_PATH"

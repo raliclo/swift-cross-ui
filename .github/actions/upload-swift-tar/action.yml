@@ -1,0 +1,47 @@
+# Uploads files as one artifact, NAME.tar.zst, packed by swift_tar (the user,
+# 2026-12-19: swift_tar is the one tool CI uses to compress). It replaces
+# actions/upload-artifact, which zips what it uploads: upload-artifact@v7 with
+# archive: false uploads the .tar.zst as it is, and download-artifact@v8 or the
+# web page hands back that same file. Open it with `swift_tar -x -f NAME.tar.zst`.
+#
+# Needs swift_tar on PATH (.github/actions/setup-swift-tar).
+#
+# 把檔案以 swift_tar 打包成一個 artifact NAME.tar.zst 上傳(使用者,2026-12-19:swift_tar 是 CI 壓縮唯一
+# 使用的工具)。它取代會把內容 zip 起來的 actions/upload-artifact:upload-artifact@v7 搭配 archive: false
+# 原樣上傳 .tar.zst,download-artifact@v8 或網頁下載拿回的就是同一個檔案。以 `swift_tar -x -f NAME.tar.zst` 打開。
+name: Upload with swift_tar
+description: Pack files with swift_tar into NAME.tar.zst and upload it unzipped
+inputs:
+  name:
+    description: Artifact name; the file uploaded is NAME.tar.zst
+    required: true
+  path:
+    description: Globs, one per line, relative to working-directory
+    required: true
+  working-directory:
+    description: Directory the globs and the archive's member names are relative to
+    default: "."
+  if-no-files-found:
+    description: warn, error or ignore, as in actions/upload-artifact
+    default: warn
+  retention-days:
+    description: Days the artifact is kept; 0 means the repository default
+    default: "0"
+runs:
+  using: composite
+  steps:
+    - id: pack
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        PATHS: ${{ inputs.path }}
+        WORKDIR: ${{ inputs.working-directory }}
+        IF_NO_FILES_FOUND: ${{ inputs.if-no-files-found }}
+      run: bash "$GITHUB_ACTION_PATH/pack.sh"
+    - if: steps.pack.outputs.found == 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        path: ${{ steps.pack.outputs.file }}
+        archive: false
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
