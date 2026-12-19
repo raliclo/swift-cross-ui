@@ -86,9 +86,27 @@
             if options.contains(.sound) { unOptions.insert(.sound) }
             if options.contains(.badge) { unOptions.insert(.badge) }
             if options.contains(.provisional) { unOptions.insert(.provisional) }
-            center.requestAuthorization(options: unOptions) { _, _ in
+            center.requestAuthorization(options: unOptions) { _, error in
+                // The OS's refusal is said, not swallowed: an unsigned or misplaced bundle
+                // answers with an error here, and the status alone reads like "not asked yet".
+                // OS 的拒絕要說出來而不是吞掉：未簽章或位置不對的 bundle 在這裡回錯誤，只看狀態會讀成「尚未詢問」。
+                let message = error.map { "\($0)" }
+                if let message {
+                    FileHandle.standardError.write(
+                        Data("UNUserNotificationCenter.requestAuthorization failed: \(message)\n".utf8)
+                    )
+                }
                 Task { @MainActor in
-                    AppleUserNotificationProvider.shared.authorizationStatus(completion: completion)
+                    AppleUserNotificationProvider.shared.authorizationStatus { status in
+                        // Still "not determined" after an error means the OS would not ask at all:
+                        // say so, rather than let the app wait for an answer that never comes.
+                        // 出錯後仍是「未決定」表示 OS 根本不會詢問：說出來，而不是讓 app 等一個不會來的答案。
+                        if let message, status == .notDetermined {
+                            completion(.unavailable(reason: "UNUserNotificationCenter refused: \(message)"))
+                        } else {
+                            completion(status)
+                        }
+                    }
                 }
             }
         }
