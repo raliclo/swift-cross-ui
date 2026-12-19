@@ -155,21 +155,21 @@ private struct MediaCaptureResource {
     let kind: WebViewMediaCaptureRequest.Kinds
     let permission: String
 
-    static var all: [MediaCaptureResource] {
-        let constants = try! JavaClass<PermissionRequest>(environment: AndroidBackend.env)
-        return [
-            MediaCaptureResource(
-                resource: constants.RESOURCE_VIDEO_CAPTURE,
-                kind: .camera,
-                permission: "android.permission.CAMERA"
-            ),
-            MediaCaptureResource(
-                resource: constants.RESOURCE_AUDIO_CAPTURE,
-                kind: .microphone,
-                permission: "android.permission.RECORD_AUDIO"
-            ),
-        ]
-    }
+    // The values of PermissionRequest.RESOURCE_VIDEO_CAPTURE and RESOURCE_AUDIO_CAPTURE,
+    // constant since API 21, so no JNI lookup that could fail is needed here.
+    // PermissionRequest.RESOURCE_VIDEO_CAPTURE 與 RESOURCE_AUDIO_CAPTURE 的值，自 API 21 起不變，因此這裡不需要可能失敗的 JNI 查詢。
+    static let all: [MediaCaptureResource] = [
+        MediaCaptureResource(
+            resource: "android.webkit.resource.VIDEO_CAPTURE",
+            kind: .camera,
+            permission: "android.permission.CAMERA"
+        ),
+        MediaCaptureResource(
+            resource: "android.webkit.resource.AUDIO_CAPTURE",
+            kind: .microphone,
+            permission: "android.permission.RECORD_AUDIO"
+        ),
+    ]
 }
 
 extension PermissionRequest {
