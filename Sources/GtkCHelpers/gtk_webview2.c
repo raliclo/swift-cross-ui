@@ -71,6 +71,10 @@ struct ScuiWebView {
     ICoreWebView2Controller *controller;
     ICoreWebView2 *webview;
     EventRegistrationToken source_token;
+    EventRegistrationToken permission_token;
+    ScuiWebViewPermissionFunc permission_callback;
+    void *permission_user_data;
+    GDestroyNotify destroy_permission_user_data;
     ScuiWebViewNavigatedFunc callback;
     void *user_data;
     GDestroyNotify destroy_user_data;
@@ -183,6 +187,110 @@ static ICoreWebView2SourceChangedEventHandlerVtbl source_changed_vtbl = {
     (void *)source_changed_invoke,
 };
 
+// A camera/microphone request held for Swift: the event's arguments and a
+// deferral, so an answer may come after the handler returns (LATER).
+// 為 Swift 保留的相機/麥克風請求：事件參數與一個 deferral,讓回答可以在 handler 回傳之後才到(LATER)。
+struct ScuiWebViewPermission {
+    ICoreWebView2PermissionRequestedEventArgs *args;
+    ICoreWebView2Deferral *deferral;
+};
+
+static void permission_complete(ScuiWebViewPermission *permission) {
+    if (permission->deferral != NULL) {
+        ICoreWebView2Deferral_Complete(permission->deferral);
+        ICoreWebView2Deferral_Release(permission->deferral);
+    }
+    ICoreWebView2PermissionRequestedEventArgs_Release(permission->args);
+    g_free(permission);
+}
+
+void scui_webview_permission_finish(ScuiWebViewPermission *permission, gboolean allow) {
+    ICoreWebView2PermissionRequestedEventArgs_put_State(
+        permission->args,
+        allow ? COREWEBVIEW2_PERMISSION_STATE_ALLOW : COREWEBVIEW2_PERMISSION_STATE_DENY
+    );
+    permission_complete(permission);
+}
+
+// `PermissionRequested`, raised once per kind -- a page asking for camera and
+// microphone together gets two. Kinds other than camera and microphone keep
+// WebView2's default (State left at DEFAULT). The deferral is taken before Swift
+// is asked, so every answer, LATER included, ends through permission_complete.
+// `PermissionRequested`,每種各發一次——同時索取相機與麥克風的頁面會收到兩次。相機與麥克風以外的種類維持 WebView2
+// 的預設(State 留在 DEFAULT)。在詢問 Swift 之前先取得 deferral,所以每種回答(包括 LATER)都經 permission_complete 結束。
+static HRESULT STDMETHODCALLTYPE permission_requested_invoke(
+    void *self, ICoreWebView2 *sender, ICoreWebView2PermissionRequestedEventArgs *args
+) {
+    (void)sender;
+    ScuiWebView *view = ((Handler *)self)->owner;
+    COREWEBVIEW2_PERMISSION_KIND kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
+    if (FAILED(ICoreWebView2PermissionRequestedEventArgs_get_PermissionKind(args, &kind))) {
+        return S_OK;
+    }
+    int kinds = kind == COREWEBVIEW2_PERMISSION_KIND_CAMERA       ? SCUI_WEBVIEW_MEDIA_CAMERA
+                : kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE ? SCUI_WEBVIEW_MEDIA_MICROPHONE
+                                                                  : 0;
+    if (kinds == 0 || view->permission_callback == NULL) {
+        return S_OK;
+    }
+    char *uri = NULL;
+    LPWSTR wide = NULL;
+    if (SUCCEEDED(ICoreWebView2PermissionRequestedEventArgs_get_Uri(args, &wide)) && wide != NULL) {
+        uri = g_utf16_to_utf8((gunichar2 *)wide, -1, NULL, NULL, NULL);
+        CoTaskMemFree(wide);
+    }
+    ScuiWebViewPermission *permission = g_new0(ScuiWebViewPermission, 1);
+    permission->args = args;
+    ICoreWebView2PermissionRequestedEventArgs_AddRef(args);
+    HRESULT hr = ICoreWebView2PermissionRequestedEventArgs_GetDeferral(args, &permission->deferral);
+    if (FAILED(hr)) {
+        g_warning("WebView2: PermissionRequested GetDeferral failed, HRESULT 0x%08lx", (unsigned long)hr);
+        permission->deferral = NULL;
+    }
+    int answer = view->permission_callback(
+        permission, uri != NULL ? uri : "", kinds, view->permission_user_data
+    );
+    g_free(uri);
+    switch (answer) {
+        case SCUI_WEBVIEW_PERMISSION_ALLOW:
+        case SCUI_WEBVIEW_PERMISSION_DENY:
+            scui_webview_permission_finish(permission, answer == SCUI_WEBVIEW_PERMISSION_ALLOW);
+            break;
+        case SCUI_WEBVIEW_PERMISSION_LATER:
+            if (permission->deferral == NULL) {
+                // No deferral: an answer after return would be ignored, so say no now
+                // rather than leave the page waiting on a request nothing will settle.
+                // 沒有 deferral:回傳之後的回答會被忽略，所以現在就拒絕，而不是讓頁面等一個不會有結果的請求。
+                g_warning("WebView2: answering a deferred camera/microphone request now, with deny");
+                ICoreWebView2PermissionRequestedEventArgs_put_State(
+                    args, COREWEBVIEW2_PERMISSION_STATE_DENY
+                );
+            }
+            break;  // scui_webview_permission_finish completes it
+        default:  // SCUI_WEBVIEW_PERMISSION_DEFAULT: WebView2's own prompt
+            permission_complete(permission);
+            break;
+    }
+    return S_OK;
+}
+
+static ICoreWebView2PermissionRequestedEventHandlerVtbl permission_requested_vtbl = {
+    (void *)handler_query, (void *)handler_add_ref, (void *)handler_release,
+    (void *)permission_requested_invoke,
+};
+
+void scui_webview_set_permission_callback(
+    ScuiWebView *view, ScuiWebViewPermissionFunc callback, void *user_data,
+    GDestroyNotify destroy
+) {
+    if (view->destroy_permission_user_data != NULL) {
+        view->destroy_permission_user_data(view->permission_user_data);
+    }
+    view->permission_callback = callback;
+    view->permission_user_data = user_data;
+    view->destroy_permission_user_data = destroy;
+}
+
 static void navigate_now(ScuiWebView *view, const char *uri) {
     wchar_t *wide = (wchar_t *)g_utf8_to_utf16(uri, -1, NULL, NULL, NULL);
     if (wide == NULL) {
@@ -225,6 +333,14 @@ static HRESULT STDMETHODCALLTYPE controller_completed_invoke(
         &view->source_token
     );
     handler_release(source_handler);
+
+    Handler *permission_handler = handler_new(&permission_requested_vtbl, view);
+    ICoreWebView2_add_PermissionRequested(
+        view->webview,
+        (ICoreWebView2PermissionRequestedEventHandler *)permission_handler,
+        &view->permission_token
+    );
+    handler_release(permission_handler);
 
     view->state = SCUI_WV_READY;
     view->last_visible = -1;
@@ -323,6 +439,23 @@ static void start_browser(ScuiWebView *view) {
         return;
     }
 
+    // The test aid of BackendFeatures.WebViewMediaCapture: Chromium's fake camera
+    // and microphone, through the variable WebView2 reads its extra browser
+    // arguments from, so a runner with no devices still reaches PermissionRequested.
+    // BackendFeatures.WebViewMediaCapture 的測試輔助:Chromium 的假相機與麥克風，經由 WebView2 讀取額外瀏覽器參數
+    // 的環境變數，讓沒有裝置的 runner 仍能走到 PermissionRequested。
+    if (g_strcmp0(g_getenv("SCUI_WEBVIEW_MOCK_MEDIA_DEVICES"), "1") == 0) {
+        const char *fake = "--use-fake-device-for-media-stream";
+        const char *existing = g_getenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
+        if (existing == NULL || existing[0] == '\0') {
+            g_setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", fake, TRUE);
+        } else if (g_strstr_len(existing, -1, fake) == NULL) {
+            char *joined = g_strdup_printf("%s %s", existing, fake);
+            g_setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", joined, TRUE);
+            g_free(joined);
+        }
+    }
+
     view->state = SCUI_WV_CREATING;
     Handler *handler = handler_new(&environment_completed_vtbl, view);
     HRESULT hr = create(
@@ -406,6 +539,7 @@ static void host_destroyed(GtkWidget *widget, gpointer data) {
     }
     if (view->webview != NULL) {
         ICoreWebView2_remove_SourceChanged(view->webview, view->source_token);
+        ICoreWebView2_remove_PermissionRequested(view->webview, view->permission_token);
         ICoreWebView2_Release(view->webview);
         view->webview = NULL;
     }
@@ -417,6 +551,12 @@ static void host_destroyed(GtkWidget *widget, gpointer data) {
     if (view->destroy_user_data != NULL) {
         view->destroy_user_data(view->user_data);
     }
+    if (view->destroy_permission_user_data != NULL) {
+        view->destroy_permission_user_data(view->permission_user_data);
+    }
+    view->permission_callback = NULL;
+    view->permission_user_data = NULL;
+    view->destroy_permission_user_data = NULL;
     view->callback = NULL;
     view->user_data = NULL;
     view->destroy_user_data = NULL;
@@ -497,6 +637,22 @@ void scui_webview_navigate(ScuiWebView *view, const char *uri) {
 const char *scui_webview_unavailable_reason(ScuiWebView *view) {
     (void)view;
     return NULL;
+}
+
+void scui_webview_set_permission_callback(
+    ScuiWebView *view, ScuiWebViewPermissionFunc callback, void *user_data,
+    GDestroyNotify destroy
+) {
+    (void)view;
+    (void)callback;
+    if (destroy != NULL) {
+        destroy(user_data);
+    }
+}
+
+void scui_webview_permission_finish(ScuiWebViewPermission *request, gboolean allow) {
+    (void)request;
+    (void)allow;
 }
 
 gboolean scui_webview_is_compiled_in(void) {

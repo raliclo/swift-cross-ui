@@ -1,6 +1,7 @@
 import CGtk
 import Foundation
 import Gtk
+@_spi(Backends) import SwiftCrossUI
 
 /// A browser engine GtkBackend hosts in a GTK box: the platform half of a web view.
 ///
@@ -19,6 +20,9 @@ import Gtk
 protocol GtkWebEngine: AnyObject {
     /// Called with each new top-level URL. 每個新的頂層 URL 都會呼叫。
     var onNavigate: ((URL) -> Void)? { get set }
+    /// Decides camera and microphone requests from the page and hears their outcomes.
+    /// 決定頁面的相機與麥克風請求並接收結果。
+    var mediaCapturePolicy: WebViewMediaCapturePolicy { get set }
     /// Once, with the box the engine belongs to. An engine that is itself a
     /// GtkWidget appends itself here; one kept over the window does nothing.
     /// 只呼叫一次，傳入引擎所屬的 box。本身是 GtkWidget 的引擎在此把自己加進去；覆蓋在視窗上的則什麼都不做。

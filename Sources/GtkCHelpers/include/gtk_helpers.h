@@ -537,6 +537,43 @@ void scui_webview_navigate(ScuiWebView *view, const char *uri);
 // 尚未失敗時為 NULL;否則說明瀏覽器為何無法啟動。
 const char *scui_webview_unavailable_reason(ScuiWebView *view);
 
+// A page's camera/microphone request (getUserMedia), handed to Swift.
+// WebKitGTK: the `permission-request` signal with a WebKitUserMediaPermissionRequest,
+// one call for every kind asked for. WebView2: `PermissionRequested`, which
+// WebView2 raises once per kind. `kinds` is SCUI_WEBVIEW_MEDIA_CAMERA and/or
+// SCUI_WEBVIEW_MEDIA_MICROPHONE; `page_uri` is the requesting page's URI (UTF-8).
+// The callback returns an SCUI_WEBVIEW_PERMISSION_* answer. LATER keeps the
+// request open until scui_webview_permission_finish is called with it (exactly
+// once); for the other answers `request` is finished on return and must not be
+// kept. DEFAULT is the engine's own behaviour: WebView2's prompt; WebKitGTK has
+// no prompt and denies.
+//
+// 頁面的相機/麥克風請求(getUserMedia),交給 Swift。WebKitGTK:帶 WebKitUserMediaPermissionRequest 的
+// `permission-request` 訊號，一次呼叫包含所有索取的種類。WebView2:`PermissionRequested`,WebView2 每種各發一次。
+// `kinds` 是 SCUI_WEBVIEW_MEDIA_CAMERA 與/或 SCUI_WEBVIEW_MEDIA_MICROPHONE;`page_uri` 是提出請求的頁面 URI(UTF-8)。
+// 回呼回傳 SCUI_WEBVIEW_PERMISSION_* 之一。LATER 讓請求保持開啟，直到以它呼叫 scui_webview_permission_finish
+// (恰好一次);其他回答在回傳時就結束 `request`,不得保留。DEFAULT 是引擎自己的行為:WebView2 會提示;WebKitGTK
+// 沒有提示，會拒絕。
+#define SCUI_WEBVIEW_MEDIA_CAMERA 1
+#define SCUI_WEBVIEW_MEDIA_MICROPHONE 2
+#define SCUI_WEBVIEW_PERMISSION_DENY 0
+#define SCUI_WEBVIEW_PERMISSION_ALLOW 1
+#define SCUI_WEBVIEW_PERMISSION_DEFAULT 2
+#define SCUI_WEBVIEW_PERMISSION_LATER 3
+typedef struct ScuiWebViewPermission ScuiWebViewPermission;
+typedef int (*ScuiWebViewPermissionFunc)(
+    ScuiWebViewPermission *request, const char *page_uri, int kinds, void *user_data
+);
+// `destroy` as for scui_webview_set_navigated_callback.
+// `destroy` 與 scui_webview_set_navigated_callback 相同。
+void scui_webview_set_permission_callback(
+    ScuiWebView *view, ScuiWebViewPermissionFunc callback, void *user_data,
+    GDestroyNotify destroy
+);
+// Answers a request the callback returned LATER for: allow (TRUE) or deny.
+// 回答回呼曾回傳 LATER 的請求：允許(TRUE)或拒絕。
+void scui_webview_permission_finish(ScuiWebViewPermission *request, gboolean allow);
+
 // Swift suddenly stopped finding these corresponding `G_*` enum members on its
 // own on macOS. Weirdly everything worked in one command run, and then it started
 // failing in the next (with identical code). Then when I tried recreating the

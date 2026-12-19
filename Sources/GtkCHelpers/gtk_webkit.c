@@ -7,12 +7,18 @@
 // dependency, because GtkBackend also builds on Windows where WebKitGTK does not
 // exist. Loading the library at run time needs no headers and no link flag, so
 // every GTK build is unchanged, and a Linux machine without the runtime package
-// still builds and runs -- the frame says which package to install. Only three
-// functions are called, and their C signatures are stable across WebKitGTK 6.x:
+// still builds and runs -- the frame says which package to install. Three
+// functions are required, and their C signatures are stable across WebKitGTK 6.x:
 //
 //   GtkWidget  *webkit_web_view_new (void);
 //   void        webkit_web_view_load_uri (WebKitWebView *, const gchar *);
 //   const char *webkit_web_view_get_uri (WebKitWebView *);
+//
+// Six more, for camera and microphone requests (2026-12-19), are optional --
+// webkit_web_view_get_settings, webkit_user_media_permission_request_get_type,
+// webkit_user_media_permission_is_for_{audio,video}_device and
+// webkit_permission_request_{allow,deny}; see permission_requested.
+// 另有六個(2026-12-19,相機與麥克風請求用)是可選的，見 permission_requested。
 //
 // Unlike WebView2, WebKitWebView IS a GtkWidget, so it goes straight into the
 // host box and GTK lays it out; there is no separate window to keep in place.
@@ -45,6 +51,17 @@ typedef struct {
     GtkWidget *(*web_view_new)(void);
     void (*load_uri)(GtkWidget *, const char *);
     const char *(*get_uri)(GtkWidget *);
+    // For camera/microphone requests (permission_requested). Optional: the web
+    // view works without them, so a WebKitGTK missing one keeps WebKit's default
+    // (every such request denied) and says so once.
+    // 給相機/麥克風請求用(permission_requested)。可有可無：沒有它們 web view 照樣能用，所以缺少其中之一的
+    // WebKitGTK 維持 WebKit 的預設(這類請求一律拒絕),並說一次。
+    GObject *(*get_settings)(GtkWidget *);
+    GType (*user_media_request_get_type)(void);
+    gboolean (*is_for_audio_device)(GObject *);
+    gboolean (*is_for_video_device)(GObject *);
+    void (*permission_allow)(GObject *);
+    void (*permission_deny)(GObject *);
 } WebKitFunctions;
 
 struct ScuiWebView {
@@ -57,6 +74,9 @@ struct ScuiWebView {
     GDestroyNotify destroy_user_data;
     char *pending_uri;  // reported from an idle, see uri_changed
     guint idle;
+    ScuiWebViewPermissionFunc permission_callback;
+    void *permission_user_data;
+    GDestroyNotify destroy_permission_user_data;
 };
 
 // WebKitGTK's UI process ABORTS -- taking the whole app with it -- when it
@@ -202,6 +222,24 @@ static const WebKitFunctions *load_webkit(char **why) {
         *why = g_strdup(failure);
         return NULL;
     }
+    functions.get_settings = dlsym(library, "webkit_web_view_get_settings");
+    functions.user_media_request_get_type =
+        dlsym(library, "webkit_user_media_permission_request_get_type");
+    functions.is_for_audio_device = dlsym(library, "webkit_user_media_permission_is_for_audio_device");
+    functions.is_for_video_device = dlsym(library, "webkit_user_media_permission_is_for_video_device");
+    functions.permission_allow = dlsym(library, "webkit_permission_request_allow");
+    functions.permission_deny = dlsym(library, "webkit_permission_request_deny");
+    if (functions.get_settings == NULL || functions.user_media_request_get_type == NULL
+        || functions.is_for_audio_device == NULL || functions.is_for_video_device == NULL
+        || functions.permission_allow == NULL || functions.permission_deny == NULL)
+    {
+        g_warning(
+            "WebKitGTK: %s lacks the user-media permission API; camera and microphone "
+            "requests keep WebKit's default (denied)",
+            SCUI_WEBKIT_LIBRARY
+        );
+        functions.user_media_request_get_type = NULL;
+    }
     state = 1;
     return &functions;
 }
@@ -246,6 +284,109 @@ static void uri_changed(GObject *object, GParamSpec *pspec, gpointer data) {
     }
 }
 
+struct ScuiWebViewPermission {
+    GObject *request;  // a WebKitUserMediaPermissionRequest, referenced
+};
+
+// Settings by name, so no header is needed; a name this WebKitGTK does not have
+// is reported rather than passed to g_object_set, which would only warn.
+// 以名稱設定，因此不需要標頭；這個 WebKitGTK 沒有的名稱會被回報，而不是交給只會警告的 g_object_set。
+static void enable_setting(GObject *settings, const char *name) {
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(settings), name) != NULL) {
+        g_object_set(settings, name, TRUE, NULL);
+    } else {
+        g_message("WebKitGTK: this version has no \"%s\" setting", name);
+    }
+}
+
+// getUserMedia: media streams are off by default in WebKitGTK, so a page's
+// navigator.mediaDevices is missing until "enable-media-stream" is set;
+// "enable-webrtc" is what a video call (Jitsi Meet) needs next. The mock devices
+// are the test aid of BackendFeatures.WebViewMediaCapture: a machine with no
+// camera or microphone (the CI runner) still gets as far as the permission
+// request, which WebKit does not make when no device matches.
+// getUserMedia:WebKitGTK 預設關閉 media stream,所以設定 "enable-media-stream" 之前頁面沒有
+// navigator.mediaDevices;視訊通話(Jitsi Meet)接著需要 "enable-webrtc"。mock 裝置是
+// BackendFeatures.WebViewMediaCapture 的測試輔助：沒有相機或麥克風的機器(CI runner)仍能走到權限請求——沒有相符
+// 裝置時 WebKit 不會提出請求。
+static void enable_media_capture(const WebKitFunctions *webkit, GtkWidget *web_view) {
+    if (webkit->get_settings == NULL) {
+        return;
+    }
+    GObject *settings = webkit->get_settings(web_view);
+    if (settings == NULL) {
+        return;
+    }
+    enable_setting(settings, "enable-media-stream");
+    enable_setting(settings, "enable-webrtc");
+    if (g_strcmp0(g_getenv("SCUI_WEBVIEW_MOCK_MEDIA_DEVICES"), "1") == 0) {
+        enable_setting(settings, "enable-mock-capture-devices");
+    }
+}
+
+// The `permission-request` signal. A camera/microphone request goes to Swift;
+// any other kind (geolocation, notifications, ...) returns FALSE and gets
+// WebKit's default, as before. Returning TRUE takes the request over, so it is
+// finished here or, for LATER, by scui_webview_permission_finish.
+// `permission-request` 訊號。相機/麥克風請求交給 Swift;其他種類(定位、通知……)回傳 FALSE,照舊由 WebKit 預設處理。
+// 回傳 TRUE 表示接手該請求，因此它在此處結束，或(LATER)由 scui_webview_permission_finish 結束。
+static gboolean permission_requested(GtkWidget *web_view, GObject *request, gpointer data) {
+    ScuiWebView *view = data;
+    char *unused = NULL;
+    const WebKitFunctions *webkit = load_webkit(&unused);
+    g_free(unused);
+    if (webkit == NULL || webkit->user_media_request_get_type == NULL
+        || !G_TYPE_CHECK_INSTANCE_TYPE(request, webkit->user_media_request_get_type())
+        || view->permission_callback == NULL)
+    {
+        return FALSE;
+    }
+    int kinds = 0;
+    if (webkit->is_for_video_device(request)) {
+        kinds |= SCUI_WEBVIEW_MEDIA_CAMERA;
+    }
+    if (webkit->is_for_audio_device(request)) {
+        kinds |= SCUI_WEBVIEW_MEDIA_MICROPHONE;
+    }
+    ScuiWebViewPermission *permission = g_new0(ScuiWebViewPermission, 1);
+    permission->request = g_object_ref(request);
+    const char *uri = webkit->get_uri(web_view);
+    int answer = view->permission_callback(
+        permission, uri != NULL ? uri : "", kinds, view->permission_user_data
+    );
+    if (answer != SCUI_WEBVIEW_PERMISSION_LATER) {
+        scui_webview_permission_finish(permission, answer == SCUI_WEBVIEW_PERMISSION_ALLOW);
+    }
+    return TRUE;
+}
+
+void scui_webview_permission_finish(ScuiWebViewPermission *permission, gboolean allow) {
+    char *unused = NULL;
+    const WebKitFunctions *webkit = load_webkit(&unused);
+    g_free(unused);
+    if (webkit != NULL && webkit->user_media_request_get_type != NULL) {
+        if (allow) {
+            webkit->permission_allow(permission->request);
+        } else {
+            webkit->permission_deny(permission->request);
+        }
+    }
+    g_object_unref(permission->request);
+    g_free(permission);
+}
+
+void scui_webview_set_permission_callback(
+    ScuiWebView *view, ScuiWebViewPermissionFunc callback, void *user_data,
+    GDestroyNotify destroy
+) {
+    if (view->destroy_permission_user_data != NULL) {
+        view->destroy_permission_user_data(view->permission_user_data);
+    }
+    view->permission_callback = callback;
+    view->permission_user_data = user_data;
+    view->destroy_permission_user_data = destroy;
+}
+
 static void host_destroyed(GtkWidget *widget, gpointer data) {
     (void)widget;
     ScuiWebView *view = data;
@@ -254,6 +395,9 @@ static void host_destroyed(GtkWidget *widget, gpointer data) {
     }
     if (view->destroy_user_data != NULL) {
         view->destroy_user_data(view->user_data);
+    }
+    if (view->destroy_permission_user_data != NULL) {
+        view->destroy_permission_user_data(view->permission_user_data);
     }
     g_free(view->pending_uri);
     g_free(view->failure);
@@ -295,6 +439,8 @@ ScuiWebView *scui_webview_new(GtkWidget *host) {
     gtk_widget_set_vexpand(view->web_view, TRUE);
     gtk_box_append(GTK_BOX(host), view->web_view);
     g_signal_connect(view->web_view, "notify::uri", G_CALLBACK(uri_changed), view);
+    enable_media_capture(webkit, view->web_view);
+    g_signal_connect(view->web_view, "permission-request", G_CALLBACK(permission_requested), view);
     return view;
 }
 
