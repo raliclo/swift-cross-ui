@@ -80,6 +80,12 @@ extension BackendFeatures {
         func pendingLocalNotifications(
             completion: @escaping @MainActor ([LocalNotification]) -> Void
         )
+
+        /// The ids of this app's notifications the OS has shown and still
+        /// lists. / OS 已顯示且仍列出的本 app 通知 id。
+        func deliveredLocalNotifications(
+            completion: @escaping @MainActor ([String]) -> Void
+        )
     }
 }
 
@@ -161,6 +167,14 @@ public enum Notifications {
         guard fireDate.timeIntervalSinceNow > 0 else {
             throw NotificationError(.invalidTrigger, "fire date \(fireDate) is not in the future")
         }
+        // Not shown without permission on any OS here; said, not dropped silently.
+        // 這裡的每個 OS 沒有權限都不會顯示；明說，而不是悄悄丟掉。
+        let status: NotificationAuthorizationStatus = await withCheckedContinuation { continuation in
+            backend.notificationAuthorizationStatus { continuation.resume(returning: $0) }
+        }
+        guard status.allowsNotifications else {
+            throw NotificationError(.notAuthorized, "notification permission is \(status)")
+        }
         let error: (any Error)? = await withCheckedContinuation { continuation in
             backend.scheduleLocalNotification(notification, fireDate: fireDate) {
                 continuation.resume(returning: $0)
@@ -187,6 +201,16 @@ public enum Notifications {
         guard let backend else { return [] }
         return await withCheckedContinuation { continuation in
             backend.pendingLocalNotifications { continuation.resume(returning: $0) }
+        }
+    }
+
+    /// The ids of this app's notifications the OS has shown and still lists
+    /// (notification centre, status bar, action centre).
+    /// OS 已顯示且仍列出的本 app 通知 id(通知中心、狀態列、控制中心)。
+    public static func delivered() async -> [String] {
+        guard let backend else { return [] }
+        return await withCheckedContinuation { continuation in
+            backend.deliveredLocalNotifications { continuation.resume(returning: $0) }
         }
     }
 }

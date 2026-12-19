@@ -3611,7 +3611,9 @@ extension GtkBackend {
             installAppleEventURLHandler(action)
         #endif
         gtkApp.onOpen = { urls in
-            for url in urls {
+            // A notification activation is a response, not an onOpenURL URL (GtkBackend+Notifications.swift).
+            // 通知啟動是通知回應，不是 onOpenURL 的 URL(GtkBackend+Notifications.swift)。
+            for url in urls where !MainActor.assumeIsolated({ self.handleNotificationURL(url) }) {
                 action(url)
             }
         }
