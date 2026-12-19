@@ -1,0 +1,15 @@
+action,x,y,origin,button,key,micros,note,platform
+# P136 step 2 of 2: -p136 read, in a new process after P136-1-write.actions, reads back the three values
+# step 1 stored and compares them, then removes them (remove(_:), and @SecureStored set to nil) and checks
+# they are gone. Nothing is pressed. The screen ends on "P136 READBACK PASS".
+#
+# This file FAILS when step 1 did not run first: it removes what it read, so running it twice in a row
+# logs "P136 READBACK FAIL (token: nothing stored ...)" the second time -- the check was seen to fail that way.
+#
+# expect: log-contains P136 READBACK PASS
+# launch-args: -p136 read
+#
+# P136 第 2 步(共 2 步):-p136 read 在 P136-1-write.actions 之後的新行程中讀回第 1 步存的三個值並比較，然後移除
+# (remove(_:),以及把 @SecureStored 設為 nil)並確認已移除。不按任何東西。畫面最後顯示「P136 READBACK PASS」。
+# 沒有先跑第 1 步時本檔會**失敗**:它會移除讀到的值，所以連續跑兩次，第二次記下「P136 READBACK FAIL (token: nothing stored ...)」。
+sleep,,,,,,5000000,let the read-back and the removal finish,ios
