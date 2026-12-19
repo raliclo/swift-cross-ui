@@ -151,7 +151,7 @@ jobs:
       with:
         key: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**', 'testapp/androidUnitTests/*.gradle.kts') }}
         restore-prefix: gradle-android-
-        working-directory: ~
+        working-directory: "~"  # quoted: a bare ~ is YAML's null, and the input arrived empty (run 50461845348)
         # (swift_tar artifacts since 2026-12-19, as in ci.yml / 自 2026-12-19 起同 ci.yml 用 swift_tar artifact)
 
 

@@ -79,6 +79,6 @@ runs:
         if [ "$RUNNER_OS" = Windows ]; then dir="$(cygpath -u "$RUNNER_TEMP")/swift-tar-restore"; fi
         file=$(find "$dir" -type f -name "$NAME" | head -1)
         test -n "$file" || { echo "::error::$NAME not found under $dir"; find "$dir"; exit 1; }
-        DEST="${DEST/#\~/$HOME}"; mkdir -p "$DEST"  # "~" is not expanded inside an input
+        test -n "$DEST" || { echo "::error::working-directory is empty (a bare ~ in YAML is null)"; exit 1; }; DEST="${DEST/#\~/$HOME}"; mkdir -p "$DEST"  # "~" is not expanded inside an input
         swift_tar -x -f "$file" -C "$DEST"
         echo "$NAME: $(swift_tar -t -f "$file" | wc -l | tr -d ' ') entries into $DEST"
