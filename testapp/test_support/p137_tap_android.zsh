@@ -107,7 +107,7 @@ wait_for_posted warm || fail "warm: dumpsys notification never listed P137 appoi
 if tap_notification warm && wait_for "P137 RESPONSE p137-reminder appointment=42 launched=false" 20; then
     say "warm: $(grep -F 'P137 RESPONSE' <<< "$(app_log)" | sed 's/.*P137 RESPONSE/P137 RESPONSE/' | head -1)"
 else
-    fail "warm: no P137 RESPONSE after the tap"
+    fail "warm: no P137 RESPONSE after the tap; got: $(grep -F 'P137 RESPONSE' <<< "$(app_log)" | sed 's/.*P137 RESPONSE/P137 RESPONSE/' | head -1)"
 fi
 app_log > "$output/p137-android-warm-logcat.txt"
 
@@ -144,7 +144,7 @@ if tap_notification cold \
     && wait_for "P137 RESPONSE p137-reminder appointment=42 launched=true afterTask=true" 40; then
     say "cold: $(grep -F 'P137 RESPONSE' <<< "$(app_log)" | sed 's/.*P137 RESPONSE/P137 RESPONSE/' | head -1)"
 else
-    fail "cold: no P137 RESPONSE ... launched=true after the tap"
+    fail "cold: no P137 RESPONSE ... launched=true afterTask=true after the tap; got: $(grep -F 'P137 RESPONSE' <<< "$(app_log)" | sed 's/.*P137 RESPONSE/P137 RESPONSE/' | head -1)"
 fi
 app_log > "$output/p137-android-cold-logcat.txt"
 "${adb[@]}" shell am force-stop $pkg
