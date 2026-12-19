@@ -66,11 +66,11 @@ private func setCommandLineArguments(_ arguments: __owned [String])
 /// puts a string there, and this turns that string into argv before `main` runs,
 /// so nothing downstream needs to know Android is different.
 ///
-/// **The split is on spaces and that is a real limit.** A path containing a
-/// space cannot be passed this way. Quoting would need a parser here and an
-/// escaping convention in the script, and the paths this carries are ones the
-/// harness chose -- `/data/local/tmp/...` -- so the limit costs nothing today.
-/// It is written down rather than left to be discovered.
+/// **The string is split into words with shell quoting** (`LaunchArgumentWords`).
+/// It used to be split on every space, so `--title "Dr Lin"` arrived as two
+/// arguments and scripts wrote `+` for the space. Now single quotes, double
+/// quotes and backslashes work as in sh, and an unquoted string splits exactly
+/// as it always did, so the existing scripts are unchanged.
 ///
 /// 給一個沒有命令列的平台的命令列引數。
 ///
@@ -82,9 +82,9 @@ private func setCommandLineArguments(_ arguments: __owned [String])
 /// `adb shell am start ... --es scui_args "--debug -actionfile /data/local/tmp/x.actions"` 會在其中放進一個
 /// 字串，本檔則在 `main` 執行之前把該字串轉成 argv，使下游完全不需要知道 Android 有何不同。
 ///
-/// **以空白切分，而那是一個真實的限制。** 含有空白的路徑無法以此方式傳遞。要支援它就需要在此處寫一個
-/// parser、並在腳本端訂一套跳脫規則；而本機制所承載的路徑是由 harness 自己選定的
-/// ——`/data/local/tmp/...`——因此這個限制在今天不造成任何代價。此處寫明，而非留待日後被發現。
+/// **字串以 shell 的引號規則切成詞**(`LaunchArgumentWords`)。以前遇到空白就切，所以 `--title "Dr Lin"`
+/// 會變成兩個參數，腳本只好用 `+` 代替空白。現在單引號、雙引號與反斜線都照 sh 的規則運作，而不含引號的
+/// 字串切法和以前完全一樣，既有腳本不受影響。
 extension Activity {
     /// Not in AndroidKit's generated `Activity`, so it is bound here.
     /// AndroidKit 產生的 `Activity` 中沒有這個方法，因此在此處綁定。
@@ -134,7 +134,7 @@ enum AndroidLaunchArguments {
             return arguments
         }
 
-        arguments.append(contentsOf: raw.split(separator: " ").map(String.init))
+        arguments.append(contentsOf: LaunchArgumentWords.split(raw))
 
         // Logged unconditionally, because "did the flag arrive" is exactly the
         // question this file exists to answer and it cannot be asked any other
