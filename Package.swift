@@ -631,6 +631,9 @@ let package = Package(
                 // on Windows instead. Left unconditional rather than carrying a
                 // change that only looks like it does something.
                 .product(name: "WinUI", package: "swift-winui"),
+                // CoreWebView2.PermissionRequested for webViewMediaCapture (2026-12-19).
+                // 供 webViewMediaCapture 使用 CoreWebView2.PermissionRequested(2026-12-19)。
+                .product(name: "WebView2Core", package: "swift-winui"),
                 .product(name: "UWP", package: "swift-winui"),
                 .product(name: "CWinRT", package: "swift-winui"),
                 .product(name: "WinAppSDK", package: "swift-winui"),
