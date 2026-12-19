@@ -33,6 +33,9 @@ class _App<AppRoot: App> {
         self.cancellables = []
 
         dynamicPropertyUpdater = DynamicPropertyUpdater(for: app)
+        // Notifications (local and pushed) reach the app through the backend; see Notifications.
+        // 通知(本機與推播)經由 backend 送進 app;見 Notifications。
+        Notifications.install(backend)
     }
 
     func refreshSceneGraph() {
