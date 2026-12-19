@@ -134,8 +134,8 @@ run_linux() {
         rc=127
         return
     fi
-    # `${=launch_args}` splits the file's `# launch-args:` into words.
-    # `${=launch_args}` 把檔案的 `# launch-args:` 拆成多個詞。
+    # `${(@Q)${(z)launch_args}}` splits the file's `# launch-args:` into words with shell quoting, so `"Dr Lin"` is one word (P139).
+    # `${(@Q)${(z)launch_args}}` 以 shell 引號規則把檔案的 `# launch-args:` 拆成多個詞，`"Dr Lin"` 是一個詞(P139)。
     # A file with see-through lines needs a compositing manager: without one GTK takes a 24-bit
     # visual and a hole can only be opaque. The screen before the launch is what must show
     # through. / 有看穿行的檔案需要合成管理員：沒有的話 GTK 用 24 位元 visual,洞只能是不透明的。啟動前的畫面就是必須透出的東西。
@@ -151,7 +151,7 @@ run_linux() {
     fi
     env SCUI_DEBUG_EVENTS_DIR="$events" GDK_BACKEND=x11 GTK_CSD=1 \
         SCUI_GTK_APP_ID="dev.scui.sweep.${stem//[^A-Za-z0-9]/_}" \
-        "$exe" --debug ${=launch_args} -actionfile "$f" > "$replay_log" 2>&1 &
+        "$exe" --debug "${(@Q)${(z)launch_args}}" -actionfile "$f" > "$replay_log" 2>&1 &
     local pid=$! started=$(date +%s)
     rc=0
     while ! grep -aqE -- '-actionfile: (replayed|failed)' "$replay_log" 2>/dev/null; do

@@ -668,11 +668,11 @@ launch_args=()
 if [ -n "$action_file" ]; then
     launch_line="$(grep -m1 -E '^# *launch-args:' "$action_file" | sed -E 's/^# *launch-args: *//' || true)"
     if [ -n "$launch_line" ]; then
-        launch_args=(${=launch_line})
+        launch_args=("${(@Q)${(z)launch_line}}")
     fi
 fi
 if [ -n "${TEST_APP_ARGS:-}" ]; then
-    launch_args=(${=TEST_APP_ARGS} $launch_args)
+    launch_args=("${(@Q)${(z)TEST_APP_ARGS}}" "${launch_args[@]}")
 fi
 # SCUI_UPDATE_STATS=1: the app reports its update timings (UpdateTimings.swift);
 # the environment does not reach an Android app, so it goes as an argument.
@@ -682,7 +682,7 @@ if [ "${SCUI_UPDATE_STATS:-0}" = 1 ]; then
 fi
 if [ "${#launch_args}" -gt 0 ]; then
     print "==> App arguments: ${launch_args[*]}"
-    app_args+=($launch_args)
+    app_args+=("${launch_args[@]}")
 fi
 
 # The device's clock at launch, so the crash check below reads this run's log only.
@@ -702,6 +702,24 @@ if [ -n "$action_file" ] && grep -qE '^# expect: pixel [0-9]+,[0-9]+ behind ' "$
 fi
 
 launch_log_time="$(ANDROID_SERIAL="$serial" "$adb" shell "date '+%m-%d %H:%M:%S.000'" | tr -d '\r')"
+# One string for `scui_args`, every word in double quotes, which AndroidBackend
+# splits back with sh rules (LaunchArgumentWords): a word holding a space, a quote
+# or nothing stays one word (P139). The whole string then goes in single quotes for
+# the device's shell, so a word must not hold a single quote; that is refused here
+# rather than sent half-quoted.
+# 給 `scui_args` 的一個字串：每個詞都放進雙引號,AndroidBackend 以 sh 規則切回(LaunchArgumentWords),
+# 含空白、引號或空的詞仍是一個詞(P139)。整個字串再以單引號交給裝置端 shell,所以詞裡不能有單引號；
+# 遇到就在此拒絕，而不是送出引號不完整的字串。
+scui_args_string=""
+for word in "${app_args[@]}"; do
+    if [[ "$word" == *"'"* ]]; then
+        print -u2 -r -- "test_android.zsh: a launch argument holds a single quote, which scui_args cannot carry: $word"
+        exit 1
+    fi
+    word="${word//\\/\\\\}"
+    word="${word//\"/\\\"}"
+    scui_args_string+="${scui_args_string:+ }\"$word\""
+done
 if [ "${#app_args}" -gt 0 ]; then
     # Quoted for the shell ON THE DEVICE, which is a second round of word
     # splitting `adb shell` does not protect against: it joins its arguments
@@ -724,7 +742,7 @@ if [ "${#app_args}" -gt 0 ]; then
     # component（輸出見上方英文）。此事於 emulator 上實測：app 根本沒有啟動，而腳本停下時沒有任何
     # 一行說明原因。
     ANDROID_SERIAL="$serial" "$adb" shell am start -W -n "$package_id/dev.swiftcrossui.testapp.MainActivity" \
-        --es scui_args "'${app_args[*]}'" >/dev/null
+        --es scui_args "'$scui_args_string'" >/dev/null
 else
     ANDROID_SERIAL="$serial" "$adb" shell am start -W -n "$package_id/dev.swiftcrossui.testapp.MainActivity" >/dev/null
 fi
