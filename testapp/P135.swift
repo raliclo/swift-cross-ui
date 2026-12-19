@@ -222,12 +222,18 @@ enum P135 {
             return "P135 FAIL (no result from the page within the time; \(summary))"
         }
         if result.hasPrefix("nodevices") {
-            // The variables the fake devices depend on, so a run without devices says
-            // whether the test aid reached the engine. 假裝置所依賴的變數，讓沒有裝置的執行說明測試輔助是否送達引擎。
-            let environment = ProcessInfo.processInfo.environment
-            let aid = ["SCUI_WEBVIEW_MOCK_MEDIA_DEVICES", "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"]
-                .map { "\($0)=\(environment[$0] ?? "(unset)")" }.joined(separator: " ")
-            return "P135 UNAVAILABLE (the page sees no camera or microphone; \(aid); \(summary))"
+            // With the test aid on, the devices are ours to provide, so seeing none is a
+            // failure of the aid, not missing hardware; UNAVAILABLE is only for -real-devices.
+            // 測試輔助開啟時裝置由我們提供，看不到裝置是輔助失敗，不是硬體不存在;UNAVAILABLE 只用於 -real-devices。
+            #if os(Android)
+                let fakeDevices = false  // Android has no fake-device switch. Android 沒有假裝置開關。
+            #else
+                let fakeDevices = ProcessInfo.processInfo.environment["SCUI_WEBVIEW_MOCK_MEDIA_DEVICES"] == "1"
+            #endif
+            if fakeDevices {
+                return "P135 FAIL (SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1, yet the page sees no fake camera or microphone; \(summary))"
+            }
+            return "P135 UNAVAILABLE (the page sees no camera or microphone; \(summary))"
         }
         let fields = Dictionary(
             result.split(separator: ",").compactMap { field -> (String, String)? in
