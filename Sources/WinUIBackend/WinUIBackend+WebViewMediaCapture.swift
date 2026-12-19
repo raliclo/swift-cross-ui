@@ -58,18 +58,21 @@ extension WebViewWidget {
         // page fail, and WebView2 does not tell the app. WebView2 在 UI 執行緒上發出事件。`.grant` 回報該種類已授予;
         // 若 Windows 隱私設定封鎖桌面 app,頁面仍會失敗，而 WebView2 不會告訴 app。
         let policy = mediaCapturePolicy
-        MainActor.assumeIsolated {
-            switch policy.decide(request) {
-                case .grant:
-                    args.state = .allow
-                    policy.report(request, .granted(kinds))
-                case .deny:
-                    args.state = .deny
-                    policy.report(request, .denied)
-                case .prompt:
-                    policy.report(request, .askedByEngine)
-            }
+        // The event args stay outside the main-actor closures: they are not Sendable.
+        // 事件參數不進入 main actor 閉包：它們不是 Sendable。
+        let decision = MainActor.assumeIsolated { policy.decide(request) }
+        let outcome: WebViewMediaCaptureOutcome
+        switch decision {
+            case .grant:
+                args.state = .allow
+                outcome = .granted(kinds)
+            case .deny:
+                args.state = .deny
+                outcome = .denied
+            case .prompt:
+                outcome = .askedByEngine
         }
+        MainActor.assumeIsolated { policy.report(request, outcome) }
     }
 
     /// The test aid of ``BackendFeatures/WebViewMediaCapture``: with
