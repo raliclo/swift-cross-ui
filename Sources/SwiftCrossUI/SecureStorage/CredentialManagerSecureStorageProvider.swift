@@ -80,7 +80,7 @@
                         credential.CredentialBlobSize = DWORD(bytes.count)
                         credential.CredentialBlob = bytes.baseAddress
                         credential.Persist = DWORD(CRED_PERSIST_LOCAL_MACHINE)
-                        return CredWriteW(&credential, 0).boolValue
+                        return CredWriteW(&credential, 0)
                     }
                 }
             }
@@ -93,7 +93,7 @@
             let target = Array(Self.targetName(service: service, key: key).utf16) + [0]
             var credential: PCREDENTIALW?
             let ok = target.withUnsafeBufferPointer {
-                CredReadW($0.baseAddress, DWORD(CRED_TYPE_GENERIC), 0, &credential).boolValue
+                CredReadW($0.baseAddress, DWORD(CRED_TYPE_GENERIC), 0, &credential)
             }
             guard ok, let credential else {
                 let error = GetLastError()
@@ -111,7 +111,7 @@
         public func removeSecret(service: String, key: String) throws {
             let target = Array(Self.targetName(service: service, key: key).utf16) + [0]
             let ok = target.withUnsafeBufferPointer {
-                CredDeleteW($0.baseAddress, DWORD(CRED_TYPE_GENERIC), 0).boolValue
+                CredDeleteW($0.baseAddress, DWORD(CRED_TYPE_GENERIC), 0)
             }
             if !ok {
                 let error = GetLastError()
