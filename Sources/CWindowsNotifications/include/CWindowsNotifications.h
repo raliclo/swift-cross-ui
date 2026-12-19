@@ -58,9 +58,9 @@ int scui_toast_initialize(
 /// 0 啟用、1 對本 app 停用、2 使用者停用、3 群組原則停用、4 manifest 停用；讀不到時為負的 HRESULT。
 int scui_toast_setting(void);
 
-/// Schedules `xml` at `unix_seconds` with tag and id `tag` (at most 16
-/// characters: `ScheduledToastNotification.Id` allows no more). HRESULT.
-/// 以 tag 與 id `tag`(最多 16 字元)於 `unix_seconds` 排程 `xml`。回傳 HRESULT。
+/// Schedules `xml` at `unix_seconds` with tag and id `tag` (12 characters from the provider:
+/// a 16-character Id was refused with 0x803E0120 WPN_E_DEV_ID_SIZE). HRESULT.
+/// 以 tag 與 id `tag`(provider 給 12 字元:16 字元的 Id 曾被以 0x803E0120 拒絕)於 `unix_seconds` 排程 `xml`。回傳 HRESULT。
 int scui_toast_schedule(const char *tag, const char *xml, double unix_seconds);
 
 /// Removes the scheduled and the shown toasts tagged `tag`. HRESULT.

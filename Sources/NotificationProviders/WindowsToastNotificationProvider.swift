@@ -289,13 +289,15 @@
             return hash
         }
 
-        /// 16 hex digits: `ScheduledToastNotification.Id` takes at most 16
-        /// characters, and an app's ids can be longer.
-        /// 16 個十六進位數字:`ScheduledToastNotification.Id` 最多 16 字元，而 app 的 id 可能更長。
+        /// 12 hex digits (48 bits of the hash). `ScheduledToastNotification.Id` documents 16
+        /// characters, and AddToSchedule refused a 16-digit Id with 0x803E0120 WPN_E_DEV_ID_SIZE
+        /// on windows-latest (CI run 50452840944); an app's ids can be longer still.
+        /// 12 個十六進位數字(雜湊的 48 位元)。`ScheduledToastNotification.Id` 文件寫 16 字元，但 windows-latest 上
+        /// AddToSchedule 以 0x803E0120 WPN_E_DEV_ID_SIZE 拒絕了 16 位的 Id(CI run 50452840944);app 的 id 還可能更長。
         static func tag(for id: String) -> String {
             let hash = fnv1a(id)
-            let digits = String(hash, radix: 16)
-            return String(repeating: "0", count: 16 - digits.count) + digits
+            let digits = String(hash & 0xFFFF_FFFF_FFFF, radix: 16)
+            return String(repeating: "0", count: 12 - digits.count) + digits
         }
 
         static func clsid(for aumid: String) -> String {
