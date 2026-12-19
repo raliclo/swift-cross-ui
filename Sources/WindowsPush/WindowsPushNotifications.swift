@@ -166,10 +166,10 @@
         }
 
 
-        static func remoteID() -> UUID? {
+        static func remoteID() -> Foundation.UUID? {  // WinSDK has a UUID typedef too / WinSDK 也有 UUID typedef
             if let configured = RemoteNotifications.configuration.wnsRemoteID { return configured }
             guard let text = ProcessInfo.processInfo.environment["SCUI_WNS_REMOTE_ID"] else { return nil }
-            return UUID(uuidString: text)
+            return Foundation.UUID(uuidString: text)
         }
 
         /// The Windows App SDK bootstrapper: in swift-winui's resource bundle beside a WinUI exe, or
