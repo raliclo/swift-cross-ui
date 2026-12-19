@@ -1,0 +1,13 @@
+action,x,y,origin,button,key,micros,note,platform
+# P136 step 1 of 2: -p136 write removes any old value, stores the login token, 256 bytes 0...255 and an
+# @SecureStored token in the OS secure store, and reads them back in the same process. Nothing is pressed.
+# Step 2 is P136-2-readback.actions, run next in a NEW process (the sweep runs files in name order); it is
+# what proves the value outlived the process. The screen ends on "P136 WRITE PASS".
+#
+# expect: log-contains P136 WRITE PASS
+# launch-args: -p136 write
+#
+# P136 第 1 步(共 2 步):-p136 write 先移除舊值，再把登入 token、256 個位元組 0...255 與一個 @SecureStored token 存進
+# 作業系統的安全存放區，並在同一個行程中讀回。不按任何東西。第 2 步是 P136-2-readback.actions,接著在**新的**行程中執行
+# (sweep 依檔名順序執行);證明值撐過行程結束的是它。畫面最後顯示「P136 WRITE PASS」。
+sleep,,,,,,5000000,let the write and its read-back finish,macos|gtk
