@@ -57,7 +57,7 @@ jobs:
           done
       - name: Upload early driver and pixel evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: ./.github/actions/upload-swift-tar
         with:
           name: gtk-blend-probe
           path: testapp/output/gtk-blend/
@@ -90,7 +90,7 @@ jobs:
           done
       - name: Upload window captures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: ./.github/actions/upload-swift-tar
         with:
           name: gtk-blend-windows
           path: |

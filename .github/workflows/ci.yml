@@ -200,7 +200,7 @@ jobs:
     - name: Upload macOS captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test.zsh writes them; the per-file logs are in output/sweep-macos/.
-      uses: actions/upload-artifact@v4
+      uses: ./.github/actions/upload-swift-tar
       with:
         name: macos-sweep
         path: |
@@ -363,7 +363,7 @@ jobs:
     - name: Upload macOS GTK captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test.zsh writes them; the per-file logs are in output/sweep-macos/.
-      uses: actions/upload-artifact@v4
+      uses: ./.github/actions/upload-swift-tar
       with:
         name: macos-gtk4-sweep
         path: |
@@ -515,7 +515,7 @@ jobs:
     - name: Upload captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test_ios.zsh writes them. No trailing comment on a path line: inside the | block it is part of the path, and 88471f7d's matched nothing (2026-11-14).
-      uses: actions/upload-artifact@v4
+      uses: ./.github/actions/upload-swift-tar
       with:
         name: ios-sweep-${{ matrix.part }}
         path: |
@@ -601,7 +601,7 @@ jobs:
     # The toolchain must be the exact release the Android SDK was built with.
     # toolchain 必須與 Android SDK 建置時所用的版本完全相同。
     - name: Install Swift 6.4.3
-      uses: SwiftyLab/setup-swift@v1
+      uses: ./.github/actions/setup-swift-linux  # swift_tar unpacks it; not SwiftyLab/setup-swift
       with:
         swift-version: '6.4.3'
 
@@ -618,10 +618,15 @@ jobs:
         test -n "$bin"
         echo "${bin%/*}" >> "$GITHUB_PATH"
 
-    - uses: actions/setup-java@v4
-      with:
-        distribution: temurin
-        java-version: '17'
+    # JDK 17 from the runner image (JAVA_HOME_17_X64), not actions/setup-java, which downloads and
+    # unpacks a Temurin archive (the user, 2026-12-19: no archive opened but by swift_tar).
+    # runner 映像內建的 JDK 17(JAVA_HOME_17_X64),不用會下載並解開 Temurin 封存檔的 actions/setup-java(使用者,2026-12-19)。
+    - name: JDK 17 from the runner image
+      run: |
+        jdk="${JAVA_HOME_17_X64:?the runner image has no JAVA_HOME_17_X64}"
+        "$jdk/bin/java" -version 2>&1 | grep -E 'version "17\.'
+        echo "JAVA_HOME=$jdk" >> "$GITHUB_ENV"
+        echo "$jdk/bin" >> "$GITHUB_PATH"
 
     # NDK r30, which the Swift 6.4 Android SDK requires; the checksum is the one
     # swift.org publishes (also in testapp/install_tools_android.zsh).
@@ -675,19 +680,17 @@ jobs:
         test "$black" = 0 && test "$white" = 256
 
     # Gradle's downloads, so a run does not fetch every dependency again: Maven Central answered 429 and
-    # each app took 4.5 min to fail, until the 2 h limit (CI run 46570906405). A cache saved on develop, the
-    # default branch, serves every branch.
+    # each app took 4.5 min to fail, until the 2 h limit (CI run 46570906405). Kept as an artifact packed by
+    # swift_tar (.github/actions/restore-swift-tar), not actions/cache, since 2026-12-19; any run's serves every branch.
     # Gradle 的下載內容，讓每次執行不必重新抓取全部依賴:Maven Central 曾回應 429,每支 app 要 4.5 分鐘才失敗，直到 2 小時上限(CI run
-    # 46570906405)。在預設分支 develop 上存下的快取，每個分支都能使用。
+    # 46570906405)。自 2026-12-19 起以 swift_tar 打包的 artifact 保存(不是 actions/cache);任何一次執行存下的都能給每個分支使用。
     - name: Restore the Gradle downloads
       id: gradle-cache
-      uses: actions/cache/restore@v4
+      uses: ./.github/actions/restore-swift-tar
       with:
-        path: |
-          ~/.gradle/caches/modules-2
-          ~/.gradle/wrapper
         key: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**', 'testapp/androidUnitTests/*.gradle.kts') }}
-        restore-keys: gradle-android-
+        restore-prefix: gradle-android-
+        working-directory: ~
 
     - name: Android staged-save JVM regression tests
       run: testapp/androidContainer/gradleProject/gradlew --project-dir testapp/androidUnitTests --no-daemon test
@@ -745,17 +748,20 @@ jobs:
           case " $PART_APPS " in *" P132 "*) zsh testapp/test_support/ci_p132_bench_mobile.zsh --android testapp/output/p132-bench-android.log 12 || echo "P132 bench failed (log only)" ;; esac
 
     # Saved even when a row fails, but only once P2 was packaged: a cache from a failed download would
-    # be incomplete, and its key is never written again.
-    # 即使有列失敗也會存，但只在 P2 已打包時：下載失敗時存下的快取不完整，而同一個 key 不會再寫入。
+    # be incomplete, and a later run would take it as an exact hit. Part 1 only: one artifact per name and run.
+    # 即使有列失敗也會存，但只在 P2 已打包時：下載失敗時存下的快取不完整，之後的執行卻會當成完全相符。只有第 1 部分存：每次執行同名 artifact 只能有一個。
     - name: Save the Gradle downloads
-      if: always() && steps.gradle-cache.outputs.cache-hit != 'true' && hashFiles('testapp/.androidApk/P2.apk') != ''
+      if: always() && matrix.part == 1 && steps.gradle-cache.outputs.cache-hit != 'true' && hashFiles('testapp/.androidApk/P2.apk') != ''
       continue-on-error: true
-      uses: actions/cache/save@v4
+      uses: ./.github/actions/upload-swift-tar
       with:
+        name: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**', 'testapp/androidUnitTests/*.gradle.kts') }}
+        working-directory: ~
+        retention-days: 30
+        if-no-files-found: error
         path: |
-          ~/.gradle/caches/modules-2
-          ~/.gradle/wrapper
-        key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+          .gradle/caches/modules-2
+          .gradle/wrapper
 
     # The sweep exits 0 whatever happened. Its last count line is the verdict: a row passes
     # when test.zsh exited 0 and the app launched (sweep_android.zsh), and none may fail.
@@ -778,7 +784,7 @@ jobs:
     - name: Upload captures and logs
       if: always()
     # Captures are in testapp/output/screenshots/, where test_android.zsh writes them. No trailing comment on a path line: inside the | block it is part of the path, and 88471f7d's matched nothing (2026-11-14).
-      uses: actions/upload-artifact@v4
+      uses: ./.github/actions/upload-swift-tar
       with:
         name: android-sweep-${{ matrix.part }}
         path: |
@@ -813,10 +819,10 @@ jobs:
     - name: Check out Vendor/swift-winui
       run: git submodule update --init --depth 1 Vendor/swift-winui
 
-    - name: Install Swift 6.4
-      uses: SwiftyLab/setup-swift@v1
+    - name: Install Swift 6.4.3
+      uses: ./.github/actions/setup-swift-linux  # swift_tar unpacks it; not SwiftyLab/setup-swift
       with:
-        swift-version: '6.4'
+        swift-version: '6.4.3'  # pinned; '6.4' let SwiftyLab pick the newest 6.4.x
 
     - name: Swift version
       run: swift --version
@@ -939,7 +945,7 @@ jobs:
 
     - name: Upload Linux captures and logs
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: ./.github/actions/upload-swift-tar
       with:
         name: linux-sweep
         path: |
@@ -1213,7 +1219,7 @@ jobs:
 
     - name: Upload Windows captures and logs
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: ./.github/actions/upload-swift-tar
       with:
         name: windows-sweep
         path: |
@@ -1425,7 +1431,7 @@ jobs:
 
     - name: Upload Windows GTK captures and logs
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: ./.github/actions/upload-swift-tar
       with:
         name: windows-gtk4-sweep
         path: |

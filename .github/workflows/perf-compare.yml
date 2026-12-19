@@ -91,7 +91,7 @@ jobs:
 
 
     - name: Install Swift 6.4.3
-      uses: SwiftyLab/setup-swift@v1
+      uses: ./.github/actions/setup-swift-linux  # swift_tar unpacks it; not SwiftyLab/setup-swift
       with:
         swift-version: '6.4.3'
 
@@ -108,10 +108,15 @@ jobs:
         test -n "$bin"
         echo "${bin%/*}" >> "$GITHUB_PATH"
 
-    - uses: actions/setup-java@v4
-      with:
-        distribution: temurin
-        java-version: '17'
+    # JDK 17 from the runner image (JAVA_HOME_17_X64), not actions/setup-java, which downloads and
+    # unpacks a Temurin archive (the user, 2026-12-19: no archive opened but by swift_tar).
+    # runner 映像內建的 JDK 17(JAVA_HOME_17_X64),不用會下載並解開 Temurin 封存檔的 actions/setup-java(使用者,2026-12-19)。
+    - name: JDK 17 from the runner image
+      run: |
+        jdk="${JAVA_HOME_17_X64:?the runner image has no JAVA_HOME_17_X64}"
+        "$jdk/bin/java" -version 2>&1 | grep -E 'version "17\.'
+        echo "JAVA_HOME=$jdk" >> "$GITHUB_ENV"
+        echo "$jdk/bin" >> "$GITHUB_PATH"
 
     - name: Install the NDK and the Swift Android SDK
       run: |
@@ -142,13 +147,13 @@ jobs:
 
     # The same key as ci.yml's android job, restored only. / 與 ci.yml 的 android job 同一個 key,只還原。
     - name: Restore the Gradle downloads
-      uses: actions/cache/restore@v4
+      uses: ./.github/actions/restore-swift-tar
       with:
-        path: |
-          ~/.gradle/caches/modules-2
-          ~/.gradle/wrapper
         key: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**', 'testapp/androidUnitTests/*.gradle.kts') }}
-        restore-keys: gradle-android-
+        restore-prefix: gradle-android-
+        working-directory: ~
+        # (swift_tar artifacts since 2026-12-19, as in ci.yml / 自 2026-12-19 起同 ci.yml 用 swift_tar artifact)
+
 
     # Each ref in a worktree of its own, with the submodule its build needs.
     # The directory must be named swift-cross-ui: the test-app package names the dependency by its
@@ -221,7 +226,7 @@ jobs:
 
     - name: Upload samples and logs
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: ./.github/actions/upload-swift-tar
       with:
         name: perf-compare
         path: |

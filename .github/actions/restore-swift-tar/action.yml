@@ -1,0 +1,84 @@
+# The restore half of a cache kept as artifacts packed by swift_tar, which replaces
+# actions/cache (it packs with tar and zstd; the user, 2026-12-19: swift_tar is the
+# one tool CI uses to compress and decompress). The save half is
+# .github/actions/upload-swift-tar with name KEY.
+#
+# Looks for the newest unexpired artifact named KEY.tar.zst in this repository, from
+# any run and branch; failing that, the newest whose name starts with
+# restore-prefix, as actions/cache's restore-keys. download-artifact@v8 fetches the
+# file as it is (it was uploaded with archive: false), and swift_tar extracts it into
+# working-directory. cache-hit is true only for an exact KEY.
+#
+# 以 swift_tar 打包的 artifact 當作快取的「還原」那一半，取代 actions/cache(它以 tar 與 zstd 打包；使用者,
+# 2026-12-19:swift_tar 是 CI 壓縮與解壓唯一使用的工具)。「存」那一半是 name 為 KEY 的
+# .github/actions/upload-swift-tar。找本 repo 中名為 KEY.tar.zst 的最新未過期 artifact(任何 run、任何分支);
+# 找不到則找名稱以 restore-prefix 開頭的最新一個，如同 actions/cache 的 restore-keys。download-artifact@v8
+# 原樣取回(上傳時 archive: false),再由 swift_tar 解到 working-directory。只有 KEY 完全相符時 cache-hit 才是 true。
+name: Restore with swift_tar
+description: Restore a cache artifact packed by upload-swift-tar
+inputs:
+  key:
+    description: The artifact KEY.tar.zst to look for
+    required: true
+  restore-prefix:
+    description: Failing KEY, the newest artifact whose name starts with this
+    default: ""
+  working-directory:
+    description: Directory to extract into
+    required: true
+outputs:
+  cache-hit:
+    description: true when KEY.tar.zst itself was restored
+    value: ${{ steps.find.outputs.cache-hit }}
+  restored:
+    description: the artifact name restored, empty if none
+    value: ${{ steps.find.outputs.name }}
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        KEY: ${{ inputs.key }}
+        PREFIX: ${{ inputs.restore-prefix }}
+      run: |
+        set -euo pipefail
+        api="repos/$GITHUB_REPOSITORY/actions/artifacts"
+        pick='[.artifacts[] | select(.expired | not)] | first // empty | "\(.id) \(.workflow_run.id) \(.name)"'
+        hit=false
+        found=$(gh api "$api?name=$KEY.tar.zst&per_page=20" --jq "$pick" || true)
+        if [ -n "$found" ]; then
+          hit=true
+        elif [ -n "$PREFIX" ]; then
+          found=$(gh api "$api?per_page=100" --jq "[.artifacts[] | select((.expired | not) and (.name | startswith(\"$PREFIX\")) and (.name | endswith(\".tar.zst\")))] | first // empty | \"\(.id) \(.workflow_run.id) \(.name)\"" || true)
+        fi
+        if [ -z "$found" ]; then
+          echo "no artifact $KEY.tar.zst${PREFIX:+ or $PREFIX*}: nothing restored"
+          echo "cache-hit=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        read -r id run name <<< "$found"
+        echo "restoring $name (artifact $id, run $run), exact key: $hit"
+        { echo "cache-hit=$hit"; echo "id=$id"; echo "run=$run"; echo "name=$name"; } >> "$GITHUB_OUTPUT"
+    - if: steps.find.outputs.id != ''
+      uses: actions/download-artifact@v8
+      with:
+        artifact-ids: ${{ steps.find.outputs.id }}
+        run-id: ${{ steps.find.outputs.run }}
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/swift-tar-restore
+    - if: steps.find.outputs.id != ''
+      shell: bash
+      env:
+        NAME: ${{ steps.find.outputs.name }}
+        DEST: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/swift-tar-restore"
+        if [ "$RUNNER_OS" = Windows ]; then dir="$(cygpath -u "$RUNNER_TEMP")/swift-tar-restore"; fi
+        file=$(find "$dir" -type f -name "$NAME" | head -1)
+        test -n "$file" || { echo "::error::$NAME not found under $dir"; find "$dir"; exit 1; }
+        DEST="${DEST/#\~/$HOME}"; mkdir -p "$DEST"  # "~" is not expanded inside an input
+        swift_tar -x -f "$file" -C "$DEST"
+        echo "$NAME: $(swift_tar -t -f "$file" | wc -l | tr -d ' ') entries into $DEST"
