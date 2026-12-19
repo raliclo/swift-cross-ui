@@ -43,6 +43,8 @@
 #ifdef G_OS_WIN32
 #include <gdk/win32/gdkwin32.h>
 #include <windows.h>
+#include <string.h>
+#include <wchar.h>
 #if __has_include(<WebView2.h>)
 #define COBJMACROS
 #include <WebView2.h>
@@ -416,6 +418,127 @@ static CreateEnvironmentFunc load_loader(char **why) {
     return function;
 }
 
+// ---- Environment options for the media test aid ----
+// SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1 (BackendFeatures.WebViewMediaCapture) starts the
+// browser with Chromium's fake camera and microphone, passed as
+// AdditionalBrowserArguments on the options object rather than through the
+// WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS variable: with only the variable set,
+// windows-gtk4 on CI runs 50435526941 and 50448011241 logged the variable present
+// and the page still found no device (nodevices,error=NotFoundError).
+// --use-fake-ui-for-media-stream is left out on purpose: it answers capture
+// requests itself, so PermissionRequested -- the thing under test -- would not be
+// the one deciding.
+//
+// Unlike the completion handlers above, QueryInterface compares IIDs here: the
+// loader asks for ICoreWebView2EnvironmentOptions2 and later, and answering those
+// with this four-property vtable would be called past its end. The IID is the
+// MIDL_INTERFACE uuid in WebView2.h.
+//
+// ---- 媒體測試輔助用的 environment options ----
+// SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1 時以 Chromium 的假相機與麥克風啟動瀏覽器，經由 options 物件的
+// AdditionalBrowserArguments 傳入，而不是 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS 變數：只設變數時,CI run
+// 50435526941 與 50448011241 的 windows-gtk4 記下變數存在，頁面卻仍找不到裝置(nodevices,error=NotFoundError)。
+// 刻意不加 --use-fake-ui-for-media-stream:它會自己回答擷取請求，受測的 PermissionRequested 就不再是做決定的那一方。
+// 與上方的 completion handler 不同，這裡的 QueryInterface 會比對 IID:loader 會要 ICoreWebView2EnvironmentOptions2
+// 及更新的介面，若以這個只有四個屬性的 vtable 回應，會被呼叫到超出結尾。IID 即 WebView2.h 中的 MIDL_INTERFACE uuid。
+
+static const GUID scui_iid_unknown =
+    {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+static const GUID scui_iid_environment_options =
+    {0x2fde08a8, 0x1e9a, 0x4766, {0x8c, 0x05, 0x95, 0xa9, 0xce, 0xb9, 0xd1, 0xc5}};
+
+typedef struct {
+    ICoreWebView2EnvironmentOptionsVtbl *vtbl;
+    LONG refs;
+    const wchar_t *arguments;
+} MediaTestOptions;
+
+static HRESULT STDMETHODCALLTYPE options_query(ICoreWebView2EnvironmentOptions *self, REFIID riid, void **out) {
+    if (IsEqualGUID(riid, &scui_iid_unknown) || IsEqualGUID(riid, &scui_iid_environment_options)) {
+        *out = self;
+        ((MediaTestOptions *)self)->refs++;
+        return S_OK;
+    }
+    *out = NULL;
+    return E_NOINTERFACE;
+}
+
+static ULONG STDMETHODCALLTYPE options_add_ref(ICoreWebView2EnvironmentOptions *self) {
+    return (ULONG)++((MediaTestOptions *)self)->refs;
+}
+
+static ULONG STDMETHODCALLTYPE options_release(ICoreWebView2EnvironmentOptions *self) {
+    MediaTestOptions *options = (MediaTestOptions *)self;
+    LONG refs = --options->refs;
+    if (refs == 0) {
+        g_free(options);
+    }
+    return (ULONG)refs;
+}
+
+// Getters hand out CoTaskMemAlloc'd copies, which the caller frees.
+// getter 交出以 CoTaskMemAlloc 配置的副本，由呼叫端釋放。
+static HRESULT options_string(const wchar_t *value, LPWSTR *out) {
+    size_t bytes = (wcslen(value) + 1) * sizeof(wchar_t);
+    *out = CoTaskMemAlloc(bytes);
+    if (*out == NULL) {
+        return E_OUTOFMEMORY;
+    }
+    memcpy(*out, value, bytes);
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE options_get_arguments(ICoreWebView2EnvironmentOptions *self, LPWSTR *value) {
+    return options_string(((MediaTestOptions *)self)->arguments, value);
+}
+
+static HRESULT STDMETHODCALLTYPE options_get_language(ICoreWebView2EnvironmentOptions *self, LPWSTR *value) {
+    (void)self;
+    return options_string(L"", value);
+}
+
+// The oldest runtime that has PermissionRequested (WebView2 1.0.622, Edge 86);
+// a lower bound, so any installed runtime newer than it is accepted.
+// 有 PermissionRequested 的最舊 runtime(WebView2 1.0.622、Edge 86);這是下限，比它新的已安裝 runtime 都接受。
+static HRESULT STDMETHODCALLTYPE options_get_version(ICoreWebView2EnvironmentOptions *self, LPWSTR *value) {
+    (void)self;
+    return options_string(L"86.0.616.0", value);
+}
+
+static HRESULT STDMETHODCALLTYPE options_get_sso(ICoreWebView2EnvironmentOptions *self, BOOL *value) {
+    (void)self;
+    *value = FALSE;
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE options_put_string(ICoreWebView2EnvironmentOptions *self, LPCWSTR value) {
+    (void)self;
+    (void)value;
+    return E_NOTIMPL;
+}
+
+static HRESULT STDMETHODCALLTYPE options_put_sso(ICoreWebView2EnvironmentOptions *self, BOOL value) {
+    (void)self;
+    (void)value;
+    return E_NOTIMPL;
+}
+
+static ICoreWebView2EnvironmentOptionsVtbl media_test_options_vtbl = {
+    options_query, options_add_ref, options_release,
+    options_get_arguments, options_put_string,
+    options_get_language, options_put_string,
+    options_get_version, options_put_string,
+    options_get_sso, options_put_sso,
+};
+
+static ICoreWebView2EnvironmentOptions *media_test_options_new(void) {
+    MediaTestOptions *options = g_new0(MediaTestOptions, 1);
+    options->vtbl = &media_test_options_vtbl;
+    options->refs = 1;
+    options->arguments = L"--use-fake-device-for-media-stream";
+    return (ICoreWebView2EnvironmentOptions *)options;
+}
+
 static void start_browser(ScuiWebView *view) {
     // WebView2 completes into the calling thread's apartment, which has to be
     // single-threaded with a message loop -- the lesson of P38 on WinUIBackend.
@@ -439,29 +562,33 @@ static void start_browser(ScuiWebView *view) {
         return;
     }
 
-    // The test aid of BackendFeatures.WebViewMediaCapture: Chromium's fake camera
-    // and microphone, through the variable WebView2 reads its extra browser
-    // arguments from, so a runner with no devices still reaches PermissionRequested.
-    // BackendFeatures.WebViewMediaCapture 的測試輔助:Chromium 的假相機與麥克風，經由 WebView2 讀取額外瀏覽器參數
-    // 的環境變數，讓沒有裝置的 runner 仍能走到 PermissionRequested。
+    // The test aid (see media_test_options_new): fake devices through the options,
+    // in a user-data folder of this process's own, so a browser an earlier run left
+    // on the default folder cannot be reused with other arguments.
+    // 測試輔助(見 media_test_options_new):假裝置經 options 傳入，並使用本行程自己的 user-data 資料夾，
+    // 讓先前執行留在預設資料夾的瀏覽器不會以別的參數被重用。
+    ICoreWebView2EnvironmentOptions *options = NULL;
+    wchar_t *user_data = NULL;
     if (g_strcmp0(g_getenv("SCUI_WEBVIEW_MOCK_MEDIA_DEVICES"), "1") == 0) {
-        const char *fake = "--use-fake-device-for-media-stream";
-        const char *existing = g_getenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
-        if (existing == NULL || existing[0] == '\0') {
-            g_setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", fake, TRUE);
-        } else if (g_strstr_len(existing, -1, fake) == NULL) {
-            char *joined = g_strdup_printf("%s %s", existing, fake);
-            g_setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", joined, TRUE);
-            g_free(joined);
-        }
+        options = media_test_options_new();
+        char *folder = g_strdup_printf(
+            "%s\\scui-webview2-media-test-%lu", g_get_tmp_dir(), (unsigned long)GetCurrentProcessId()
+        );
+        user_data = (wchar_t *)g_utf8_to_utf16(folder, -1, NULL, NULL, NULL);
+        g_message("WebView2: media test aid --use-fake-device-for-media-stream, user data %s", folder);
+        g_free(folder);
     }
 
     view->state = SCUI_WV_CREATING;
     Handler *handler = handler_new(&environment_completed_vtbl, view);
     HRESULT hr = create(
-        NULL, NULL, NULL, (ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler *)handler
+        NULL, user_data, options, (ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler *)handler
     );
     handler_release(handler);
+    if (options != NULL) {
+        ICoreWebView2EnvironmentOptions_Release(options);
+    }
+    g_free(user_data);
     if (FAILED(hr)) {
         webview_fail(view, "CreateCoreWebView2EnvironmentWithOptions", hr);
     }
