@@ -17,20 +17,14 @@ struct StateImpl<Storage: StateStorageProtocol> {
     init(initialStorage: Storage) {
         self.box = Box(initialStorage)
 
-        // Before casting the value we check the type, because casting an optional
-        // to protocol Optional doesn't conform to can still succeed when the value
-        // is `.some` and the wrapped type conforms to the protocol.
-        if Storage.Value.self is ObservableObject.Type,
-           let value = initialStorage.value as? ObservableObject
-        {
-            storage.downstreamObservation = storage.didChange.link(toUpstream: value.didChange)
-        } else if
-            let value = initialStorage.value as? OptionalObservableObject,
-            let innerDidChange = value.didChange
-        {
-            // If we have an `Optional<some ObservableObject>.some`, then observe its
-            // inner value's publisher.
-            storage.downstreamObservation = storage.didChange.link(toUpstream: innerDidChange)
+        // A State's initial value is not evaluated until it is first read (see
+        // State.init(wrappedValue:)), and its storage links to the value then.
+        // Reading it here would evaluate it for every rebuilt view, which is the
+        // bug that deferral fixes.
+        // State 的初始值要到第一次讀取才求值(見 State.init(wrappedValue:)),storage 屆時自行連結。
+        // 在這裡讀取會讓每個重建的 view 都求值一次，那正是延遲求值所修正的問題。
+        if initialStorage.isMaterialized {
+            initialStorage.linkToInitialValue()
         }
     }
 
@@ -284,9 +278,34 @@ protocol StateStorageProtocol: AnyObject {
     var value: Value { get set }
     var didChange: Publisher { get }
     var downstreamObservation: Cancellable? { get set }
+    /// False while a deferred initial value has not been evaluated yet.
+    /// 延遲求值的初始值尚未求值時為 false。
+    var isMaterialized: Bool { get }
 }
 
 extension StateStorageProtocol {
+    var isMaterialized: Bool { true }
+
+    /// Observes the value's own publisher, when the value is an observable object.
+    ///
+    /// Before casting the value we check the type, because casting an optional
+    /// to protocol Optional doesn't conform to can still succeed when the value
+    /// is `.some` and the wrapped type conforms to the protocol.
+    ///
+    /// 值是可觀察物件時，觀察它自己的 publisher。轉型前先檢查型別：Optional 不符合的協定，
+    /// 在值為 `.some` 且被包的型別符合時，轉型仍可能成功。
+    func linkToInitialValue() {
+        if Value.self is ObservableObject.Type, let object = value as? ObservableObject {
+            downstreamObservation = didChange.link(toUpstream: object.didChange)
+        } else if let optional = value as? OptionalObservableObject,
+            let innerDidChange = optional.didChange
+        {
+            // An `Optional<some ObservableObject>.some`: observe the inner value's publisher.
+            // `Optional<some ObservableObject>.some`:觀察內部值的 publisher。
+            downstreamObservation = didChange.link(toUpstream: innerDidChange)
+        }
+    }
+
     /// Call this to publish an observation to all observers after
     /// setting a new value. This isn't in a `didSet` property accessor
     /// because we want more granular control over when it does and

@@ -1,0 +1,5 @@
+action,x,y,origin,button,key,micros,note,platform
+# P140 on ios: the parent rebuilds the child three times; the child's @State model must be made once.
+# P140 在 ios 上：父 view 重建子 view 三次，子 view 的 @State model 只能建一次。
+# expect: log-contains P140 PASS
+sleep,,,,,,3500000,let the three rebuilds run and the verdict show,ios
