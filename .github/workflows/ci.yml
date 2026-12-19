@@ -616,7 +616,7 @@ jobs:
     - name: Install zsh, csv2 and JDK 17
       run: |
         sudo apt-get update
-        sudo apt-get install -y zsh zstd rsync imagemagick
+        sudo apt-get install -y zsh zstd rsync imagemagick xsltproc
         v=0.2.0; f=csv2-$v-linux-x86_64-glibc.tar.zst
         curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f"
         curl -fsSLO --retry 5 --retry-all-errors "https://github.com/raliclo/csv2/releases/download/v$v/$f.sha256"
@@ -638,8 +638,8 @@ jobs:
       run: |
         sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager)
         yes | "$sdkmanager" --licenses > /dev/null || true
-        "$sdkmanager" --install "ndk;$ANDROID_NDK_VERSION"
-        "$sdkmanager" --install "platforms;android-36"  # compile_sdk 36 since 2026-12-01 / 自 2026-12-01 起 compile_sdk 為 36
+        zsh testapp/test_support/android_sdk_swift_tar.zsh "$ANDROID_HOME" "ndk;$ANDROID_NDK_VERSION" "platforms;android-36"  # swift_tar, not sdkmanager, unzips them
+        test -f "$ANDROID_HOME/platforms/android-36/android.jar"  # compile_sdk 36 since 2026-12-01 / 自 2026-12-01 起 compile_sdk 為 36
         ndk="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
         test -d "$ndk/toolchains/llvm/prebuilt"
         echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
@@ -713,6 +713,27 @@ jobs:
         test -n "$apps"
         echo "this part: $apps"
         echo "PART_APPS=$apps" >> "$GITHUB_ENV"
+
+    # The emulator-runner action runs `sdkmanager --install` for these packages, and sdkmanager
+    # unzips what it downloads. Installed here first through swift_tar, with the package.xml
+    # sdkmanager writes, so it finds them current and downloads nothing; the grep proves it.
+    # Its own emulator download failed run 50429758211 ("Error on ZipFile unknown archive").
+    # emulator-runner 會對這些套件執行 `sdkmanager --install`,而 sdkmanager 會自己解壓下載的檔案。這裡先經由
+    # swift_tar 安裝並寫入 sdkmanager 會寫的 package.xml,讓它認為已是最新而不再下載；grep 證明這一點。
+    # 它自己下載的模擬器曾讓 run 50429758211 失敗(「Error on ZipFile unknown archive」)。
+    - name: Emulator SDK packages through swift_tar
+      run: |
+        pkgs=("build-tools;37.0.0" platform-tools "platforms;android-36" emulator "system-images;android-36;google_apis;x86_64")
+        zsh testapp/test_support/android_sdk_swift_tar.zsh "$ANDROID_HOME" "${pkgs[@]}"
+        sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager)
+        log="$RUNNER_TEMP/sdkmanager-recheck.log"
+        "$sdkmanager" --install "${pkgs[@]:0:3}" > "$log" 2>&1
+        "$sdkmanager" --install emulator --channel=0 >> "$log" 2>&1
+        "$sdkmanager" --install "${pkgs[4]}" --channel=0 >> "$log" 2>&1
+        if tr '\r' '\n' < "$log" | grep -E 'Unzipping|dl\.google\.com'; then
+          echo "::error::sdkmanager still downloads a package that swift_tar installed"; exit 1
+        fi
+      shell: bash
 
     # Builds, packages and installs each app, then replays its action files
     # (testapp/sweep_android.zsh), on an emulator this step starts.
