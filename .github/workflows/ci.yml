@@ -842,7 +842,13 @@ jobs:
     - name: Install GTK and a virtual X display
       run: |
         sudo apt-get update
-        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox xcompmgr libwebkitgtk-6.0-4 gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox xcompmgr
+        # Without recommends: they pull in xdg-desktop-portal(-gtk), new against a passing run, and with it
+        # a GTK app waited past ci_launch_check's 20 s for a D-Bus service Xvfb has no session for
+        # (P116 never printed its marker, runs 50425897930 and 50435526941).
+        # 不裝 recommends:它們會帶進 xdg-desktop-portal(-gtk)(與通過的 run 相比是新的),有了它 GTK app 會等待 Xvfb 沒有 session 的
+        # D-Bus 服務，超過 ci_launch_check 的 20 秒(P116 沒印出標記,run 50425897930 與 50435526941)。
+        sudo apt-get install -y --no-install-recommends libwebkitgtk-6.0-4 gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 
     # WebView (P27, P135): GtkBackend loads WebKitGTK 6.0 at run time (gtk_webkit.c), so it
     # is a runtime package, not a -dev one; GStreamer's base and good plugins carry the
