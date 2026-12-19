@@ -690,7 +690,7 @@ jobs:
       with:
         key: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**', 'testapp/androidUnitTests/*.gradle.kts') }}
         restore-prefix: gradle-android-
-        working-directory: ~
+        working-directory: "~"  # quoted: a bare ~ is YAML's null, and the input arrived empty (run 50461845348)
 
     - name: Android staged-save JVM regression tests
       run: testapp/androidContainer/gradleProject/gradlew --project-dir testapp/androidUnitTests --no-daemon test
@@ -756,7 +756,7 @@ jobs:
       uses: ./.github/actions/upload-swift-tar
       with:
         name: gradle-android-${{ hashFiles('testapp/androidContainer/gradleProject/**/*.gradle.kts', 'testapp/androidContainer/gradleProject/gradle/**', 'testapp/androidUnitTests/*.gradle.kts') }}
-        working-directory: ~
+        working-directory: "~"  # quoted: a bare ~ is YAML's null, and the input arrived empty (run 50461845348)
         retention-days: 30
         if-no-files-found: error
         path: |

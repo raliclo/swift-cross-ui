@@ -15,7 +15,7 @@ if [ "$RUNNER_OS" = Windows ]; then out_dir="$(cygpath -u "$RUNNER_TEMP")/swift-
 mkdir -p "$out_dir"
 out="$out_dir/$NAME.tar.zst"
 
-cd "${WORKDIR/#\~/$HOME}"  # "~" is not expanded inside an input / input 裡的「~」不會展開
+test -n "$WORKDIR" || { echo "::error::$NAME: working-directory is empty (a bare ~ in YAML is null)"; exit 1; }; cd "${WORKDIR/#\~/$HOME}"  # "~" is not expanded inside an input
 seen=$'\n'
 files=()
 while IFS= read -r pattern; do
