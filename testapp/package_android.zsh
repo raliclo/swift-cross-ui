@@ -242,6 +242,9 @@ url_filters = "".join(
     f"                <data android:scheme=\"{scheme}\" />\n"
     "            </intent-filter>\n"
     for scheme in settings.get("url_schemes", []))
+# SwiftNotificationReceiver: local notifications (BackendFeatures.LocalNotifications), the alarm target and the
+# re-arm after a reboot or an update; why it is a receiver is in Sources/AndroidBackend/Kotlin/SwiftNotifications.kt.
+# SwiftNotificationReceiver:本機通知的 alarm 目標，以及重開機或更新後的重設；為何是 receiver 見 SwiftNotifications.kt。
 # ScuiFixedSizeWindowActivity: a later window that must not be resized (windowResizeBehavior(.disabled)).
 # resizeableActivity exists only here, in the manifest, so the non-resizable window is a second
 # activity declaration (Sources/AndroidBackend/Kotlin/WindowBehaviors.kt).
@@ -277,6 +280,14 @@ text = f'''<?xml version="1.0" encoding="utf-8"?>
             android:name="dev.swiftcrossui.androidbackend.OverlayService"
             android:exported="false"
             android:foregroundServiceType="specialUse" />
+        <receiver
+            android:name="dev.swiftcrossui.androidbackend.SwiftNotificationReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
 '''
