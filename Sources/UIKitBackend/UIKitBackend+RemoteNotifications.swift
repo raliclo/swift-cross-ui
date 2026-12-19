@@ -1,4 +1,5 @@
 import UIKit
+import NotificationProviders
 @_spi(Backends) import SwiftCrossUI
 
 /// Remote push on iOS through APNs: `UIApplication.registerForRemoteNotifications()`
@@ -65,5 +66,7 @@ extension UIKitBackend: BackendFeatures.RemoteNotifications {
         to action: @escaping @MainActor (RemoteNotification) -> Void
     ) {
         Self.remoteNotificationHandler = action
+        // A push in front can reach willPresent instead of the app delegate. / 前景推播可能只到 willPresent。
+        AppleUserNotificationProvider.shared.pushInFront = { Self.deliverRemoteNotification($0) }
     }
 }
