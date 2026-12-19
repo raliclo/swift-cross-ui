@@ -143,6 +143,16 @@ permissions = [
     "SYSTEM_ALERT_WINDOW",
     "FOREGROUND_SERVICE",
     "FOREGROUND_SERVICE_SPECIAL_USE",
+    # Local notifications (BackendFeatures.LocalNotifications, P137, 2026-12-19). POST_NOTIFICATIONS is
+    # the runtime permission Notifications.requestAuthorization() asks for; USE_EXACT_ALARM lets a
+    # reminder fire on time in Doze (Sources/AndroidBackend/Kotlin/SwiftNotifications.kt has the
+    # decision); RECEIVE_BOOT_COMPLETED re-arms pending ones after a reboot. Declared, they cost nothing
+    # until an app schedules a notification.
+    # 本機通知(P137,2026-12-19):POST_NOTIFICATIONS 是 requestAuthorization() 要求的執行期權限;USE_EXACT_ALARM
+    # 讓提醒在 Doze 中準時(決定見 SwiftNotifications.kt);RECEIVE_BOOT_COMPLETED 在重開機後重設待發通知。
+    "POST_NOTIFICATIONS",
+    "USE_EXACT_ALARM",
+    "RECEIVE_BOOT_COMPLETED",
 ]
 
 # The API the apps are written against. 35 is what the last build produced, so
