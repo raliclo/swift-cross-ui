@@ -18,6 +18,14 @@ import SwiftJava
 @JavaInterface("java.security.Key")
 struct JavaSecurityKey {}
 
+// KeyGenerator.generateKey() is declared to return javax.crypto.SecretKey, and JNI looks the
+// method up by that exact signature: returning java.security.Key here made the lookup fail with
+// NoSuchMethodError on the emulator (CI run 50421317194). The result is cast to Key afterwards.
+// KeyGenerator.generateKey() 宣告的回傳型別是 javax.crypto.SecretKey,JNI 依這個確切簽名找方法：這裡若寫
+// java.security.Key,模擬器上查找會以 NoSuchMethodError 失敗(CI run 50421317194)。結果之後再轉成 Key。
+@JavaInterface("javax.crypto.SecretKey")
+struct JavaSecretKey {}
+
 @JavaInterface("java.security.spec.AlgorithmParameterSpec")
 struct JavaAlgorithmParameterSpec {}
 
@@ -47,7 +55,7 @@ class JavaKeyGenerator: JavaObject {
     func initialize(_ parameters: JavaAlgorithmParameterSpec?) throws
 
     @JavaMethod
-    func generateKey() throws -> JavaSecurityKey?
+    func generateKey() throws -> JavaSecretKey?
 }
 
 extension JavaClass where JavaClass_T == JavaKeyGenerator {
@@ -188,7 +196,7 @@ public struct AndroidKeystoreSecureStorageProvider: SecureStorageProvider {
                 code: "null", message: "could not make the key generator for \(name)")
         }
         try generator.initialize(spec.as(JavaAlgorithmParameterSpec.self))
-        return try generator.generateKey()
+        return try generator.generateKey()?.as(JavaSecurityKey.self)
     }
 
     public func setSecret(_ data: Data, service: String, key: String) throws {
