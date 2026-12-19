@@ -3094,6 +3094,34 @@ final class NSCustomApplicationDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         onOpenURLs?(urls)
     }
+
+    /// APNs answered `NSApplication.registerForRemoteNotifications()`; see
+    /// AppKitBackend+RemoteNotifications.swift. / APNs 回應了註冊；見 AppKitBackend+RemoteNotifications.swift。
+    func application(
+        _ application: NSApplication,
+        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+    ) {
+        AppKitBackend.pushRegistration.finish(.success(.apns(deviceToken: deviceToken)))
+    }
+
+    func application(
+        _ application: NSApplication,
+        didFailToRegisterForRemoteNotificationsWithError error: any Error
+    ) {
+        AppKitBackend.pushRegistration.finish(
+            .failure(PushRegistrationWaiters.appleRegistrationError(error))
+        )
+    }
+
+    /// A push reached the running app. Only one that arrives while the app is
+    /// active goes to `.onRemoteNotification`; otherwise the OS has shown it.
+    /// 推播抵達執行中的 app。只有 app 在前景時抵達的才送到 `.onRemoteNotification`;否則已由 OS 顯示。
+    func application(
+        _ application: NSApplication,
+        didReceiveRemoteNotification userInfo: [String: Any]
+    ) {
+        AppKitBackend.deliverRemoteNotification(RemoteNotification(apnsUserInfo: userInfo))
+    }
 }
 
 /// A scroll view with scrolling gestures disabled. Used as a dummy scroll view to
