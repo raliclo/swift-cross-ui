@@ -34,6 +34,7 @@
 
 #if defined(__linux__)
 #include <dlfcn.h>
+#include <gio/gio.h>
 
 
 // libsecret's SecretSchema, as declared in secret-schema.h (stable since
@@ -115,6 +116,37 @@ static GHashTable *scui_attributes(const char *service, const char *key) {
     return attributes;
 }
 
+// The status a GError becomes: -3 locked (SECRET_ERROR_IS_LOCKED, 2 in libsecret's
+// "secret-error" domain), -4 access denied (D-Bus), -2 no store (no Secret Service on
+// the bus, no bus to reach), -1 anything else. See the header.
+// GError 轉成的狀態：-3 被鎖住,-4 拒絕存取(D-Bus),-2 沒有存放區(bus 上沒有 Secret Service、連不到 bus),-1 其他。
+static int scui_status_for(GError *error) {
+    if (error == NULL) return -1;
+    if (error->domain == g_quark_from_static_string("secret-error")) {
+        return error->code == 2 ? -3 : -1;
+    }
+    if (error->domain == G_DBUS_ERROR) {
+        switch (error->code) {
+        case G_DBUS_ERROR_ACCESS_DENIED:
+        case G_DBUS_ERROR_AUTH_FAILED:
+            return -4;
+        case G_DBUS_ERROR_SERVICE_UNKNOWN:
+        case G_DBUS_ERROR_NAME_HAS_NO_OWNER:
+        case G_DBUS_ERROR_NO_SERVER:
+        case G_DBUS_ERROR_SPAWN_EXEC_FAILED:
+        case G_DBUS_ERROR_SPAWN_CHILD_EXITED:
+        case G_DBUS_ERROR_SPAWN_SERVICE_NOT_FOUND:
+            return -2;
+        default:
+            return -1;
+        }
+    }
+    // GIO could not reach a bus at all (no DBUS_SESSION_BUS_ADDRESS, no X11 to autolaunch).
+    // GIO 根本連不到 bus(沒有 DBUS_SESSION_BUS_ADDRESS、沒有可自動啟動的 X11)。
+    if (error->domain == G_IO_ERROR) return -2;
+    return -1;
+}
+
 static char *scui_error_text(const char *operation, GError *error) {
     char *text = g_strdup_printf("%s: %s (%s %d)", operation,
                                  error ? error->message : "failed with no GError",
@@ -127,7 +159,7 @@ static char *scui_error_text(const char *operation, GError *error) {
 
 static int scui_unloaded(char **error_message) {
     *error_message = g_strdup(scui_load_error);
-    return -1;
+    return -2;
 }
 
 int scui_secret_store(const char *service, const char *key, const char *label,
@@ -141,9 +173,10 @@ int scui_secret_store(const char *service, const char *key, const char *label,
     gboolean ok = scui_storev(&scui_schema, attributes, NULL, label, value, NULL, &error);
     g_hash_table_unref(attributes);
     if (!ok) {
+        int status = scui_status_for(error);
         *error_message = scui_error_text("secret_password_storev_sync", error);
         g_clear_error(&error);
-        return -1;
+        return status;
     }
     return 1;
 }
@@ -157,10 +190,11 @@ int scui_secret_lookup(const char *service, const char *key, char **value,
     gchar *password = scui_lookupv(&scui_schema, attributes, NULL, &error);
     g_hash_table_unref(attributes);
     if (error != NULL) {
+        int status = scui_status_for(error);
         *error_message = scui_error_text("secret_password_lookupv_sync", error);
         g_clear_error(&error);
         if (password) scui_password_free(password);
-        return -1;
+        return status;
     }
     if (password == NULL) {
         return 0;
@@ -180,9 +214,10 @@ int scui_secret_clear(const char *service, const char *key, char **error_message
     scui_clearv(&scui_schema, attributes, NULL, &error);
     g_hash_table_unref(attributes);
     if (error != NULL) {
+        int status = scui_status_for(error);
         *error_message = scui_error_text("secret_password_clearv_sync", error);
         g_clear_error(&error);
-        return -1;
+        return status;
     }
     return 1;
 }

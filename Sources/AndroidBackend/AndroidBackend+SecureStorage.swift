@@ -146,11 +146,19 @@ public struct AndroidKeystoreSecureStorageProvider: SecureStorageProvider {
 
     static func failure(_ operation: String, _ error: any Error) -> SecureStorageError {
         if let error = error as? SecureStorageError { return error }
+        // The Java exception is in the text: a key that needs the user to unlock the device
+        // is locked; one invalidated (lock screen removed, biometrics changed) refuses us.
+        // Java 例外在文字裡：需要使用者解鎖裝置的 key 是 locked;已失效的 key(移除螢幕鎖、更換生物辨識)則拒絕存取。
+        let text = "\(error)"
+        let kind: SecureStorageError.Kind =
+            text.contains("UserNotAuthenticatedException") ? .locked
+            : text.contains("KeyPermanentlyInvalidatedException") ? .accessDenied : .failed
         return .system(
+            kind,
             store: "Android Keystore",
             operation: operation,
             code: "\(type(of: error))",
-            message: "\(error)"
+            message: text
         )
     }
 
