@@ -63,7 +63,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P136' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -100,7 +100,7 @@ jobs:
       run: brew install pkg-config gtk4 || true
 
     - name: Build and test (core, AppKitBackend)
-      run: SCUI_HOST_BACKENDS_ONLY=1 swift test -Xcc -I"$(brew --prefix)/include"
+      run: SCUI_HOST_BACKENDS_ONLY=1 SCUI_SECURE_STORE_TESTS=1 swift test -Xcc -I"$(brew --prefix)/include"
 
     # compile.zsh records each executable in output/build-manifest.csv2 through csv2.
     # compile.zsh 經由 csv2 把每個執行檔記進 output/build-manifest.csv2。
@@ -153,6 +153,14 @@ jobs:
     # 這一步實際操作它們。本機 8 份檔案全數通過(P2 P8 P12 P114 P116),每張擷圖都顯示預期的狀態。
     - name: macOS sweep (AppKitBackend)
       run: if [ "$SWEEP_APPS" = all ]; then zsh testapp/sweep_apple.zsh --macos; else zsh testapp/sweep_apple.zsh --macos $SWEEP_APPS; fi
+
+    # P136 across a rebuild: store with one build, read with a re-signed copy (new cdhash, as every ad-hoc
+    # rebuild gets). The ad-hoc build must get SecureStorageError.accessDenied at once -- no keychain prompt,
+    # no hang -- and still store, read back and remove (test_support/p136_rebuild_mac.zsh; 2026-12-19).
+    # 跨越重建的 P136:用一個建置存入，用重新簽章的複本(新的 cdhash,如同每次 ad-hoc 重建)讀取。ad-hoc 建置必須立刻得到
+    # SecureStorageError.accessDenied——不跳 keychain 詢問、不卡住——且仍能存入、讀回、移除。
+    - name: P136 across a rebuild (AppKitBackend)
+      run: zsh testapp/test_support/p136_rebuild_mac.zsh testapp/output/P136
 
     # The sweep exits 0 whatever happened; every row of its table has to be a pass.
     # sweep 無論結果都以 0 結束；結果表的每一列都必須是 pass。
@@ -216,7 +224,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P136' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -302,6 +310,14 @@ jobs:
     - name: macOS sweep (GtkBackend)
       run: if [ "$SWEEP_APPS" = all ]; then zsh testapp/sweep_apple.zsh --macos-gtk4; else zsh testapp/sweep_apple.zsh --macos-gtk4 $SWEEP_APPS; fi
 
+    # P136 across a rebuild: store with one build, read with a re-signed copy (new cdhash, as every ad-hoc
+    # rebuild gets). The ad-hoc build must get SecureStorageError.accessDenied at once -- no keychain prompt,
+    # no hang -- and still store, read back and remove (test_support/p136_rebuild_mac.zsh; 2026-12-19).
+    # 跨越重建的 P136:用一個建置存入，用重新簽章的複本(新的 cdhash,如同每次 ad-hoc 重建)讀取。ad-hoc 建置必須立刻得到
+    # SecureStorageError.accessDenied——不跳 keychain 詢問、不卡住——且仍能存入、讀回、移除。
+    - name: P136 across a rebuild (GtkBackend)
+      run: zsh testapp/test_support/p136_rebuild_mac.zsh testapp/output/P136-gtk4
+
     # The sweep exits 0 whatever happened; every row of its table has to be a pass.
     # sweep 無論結果都以 0 結束；結果表的每一列都必須是 pass。
     - name: Every macOS GTK action file passes
@@ -380,7 +396,7 @@ jobs:
         - part: 1
           apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116'
         - part: 2
-          apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134'
+          apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P136'
     runs-on: xcode-27
     timeout-minutes: 120
     env:
@@ -563,7 +579,7 @@ jobs:
         - part: 3
           apps: 'P10 P19 P29 P50 P55 P72 P74 P90 P116 P120 P121 P122 P123 P124'
         - part: 4
-          apps: 'P103 P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134'
+          apps: 'P103 P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P136'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -752,7 +768,7 @@ jobs:
     # 垂直捲動到不了外層，而 WSL 的 4.22.4 在純 Xvfb 與加 openbox 時都通過(todo.md);develop 要求 GTK 4.22(gtk_helpers.c);4.14 由 Ubuntu-24-04-branch 支援。
     runs-on: ubuntu-26.04
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P136' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -773,13 +789,29 @@ jobs:
     - name: Install GTK and a virtual X display
       run: |
         sudo apt-get update
-        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox xcompmgr
+        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox xcompmgr gnome-keyring libsecret-1-0 libsecret-tools dbus-x11
+
+    # A Secret Service for SecureStorage (P136 and SecureStorageTests): a session bus, and gnome-keyring on it with
+    # its login keyring unlocked by an empty password from stdin. Both keep running for the later steps, which reach
+    # them through DBUS_SESSION_BUS_ADDRESS in GITHUB_ENV. secret-tool stores and reads one probe first, so a keyring
+    # that did not come up fails here, named, and not later as a P136 failure.
+    # SecureStorage(P136 與 SecureStorageTests)用的 Secret Service:一條 session bus,上面跑 gnome-keyring,其 login keyring
+    # 以 stdin 給的空密碼解鎖。兩者在後續步驟中繼續執行，經 GITHUB_ENV 的 DBUS_SESSION_BUS_ADDRESS 取用。secret-tool 先存讀一筆探測值，
+    # keyring 沒起來時就在這裡具名失敗，而不是之後變成 P136 的失敗。
+    - name: Secret Service (gnome-keyring on a session bus)
+      run: |
+        eval "$(dbus-launch --sh-syntax)"
+        printf %s "" | gnome-keyring-daemon --unlock --components=secrets
+        echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
+        printf %s ci-probe | secret-tool store --label="CI probe" scui-ci probe
+        test "$(secret-tool lookup scui-ci probe)" = ci-probe
+        secret-tool clear scui-ci probe
 
     - name: Build GtkBackend
       run: SCUI_HOST_BACKENDS_ONLY=1 swift build --target GtkBackend
 
     - name: Test
-      run: SCUI_HOST_BACKENDS_ONLY=1 xvfb-run --auto-servernum swift test
+      run: SCUI_HOST_BACKENDS_ONLY=1 SCUI_SECURE_STORE_TESTS=1 xvfb-run --auto-servernum swift test
 
     # compile.zsh records each executable in output/build-manifest.csv2 through csv2.
     # compile.zsh 經由 csv2 把每個執行檔記進 output/build-manifest.csv2。
@@ -903,7 +935,7 @@ jobs:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P136' }}
     defaults:
       run:
         shell: pwsh
@@ -1184,7 +1216,7 @@ jobs:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P136' }}
     defaults:
       run:
         shell: pwsh
