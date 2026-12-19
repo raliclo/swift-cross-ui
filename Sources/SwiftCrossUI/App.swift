@@ -73,7 +73,7 @@ public var _forceRefresh: () -> Void = {}
 /// This will contain the app's metadata, if present, by the time ``App/init()``
 /// gets called.
 @MainActor
-private var swiftBundlerAppMetadata: AppMetadata?
+var swiftBundlerAppMetadata: AppMetadata?
 
 /// An error encountered when parsing Swift Bundler metadata.
 private enum SwiftBundlerMetadataError: LocalizedError {
