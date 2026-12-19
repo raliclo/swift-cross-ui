@@ -2325,6 +2325,25 @@ for app_name in $app_names; do
             echo "    !! Microsoft.Web.WebView2.Core.dll not in the CWinAppSDK bundle; WebView will stay empty" >&2
         fi
     fi
+
+    if [ "$force_gtk4" -eq 1 ] && [ "${output_path:e}" = "exe" ]; then
+        # The Windows App SDK bootstrapper beside a GtkBackend exe, for remote push (WNS through
+        # PushNotificationManager, Sources/WindowsPush): an unpackaged app reaches the Windows App
+        # Runtime only through it, and a GTK build has no CWinAppSDK bundle. The same 2.6 nuget as
+        # WinUI's (Vendor/swift-winui). Without it P138 answers "not found" instead of reaching WNS.
+        # GtkBackend exe 旁邊的 Windows App SDK bootstrapper,供遠端推播使用(經 PushNotificationManager 的 WNS):未封裝的 app
+        # 只能經由它到達 Windows App Runtime,而 GTK 建置沒有 CWinAppSDK bundle。與 WinUI 相同的 2.6 nuget。
+        for bootstrap in \
+            "$repo_root/Vendor/swift-winui/Sources/CWinAppSDK/nuget/bin/x86_64/Microsoft.WindowsAppRuntime.Bootstrap.dll" \
+            "$package_dir"/.build*/checkouts/swift-winui/Sources/CWinAppSDK/nuget/bin/x86_64/Microsoft.WindowsAppRuntime.Bootstrap.dll(N)
+        do
+            if [ -f "$bootstrap" ]; then
+                cp -f "$bootstrap" "$output_dir/Microsoft.WindowsAppRuntime.Bootstrap.dll"
+                echo "    -> $output_dir/Microsoft.WindowsAppRuntime.Bootstrap.dll"
+                break
+            fi
+        done
+    fi
 done
 
 manifest_summary
