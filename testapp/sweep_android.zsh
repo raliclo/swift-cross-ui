@@ -408,7 +408,24 @@ PY
         "$app" "${scenario:0:33}" "$build_state" "$launched" "$shots" "$box" "$note"
 
     adb_if_ready shell am force-stop "dev.swiftcrossui.testapp.${${app//-/}:l}" >/dev/null 2>&1
-    adb_if_ready uninstall "dev.swiftcrossui.testapp.${${app//-/}:l}" >/dev/null 2>&1
+    # The app stays installed when the next action file is for the same app, the way an
+    # update (`adb install -r`) keeps it: P136 writes in one file and reads back in the next,
+    # and an uninstall in between erases both its files and its Keystore key (CI run
+    # 50435326945: "nothing stored"). The force-stop above still ends the process, so the
+    # next file starts a new one. The next app is found the same way as $app above.
+    # 下一個動作檔屬於同一支 app 時，app 保持安裝，如同更新(`adb install -r`)會保留它:P136 在一個檔案裡寫入、
+    # 在下一個檔案裡讀回，中間若解除安裝，會把它的檔案與 Keystore key 一起抹掉(CI run 50435326945:
+    # 「nothing stored」)。上面的 force-stop 仍會結束行程，所以下一個檔案會開新的行程。下一支 app 的找法與上面
+    # 的 $app 相同。
+    next_app=""
+    candidate="${${action_files[$((row + 1))]:-}:t:r}"
+    while [ -n "$candidate" ]; do
+        if [ -f "$script_dir/$candidate.swift" ]; then next_app="$candidate"; break; fi
+        [[ "$candidate" == *-* ]] || break
+        candidate="${candidate%-*}"
+    done
+    [ "$next_app" = "$app" ] ||
+        adb_if_ready uninstall "dev.swiftcrossui.testapp.${${app//-/}:l}" >/dev/null 2>&1
 done
 
 print
