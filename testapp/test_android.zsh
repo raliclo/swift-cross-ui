@@ -533,6 +533,17 @@ capture() {
 print "==> Installing $apk_path"
 ANDROID_SERIAL="$serial" "$adb" install -r "$apk_path" >/dev/null
 ANDROID_SERIAL="$serial" "$adb" shell am force-stop "$package_id" || true
+# `# grant: NAME ...` in an action file: runtime permissions (android.permission.NAME) granted
+# before launch, as a user who already answered "Allow" would have them. The system dialog is
+# another process, which AndroidSynthesiser cannot tap. P137 grants POST_NOTIFICATIONS (2026-12-19).
+# 動作檔的 `# grant: 名稱 ...`:啟動前授予執行期權限(android.permission.名稱),如同使用者已按過「允許」。
+# 系統對話框是另一個行程,AndroidSynthesiser 點不到。P137 授予 POST_NOTIFICATIONS(2026-12-19)。
+if [ -n "$action_file" ]; then
+    for permission in ${=$(grep -m1 -E '^# *grant:' "$action_file" | sed -E 's/^# *grant: *//' || true)}; do
+        print "==> Granting android.permission.$permission"
+        ANDROID_SERIAL="$serial" "$adb" shell pm grant "$package_id" "android.permission.$permission"
+    done
+fi
 # Stylus handwriting off. With it on, Gboard answers a synthesised tap in a text
 # field with a full-screen "Try out your stylus" sheet, and seven captures of
 # the 2026-10-02 sweep (P2 P9 P15 P21 P31 P32 P36) photographed that sheet.
