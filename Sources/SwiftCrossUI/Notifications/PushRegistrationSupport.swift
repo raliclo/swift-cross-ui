@@ -1,5 +1,9 @@
 import Foundation
 
+#if os(macOS)
+    import Security
+#endif
+
 /// The part of registering for push that every backend does the same way:
 /// callers that ask while a registration is in flight wait for that one, the
 /// answer goes to all of them, and an OS that never answers is reported after
@@ -70,14 +74,28 @@ public final class PushRegistrationWaiters {
     public nonisolated static func appleRegistrationError(_ error: any Error) -> PushRegistrationError {
         let nsError = error as NSError
         let words = "\(nsError.localizedDescription) (\(nsError.domain) \(nsError.code))"
-        if words.contains("aps-environment") {
+        // On macOS the entitlement can be read back: an app without it gets an OSStatus from
+        // apsd (13 on macOS 27) that does not name it. / macOS 上可讀回 entitlement:沒有它時 apsd 回 OSStatus(macOS 27 為 13),不會提到它。
+        if words.contains("aps-environment") || apsEntitlement() == false {
             return PushRegistrationError(
                 .notConfigured,
-                "APNs: \(words). Sign the app with an aps-environment entitlement "
+                "APNs: \(words); the app has no aps-environment entitlement. Sign the app with one "
                     + "(development or production) from a provisioning profile with the "
                     + "Push Notifications capability."
             )
         }
         return PushRegistrationError(.platform, "APNs answered: \(words)")
+    }
+
+    /// Whether the running app is signed with an `aps-environment` entitlement, or `nil` where
+    /// that cannot be read (iOS has no public API for it). / 執行中的 app 是否帶 `aps-environment` entitlement;讀不到時為 `nil`。
+    nonisolated static func apsEntitlement() -> Bool? {
+        #if os(macOS)
+            guard let task = SecTaskCreateFromSelf(nil) else { return nil }
+            let key = "com.apple.developer.aps-environment" as CFString
+            return SecTaskCopyValueForEntitlement(task, key, nil) != nil
+        #else
+            return nil
+        #endif
     }
 }
