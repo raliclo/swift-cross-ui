@@ -76,26 +76,46 @@ extension WebViewWidget {
     }
 
     /// The test aid of ``BackendFeatures/WebViewMediaCapture``: with
-    /// `SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1`, Chromium's fake camera and microphone
-    /// through `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, which WebView2 reads when
-    /// the core is created -- so this runs before `EnsureCoreWebView2Async`. Set
-    /// with `SetEnvironmentVariableW`, the process environment WebView2 reads.
+    /// `SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1` the core starts in an environment created
+    /// with `AdditionalBrowserArguments = --use-fake-device-for-media-stream`
+    /// (Chromium's fake camera and microphone) and a user-data folder of this
+    /// process's own, then `EnsureCoreWebView2Async(environment)`.
     ///
-    /// ``BackendFeatures/WebViewMediaCapture`` 的測試輔助:`SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1` 時經由
-    /// `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 使用 Chromium 的假相機與麥克風;WebView2 在建立 core 時讀取它，所以本函式在
-    /// `EnsureCoreWebView2Async` 之前執行。以 `SetEnvironmentVariableW` 設定，那正是 WebView2 讀取的行程環境。
-    func useMockMediaDevicesIfAsked() {
-        guard WebViewMediaCaptureRequest.usesMockDevices else { return }
-        let name = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"
-        let fake = "--use-fake-device-for-media-stream"
-        let existing = ProcessInfo.processInfo.environment[name] ?? ""
-        guard !existing.contains(fake) else { return }
-        let value = existing.isEmpty ? fake : "\(existing) \(fake)"
-        name.withCString(encodedAs: UTF16.self) { wideName in
-            value.withCString(encodedAs: UTF16.self) { wideValue in
-                _ = SetEnvironmentVariableW(wideName, wideValue)
-            }
+    /// The arguments go on the options, not in `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`:
+    /// with only the variable set, CI run 50448011241 (job 155660779823) logged it
+    /// present and the page still found no device (`nodevices,error=NotFoundError`).
+    /// `--use-fake-ui-for-media-stream` is left out: it answers capture requests
+    /// itself, and `PermissionRequested` is what P135 tests.
+    ///
+    /// ``BackendFeatures/WebViewMediaCapture`` 的測試輔助:`SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1` 時,core 在以
+    /// `AdditionalBrowserArguments = --use-fake-device-for-media-stream`(Chromium 的假相機與麥克風)與本行程自己的
+    /// user-data 資料夾建立的 environment 中啟動，再呼叫 `EnsureCoreWebView2Async(environment)`。參數放在 options 上而不是
+    /// `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`:只設變數時,CI run 50448011241(job 155660779823)記下變數存在，頁面卻仍
+    /// 找不到裝置。不加 `--use-fake-ui-for-media-stream`:它會自己回答擷取請求，而 P135 測的是 `PermissionRequested`。
+    func beginEnsureCoreWithFakeDevices() {
+        let arguments = "--use-fake-device-for-media-stream"
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scui-webview2-media-test-\(GetCurrentProcessId())")
+            .withUnsafeFileSystemRepresentation { String(cString: $0!) }
+        let options = CoreWebView2EnvironmentOptions()
+        options.additionalBrowserArguments = arguments
+        logWebViewDiagnostic("WebView2: media test aid \(arguments), user data \(folder)")
+        guard let operation = try? CoreWebView2Environment.createWithOptionsAsync("", folder, options) else {
+            logger.warning("WebView2: CreateWithOptionsAsync threw immediately")
+            return
         }
-        logWebViewDiagnostic("WebView2: \(name)=\(value)")
+        environmentPromise = operation
+        operation.completed = { [weak self] operation, status in
+            guard let self else { return }
+            guard status == .completed, let environment = try? operation?.getResults() else {
+                logger.warning("WebView2: the media test environment was not created (status \(status))")
+                return
+            }
+            guard let promise = try? self.control.ensureCoreWebView2Async(environment) else {
+                logger.warning("WebView2: EnsureCoreWebView2Async(environment) threw immediately")
+                return
+            }
+            self.watchCore(promise)
+        }
     }
 }
