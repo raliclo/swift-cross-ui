@@ -216,6 +216,23 @@ entry. CI drives most: `adb emu geo fix`, `simctl location set`, virtual sensors
 「to verify」的格子是要先證明的主張(CLAUDE.md)。每項功能落地時帶 P-app、五個平台的動作檔與 SWEEP_APPS。
 iOS 模擬器沒有相機。
 
+### 6.1 Ahead of wave 4: four services for the healthcare case (user, 2026-12-19) / 第 4 波之前先做的四項服務(使用者,2026-12-19)
+
+The user moved these ahead of wave 4, on this branch, all five backends: WebView camera and microphone, secure credential storage, local notifications, remote push. The iOS default button stays SwiftUI's (borderless, accent-coloured); apps choose `.buttonStyle(.bordered)` themselves. The macOS "invisible 500x500 window" is the system's `TUINSWindow` (TextInputUI), created when a text-input view takes focus: seen in P27 and P38, not in P1; screenshot helpers pick on-screen windows.
+
+使用者把下列四項提到第 4 波之前，在本分支上、五個 backend 全做:WebView 相機與麥克風、憑證安全存放、本機通知、遠端推播。iOS 預設按鈕維持 SwiftUI 的樣子(無外框、強調色文字),要外框由 app 自己設 `.buttonStyle(.bordered)`。macOS 那個「看不見的 500×500 視窗」是系統 TextInputUI 的 `TUINSWindow`,在可輸入文字的 view 取得焦點時建立(P27、P38 有,P1 沒有);截圖工具只抓畫面上的視窗。
+
+| Branch | P-app | Public API | Backend protocol | iOS / macOS | Android | Windows (WinUI + GTK) | Linux (GTK) |
+|---|---|---|---|---|---|---|---|
+| `ajni-webview-media` | P135 | `WebView(...).webViewMediaCapture { request in .grant / .deny / .prompt }`; `request.origin`, `request.kinds` (`.camera`, `.microphone`) | `BackendFeatures.WebViewMediaCapture` | `WKUIDelegate.webView(_:requestMediaCapturePermissionFor:...)`; Info.plist `NSCameraUsageDescription` / `NSMicrophoneUsageDescription` | `WebChromeClient.onPermissionRequest` + runtime `CAMERA` / `RECORD_AUDIO` via `SwiftActivityResults.requestPermissions` | WebView2 `PermissionRequested`; WebKitGTK on Windows: `permission-request` | WebKitGTK `permission-request` (`WebKitUserMediaPermissionRequest`) |
+| `ajni-secure-storage` | P136 | `SecureStorage` (`set(_:for:)`, `data(for:)`, `remove(_:)`) and `@SecureStored` | per-OS provider, `BackendFeatures.SecureStorage` | Keychain `SecItem*` (`kSecClassGenericPassword`) | Android Keystore AES-GCM key wrapping values in app-private storage | Credential Manager `CredWriteW` / `CredReadW` | libsecret (`secret_password_store_sync`) via the Secret Service portal |
+| `ajni-notifications` | P137 | `Notifications.requestAuthorization()`, `schedule(_:)`, `cancel(id:)`, `.onNotificationResponse` | per-OS provider, `BackendFeatures.LocalNotifications` | `UNUserNotificationCenter` | `NotificationManager` + `AlarmManager.setExactAndAllowWhileIdle`, `POST_NOTIFICATIONS` | `AppNotificationManager` / toast with a scheduled toast | `GNotification` / portal `Notification`, scheduled by the app's timer while running |
+| `ajni-push` | P138 | `RemoteNotifications.register() async throws -> PushToken` (`.apns`, `.fcm`, `.wns`, `.unifiedPush`), `.onRemoteNotification` | per-OS provider, `BackendFeatures.RemoteNotifications` | APNs `registerForRemoteNotifications` | FCM (`firebase-messaging`, needs Play Services and the app's Firebase config); UnifiedPush where Play Services is absent | WNS `PushNotificationManager` | UnifiedPush distributor over D-Bus -- to verify |
+
+Rules for all four: the feature is implemented on every backend (CLAUDE.md); `.unavailable` only when the device lacks the hardware or OS service and it is shown, not asserted; each lands with its P-app, action files for five platforms, expect lines and a SWEEP_APPS entry, and a check that has been seen to fail. Subagents do not build Android locally; full CI runs on each branch (these touch every backend). Branches are integrated here by rebase.
+
+四項共同規則：每個 backend 都要實作(CLAUDE.md);`.unavailable` 只用於裝置確實缺硬體或系統服務，而且要實證；每項都帶 P-app、五個平台的動作檔、expect 行、SWEEP_APPS,且檢查要被看過會失敗。子 agent 不在本地建置 Android;這四條分支動到所有 backend,所以跑完整 CI。以 rebase 整合進本分支。
+
 ## 7. iOS 27 gaps (review, 2026-12-17) / iOS 27 缺口(審查,2026-12-17)
 
 CI builds iOS with Xcode 27 on an iOS 27 simulator (ci.yml). Verified against
