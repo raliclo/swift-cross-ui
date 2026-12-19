@@ -114,7 +114,10 @@ final class WebViewWidget: WinUI.Grid {
     /// Held so the async operation is not released the moment the call that
     /// started it returns. See `beginEnsureCore`.
     /// 持有它，好讓那個非同步操作不會在「啟動它的那次呼叫」一回傳就被釋放。詳見 `beginEnsureCore`。
-    private var corePromise: WindowsFoundation.AnyIAsyncAction?
+    var corePromise: WindowsFoundation.AnyIAsyncAction?
+    /// The environment operation of the media test aid, held for the same reason
+    /// (WinUIBackend+WebViewMediaCapture.swift). 媒體測試輔助的 environment 操作，理由同上。
+    var environmentPromise: WindowsFoundation.AnyIAsyncOperation<WebView2Core.CoreWebView2Environment?>?
     /// Kept alive for the same reason an event handler always is: dropping the
     /// registration unsubscribes it.
     /// 之所以要讓它活著，理由與任何一個 event handler 相同：丟掉這個註冊，就等於取消訂閱。
@@ -276,12 +279,15 @@ final class WebViewWidget: WinUI.Grid {
         // `.compile-work-gtk4/...`);該模組有重編，並不證明被改的那份有被編到。
         logWebViewDiagnostic("WebView2: apartment at beginEnsureCore \(comApartmentDescription())")
 
-        useMockMediaDevicesIfAsked()
+        if WebViewMediaCaptureRequest.usesMockDevices {
+            beginEnsureCoreWithFakeDevices()
+            return
+        }
         guard let promise = try? control.ensureCoreWebView2Async() else {
             logger.warning("WebView2: EnsureCoreWebView2Async threw immediately")
             return
         }
-        corePromise = promise
+        watchCore(promise)
 
         // Two things above are required, not incidental: the wait for `Loaded`
         // (`isLoaded` is false at `updateWebView`) and `corePromise`. Two
@@ -303,6 +309,12 @@ final class WebViewWidget: WinUI.Grid {
         //
         // 若要以輪詢重現，**在迴圈之前也印一行**:沒有 executor 的 `Task` 會靜默地不執行，而「零行 poll」
         // 看起來與「輪詢了、但每次都是 nil」一模一樣。
+    }
+
+    /// Holds `promise` (`corePromise`) and, once the browser has started,
+    /// subscribes to camera and microphone requests. 持有 `promise`,瀏覽器啟動後訂閱相機與麥克風請求。
+    func watchCore(_ promise: WindowsFoundation.AnyIAsyncAction) {
+        corePromise = promise
         promise.completed = { [weak self] _, status in
             guard status == .completed else {
                 logger.warning(
