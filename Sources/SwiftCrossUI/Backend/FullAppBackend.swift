@@ -16,6 +16,7 @@
 /// - ``BackendFeatures/FileDialogs``
 /// - ``BackendFeatures/CornerRadius``
 /// - ``BackendFeatures/WebViews``
+/// - ``BackendFeatures/WebViewMediaCapture``
 /// - ``BackendFeatures/Tables``
 /// - ``BackendFeatures/Gestures``
 /// - ``BackendFeatures/Tooltips``
@@ -75,6 +76,7 @@ public typealias FullAppBackend =
         & BackendFeatures.FileDialogs
         & BackendFeatures.CornerRadius
         & BackendFeatures.WebViews
+        & BackendFeatures.WebViewMediaCapture
         & BackendFeatures.Tables
         & BackendFeatures.Gestures
         & BackendFeatures.Tooltips
