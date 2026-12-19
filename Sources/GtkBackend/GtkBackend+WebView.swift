@@ -125,6 +125,12 @@ extension GtkBackend {
 /// host **裡面**,而 label 不能有子元件。引擎無法啟動時,C 端仍會在 box 裡放一個 label 說明缺了什麼。
 final class WebViewHost: Gtk.Box {
     var onNavigate: ((URL) -> Void)?
+    /// Decides camera and microphone requests; set by `updateWebViewMediaCapture`
+    /// (GtkBackend+WebViewMediaCapture.swift), with the prompt to show for `.prompt`.
+    /// 決定相機與麥克風請求；由 `updateWebViewMediaCapture` 設定(GtkBackend+WebViewMediaCapture.swift),連同 `.prompt`
+    /// 時要顯示的提示。
+    var mediaCapturePolicy = WebViewMediaCapturePolicy(handler: nil, onOutcome: nil)
+    var mediaCapturePrompt: (@MainActor (WebViewMediaCaptureRequest, @escaping (Bool) -> Void) -> Void)?
     private var view: OpaquePointer?
 
     /// Holds the host weakly for the C callback, and is released by the C side
@@ -155,6 +161,20 @@ final class WebViewHost: Gtk.Box {
                 host.onNavigate?(url)
             },
             box,
+            { userData in
+                guard let userData else { return }
+                Unmanaged<CallbackBox>.fromOpaque(userData).release()
+            }
+        )
+        scui_webview_set_permission_callback(
+            view,
+            { request, uri, kinds, userData in
+                guard let request, let userData,
+                    let host = Unmanaged<CallbackBox>.fromOpaque(userData).takeUnretainedValue().host
+                else { return SCUI_WEBVIEW_PERMISSION_DENY }
+                return host.answer(request, pageURI: uri.map { String(cString: $0) } ?? "", kinds: kinds)
+            },
+            Unmanaged.passRetained(CallbackBox(self)).toOpaque(),
             { userData in
                 guard let userData else { return }
                 Unmanaged<CallbackBox>.fromOpaque(userData).release()

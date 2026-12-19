@@ -4,6 +4,7 @@
     import Foundation
     import GtkCHelpers
     import WebKit
+    @_spi(Backends) import SwiftCrossUI
 
     /// The macOS ``GtkWebEngine``: WebKit itself, kept over the GTK box.
     ///
@@ -24,12 +25,15 @@
     /// main thread WebKit requires. 只在 GTK 的執行緒上被觸碰，在 macOS 上就是 WebKit 要求的主執行緒。
     final class WKWebEngine: GtkWebEngine, @unchecked Sendable {
         var onNavigate: ((URL) -> Void)?
+        /// Decides camera and microphone requests (GtkBackend+WebViewMediaCapture.swift).
+        /// 決定相機與麥克風請求(GtkBackend+WebViewMediaCapture.swift)。
+        var mediaCapturePolicy = WebViewMediaCapturePolicy(handler: nil, onOutcome: nil)
         private var webView: WKWebView?
         private var delegate: NavigationDelegate?
         private var pending: URL?
         private var keyRoot: UInt = 0
 
-        private final class NavigationDelegate: NSObject, WKNavigationDelegate {
+        private final class NavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
             weak var engine: WKWebEngine?
             // Committed, not finished: a page that loads slowly has still been
             // navigated to, as WebView2's SourceChanged reports it on Windows.
@@ -37,18 +41,54 @@
             func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
                 if let url = webView.url { engine?.onNavigate?(url) }
             }
+
+            // The same request AppKitBackend answers; see its measurements. `.prompt` is
+            // WebKit's own prompt, as there.
+            // 與 AppKitBackend 回答的是同一個請求，量測見該處。`.prompt` 即 WebKit 自己的提示，與該處相同。
+            func webView(
+                _ webView: WKWebView,
+                requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                initiatedByFrame frame: WKFrameInfo,
+                type: WKMediaCaptureType,
+                decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void
+            ) {
+                answerWebKitMediaCapture(
+                    WebViewMediaCaptureRequest(origin: origin.swiftCrossUIOrigin, kinds: type.kinds),
+                    policy: engine?.mediaCapturePolicy ?? WebViewMediaCapturePolicy(handler: nil, onOutcome: nil),
+                    decisionHandler: decisionHandler
+                )
+            }
         }
 
         init() {
             MainActor.assumeIsolated {
-                let view = WKWebView(frame: .zero)
+                let view = WKWebView(frame: .zero, configuration: Self.configuration())
                 let delegate = NavigationDelegate()
                 delegate.engine = self
                 view.navigationDelegate = delegate
+                view.uiDelegate = delegate
                 view.isHidden = true
                 self.webView = view
                 self.delegate = delegate
             }
+        }
+
+        /// WebKit's mock capture devices when `SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1`, as
+        /// AppKitBackend does (see `WKWebViewConfiguration.swiftCrossUI()` there).
+        /// `SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1` 時使用 WebKit 的 mock 擷取裝置，與 AppKitBackend 相同(見該處的
+        /// `WKWebViewConfiguration.swiftCrossUI()`)。
+        @MainActor
+        private static func configuration() -> WKWebViewConfiguration {
+            let configuration = WKWebViewConfiguration()
+            if WebViewMediaCaptureRequest.usesMockDevices {
+                let preferences = configuration.preferences
+                if preferences.responds(to: NSSelectorFromString("_setMockCaptureDevicesEnabled:")) {
+                    preferences.setValue(true, forKey: "mockCaptureDevicesEnabled")
+                } else {
+                    logger.warning("WKPreferences has no mock capture devices; using real ones")
+                }
+            }
+            return configuration
         }
 
         deinit {
