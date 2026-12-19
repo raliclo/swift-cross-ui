@@ -60,7 +60,7 @@ extension GtkBackend: BackendFeatures.LocalNotifications {
     public func scheduleLocalNotification(
         _ notification: LocalNotification,
         fireDate: Date,
-        completion: @escaping @MainActor ((any Error)?) -> Void
+        completion: @escaping @MainActor ((any Swift.Error)?) -> Void
     ) {
         #if canImport(UserNotifications)
             AppleUserNotificationProvider.shared.schedule(
@@ -279,7 +279,7 @@ extension GtkBackend: BackendFeatures.LocalNotifications {
                 unsafeBitCast(callback, to: GCallback.self),
                 Unmanaged.passRetained(box).toOpaque(), nil, GConnectFlags(rawValue: 0)
             )
-            g_action_map_add_action(OpaquePointer(applicationPointer), OpaquePointer(action))
+            g_action_map_add_action(OpaquePointer(applicationPointer), action)
         }
 
         private func activated(json: String, launched: Bool) {
@@ -321,7 +321,7 @@ extension GtkBackend: BackendFeatures.LocalNotifications {
                 completion(.unavailable(reason: "no D-Bus session bus (DBUS_SESSION_BUS_ADDRESS)"))
                 return
             }
-            defer { g_object_unref(connection) }
+            defer { g_object_unref(UnsafeMutableRawPointer(connection)) }
             let owned = names.filter { Self.nameHasOwner(connection, $0) }
             let activatable = Self.activatableNames(connection)
             if !owned.isEmpty || names.contains(where: activatable.contains) {
@@ -341,7 +341,7 @@ extension GtkBackend: BackendFeatures.LocalNotifications {
         ) -> OpaquePointer? {
             g_dbus_connection_call_sync(
                 connection, "org.freedesktop.DBus", "/org/freedesktop/DBus",
-                "org.freedesktop.DBus", method, argument, nil, G_DBUS_CALL_FLAGS_NONE, 2000, nil,
+                "org.freedesktop.DBus", method, argument, nil, GDBusCallFlags(rawValue: 0), 2000, nil,
                 nil
             )
         }
@@ -473,7 +473,7 @@ extension GtkBackend: BackendFeatures.LocalNotifications {
                 notification, "app.scui-notification-response", g_variant_new_string(json)
             )
             g_application_send_notification(applicationPointer, entry.id, notification)
-            g_object_unref(notification)
+            g_object_unref(UnsafeMutableRawPointer(notification))
             delivered.removeAll { $0 == entry.id }
             delivered.append(entry.id)
             logger.notice(
