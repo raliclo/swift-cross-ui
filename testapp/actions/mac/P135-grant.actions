@@ -1,0 +1,16 @@
+action,x,y,origin,button,key,micros,note,platform
+# P135: a page in the web view (a local file) asks getUserMedia for the camera and microphone;
+# webViewMediaCapture answers .grant and the app logs its verdict once the page reports. Nothing
+# is pressed. The screenshot shows "P135 PASS grant (...)" under the title and "P135 page result:
+# ok,..." in the web view. `-decide deny` on the launch line makes this expect line fail.
+# Fake capture devices: the app sets SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1 (WebKit's mock devices, WebView2's
+# --use-fake-device-for-media-stream), because this machine need not have a camera or microphone.
+#
+# expect: log-contains P135 PASS grant
+#
+# P135:web view 中的頁面(本機檔案)以 getUserMedia 索取相機與麥克風;webViewMediaCapture 回答 .grant,頁面回報後 app
+# 記下結論。不按任何東西。截圖中標題下方顯示「P135 PASS grant (...)」,web view 中顯示「P135 page result: ok,...」。
+# 啟動行加上 `-decide deny` 會讓這行 expect 失敗。
+# 假擷取裝置:app 設定 SCUI_WEBVIEW_MOCK_MEDIA_DEVICES=1(WebKit 的 mock 裝置、WebView2 的 --use-fake-device-for-media-stream),
+# 因為這台機器不一定有相機或麥克風。
+sleep,,,,,,25000000,let the web view start and the page ask and report,macos

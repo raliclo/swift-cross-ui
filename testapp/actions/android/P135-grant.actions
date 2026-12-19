@@ -1,0 +1,18 @@
+action,x,y,origin,button,key,micros,note,platform
+# P135: a page in the web view (a local file) asks getUserMedia for the camera and microphone;
+# webViewMediaCapture answers .grant and the app logs its verdict once the page reports. Nothing
+# is pressed. The screenshot shows "P135 PASS grant (...)" under the title and "P135 page result:
+# ok,..." in the web view. `-decide deny` on the launch line makes this expect line fail.
+# Android has no fake-device switch: the emulator's own camera and microphone are used, and the
+# runtime permissions are granted before launch (`# grant-permissions:`, test_android.zsh) so the
+# system dialog does not cover the window; AndroidBackend still checks them and grants the page.
+# grant-permissions: CAMERA RECORD_AUDIO
+#
+# expect: log-contains P135 PASS grant
+#
+# P135:web view 中的頁面(本機檔案)以 getUserMedia 索取相機與麥克風;webViewMediaCapture 回答 .grant,頁面回報後 app
+# 記下結論。不按任何東西。截圖中標題下方顯示「P135 PASS grant (...)」,web view 中顯示「P135 page result: ok,...」。
+# 啟動行加上 `-decide deny` 會讓這行 expect 失敗。
+# Android 沒有假裝置開關，用 emulator 自己的相機與麥克風；執行期權限在啟動前授予(`# grant-permissions:`),系統對話框
+# 才不會蓋住視窗;AndroidBackend 照樣檢查並授予頁面。
+sleep,,,,,,25000000,let the web view start and the page ask and report,android

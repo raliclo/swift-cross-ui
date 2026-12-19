@@ -1,0 +1,11 @@
+action,x,y,origin,button,key,micros,note,platform
+# launch-args: -expect deny
+# P135 with the handler answering .deny: the handler must be asked, the outcome must be denied, and
+# the page must get NotAllowedError. Together with P135-grant this shows the decision, not the
+# engine's default, is what the page gets. Nothing is pressed.
+#
+# expect: log-contains P135 PASS deny
+#
+# P135,handler 回答 .deny:handler 必須被詢問、結果必須是 denied、頁面必須得到 NotAllowedError。與 P135-grant 一起
+# 證明頁面得到的是這個決定，而不是引擎的預設。不按任何東西。
+sleep,,,,,,25000000,let the web view start and the page ask and report,ios
