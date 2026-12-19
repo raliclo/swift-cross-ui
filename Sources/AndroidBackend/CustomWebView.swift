@@ -16,5 +16,8 @@ class CustomWebView: AndroidKit.WebView {
     func setOnNavigate(_ action: SwiftAction?)
 
     @JavaMethod
+    func setOnPermissionRequest(_ callback: SwiftCallback?)
+
+    @JavaMethod
     func getLoadingUrl() -> JavaString?
 }
