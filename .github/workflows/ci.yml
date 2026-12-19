@@ -11,7 +11,7 @@
 #   there is no bare Linux machine here, so this is the only routine Linux check; SWEEP_APPS replayed from actions/wsl under xvfb (sweep_desktop.zsh).
 # - windows: WinUIBackend built, plus SWEEP_APPS through compile.zsh, replayed from actions/win at 125% and photographed (sweep_desktop.zsh).
 # - lint: SwiftLint.
-# All five platforms sweep P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 (windows since WinUIBackend gained focusEffectDisabled and focusDisabled, 2026-11-24); macos, linux and windows also sweep P119 (only linux, on GTK, really checks it; ios and android use ci_p119_mobile.zsh); run by hand with full=true for every app.
+# All five platforms sweep P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 (windows since WinUIBackend gained focusEffectDisabled and focusDisabled, 2026-11-24); macos, linux and windows also sweep P119 (only linux, on GTK, really checks it; ios and android use ci_p119_mobile.zsh); run by hand with full=true for every app.
 # macos, linux and windows build P2 and P116 and launch each for 20 s (ci_launch_check.zsh); all three also replay and photograph the same apps (actions/mac, actions/wsl, actions/win; 2026-11-15).
 # 六個工作，各自涵蓋本機無法在每次推送時檢查的部分:
 # - macos:核心與 AppKitBackend,建置並測試(swift test),使用 xcode-27 映像(macOS 27)。
@@ -20,7 +20,7 @@
 # - linux:GtkBackend 在 Ubuntu 上建置，並在虛擬 X 顯示器下測試；這裡沒有實體 Linux 機器，所以這是唯一的例行 Linux 檢查；在 xvfb 下重放 actions/wsl 的 SWEEP_APPS(sweep_desktop.zsh)。
 # - windows:建置 WinUIBackend,另以 compile.zsh 建置 SWEEP_APPS,在 125% 下重放 actions/win 並拍照(sweep_desktop.zsh)。
 # - lint:SwiftLint。
-# 五個平台都跑 P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134(windows 自 2026-11-24 WinUIBackend 有了 focusEffectDisabled 與 focusDisabled 起);macos、linux 與 windows 另外 sweep P119(只有 linux 的 GTK 真正檢查它,ios 與 android 用 ci_p119_mobile.zsh);手動執行時加 full=true 則跑每一支 app。
+# 五個平台都跑 P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135(windows 自 2026-11-24 WinUIBackend 有了 focusEffectDisabled 與 focusDisabled 起);macos、linux 與 windows 另外 sweep P119(只有 linux 的 GTK 真正檢查它,ios 與 android 用 ci_p119_mobile.zsh);手動執行時加 full=true 則跑每一支 app。
 # macos、linux 與 windows 建置 P2 與 P116,並各啟動 20 秒(ci_launch_check.zsh);三者也重放同一組 app 的動作檔並拍照(actions/mac、actions/wsl、actions/win;2026-11-15)。
 #
 # Swift 6.4.3, the newest release, on macos, linux, android and windows (2026-11-24); ios builds with Xcode's own Swift.
@@ -63,7 +63,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -216,7 +216,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -380,7 +380,7 @@ jobs:
         - part: 1
           apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116'
         - part: 2
-          apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134'
+          apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135'
     runs-on: xcode-27
     timeout-minutes: 120
     env:
@@ -541,6 +541,10 @@ jobs:
     # whose container moved from Kotlin into Swift and had no app before. It is in every SWEEP_APPS list too.
     # P134 自 2026-12-17 起在第 4 部分(ajni-containers-simple):經由 AndroidxFragmentRepresentable 承載的 androidx Fragment,
     # 它的容器由 Kotlin 移到 Swift,之前沒有任何 app。它也在每一份 SWEEP_APPS 清單裡。
+    # P135 in part 4 since 2026-12-19 (ajni-webview-media): a page in WebView asks getUserMedia for the
+    # camera and microphone through WebChromeClient.onPermissionRequest; P135-grant and P135-deny.
+    # P135 自 2026-12-19 起在第 4 部分(ajni-webview-media):WebView 中的頁面經 WebChromeClient.onPermissionRequest
+    # 以 getUserMedia 索取相機與麥克風；有 P135-grant 與 P135-deny。
     # P65 (part 1), P67 (part 2), P10 P72 (part 3), P108 (part 4) since 2026-12-17 (ajni-containers-gesture): the gesture containers (P65 drag, pinch, rotate; P72 scroll)
     # and the CustomContainer touch paths they share with buttons (P10 elevation order, P41 overflow taps, P108 a touch through an animation matrix, P67 button names); P65 and P72 by expect lines.
     # P65(第 1 部分)、P67(第 2 部分)、P10 P72(第 3 部分)、P108(第 4 部分)自 2026-12-17 起(ajni-containers-gesture):手勢容器(P65 拖曳、縮放、旋轉;P72 捲動),
@@ -563,7 +567,7 @@ jobs:
         - part: 3
           apps: 'P10 P19 P29 P50 P55 P72 P74 P90 P116 P120 P121 P122 P123 P124'
         - part: 4
-          apps: 'P103 P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134'
+          apps: 'P103 P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -752,7 +756,7 @@ jobs:
     # 垂直捲動到不了外層，而 WSL 的 4.22.4 在純 Xvfb 與加 openbox 時都通過(todo.md);develop 要求 GTK 4.22(gtk_helpers.c);4.14 由 Ubuntu-24-04-branch 支援。
     runs-on: ubuntu-26.04
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -773,7 +777,18 @@ jobs:
     - name: Install GTK and a virtual X display
       run: |
         sudo apt-get update
-        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox xcompmgr
+        sudo apt-get install -y libgtk-4-dev clang zsh zstd xvfb x11-xserver-utils x11-utils xdotool imagemagick openbox xcompmgr libwebkitgtk-6.0-4 gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+
+    # WebView (P27, P135): GtkBackend loads WebKitGTK 6.0 at run time (gtk_webkit.c), so it
+    # is a runtime package, not a -dev one; GStreamer's base and good plugins carry the
+    # capture pipeline getUserMedia runs through, mock devices included. Ubuntu stops
+    # unprivileged user namespaces through AppArmor, and WebKit's bubblewrap sandbox needs
+    # them, so the runner allows them -- the sandbox stays on.
+    # WebView(P27、P135):GtkBackend 在執行期載入 WebKitGTK 6.0(gtk_webkit.c),所以要的是 runtime 套件而非 -dev;
+    # GStreamer 的 base 與 good plugins 承載 getUserMedia 走的擷取管線(含 mock 裝置)。Ubuntu 經 AppArmor 禁止非特權
+    # user namespace,而 WebKit 的 bubblewrap sandbox 需要它，所以讓 runner 允許——sandbox 維持開啟。
+    - name: Allow WebKit's sandbox
+      run: if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
 
     - name: Build GtkBackend
       run: SCUI_HOST_BACKENDS_ONLY=1 swift build --target GtkBackend
@@ -903,7 +918,7 @@ jobs:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135' }}
     defaults:
       run:
         shell: pwsh
@@ -1184,7 +1199,7 @@ jobs:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135' }}
     defaults:
       run:
         shell: pwsh
