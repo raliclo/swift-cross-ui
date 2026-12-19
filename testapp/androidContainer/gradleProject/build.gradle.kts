@@ -40,6 +40,15 @@ fun prop(name: String): String =
 // APK 只帶一個 ABI:本機是 arm64-v8a,CI 的 emulator 是 x86_64(package_android.zsh 依 ANDROID_TRIPLE 傳入 -PscuiAbi)。
 val scuiAbi = (findProperty("scuiAbi") as String?) ?: "arm64-v8a"
 
+// The app's Firebase config for FCM (remote push, P138): -PscuiFirebaseConfig=google-services.json,
+// set by package_android.zsh from SCUI_FIREBASE_CONFIG. Read here rather than through the
+// google-services plugin, so apps without one apply no plugin and carry no Firebase.
+// app 給 FCM 的 Firebase 設定(遠端推播,P138):由 package_android.zsh 依 SCUI_FIREBASE_CONFIG 設定。在此讀取而不經
+// google-services plugin,讓沒有設定的 app 不套用任何 plugin、也不帶 Firebase。
+val scuiFirebaseConfig: Map<*, *>? = (findProperty("scuiFirebaseConfig") as String?)?.let {
+    groovy.json.JsonSlurper().parse(file(it)) as Map<*, *>
+}
+
 android {
     namespace = "dev.swiftcrossui.testapp"
     compileSdk = prop("scuiCompileSdk").toInt()
@@ -51,6 +60,21 @@ android {
         versionCode = prop("scuiVersionCode").toInt()
         versionName = "0.1.0"
         resValue("string", "app_name", prop("scuiAppName"))
+        // The resources the google-services plugin would generate from the config;
+        // FirebaseInitProvider reads them at start. / google-services plugin 會由設定產生的資源;FirebaseInitProvider 啟動時讀取。
+        scuiFirebaseConfig?.let { config ->
+            val info = config["project_info"] as Map<*, *>
+            val clients = (config["client"] as List<*>).map { it as Map<*, *> }
+            fun packageOf(client: Map<*, *>) =
+                ((client["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"]
+            val client = clients.firstOrNull { packageOf(it) == applicationId } ?: clients.first()
+            val key = (client["api_key"] as List<*>).first() as Map<*, *>
+            resValue("string", "google_app_id", (client["client_info"] as Map<*, *>)["mobilesdk_app_id"].toString())
+            resValue("string", "gcm_defaultSenderId", info["project_number"].toString())
+            resValue("string", "project_id", info["project_id"].toString())
+            resValue("string", "google_api_key", key["current_key"].toString())
+            (info["storage_bucket"] as String?)?.let { resValue("string", "google_storage_bucket", it) }
+        }
 
         ndk {
             abiFilters.addAll(setOf(scuiAbi))
@@ -61,7 +85,7 @@ android {
         getByName("main") {
             // AndroidBackend's Kotlin, synced in by package_android.zsh.
             // AndroidBackend 的 Kotlin,由 package_android.zsh 同步進來。
-            java.srcDirs("src/main/kotlin")
+            java.srcDirs(*listOfNotNull("src/main/kotlin", scuiFirebaseConfig?.let { "src/firebase/kotlin" }).toTypedArray())
         }
     }
 
@@ -116,4 +140,7 @@ dependencies {
     implementation(libs.material)
     implementation(libs.activity)
     implementation(libs.constraintlayout)
+    // FCM, only for an app built with its Firebase config (scuiFirebaseConfig above).
+    // FCM,只給帶 Firebase 設定建置的 app。
+    if (scuiFirebaseConfig != null) implementation(libs.firebase.messaging)
 }

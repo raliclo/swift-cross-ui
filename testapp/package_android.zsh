@@ -210,6 +210,11 @@ print "==> $copied shared libraries copied beside lib$app.so"
 mkdir -p "$project/src/main/kotlin"
 rsync -a --delete --include '*/' --include '*.kt' --exclude '*' \
     "$repo_root/Sources/AndroidBackend/Kotlin/" "$project/src/main/kotlin/"
+# FCM's Kotlin, compiled only into an app built with a Firebase config (build.gradle.kts).
+# FCM 的 Kotlin,只編進帶 Firebase 設定建置的 app(build.gradle.kts)。
+mkdir -p "$project/src/firebase/kotlin"
+rsync -a --delete --include '*/' --include '*.kt' --exclude '*' \
+    "$repo_root/Sources/AndroidBackend/KotlinFirebase/" "$project/src/firebase/kotlin/"
 
 # ---------------------------------------------------------------- 6-7. Gradle
 # SDK levels and permissions from Bundler.android.toml, the file that already
@@ -217,10 +222,35 @@ rsync -a --delete --include '*/' --include '*.kt' --exclude '*' \
 # unchanged input across apps.
 # SDK level 與權限取自 Bundler.android.toml,即本來就決定它們的那個檔案；manifest 只在內容改變時才寫，
 # 因此換 app 時 Gradle 看到的輸入不變。
-gradle_props=("${(@f)$(python3 - "$settings_toml" "$project/src/main/AndroidManifest.xml" <<'EOF'
+# SCUI_FIREBASE_CONFIG: the google-services.json of the app's Firebase project, for FCM (P138).
+# Supplied by whoever builds the app; this tree has none. / app 的 Firebase 專案的 google-services.json,供 FCM 使用。
+firebase_config="${SCUI_FIREBASE_CONFIG:-}"
+[[ -z "$firebase_config" || -f "$firebase_config" ]] || die "SCUI_FIREBASE_CONFIG=$firebase_config is not a file"
+gradle_props=("${(@f)$(python3 - "$settings_toml" "$project/src/main/AndroidManifest.xml" "${firebase_config:+1}" <<'EOF'
 import sys, tomllib, pathlib
 settings = tomllib.load(open(sys.argv[1], "rb"))
 manifest = pathlib.Path(sys.argv[2])
+# Remote push (P138). UnifiedPush: the receiver distributors broadcast to (exported: the
+# distributor is another app), and <queries> so queryBroadcastReceivers can see the
+# distributors on API 30+ (package visibility). FCM: its messaging service, only with a
+# Firebase config (argv[3] == "1"; see SCUI_FIREBASE_CONFIG above).
+# 遠端推播(P138)。UnifiedPush:distributor 廣播的 receiver(exported:distributor 是另一個 app),以及
+# <queries>,讓 API 30+ 的 queryBroadcastReceivers 看得到 distributor(套件可見性)。FCM:它的 messaging service,
+# 只在有 Firebase 設定時(argv[3] == "1")。
+queries = (
+    "    <queries>\n"
+    "        <intent>\n"
+    "            <action android:name=\"org.unifiedpush.android.distributor.REGISTER\" />\n"
+    "        </intent>\n"
+    "    </queries>\n")
+firebase_service = (
+    "        <service\n"
+    "            android:name=\"dev.swiftcrossui.androidbackend.firebase.FirebasePushService\"\n"
+    "            android:exported=\"false\">\n"
+    "            <intent-filter>\n"
+    "                <action android:name=\"com.google.firebase.MESSAGING_EVENT\" />\n"
+    "            </intent-filter>\n"
+    "        </service>\n") if len(sys.argv) > 3 and sys.argv[3] == "1" else ""
 permissions = "".join(
     f'    <uses-permission android:name="{p if "." in p else "android.permission." + p}" />\n'
     for p in settings.get("permissions", []))
@@ -253,7 +283,7 @@ url_filters = "".join(
 text = f'''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-{permissions}    <application
+{permissions}{queries}    <application
         android:allowBackup="true"
         android:icon="@mipmap/icon"
         android:label="@string/app_name"
@@ -288,7 +318,17 @@ text = f'''<?xml version="1.0" encoding="utf-8"?>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-    </application>
+        <receiver
+            android:name="dev.swiftcrossui.androidbackend.push.UnifiedPushReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.MESSAGE" />
+                <action android:name="org.unifiedpush.android.connector.UNREGISTERED" />
+                <action android:name="org.unifiedpush.android.connector.NEW_ENDPOINT" />
+                <action android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED" />
+            </intent-filter>
+        </receiver>
+{firebase_service}    </application>
 </manifest>
 '''
 if not manifest.exists() or manifest.read_text() != text:
@@ -310,6 +350,13 @@ version_code="$(git -C "$repo_root" rev-list --count HEAD)"
 # 預設建置 release(R8 縮減、不可除錯、原生函式庫壓縮);SCUI_ANDROID_RELEASE=0 改建 debug(可除錯的 APK,供 run-as 或 Java
 # 除錯器使用)。十支 app 的動作檔重播在兩種建置之間的 app log 與最終擷圖都一致之後，才改成預設
 # (knowledge/Android/android-setting.md)。
+# The app's Firebase config, when it supplies one (remote push over FCM): build.gradle.kts turns it
+# into the string resources FirebaseInitProvider reads -- what the google-services plugin would generate
+# -- and compiles Sources/AndroidBackend/KotlinFirebase in. Without it no APK carries firebase-messaging.
+# app 提供 Firebase 設定時(經 FCM 的遠端推播):build.gradle.kts 把它轉成 FirebaseInitProvider 讀取的字串資源(即 google-services
+# plugin 會產生的那些),並編入 Sources/AndroidBackend/KotlinFirebase。沒有它時任何 APK 都不帶 firebase-messaging。
+if [[ -n "$firebase_config" ]]; then gradle_props+=(-PscuiFirebaseConfig="${firebase_config:A}"); fi
+
 if [[ ${SCUI_ANDROID_RELEASE:-1} != 0 ]]; then
     build_type=release
     gradle_props+=(-PscuiCompressNativeLibs=true)
