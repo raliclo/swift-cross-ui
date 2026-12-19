@@ -51,7 +51,12 @@ extension WinUIBackend: BackendFeatures.WebViews {
 
     public func navigateWebView(_ webView: Widget, to url: URL) {
         let webView = webView as! WebViewWidget
-        webView.control.source = WindowsFoundation.Uri(url.absoluteString)
+        let source = WindowsFoundation.Uri(url.absoluteString)
+        if webView.holdsSource {
+            webView.heldSource = source
+        } else {
+            webView.control.source = source
+        }
     }
 }
 
@@ -118,6 +123,19 @@ final class WebViewWidget: WinUI.Grid {
     /// The environment operation of the media test aid, held for the same reason
     /// (WinUIBackend+WebViewMediaCapture.swift). 媒體測試輔助的 environment 操作，理由同上。
     var environmentPromise: WindowsFoundation.AnyIAsyncOperation<WebView2Core.CoreWebView2Environment?>?
+    /// True while the media test aid's environment is being created. Setting
+    /// `Source` before the core exists makes WinUI create it in the default
+    /// environment, and the later `EnsureCoreWebView2Async(environment)` then
+    /// completes on that core without the fake devices: CI run 50473529269
+    /// (windows job 155740854795) logged the aid, "the browser process started" one
+    /// second later, and the page still saw no device. So the source waits in
+    /// `heldSource` until the core is up (`releaseHeldSource`).
+    /// 媒體測試輔助的 environment 建立期間為 true。core 尚未存在時設定 `Source`,WinUI 會在預設 environment
+    /// 建立 core,之後的 `EnsureCoreWebView2Async(environment)` 便在那個沒有假裝置的 core 上完成:CI run
+    /// 50473529269(windows job 155740854795)記下了輔助、一秒後記下 "the browser process started",頁面卻仍看不到
+    /// 裝置。所以網址先存在 `heldSource`,等 core 起來再設(`releaseHeldSource`)。
+    var holdsSource = WebViewMediaCaptureRequest.usesMockDevices
+    var heldSource: WindowsFoundation.Uri?
     /// Kept alive for the same reason an event handler always is: dropping the
     /// registration unsubscribes it.
     /// 之所以要讓它活著，理由與任何一個 event handler 相同：丟掉這個註冊，就等於取消訂閱。
@@ -320,10 +338,23 @@ final class WebViewWidget: WinUI.Grid {
                 logger.warning(
                     "WebView2: the browser process did not start (status \(status))"
                 )
+                self?.releaseHeldSource()
                 return
             }
             logWebViewDiagnostic("WebView2: the browser process started")
             self?.listenForMediaCapture()
+            self?.releaseHeldSource()
+        }
+    }
+
+    /// Sets the source `navigateWebView` held back (see `holdsSource`).
+    /// 設定 `navigateWebView` 先前保留的網址(見 `holdsSource`)。
+    func releaseHeldSource() {
+        guard holdsSource else { return }
+        holdsSource = false
+        if let source = heldSource {
+            heldSource = nil
+            control.source = source
         }
     }
 

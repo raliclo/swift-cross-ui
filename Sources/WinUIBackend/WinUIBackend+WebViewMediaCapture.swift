@@ -109,11 +109,13 @@ extension WebViewWidget {
                 try webView2CoreFactory("Microsoft.Web.WebView2.Core.CoreWebView2Environment")
             guard let created = try statics.CreateWithOptionsAsync("", folder, options) else {
                 logger.warning("WebView2: CreateWithOptionsAsync returned no operation")
+                releaseHeldSource()
                 return
             }
             operation = created
         } catch {
             logger.warning("WebView2: the media test environment could not be requested: \(error)")
+            releaseHeldSource()
             return
         }
         logWebViewDiagnostic("WebView2: media test aid \(arguments), user data \(folder)")
@@ -122,10 +124,12 @@ extension WebViewWidget {
             guard let self else { return }
             guard status == .completed, let environment = try? operation?.getResults() else {
                 logger.warning("WebView2: the media test environment was not created (status \(status))")
+                self.releaseHeldSource()
                 return
             }
             guard let promise = try? self.control.ensureCoreWebView2Async(environment) else {
                 logger.warning("WebView2: EnsureCoreWebView2Async(environment) threw immediately")
+                self.releaseHeldSource()
                 return
             }
             self.watchCore(promise)
