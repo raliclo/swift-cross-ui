@@ -2,6 +2,7 @@ import AndroidApp
 import AndroidContent
 import Foundation
 import SwiftJava
+@_spi(Backends) import SwiftCrossUI
 
 /// The stdlib setter `CommandLine.arguments = ...` used to call, reached by its
 /// symbol because the Swift declaration is gone.
