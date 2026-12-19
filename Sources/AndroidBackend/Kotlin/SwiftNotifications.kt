@@ -51,6 +51,7 @@ import org.json.JSONObject
  */
 object SwiftNotifications {
     const val CHANNEL_ID = "scui-notifications"
+    const val SILENT_CHANNEL_ID = "scui-notifications-silent"
     const val ACTION_FIRE = "dev.swiftcrossui.androidbackend.NOTIFICATION_FIRE"
     /** The tap's intent action; Swift reads it (`AndroidBackend+Notifications.swift`). */
     const val ACTION_RESPONSE = "dev.swiftcrossui.androidbackend.NOTIFICATION_RESPONSE"
@@ -89,10 +90,19 @@ object SwiftNotifications {
     @JvmStatic
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        if (manager.getNotificationChannel(CHANNEL_ID) != null
+            && manager.getNotificationChannel(SILENT_CHANNEL_ID) != null) return
         val label = context.applicationInfo.loadLabel(context.packageManager).toString()
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, label, NotificationManager.IMPORTANCE_HIGH)
+        )
+        // playsSound == false posts here: a channel without sound or vibration, the platform's way
+        // to silence one notification. / playsSound == false 送到這裡：沒有聲音與震動的頻道，是平台讓單則通知靜音的方式。
+        manager.createNotificationChannel(
+            NotificationChannel(SILENT_CHANNEL_ID, "$label (silent)", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null)
+                enableVibration(false)
+            }
         )
     }
 
@@ -220,7 +230,8 @@ object SwiftNotifications {
             context, id.hashCode(), launch,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val builder = Notification.Builder(context, CHANNEL_ID)
+        val channel = if (entry.optBoolean("sound", true)) CHANNEL_ID else SILENT_CHANNEL_ID
+        val builder = Notification.Builder(context, channel)
             .setSmallIcon(context.applicationInfo.icon)
             .setContentTitle(entry.optString("title"))
             .setContentText(entry.optString("body"))
@@ -231,7 +242,7 @@ object SwiftNotifications {
             .setWhen(entry.optLong("fireAt"))
             .setShowWhen(true)
         if (!entry.isNull("subtitle")) builder.setSubText(entry.optString("subtitle"))
-        if (!entry.optBoolean("sound", true)) builder.setSilent(true)
+        // Silence is the silent channel's (above): Notification.Builder has no setSilent. / 靜音由靜音頻道負責(見上):Notification.Builder 沒有 setSilent。
         context.getSystemService(NotificationManager::class.java)
             ?.notify(TAG_PREFIX + id, 0, builder.build())
     }

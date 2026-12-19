@@ -38,7 +38,7 @@ extension WinUIBackend: BackendFeatures.LocalNotifications {
     public func scheduleLocalNotification(
         _ notification: LocalNotification,
         fireDate: Date,
-        completion: @escaping @MainActor ((any Error)?) -> Void
+        completion: @escaping @MainActor ((any Swift.Error)?) -> Void
     ) {
         WindowsToastNotificationProvider.shared.schedule(
             notification, fireDate: fireDate, completion: completion
