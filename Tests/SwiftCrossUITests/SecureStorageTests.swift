@@ -154,11 +154,28 @@ struct SecureStorageTests {
             )
         }
 
-        @Test("Keychain statuses become distinguishable errors; an ad-hoc test runner opens its items")
+        @Test("Keychain statuses become distinguishable errors; ad-hoc detection agrees with codesign")
         func keychainErrorKinds() {
             let provider = KeychainSecureStorageProvider()
-            // swift test runs an ad-hoc (or linker-signed) binary. / swift test 執行的是 ad-hoc(或連結器簽署)的執行檔。
-            #expect(provider.adHocItemsOpenToAnyApp)
+            // Whether the process is ad-hoc depends on who runs the tests: a SwiftPM-built runner is
+            // ad-hoc or linker-signed, while the runner on the CI image carries a team identifier
+            // (CI run 50455148379). So the answer is checked against codesign's own reading of the
+            // running executable, and items are opened only for an ad-hoc process.
+            // 行程是否為 ad-hoc 取決於誰執行測試:SwiftPM 建出的執行檔是 ad-hoc 或連結器簽署，而 CI 映像上的執行檔帶有
+            // team identifier(CI run 50455148379)。所以答案以 codesign 對執行中執行檔的判讀來核對，只有 ad-hoc
+            // 行程才開放項目。
+            let codesign = Process()
+            codesign.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+            codesign.arguments = ["-dv", Bundle.main.executablePath ?? CommandLine.arguments[0]]
+            let output = Pipe()
+            codesign.standardOutput = output
+            codesign.standardError = output
+            try? codesign.run()
+            let reading = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            codesign.waitUntilExit()
+            let adHoc = reading.contains("adhoc") || reading.contains("TeamIdentifier=not set")
+                || reading.contains("not signed at all")
+            #expect(provider.adHocItemsOpenToAnyApp == (provider.keychainKind == .file && adHoc), "\(reading)")
             func kind(_ status: OSStatus) -> String {
                 switch provider.failure("op", status) {
                     case .locked: "locked"
