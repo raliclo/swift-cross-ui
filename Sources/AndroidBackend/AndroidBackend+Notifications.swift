@@ -84,6 +84,7 @@ extension AndroidBackend: BackendFeatures.LocalNotifications {
         Self.notificationResponseHandler = action
         if !Self.didInstallNotificationListener {
             Self.didInstallNotificationListener = true
+            Self.notificationListenerInstalledAt = Date()
             SwiftCallback.installActivityListener(
                 on: Self.activity.as(FragmentActivity.self)!,
                 delegate: NotificationResponseListener(),
@@ -104,6 +105,7 @@ extension AndroidBackend: BackendFeatures.LocalNotifications {
         (@MainActor (NotificationResponse) -> Void)?
     nonisolated(unsafe) static var heldNotificationResponses: [NotificationResponse] = []
     nonisolated(unsafe) static var didInstallNotificationListener = false
+    nonisolated(unsafe) static var notificationListenerInstalledAt: Date?
 
     /// The response an intent carries, once: the extras are removed, so a
     /// later read of the same launch intent does not deliver it again.
@@ -216,7 +218,14 @@ extension AndroidBackend: BackendFeatures.LocalNotifications {
 final class NotificationResponseListener: ActivityDelegate, @unchecked Sendable {
     func onNewIntent(for activity: FragmentActivity, intent: Intent, env: JNIEnvironment?) {
         MainActor.assumeIsolated {
-            if let response = AndroidBackend.notificationResponse(in: intent, launched: false) {
+            // A tap on a task still in Recents whose process was killed recreates the activity
+            // from its saved launch intent and hands the tap over here, not in getIntent()
+            // (CI run 50432324922, android 4/4). That tap still started the app, so a tap within
+            // five seconds of the listener's installation counts as launching, as on Apple.
+            // 點擊仍在「最近」裡、但行程已被殺掉的 task 時，activity 以存下的啟動 intent 重建，點擊經由這裡而不是
+            // getIntent() 抵達(CI run 50432324922)。那次點擊仍啟動了 app,因此監聽器安裝後五秒內的點擊算作啟動，同 Apple。
+            let launched = AndroidBackend.notificationListenerInstalledAt.map { Date().timeIntervalSince($0) < 5 } ?? false
+            if let response = AndroidBackend.notificationResponse(in: intent, launched: launched) {
                 AndroidBackend.deliverNotificationResponse(response)
             }
         }
