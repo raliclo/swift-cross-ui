@@ -2078,8 +2078,11 @@ run_macos() {
     # A plain POSIX path here: this is a native macOS binary and there is no MSYS
     # layer to convert anything.
     # 此處直接使用 POSIX 路徑：這是原生 macOS 執行檔，沒有任何 MSYS 層需要轉換。
+    # "${args[@]}", not ${(q)args}: (q) quotes each word for a shell that never reads it, so
+    # P139's --title "Dr Lin" arrived as [Dr\ Lin] and "" as [''] (CI run 50429758211).
+    # 用 "${args[@]}" 而非 ${(q)args}:(q) 是替一個不會再解析的 shell 加引號，P139 的 --title "Dr Lin" 因此收到 [Dr\ Lin](CI run 50429758211)。
     ( cd "$out" && env SCUI_DEBUG_EVENTS_DIR="$events_dir" ${(z)app_env} \
-        "$mac_bundle_executable" ${(q)args} >"$action_log" 2>&1 & )
+        "$mac_bundle_executable" "${args[@]}" >"$action_log" 2>&1 & )
 
     # macOS took no screenshots at all until now -- not failed ones, none. The
     # run announced "final screenshot follows" and then did not follow, because
