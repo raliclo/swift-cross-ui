@@ -32,7 +32,7 @@ import SwiftCrossUI
 //
 // Build this file as a standalone app target.
 
-final class P140Model: ObservableObject {
+final class P140Model: SwiftCrossUI.ObservableObject {  // qualified: AppKit brings Combine's too (CI run 50429778096)
     nonisolated(unsafe) static var made = 0
     let serial: Int
 
