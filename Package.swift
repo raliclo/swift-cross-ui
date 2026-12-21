@@ -715,6 +715,20 @@ package.dependencies += [
         url: "https://github.com/moreSwift/AndroidKit",
         .upToNextMinor(from: "0.8.1")
     ),
+    // Held below 2.1.1. AndroidKit 0.8.1 asks for swift-android-native "from: 2.0.0", and
+    // 2.1.1 and 2.1.2 (2026-12-20) add an AndroidMedia target, which AndroidKit also declares:
+    // every Android build that resolved afresh failed with "multiple packages (androidkit,
+    // swift-android-native) declare targets with a conflicting name: AndroidMedia" (CI runs
+    // 50908052774, 50908148106, 50908163479). The test apps resolve their own package, so the
+    // root Package.resolved (2.0.1) did not reach them; this range does. Lift it once AndroidKit
+    // stops declaring AndroidMedia itself.
+    // 限制在 2.1.1 以下。AndroidKit 0.8.1 對 swift-android-native 要求「from: 2.0.0」,而 2.1.1、2.1.2(2026-12-20)新增了
+    // AndroidKit 也宣告的 AndroidMedia target,所有重新解析的 Android 建置都因名稱衝突失敗。測試 app 自行解析套件，根目錄的
+    // Package.resolved(2.0.1)管不到它們；這個範圍管得到。等 AndroidKit 不再自己宣告 AndroidMedia 再解除。
+    .package(
+        url: "https://github.com/swift-android-sdk/swift-android-native.git",
+        "2.0.1"..<"2.1.1"
+    ),
     // Pinned by revision to raliclo/swift-java branch ajni-method-id-cache
     // (503008e9, one commit on the fork's 0.5.1 tag e04c0ed6). It caches class
     // refs, method IDs and field IDs; before it every call looked its method up
