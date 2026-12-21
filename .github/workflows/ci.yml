@@ -1286,35 +1286,14 @@ jobs:
       shell: bash
       run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-windows.log 60 testapp/output/P132-WinUI.exe
 
-    # P137 on this runner: what the notification platform says, read independently of the app --
-    # the service, the switches, and for every AUMID P137 registered the action centre history
-    # before and after an immediate toast shown under it (log only, 2026-12-19).
-    # P137 在這台 runner 上：通知平台本身的狀態，獨立於 app 讀取——服務、開關，以及 P137 註冊的每個 AUMID 在
-    # 以它立即顯示一則 toast 前後的控制中心歷程(僅記錄,2026-12-19)。
+    # P137 on this runner: what the notification platform does, read independently of the app
+    # (test_support/p137_windows_platform.ps1; log only, 2026-12-19).
+    # P137 在這台 runner 上：通知平台本身的行為，獨立於 app 讀取(僅記錄,2026-12-19)。
     - name: P137 notification platform (log only)
       if: always()
       continue-on-error: true
-      run: |
-        Get-Service -Name "WpnService","WpnUserService*" -ErrorAction SilentlyContinue | Format-Table -AutoSize Name,Status | Out-String | Write-Host
-        Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications" -ErrorAction SilentlyContinue | Format-List | Out-String | Write-Host
-        Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings" -ErrorAction SilentlyContinue | Format-List | Out-String | Write-Host
-        [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
-        [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]
-        $ids = Get-ChildItem "HKCU:\Software\Classes\AppUserModelId" -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like "*P137*" } | ForEach-Object { $_.PSChildName }
-        Write-Host "P137 AUMIDs: $ids"
-        foreach ($id in $ids) {
-          Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\$id" -ErrorAction SilentlyContinue | Format-List | Out-String | Write-Host
-          $before = [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($id)
-          Write-Host "$id history before: $($before.Count) $(($before | ForEach-Object { $_.Tag }) -join " ")"
-          $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
-          $xml.LoadXml("<toast><visual><binding template=`"ToastGeneric`"><text>P137 diagnostic</text></binding></visual></toast>")
-          $toast = New-Object Windows.UI.Notifications.ToastNotification $xml
-          $toast.Tag = "scui-diag"
-          try { [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show($toast) } catch { Write-Host "Show failed: $_" }
-          Start-Sleep -Seconds 3
-          $after = [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($id)
-          Write-Host "$id history after an immediate toast: $($after.Count) $(($after | ForEach-Object { $_.Tag }) -join " ")"
-        }
+      shell: powershell
+      run: powershell -NoProfile -ExecutionPolicy Bypass -File testapp/test_support/p137_windows_platform.ps1
 
     - name: Upload Windows captures and logs
       if: always()
