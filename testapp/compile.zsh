@@ -1284,6 +1284,21 @@ if [ "$target_platform" != "ios" ]; then
     done
 fi
 
+# swift-android-native held below 2.1.1, copied from the root Package.swift for Android builds.
+# The root's declaration alone did not reach this package: SwiftPM drops a dependency no target of
+# the dependency uses, and CI run 50917141200 resolved 2.1.2, whose AndroidMedia target clashes with
+# AndroidKit's. Other platforms do not take it, so their manifests stay as they were.
+# swift-android-native 限制在 2.1.1 以下，Android 建置時從根目錄 Package.swift 抄過來。根目錄的宣告本身管不到這個套件：
+# SwiftPM 會略過依賴套件中沒有 target 使用的依賴(CI run 50917141200 仍解析成 2.1.2)。其他平台不加，manifest 維持原樣。
+android_native_package=""
+if [ "$target_platform" = "android" ]; then
+    android_native_package=$(grep -m1 '\.package(url: "https://github.com/swift-android-sdk/swift-android-native.git"' "$repo_root/Package.swift" | sed 's/^ *//')
+    if [ -z "$android_native_package" ]; then
+        printf 'compile.zsh: no one-line swift-android-native dependency in %s\n' "$repo_root/Package.swift" >&2
+        exit 1
+    fi
+fi
+
 # Android hides everything it does not export across a library boundary.
 #
 # An app's own library statically links SwiftCrossUI, AndroidBackend, SwiftJava
@@ -1441,6 +1456,7 @@ let package = Package(
         .package(path: "$repo_root"),
         $image_formats_package
         $winui_package
+        $android_native_package
     ],
     targets: [$targets
     ]
