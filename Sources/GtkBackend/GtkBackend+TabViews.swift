@@ -24,7 +24,7 @@ extension GtkBackend: BackendFeatures.TabViews {
     ) {
         let tabView = tabView as! GtkTabView
         tabView.onSelect = onSelect
-        tabView.setItems(items, environment: environment, backend: self)
+        tabView.setItems(items, environment: environment)
     }
 
     public func setSelectedTab(ofTabView tabView: Widget, to index: Int) {
@@ -79,14 +79,14 @@ final class GtkTabView: Fixed {
     }
 
     @MainActor
-    func setItems(_ newItems: [TabViewItem], environment: EnvironmentValues, backend: GtkBackend) {
+    func setItems(_ newItems: [TabViewItem], environment: EnvironmentValues) {
         let color = environment.suggestedForegroundColor.resolve(in: environment).gtkColor
         applyTint(environment)
         let newForeground = CSSProperty.rgba(color)
         guard newItems != items || newForeground != foreground else { return }
         items = newItems
         foreground = newForeground
-        tabs = newItems.map { GtkTabLabel($0, environment: environment, backend: backend) }
+        tabs = newItems.map { GtkTabLabel($0, environment: environment) }
         notebook.setTabs(tabs)
         if let holder, holder >= newItems.count {
             // Its page is gone; `select` puts the content in another.
@@ -150,21 +150,13 @@ final class GtkTabLabel: Box {
     private(set) var hasIcon = false
 
     @MainActor
-    init(_ item: TabViewItem, environment: EnvironmentValues, backend: GtkBackend) {
+    init(_ item: TabViewItem, environment: EnvironmentValues) {
         title = Gtk.Label(string: item.title)
         super.init(gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6))
         let color = environment.suggestedForegroundColor.resolve(in: environment).gtkColor
 
-        if let symbol = item.symbol, GtkBackend.canDraw(symbol, in: environment) {
-            let icon = backend.createSymbolView()
-            backend.updateSymbolView(icon, symbol: symbol, environment: environment)
+        if let icon = item.symbol.flatMap({ Self.icon($0, environment: environment) }) {
             icon.css.set(property: .foregroundColor(color))
-            backend.setSize(
-                of: icon,
-                to: backend.size(ofSymbol: symbol, whenDisplayedIn: icon, environment: environment)
-            )
-            // Not stretched to the height of the row. 不拉伸到整列的高度。
-            gtk_widget_set_valign(icon.widgetPointer, GTK_ALIGN_CENTER)
             add(icon)
             icon.show()
             hasIcon = true
@@ -188,15 +180,34 @@ final class GtkTabLabel: Box {
             badge.show()
             self.badge = badge
         }
+        // Dimmed here as well: the colours above are explicit, so the theme's
+        // insensitive colour does not reach the title.
+        // 此處也要變淡：上方的顏色是明確指定的，主題的停用顏色不會套用到標題。
+        gtk_widget_set_opacity(widgetPointer, item.isEnabled ? 1 : 0.4)
         sensitive = item.isEnabled
         show()
     }
-}
 
-extension GtkBackend {
-    /// Whether the symbol has a picture here, rather than its text fallback.
-    /// 此處該符號是否有圖形，而不是文字替代。
-    static func canDraw(_ symbol: SystemSymbol, in environment: EnvironmentValues) -> Bool {
-        sfSymbolTexture(for: symbol, in: environment) != nil || availableIconName(for: symbol) != nil
+    /// The SF Symbol on macOS, the icon theme's elsewhere; `nil` when neither has it.
+    /// macOS 上為 SF Symbol,其他平台為 icon theme 的圖示；兩者都沒有時為 `nil`。
+    @MainActor
+    private static func icon(_ symbol: SystemSymbol, environment: EnvironmentValues) -> Widget? {
+        let icon: Widget
+        if let drawn = GtkBackend.sfSymbolTexture(for: symbol, in: environment) {
+            let picture = Gtk.Picture()
+            picture.setPaintable(drawn.texture)
+            picture.setSizeRequest(width: drawn.size.x, height: drawn.size.y)
+            icon = picture
+        } else if let name = GtkBackend.availableIconName(for: symbol) {
+            let image = Gtk.Image(iconName: name)
+            image.pixelSize = 16
+            icon = image
+        } else {
+            return nil
+        }
+        // Not stretched to the size of the row. 不拉伸到整列的大小。
+        gtk_widget_set_halign(icon.widgetPointer, GTK_ALIGN_CENTER)
+        gtk_widget_set_valign(icon.widgetPointer, GTK_ALIGN_CENTER)
+        return icon
     }
 }

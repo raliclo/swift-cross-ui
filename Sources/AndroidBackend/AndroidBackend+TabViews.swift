@@ -22,7 +22,6 @@ import SwiftJava
 extension AndroidBackend: BackendFeatures.TabViews {
     public func createTabView(content: Widget) -> Widget {
         let container = createContainer()
-        insert(content, into: container, at: 0)
         let bar = BottomNavigationView(
             Self.activity.as(AndroidKit.Context.self), environment: Self.env
         )
@@ -33,12 +32,15 @@ extension AndroidBackend: BackendFeatures.TabViews {
         state.barView.setOnApplyWindowInsetsListener(nil)
         bar.setLabelVisibilityMode(AndroidTabState.labelled)
         state.barView.setTag(SwiftObject(state, environment: Self.env).as(JavaObject.self))
-        insert(state.barView, into: container, at: 1)
+        // Before the content, so that a search for a title finds the tab first.
+        // 放在內容之前，使以標題搜尋時先找到分頁。
+        insert(state.barView, into: container, at: 0)
+        insert(content, into: container, at: 1)
         return container
     }
 
     private func tabState(of tabView: Widget) -> AndroidTabState {
-        tabView.as(CustomContainer.self)!.getChildAt(1)!.getTag()!.as(SwiftObject.self)!.value()
+        tabView.as(CustomContainer.self)!.getChildAt(0)!.getTag()!.as(SwiftObject.self)!.value()
             as! AndroidTabState
     }
 
@@ -231,7 +233,7 @@ extension AndroidBackend: BackendFeatures.TabViews {
         guard let size = Self.widgetSizes.value(for: tabView) else { return }
         let height = barHeight(state)
         setSize(of: state.barView, to: SIMD2(size.x, height))
-        setPosition(ofChildAt: 1, in: tabView, to: SIMD2(0, size.y - height))
+        setPosition(ofChildAt: 0, in: tabView, to: SIMD2(0, size.y - height))
         guard state.shownCount > 0 else { return }
         let width = Double(size.x) / Double(state.shownCount)
         for (index, pill) in state.pills {
