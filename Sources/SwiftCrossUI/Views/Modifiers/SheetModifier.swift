@@ -183,6 +183,9 @@ struct SheetModifier<Content: View, SheetContent: View>: TypeSafeView {
                 environment
                     .with(\.dismiss, dismissAction)
                     .with(\.sheet, sheet)
+                    // The window's keyboard region is not the sheet's.
+                    // 視窗的鍵盤區域不屬於 sheet。
+                    .with(\.keyboardRegion, nil)
 
             _ = children.sheetContentNode!.computeLayout(
                 with: sheetContent(),

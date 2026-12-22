@@ -67,6 +67,9 @@ public struct ScrollView<Content: View>: TypeSafeView, View {
         let environment = environment
             .with(\.scrollGeometryHub, children.hub)
             .with(\.scrollGeometryObservers, [])
+            // Scrolled content does not end at the keyboard's edge.
+            // 捲動的內容並不終止於鍵盤的邊緣。
+            .with(\.keyboardRegion, nil)
         // If all scroll axes are unspecified, then our size is exactly that of
         // the child view. This includes when we have no scroll axes.
         let willEarlyExit = Axis.allCases.allSatisfy({ axis in

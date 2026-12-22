@@ -1,22 +1,22 @@
 import Foundation
 
-/// One tab of a ``TabView``: a title and the view behind it.
+/// One tab of a ``TabView``: a label and the view behind it.
 ///
-/// The iOS 18 SwiftUI shape, where a tab is a value written beside its content
-/// rather than a modifier applied to it. That form is also the one this
-/// codebase can express: the older `.tabItem` spelling needs the label carried
-/// up out of an arbitrary child view, and preferences only reach the parent
-/// after layout -- by which time the tab strip has already been built and would
-/// be a frame behind.
+/// The iOS 18 SwiftUI shape, where a tab is a value written beside its content.
+/// The older `.tabItem(_:)` spelling is also accepted inside a ``TabView``; see
+/// ``View/tabItem(_:)``.
 ///
-/// ``TabView`` 的一個分頁：一個標題與其背後的視圖。
-///
-/// 採 iOS 18 SwiftUI 的形式——分頁是寫在內容旁邊的「值」，而非套用於內容之上的 modifier。這也正是
-/// 此程式庫表達得出來的形式：較舊的 `.tabItem` 寫法需要把標籤從任意子視圖中往上帶，而 preference
-/// 要到 layout 之後才會抵達父層——屆時分頁列早已建構完成，只會慢一個 frame。
+/// ``TabView`` 的一個分頁：一個標籤與其背後的視圖。採 iOS 18 SwiftUI 的形式——分頁是寫在內容旁邊的「值」。在 ``TabView``
+/// 裡也接受較舊的 `.tabItem(_:)` 寫法；見 ``View/tabItem(_:)``。
 public struct Tab {
     var title: String
+    /// The icon beside or above the title. 標題旁邊或上方的圖示。
+    var symbol: SystemSymbol?
+    /// What the selection holds while this tab is shown; `nil` stands for the
+    /// tab's index. 顯示此分頁時 selection 所持有的值;`nil` 代表分頁的索引。
+    var value: AnyHashable?
     var content: AnyView
+    var isEnabled = true
 
     /// Creates a tab.
     ///
@@ -39,19 +39,88 @@ public struct Tab {
         self.content = AnyView(content())
     }
 
+    /// Creates a tab with an icon.
+    ///
+    /// - Parameters:
+    ///   - title: The label on the tab.
+    ///   - systemImage: The icon's name, resolved as ``Image/init(systemName:)``
+    ///     resolves it.
+    ///   - content: The view shown when the tab is selected.
+    ///
+    /// 建立一個帶圖示的分頁。`systemImage` 的解析方式與 ``Image/init(systemName:)`` 相同。
+    @MainActor
+    public init<Content: View>(
+        _ title: String,
+        systemImage: String,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(title, content: content)
+        symbol = SystemSymbol.named(systemImage) ?? .unresolved(systemImage)
+    }
+
+    /// Creates a tab chosen by a value of the ``TabView``'s selection.
+    ///
+    /// - Parameters:
+    ///   - title: The label on the tab.
+    ///   - value: What the selection holds while this tab is shown.
+    ///   - content: The view shown when the tab is selected.
+    ///
+    /// 建立一個以 ``TabView`` 的 selection 值選取的分頁；`value` 是顯示此分頁時 selection 所持有的值。
+    @MainActor
+    public init<Value: Hashable, Content: View>(
+        _ title: String,
+        value: Value,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(title, content: content)
+        self.value = AnyHashable(value)
+    }
+
+    /// Creates a tab with an icon, chosen by a value of the ``TabView``'s selection.
+    ///
+    /// - Parameters:
+    ///   - title: The label on the tab.
+    ///   - systemImage: The icon's name.
+    ///   - value: What the selection holds while this tab is shown.
+    ///   - content: The view shown when the tab is selected.
+    ///
+    /// 建立一個帶圖示、以 ``TabView`` 的 selection 值選取的分頁。
+    @MainActor
+    public init<Value: Hashable, Content: View>(
+        _ title: String,
+        systemImage: String,
+        value: Value,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(title, systemImage: systemImage, content: content)
+        self.value = AnyHashable(value)
+    }
+
+    /// A tab made from a view written with ``View/tabItem(_:)``, ``View/tag(_:)``
+    /// and ``View/badge(_:)-(Int)``.
+    /// 由以 ``View/tabItem(_:)``、``View/tag(_:)`` 與 ``View/badge(_:)-(Int)`` 寫成的 view 建立的分頁。
+    @MainActor
+    init<V: View>(view: V) {
+        let attributes = TabItemAttributes(of: view)
+        title = attributes.title ?? ""
+        symbol = attributes.symbol
+        value = attributes.value
+        badge = attributes.badge
+        content = AnyView(view)
+    }
+
     /// What the tab's badge shows, or `nil` for no badge.
     /// 分頁徽章所顯示的內容;`nil` 表示沒有徽章。
     var badge: Text?
 
-    /// Shows a count beside the tab's label. Zero hides it.
+    /// Shows a count on the tab. Zero hides it.
     ///
     /// SwiftUI's iOS 18 spelling, `Tab(...) { ... }.badge(3)`: the badge belongs
-    /// to the tab, not to its content. The badge is drawn by SwiftCrossUI as a
-    /// red pill after the tab's button, the same on every backend.
+    /// to the tab, not to its content. The platform's own tab bar draws it, as
+    /// its string; the `Text` form's font and colour are not used, as on iOS.
     ///
-    /// 在分頁標籤旁顯示一個數字；零會隱藏它。採 SwiftUI iOS 18 的寫法
-    /// `Tab(...) { ... }.badge(3)`:徽章屬於分頁而非其內容。徽章由 SwiftCrossUI 畫成分頁按鈕之後的紅色
-    /// 膠囊，在每個 backend 上都相同。
+    /// 在分頁上顯示一個數字；零會隱藏它。採 SwiftUI iOS 18 的寫法 `Tab(...) { ... }.badge(3)`:徽章屬於分頁而非其內容。
+    /// 徽章由平台自己的分頁列以其字串繪製；與 iOS 相同,`Text` 形式的字型與顏色不會被採用。
     ///
     /// - Parameter count: The number to show; `0` hides the badge.
     public func badge(_ count: Int) -> Tab {
@@ -60,8 +129,8 @@ public struct Tab {
         return tab
     }
 
-    /// Shows a text beside the tab's label. `nil` hides it.
-    /// 在分頁標籤旁顯示一段文字;`nil` 會隱藏它。
+    /// Shows a text on the tab. `nil` hides it.
+    /// 在分頁上顯示一段文字;`nil` 會隱藏它。
     ///
     /// - Parameter label: The text to show; `nil` hides the badge.
     public func badge(_ label: Text?) -> Tab {
@@ -70,8 +139,8 @@ public struct Tab {
         return tab
     }
 
-    /// Shows a string beside the tab's label. An empty string hides it.
-    /// 在分頁標籤旁顯示一個字串；空字串會隱藏它。
+    /// Shows a string on the tab. An empty string hides it.
+    /// 在分頁上顯示一個字串；空字串會隱藏它。
     ///
     /// - Parameter key: The string to show.
     public func badge(_ key: String) -> Tab {
@@ -80,8 +149,8 @@ public struct Tab {
         return tab
     }
 
-    /// Shows a string beside the tab's label. `nil` or an empty string hides it.
-    /// 在分頁標籤旁顯示一個字串;`nil` 或空字串會隱藏它。
+    /// Shows a string on the tab. `nil` or an empty string hides it.
+    /// 在分頁上顯示一個字串;`nil` 或空字串會隱藏它。
     ///
     /// - Parameter label: The string to show; `nil` hides the badge.
     @_disfavoredOverload
@@ -90,12 +159,27 @@ public struct Tab {
         tab.badge = Badge.label(for: label)
         return tab
     }
+
+    /// Whether the user can choose the tab. The selection can still be set to a
+    /// disabled tab in code, as in SwiftUI.
+    ///
+    /// 使用者能否選取此分頁。與 SwiftUI 相同，程式仍可把 selection 設為停用的分頁。
+    ///
+    /// - Parameter disabled: Whether to disable the tab.
+    public func disabled(_ disabled: Bool = true) -> Tab {
+        var tab = self
+        tab.isEnabled = !disabled
+        return tab
+    }
 }
 
 /// Collects the tabs written inside a ``TabView``.
 @resultBuilder
 public enum TabBuilder {
     public static func buildExpression(_ tab: Tab) -> [Tab] { [tab] }
+    /// A view with ``View/tabItem(_:)``. 一個帶有 ``View/tabItem(_:)`` 的 view。
+    @MainActor
+    public static func buildExpression<V: View>(_ view: V) -> [Tab] { [Tab(view: view)] }
     public static func buildBlock(_ components: [Tab]...) -> [Tab] { components.flatMap { $0 } }
     public static func buildArray(_ components: [[Tab]]) -> [Tab] { components.flatMap { $0 } }
     public static func buildOptional(_ component: [Tab]?) -> [Tab] { component ?? [] }
@@ -103,37 +187,34 @@ public enum TabBuilder {
     public static func buildEither(second component: [Tab]) -> [Tab] { component }
 }
 
-/// A container that shows one of several views at a time, with a row of tabs to
-/// choose between them.
+/// A container that shows one of several views at a time, with the platform's
+/// own tab bar to choose between them.
 ///
 /// ```swift
 /// TabView(selection: $tab) {
-///     Tab("Overview") { OverviewPage() }
-///     Tab("Networking") { NetworkPage() }
+///     Tab("Overview", systemImage: "house") { OverviewPage() }
+///     Tab("Inbox", systemImage: "envelope") { InboxPage() }.badge(3)
 /// }
 /// ```
 ///
-/// Composed from ordinary views rather than asked of the backend, so every
-/// backend has it at once. A deliberate first step rather than the end state: a
-/// native tab strip -- `GtkStackSwitcher`, `NSTabView`, WinUI's `TabView` -- is
-/// what each platform's users expect, and a `BackendFeatures` protocol is how a
-/// backend will opt into drawing one. Shipping the protocol first would have
-/// meant a `TabView` that traps on every backend that had not implemented it
-/// yet, because `@CastBackend` turns a missing conformance into a `fatalError`
-/// rather than a fallback.
+/// The bar is `UITabBarController`'s on iOS, along the bottom on an iPhone with
+/// the system's own look (Liquid Glass from iOS 26); a segmented control over an
+/// `NSTabView` on macOS; `GtkNotebook` with GtkBackend; a `NavigationView` with
+/// its items along the top with WinUIBackend; `BottomNavigationView` on Android.
 ///
-/// 一次顯示多個視圖其中之一的容器，並以一列分頁供選擇（如上）。
+/// As in SwiftUI, a tab view takes all the space it is offered. With no size
+/// offered (`fixedSize()`), it is as large as its bar and its content need.
 ///
-/// 由一般 view 組成而非向 backend 索取，因此所有 backend 一次獲得。這是刻意的第一步而非最終狀態：
-/// 原生分頁列——`GtkStackSwitcher`、`NSTabView`、WinUI 的 `TabView`——才是各平台使用者所預期的，
-/// 而 `BackendFeatures` 協定則是 backend 選擇繪製原生分頁列的方式。若先推出協定，結果會是
-/// 「`TabView` 在所有尚未實作它的 backend 上直接 trap」，因為 `@CastBackend` 會把「未符合協定」
-/// 轉為 `fatalError` 而非退回後備。
+/// 一次顯示多個視圖其中之一的容器，以平台自己的分頁列供選擇(如上)。iOS 上是 `UITabBarController` 的分頁列，在 iPhone 上位於底部，
+/// 採系統自己的外觀(iOS 26 起為 Liquid Glass);macOS 上是 `NSTabView` 上方的分段控制項;GtkBackend 是 `GtkNotebook`;
+/// WinUIBackend 是項目排在上方的 `NavigationView`;Android 是 `BottomNavigationView`。與 SwiftUI 相同,tab view 會佔滿所得到
+/// 的空間；沒有給定尺寸時(`fixedSize()`),大小為分頁列與內容所需。
 public struct TabView: View {
     var tabs: [Tab]
-    var selection: Binding<Int>?
+    var selection: TabSelection?
 
     @State private var internalSelection = 0
+    @Environment(\.self) private var environment
 
     /// Creates a tab view.
     ///
@@ -146,37 +227,396 @@ public struct TabView: View {
         selection: Binding<Int>? = nil,
         @TabBuilder content: () -> [Tab]
     ) {
-        self.selection = selection
+        self.selection = selection.map(TabSelection.init(index:))
+        tabs = content()
+    }
+
+    /// Creates a tab view whose selection is a value: the `value` of a
+    /// ``Tab/init(_:value:content:)``, or the ``View/tag(_:)`` of a view with
+    /// ``View/tabItem(_:)``.
+    ///
+    /// - Parameters:
+    ///   - selection: The value of the visible tab. When no tab has it, the
+    ///     first tab is shown.
+    ///   - content: The tabs.
+    ///
+    /// 建立一個以「值」選取的 tab view:該值是 ``Tab/init(_:value:content:)`` 的 `value`,或帶有 ``View/tabItem(_:)`` 之 view 的
+    /// ``View/tag(_:)``。沒有任何分頁具有該值時，顯示第一個分頁。
+    public init<SelectionValue: Hashable>(
+        selection: Binding<SelectionValue>,
+        @TabBuilder content: () -> [Tab]
+    ) {
+        self.selection = TabSelection(value: selection)
         tabs = content()
     }
 
     private var selected: Int {
-        let index = selection?.wrappedValue ?? internalSelection
-        // Clamped rather than trusted. The binding belongs to the caller and
-        // nothing stops it holding an index no tab has -- restored from disk,
-        // or left behind by a shorter list -- and an out-of-range subscript
-        // here would take the whole application down.
-        // 進行夾制而非直接信任。該綁定屬於呼叫端，沒有任何機制阻止它持有一個沒有對應分頁的索引
-        // ——可能是從磁碟還原，或是較短的清單所遺留——而此處若發生索引越界，會使整個應用程式崩潰。
-        return min(max(index, 0), max(tabs.count - 1, 0))
+        selection?.index(in: tabs) ?? TabSelection.clamp(internalSelection, in: tabs)
+    }
+
+    private func select(_ index: Int) {
+        guard tabs.indices.contains(index) else { return }
+        if let selection {
+            selection.select(index, tabs)
+        } else {
+            internalSelection = index
+        }
     }
 
     public var body: some View {
+        if environment.backend is any BackendFeatures.TabViews, !environment.composesTabViews {
+            NativeTabView(tabs: tabs, selected: selected, select: { select($0) })
+        } else {
+            ComposedTabView(tabs: tabs, selected: selected, select: { select($0) })
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Draws tab views from buttons even where the backend has a native tab bar.
+    /// For the test that has to fail without one (P145).
+    /// 即使 backend 有原生分頁列，也以按鈕畫出 tab view。供「沒有原生分頁列就必須失敗」的測試使用(P145)。
+    @_spi(Backends) @Entry public var composesTabViews: Bool = false
+}
+
+/// How a ``TabView`` reads and writes its selection. ``TabView`` 如何讀寫其 selection。
+struct TabSelection {
+    /// The index of the selected tab. 被選取分頁的索引。
+    private var read: ([Tab]) -> Int
+    /// Selects the tab at an index. 選取某索引的分頁。
+    var select: (Int, [Tab]) -> Void
+
+    @MainActor
+    init(index: Binding<Int>) {
+        // A tab with a `value` is chosen by it, even when the values are integers.
+        // 帶有 `value` 的分頁以該值選取，即使值是整數。
+        read = { tabs in
+            tabs.firstIndex { $0.value == AnyHashable(index.wrappedValue) } ?? index.wrappedValue
+        }
+        select = { position, tabs in
+            index.wrappedValue = tabs[position].value?.base as? Int ?? position
+        }
+    }
+
+    @MainActor
+    init<Value: Hashable>(value: Binding<Value>) {
+        read = { tabs in
+            tabs.firstIndex { ($0.value?.base as? Value) == value.wrappedValue } ?? 0
+        }
+        select = { position, tabs in
+            guard let chosen = tabs[position].value?.base as? Value else {
+                logger.warning(
+                    """
+                    TabView: the tab "\(tabs[position].title)" has no value of type \
+                    \(Value.self), so choosing it cannot change the selection
+                    """
+                )
+                return
+            }
+            value.wrappedValue = chosen
+        }
+    }
+
+    func index(in tabs: [Tab]) -> Int {
+        Self.clamp(read(tabs), in: tabs)
+    }
+
+    // Clamped rather than trusted. The binding belongs to the caller and
+    // nothing stops it holding an index no tab has -- restored from disk,
+    // or left behind by a shorter list -- and an out-of-range subscript
+    // here would take the whole application down.
+    // 進行夾制而非直接信任。該綁定屬於呼叫端，沒有任何機制阻止它持有一個沒有對應分頁的索引
+    // ——可能是從磁碟還原，或是較短的清單所遺留——而此處若發生索引越界，會使整個應用程式崩潰。
+    static func clamp(_ index: Int, in tabs: [Tab]) -> Int {
+        min(max(index, 0), max(tabs.count - 1, 0))
+    }
+}
+
+/// The selected tab's content.
+///
+/// Only the selected tab is built, and it is built under its own identity.
+///
+/// SwiftUI keeps every tab alive, so a half-filled form or a scroll position
+/// survives a switch away and back. This does not: the unselected tabs are not
+/// in the view graph, so their state is rebuilt when they return. Written down
+/// rather than left to be discovered, because it is the difference people notice
+/// first and it is not visible in a screenshot.
+///
+/// The content sits in a `ForEach` keyed by the selected index, so switching
+/// tabs replaces the node rather than handing it to the new tab. Every tab's
+/// content is an `AnyView`, and an `AnyView` keeps its node whenever the wrapped
+/// type matches -- two tabs whose content is the same view type would otherwise
+/// share one `@State`.
+///
+/// 被選取分頁的內容。只有被選取的分頁會被建構，而且以它自己的身分建構。
+///
+/// SwiftUI 會讓每個分頁保持存活，因此填到一半的表單或捲動位置能在切走再切回之後留存。此處則否：未選取的分頁不在
+/// view graph 中，其狀態會在回到該分頁時重新建構。此事明白記錄而非留待日後發現，因為它是使用者最先察覺的差異，而截圖看不出來。
+///
+/// 內容放在一個以「被選取的索引」為鍵的 `ForEach` 中，因此切換分頁會換掉節點，而不是把它交給新的分頁。每個分頁的內容都是
+/// `AnyView`,而 `AnyView` 只要包裝的型別相同就保留原節點——否則兩個內容為同一種 view 型別的分頁會共用同一份 `@State`。
+struct TabPage: View {
+    var tabs: [Tab]
+    var selected: Int
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if tabs.isEmpty {
+                Text("No tabs")
+            } else {
+                ForEach([selected], id: \.self) { index in
+                    tabs[index].content
+                }
+            }
+        }
+    }
+}
+
+/// A tab view on the backend's native control. 使用 backend 原生控制項的 tab view。
+struct NativeTabView: TypeSafeView {
+    var tabs: [Tab]
+    var selected: Int
+    var select: @MainActor (Int) -> Void
+
+    var body = EmptyView()
+
+    init(tabs: [Tab], selected: Int, select: @escaping @MainActor (Int) -> Void) {
+        self.tabs = tabs
+        self.selected = selected
+        self.select = select
+    }
+
+    private var page: TabPage {
+        TabPage(tabs: tabs, selected: selected)
+    }
+
+    func children<Backend: BaseAppBackend>(
+        backend: Backend,
+        snapshots: [ViewGraphSnapshotter.NodeSnapshot]?,
+        environment: EnvironmentValues
+    ) -> NativeTabViewChildren {
+        NativeTabViewChildren(
+            page: page,
+            backend: backend,
+            snapshot: snapshots?.first,
+            environment: environment
+        )
+    }
+
+    func asWidget<Backend: BaseAppBackend>(
+        _ children: NativeTabViewChildren,
+        backend: Backend
+    ) -> Backend.Widget {
+        @MainActor
+        func create<B: BackendFeatures.TabViews>(_ backend: B) -> Any {
+            backend.createTabView(content: children.container.widget as! B.Widget)
+        }
+        let widget = create(tabBackend(backend)) as! Backend.Widget
+        TabViewInspection.register(children, widget: AnyWidget(widget), backend: tabBackend(backend))
+        return widget
+    }
+
+    func computeLayout<Backend: BaseAppBackend>(
+        _ widget: Backend.Widget,
+        children: NativeTabViewChildren,
+        proposedSize: ProposedViewSize,
+        environment: EnvironmentValues,
+        backend: Backend
+    ) -> ViewLayoutResult {
+        let chrome = updateBar(
+            widget,
+            children: children,
+            environment: environment,
+            backend: tabBackend(backend)
+        )
+        let horizontal = Double(chrome.leading + chrome.trailing)
+        let vertical = Double(chrome.top + chrome.bottom)
+        let pageResult = children.page.computeLayout(
+            with: page,
+            proposedSize: ProposedViewSize(
+                proposedSize.width.map { max($0 - horizontal, 0) },
+                proposedSize.height.map { max($0 - vertical, 0) }
+            ),
+            environment: environment
+        )
+        // The offered space, or more when the bar or the content cannot fit it;
+        // with none offered, what the two need.
+        // 所得到的空間；分頁列或內容放不下時則更大。沒有給定時，為兩者所需。
+        let size = ViewSize(
+            max(
+                proposedSize.width ?? 0,
+                pageResult.size.width + horizontal,
+                Double(chrome.minimumWidth)
+            ),
+            max(proposedSize.height ?? 0, pageResult.size.height + vertical)
+        )
+        children.chrome = chrome
+        return ViewLayoutResult(size: size, childResults: [pageResult])
+    }
+
+    func commit<Backend: BaseAppBackend>(
+        _ widget: Backend.Widget,
+        children: NativeTabViewChildren,
+        layout: ViewLayoutResult,
+        environment: EnvironmentValues,
+        backend: Backend
+    ) {
+        let chrome = children.chrome
+        let pageSize = children.page.commit().size.vector
+        let size = layout.size.vector
+        let contentSize = SIMD2(
+            max(size.x - chrome.leading - chrome.trailing, 0),
+            max(size.y - chrome.top - chrome.bottom, 0)
+        )
+        backend.setSize(of: widget, to: size)
+        let container: Backend.Widget = children.container.into()
+        backend.setSize(of: container, to: contentSize)
+        backend.setPosition(ofChildAt: 0, in: container, to: (contentSize &- pageSize) / 2)
+
+        @MainActor
+        func setSelected<B: BackendFeatures.TabViews>(_ backend: B) {
+            backend.setSelectedTab(ofTabView: widget as! B.Widget, to: selected)
+        }
+        if !tabs.isEmpty {
+            setSelected(tabBackend(backend))
+        }
+    }
+
+    private func tabBackend<Backend: BaseAppBackend>(
+        _ backend: Backend
+    ) -> any BackendFeatures.TabViews {
+        // `TabView.body` only makes this view on a backend that conforms.
+        // `TabView.body` 只在符合該協定的 backend 上建立這個 view。
+        backend as! any BackendFeatures.TabViews
+    }
+
+    private func updateBar<B: BackendFeatures.TabViews>(
+        _ widget: Any,
+        children: NativeTabViewChildren,
+        environment: EnvironmentValues,
+        backend: B
+    ) -> TabViewChrome {
+        let widget = widget as! B.Widget
+        children.requestLayout = environment.requestWindowUpdate
+        backend.updateTabView(
+            widget,
+            items: tabs.map { tab in
+                TabViewItem(
+                    title: tab.title,
+                    symbol: tab.symbol,
+                    badge: tab.badge?.string,
+                    isEnabled: tab.isEnabled && environment.isEnabled
+                )
+            },
+            environment: environment,
+            onSelect: select,
+            onChromeChange: { [weak children] in
+                // After the pass that is running now, if one is.
+                // 若目前有一輪正在執行，則在它之後。
+                backend.runInMainThread {
+                    children?.requestLayout()
+                }
+            }
+        )
+        return backend.tabViewChrome(of: widget)
+    }
+}
+
+final class NativeTabViewChildren: ViewGraphNodeChildren {
+    let page: AnyViewGraphNode<TabPage>
+    /// Holds the page; the backend keeps it in its control's content area.
+    /// 容納頁面；由 backend 放在其控制項的內容區域。
+    let container: AnyWidget
+    /// The native tab view, for ``TabViewInspection``. 原生 tab view,供 ``TabViewInspection`` 使用。
+    var tabViewWidget: AnyWidget?
+    var chrome = TabViewChrome(top: 0, leading: 0, bottom: 0, trailing: 0, minimumWidth: 0)
+    var requestLayout: @MainActor () -> Void = {}
+
+    init<Backend: BaseAppBackend>(
+        page: TabPage,
+        backend: Backend,
+        snapshot: ViewGraphSnapshotter.NodeSnapshot?,
+        environment: EnvironmentValues
+    ) {
+        self.page = AnyViewGraphNode(
+            for: page,
+            backend: backend,
+            snapshot: snapshot,
+            environment: environment
+        )
+        let container = backend.createContainer()
+        backend.insert(self.page.widget.into(), into: container, at: 0)
+        self.container = AnyWidget(container)
+    }
+
+    var widgets: [AnyWidget] { [container] }
+    var erasedNodes: [ErasedViewGraphNode] { [ErasedViewGraphNode(wrapping: page)] }
+}
+
+/// The native tab bars on screen, for tests.
+///
+/// A test app cannot otherwise tell a native bar from a drawn one, or see that a
+/// badge reached it. P145 reads this.
+///
+/// 畫面上的原生分頁列，供測試使用。測試 app 沒有其他方式分辨原生與自繪的分頁列，也看不出徽章是否抵達。P145 讀取它。
+@_spi(Backends)
+@MainActor
+public enum TabViewInspection {
+    private struct Entry {
+        weak var owner: NativeTabViewChildren?
+        var state: @MainActor () -> NativeTabBarState
+    }
+
+    private static var entries: [Entry] = []
+
+    static func register<Backend: BackendFeatures.TabViews>(
+        _ owner: NativeTabViewChildren,
+        widget: AnyWidget,
+        backend: Backend
+    ) {
+        entries.removeAll { $0.owner == nil }
+        // The widget through its owner only, so an entry keeps no tab view alive.
+        // 只經由 owner 持有 widget,使紀錄不會讓任何 tab view 繼續存活。
+        owner.tabViewWidget = widget
+        entries.append(
+            Entry(owner: owner) { [weak owner] in
+                guard let widget = owner?.tabViewWidget?.widget as? Backend.Widget else {
+                    return NativeTabBarState(control: "", items: [], hasIcon: [], selectedIndex: nil)
+                }
+                return backend.nativeTabBarState(of: widget)
+            }
+        )
+    }
+
+    /// Every native tab bar alive, in the order they were made.
+    /// 所有存活中的原生分頁列，依建立順序。
+    public static var nativeTabBars: [NativeTabBarState] {
+        entries.filter { $0.owner != nil }.map { $0.state() }
+    }
+}
+
+/// A tab view made of buttons, for a backend without ``BackendFeatures/TabViews``
+/// (CursesBackend, LVGLBackend, QtBackend).
+/// 以按鈕組成的 tab view,供沒有 ``BackendFeatures/TabViews`` 的 backend 使用。
+struct ComposedTabView: View {
+    var tabs: [Tab]
+    var selected: Int
+    var select: @MainActor (Int) -> Void
+
+    var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
                 ForEach(Array(tabs.enumerated()), id: \.offset) { entry in
-                    // A tab's badge sits just after its button, drawn by
-                    // SwiftCrossUI (see BadgeModifier.swift for why it is not a
-                    // native badge). Beside rather than over the button's
-                    // corner, so the badge takes its own space in the strip's
+                    // The badge sits just after its button rather than over the
+                    // button's corner, so it takes its own space in the strip's
                     // layout and nothing draws outside the button's frame.
-                    // 分頁的徽章緊接在其按鈕之後，由 SwiftCrossUI 繪製(為何不是原生徽章見
-                    // BadgeModifier.swift)。放在按鈕旁邊而非蓋在按鈕角落，使徽章在分頁列的版面中
-                    // 佔有自己的空間，也沒有任何東西畫到按鈕 frame 之外。
+                    // 徽章緊接在其按鈕之後而非蓋在按鈕角落，使它在分頁列的版面中佔有自己的空間，也沒有任何東西畫到
+                    // 按鈕 frame 之外。
                     HStack(spacing: 2) {
                         Button(label(for: entry.offset, title: entry.element.title)) {
                             select(entry.offset)
                         }
+                        .disabled(!entry.element.isEnabled)
                         if let badge = entry.element.badge {
                             BadgePill(label: badge, background: .red)
                         }
@@ -188,39 +628,7 @@ public struct TabView: View {
 
             Divider()
 
-            // Only the selected tab is built, and it is built under its own
-            // identity.
-            //
-            // SwiftUI keeps every tab alive, so a half-filled form or a scroll
-            // position survives a switch away and back. This does not: the
-            // unselected tabs are not in the view graph, so their state is
-            // rebuilt when they return. Written down rather than left to be
-            // discovered, because it is the difference people notice first and
-            // it is not visible in a screenshot.
-            //
-            // The content sits in a `ForEach` keyed by the selected index, so
-            // switching tabs replaces the node rather than handing it to the
-            // new tab. Every tab's content is an `AnyView`, and an `AnyView`
-            // keeps its node whenever the wrapped type matches -- two tabs
-            // whose content is the same view type would otherwise share one
-            // `@State`.
-            //
-            // 只有被選取的分頁會被建構，而且以它自己的身分建構。
-            //
-            // SwiftUI 會讓每個分頁保持存活，因此填到一半的表單或捲動位置能在切走再切回之後留存。
-            // 此處則否：未選取的分頁不在 view graph 中，其狀態會在回到該分頁時重新建構。此事明白
-            // 記錄而非留待日後發現，因為它是使用者最先察覺的差異，而截圖看不出來。
-            //
-            // 內容放在一個以「被選取的索引」為鍵的 `ForEach` 中，因此切換分頁會換掉節點，而不是把它交給新的
-            // 分頁。每個分頁的內容都是 `AnyView`,而 `AnyView` 只要包裝的型別相同就保留原節點——否則兩個內容
-            // 為同一種 view 型別的分頁會共用同一份 `@State`。
-            if tabs.isEmpty {
-                Text("No tabs")
-            } else {
-                ForEach([selected], id: \.self) { index in
-                    tabs[index].content
-                }
-            }
+            TabPage(tabs: tabs, selected: selected)
         }
     }
 
@@ -238,13 +646,5 @@ public struct TabView: View {
     /// 正是截圖。
     private func label(for index: Int, title: String) -> String {
         index == selected ? "[ \(title) ]" : title
-    }
-
-    private func select(_ index: Int) {
-        if let selection {
-            selection.wrappedValue = index
-        } else {
-            internalSelection = index
-        }
     }
 }

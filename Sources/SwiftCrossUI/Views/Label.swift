@@ -32,8 +32,8 @@
 public struct Label<Title: View, Icon: View>: View {
     @Environment(\.labelStyle) var labelStyle
 
-    private let title: Title
-    private let icon: Icon
+    let title: Title
+    let icon: Icon
 
     public init(
         @ViewBuilder title: () -> Title,

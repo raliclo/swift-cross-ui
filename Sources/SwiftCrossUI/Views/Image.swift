@@ -6,7 +6,7 @@ public struct Image: Sendable {
     /// Whether the image is resizable.
     private var isResizable = false
     /// The source of the image.
-    private var source: Source
+    fileprivate(set) var source: Source
     /// A fixed pixel size for SVG rasterisation; `nil` rasterises at the
     /// displayed size times the window's scale factor.
     /// SVG 點陣化的固定像素尺寸；`nil` 表示以顯示尺寸乘以視窗縮放比例點陣化。

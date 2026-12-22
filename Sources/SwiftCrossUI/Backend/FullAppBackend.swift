@@ -24,6 +24,8 @@
 /// - ``BackendFeatures/DatePickers``
 /// - ``BackendFeatures/Windowing``
 /// - ``BackendFeatures/ButtonPressState``
+/// - ``BackendFeatures/TabViews``
+/// - ``BackendFeatures/KeyboardAvoidance``
 /// **Adding a requirement here does not make the backends conform to it.**
 ///
 /// This is a protocol composition, and only ``AppKitBackend`` declares itself a
@@ -111,6 +113,8 @@ public typealias FullAppBackend =
         // `BackendFeatures.BackNavigation` and `BackendFeatures.SheetBackNavigation` themselves.
         // 與 ButtonPressState 相同的安排:AppKitBackend 由本行涵蓋，並以不帶 conformance 的 extension 實作；其餘四者自行
         // 宣告 `BackendFeatures.BackNavigation` 與 `BackendFeatures.SheetBackNavigation`。
+        & BackendFeatures.TabViews
+        & BackendFeatures.KeyboardAvoidance
         & BackendFeatures.BackNavigation
         & BackendFeatures.SheetBackNavigation
         & BackendFeatures.SearchFields

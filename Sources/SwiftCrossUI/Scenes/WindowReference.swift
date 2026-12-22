@@ -72,6 +72,16 @@ final class WindowReference<SceneType: WindowingScene> {
     /// 而不填入此欄位，因此 `nil` 如實反映了「backend 已被告知的內容」。
     private var lastAppliedWindowTitle: String?
 
+    /// How far the content is moved up to show a text input the keyboard covers
+    /// and no scroll view could bring into view.
+    /// 為了顯示被鍵盤遮住、且沒有 scroll view 能捲入的文字輸入，內容被上移的距離。
+    private var keyboardPan = 0
+    /// Where the content sits without ``keyboardPan``. 沒有 ``keyboardPan`` 時內容的位置。
+    private var contentPosition = SIMD2<Int>.zero
+    private var hasScheduledReveal = false
+    /// The height the content was last laid out in. 內容上次排版所用的高度。
+    private var visibleHeight = 0
+
     /// What was last handed to the backend, so an unchanged toolbar is not
     /// rebuilt on every layout pass. `ToolbarItem`'s `==` ignores the action
     /// closure, which has no identity to compare -- see its note.
@@ -154,6 +164,10 @@ final class WindowReference<SceneType: WindowingScene> {
                 environment: self.parentEnvironment,
                 windowSizeIsFinal: !backend.isWindowProgrammaticallyResizable(window)
             )
+        }
+
+        if let keyboardBackend = backend as? any BackendFeatures.KeyboardAvoidance {
+            installKeyboardAvoidance(keyboardBackend, layoutBackend: backend)
         }
 
         backend.setWindowEnvironmentChangeHandler(of: window) { [weak self] in
@@ -396,6 +410,16 @@ final class WindowReference<SceneType: WindowingScene> {
         // 取自上方四個呼叫點的 `windowSizeIsFinal` 引數所用的同一個呼叫,因此「這個視窗能不能調整大小」
         // 只有一個答案,不是兩個。
         environment.windowSizeIsFixed = !backend.isWindowProgrammaticallyResizable(window)
+
+        // The keyboard takes its space from the content, not from the window: the
+        // window's own size and limits are worked out as if it were not there.
+        // 鍵盤佔用的是內容的空間，而不是視窗的：視窗本身的大小與限制，都以鍵盤不存在的方式計算。
+        let keyboard = keyboardSafeArea(backend: backend)
+        environment.keyboardRegion = keyboard.overlap == 0
+            ? nil
+            : KeyboardRegion(overlap: keyboard.overlap) { [weak self] in
+                self?.visibleBottomInWindow(backend: backend)
+            }
         // The size class follows the window's width unless the app set one. Bodies
         // laid out at the other class are not reused: a NavigationSplitView picks its
         // columns in its body, so a resize across the line has to evaluate it again.
@@ -557,7 +581,11 @@ final class WindowReference<SceneType: WindowingScene> {
             maximum: maximumWindowSize?.vector
         )
 
-        let finalContentResult = layoutPass(ProposedViewSize(proposedWindowSize), caching: environment.allowLayoutCaching)
+        let visibleSize = SIMD2(
+            proposedWindowSize.x,
+            max(proposedWindowSize.y - keyboard.overlap, 0)
+        )
+        let finalContentResult = layoutPass(ProposedViewSize(visibleSize), caching: environment.allowLayoutCaching)
         updateEnvironment(
             &environment,
             viewLayoutResult: finalContentResult,
@@ -565,16 +593,27 @@ final class WindowReference<SceneType: WindowingScene> {
             backend: backend
         )
 
+        // Centred, but never above the window's top while the keyboard is open:
+        // moving up to show a covered input is `keyboardPan`'s work.
+        // 置中；但鍵盤開啟時不會高於視窗頂端：為顯示被遮住的輸入而上移，是 `keyboardPan` 的工作。
+        contentPosition = (visibleSize &- finalContentResult.size.vector) / 2
+        if keyboard.overlap > 0 {
+            contentPosition.y = max(contentPosition.y, 0)
+        }
+        if !keyboard.isVisible {
+            keyboardPan = 0
+        }
         backend.setPosition(
             ofChildAt: 0,
             in: containerWidget.into(),
-            to: (proposedWindowSize &- finalContentResult.size.vector) / 2
+            to: contentPosition &- SIMD2(0, keyboardPan)
         )
 
         if needsWindowSizeCommit {
             backend.setSize(ofWindow: window, to: proposedWindowSize)
         }
         cachedWindowSize = proposedWindowSize
+        visibleHeight = visibleSize.y
 
         // The one place a window title is applied. `View/navigationTitle(_:)`
         // sets a preference on the content; the scene's own title is what a
@@ -693,6 +732,10 @@ final class WindowReference<SceneType: WindowingScene> {
         // modifiers can be used to overwrite certain SwiftCrossUI behaviors
         viewGraph.commit()
 
+        if keyboard.isVisible {
+            scheduleReveal(backend: backend)
+        }
+
         if isFirstUpdate {
             // Cleared before showing, not after. Showing can resize the window
             // synchronously -- AppKit constrains a frame larger than the screen
@@ -762,6 +805,75 @@ final class WindowReference<SceneType: WindowingScene> {
             // provided by a higher scene or the system.
             environment.colorScheme = outerColorScheme
         }
+    }
+}
+
+// MARK: The on-screen keyboard / 螢幕鍵盤
+
+extension WindowReference {
+    private func installKeyboardAvoidance<
+        KeyboardBackend: BackendFeatures.KeyboardAvoidance,
+        LayoutBackend: BaseAppBackend
+    >(_ keyboardBackend: KeyboardBackend, layoutBackend: LayoutBackend) {
+        let window = window as! KeyboardBackend.Window
+        keyboardBackend.setKeyboardChangeHandler(ofWindow: window) { [weak self] in
+            guard let self, !self.isFirstUpdate else { return }
+            self.cachedWindowSize = nil
+            self.update(nil, backend: layoutBackend, environment: self.parentEnvironment)
+        }
+        KeyboardInspection.readers.append { [weak self] in
+            guard let self, let window = self.window as? KeyboardBackend.Window,
+                let state = keyboardBackend.focusedTextInputState(inWindow: window)
+            else { return nil }
+            return (keyboardBackend.keyboardSafeArea(ofWindow: window), state)
+        }
+    }
+
+    private func keyboardSafeArea<Backend: BaseAppBackend>(backend: Backend) -> KeyboardSafeArea {
+        @MainActor
+        func ask<B: BackendFeatures.KeyboardAvoidance>(_ backend: B) -> KeyboardSafeArea {
+            backend.keyboardSafeArea(ofWindow: window as! B.Window)
+        }
+        guard let backend = backend as? any BackendFeatures.KeyboardAvoidance else { return .none }
+        return ask(backend)
+    }
+
+    /// Where the visible content ends, in the coordinates of ``BackendFeatures/WidgetGeometry``.
+    /// 可見內容的終點，以 ``BackendFeatures/WidgetGeometry`` 的座標表示。
+    private func visibleBottomInWindow<Backend: BaseAppBackend>(backend: Backend) -> Int? {
+        GeometryReader<EmptyView>.originInWindow(
+            of: containerWidget.into() as Backend.Widget,
+            backend: backend
+        ).map { $0.y + visibleHeight }
+    }
+
+    /// Brings the focused text input into view once this update's layout is in place.
+    /// 在這次更新的排版就位之後，把取得焦點的文字輸入帶入可見範圍。
+    private func scheduleReveal<Backend: BaseAppBackend>(backend: Backend) {
+        guard !hasScheduledReveal,
+            let keyboardBackend = backend as? any BackendFeatures.KeyboardAvoidance
+        else { return }
+        hasScheduledReveal = true
+        backend.runInMainThread { [weak self] in
+            self?.hasScheduledReveal = false
+            self?.reveal(keyboardBackend, layoutBackend: backend)
+        }
+    }
+
+    private func reveal<
+        KeyboardBackend: BackendFeatures.KeyboardAvoidance,
+        LayoutBackend: BaseAppBackend
+    >(_ keyboardBackend: KeyboardBackend, layoutBackend: LayoutBackend) {
+        let window = window as! KeyboardBackend.Window
+        let hidden = keyboardBackend.revealFocusedTextInput(inWindow: window)
+        let pan = max(keyboardPan + hidden, 0)
+        guard pan != keyboardPan else { return }
+        keyboardPan = pan
+        layoutBackend.setPosition(
+            ofChildAt: 0,
+            in: containerWidget.into(),
+            to: contentPosition &- SIMD2(0, pan)
+        )
     }
 }
 

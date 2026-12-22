@@ -33,6 +33,7 @@ extension AppKitBackend {
             onChange(textField.stringValue)
         }
         textField.onSubmit = onSubmit
+        updateKeyboardTraits(of: textField, environment: environment, onSubmit: onSubmit)
 
         Self.apply(environment.backendTextFieldStyle, to: textField)
 
@@ -164,6 +165,7 @@ extension AppKitBackend {
             onChange(secureField.stringValue)
         }
         secureField.onSubmit = onSubmit
+        updateKeyboardTraits(of: secureField, environment: environment, onSubmit: onSubmit)
 
         if #available(macOS 14, *) {
             secureField.contentType =
@@ -224,6 +226,7 @@ extension AppKitBackend {
         }
         textEditor.appearance = environment.colorScheme.nsAppearance
         textEditor.isEditable = environment.isEnabled
+        updateKeyboardTraits(of: textEditor, environment: environment, onSubmit: nil)
         // A disabled editor's text is dimmed, as GTK's and SwiftUI's are; without
         // it P29's disabled editor read exactly like an enabled one.
         // 停用的編輯器文字會變暗，與 GTK 及 SwiftUI 相同;少了它,P29 停用的編輯器看起來和啟用時一模一樣。
@@ -263,6 +266,12 @@ final class NSObservableTextField: NSTextField {
     }
 
     var onEdit: ((NSTextField) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        AppKitTextInputTraits.of(self)?.apply(to: self)
+        return became
+    }
 
     /// Set by `setLongPressTextSelection`; nil when it is off.
     /// 由 `setLongPressTextSelection` 設定;關閉時為 nil。
