@@ -20,7 +20,8 @@ run_app() { # name, arguments...
     local name=$1; shift
     mkdir -p "$out/$name"
     SCUI_DEBUG_EVENTS_DIR="$out/$name" GDK_BACKEND=x11 timeout 25 \
-        xvfb-run --auto-servernum -s "-screen 0 1280x800x24" "$app" "$@" > "$out/$name.log" 2>&1
+        xvfb-run --auto-servernum -s "-screen 0 1280x800x24" "$app" "$@" \
+        -actionfile "$here/../actions/wsl/P143-feedback.actions" > "$out/$name.log" 2>&1  # an action-file run opens at (32, 32) / 動作檔執行會開在 (32, 32)
     grep -aE '^P143 (PASS|FAIL|hardware)' "$out/$name.log"
 }
 expect() { # name, pattern

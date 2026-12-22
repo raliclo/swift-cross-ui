@@ -40,7 +40,8 @@ expect() { # what, file, pattern
 choose() { # name, how many Tabs to the button
     local log="$out/$1.log"
     mkdir -p "$out/$1"
-    SCUI_DEBUG_EVENTS_DIR="$out/$1" GDK_BACKEND=x11 timeout 20 "$app" -p144 hold > "$log" 2>&1 &
+    SCUI_DEBUG_EVENTS_DIR="$out/$1" GDK_BACKEND=x11 timeout 20 "$app" -p144 hold \
+        -actionfile "${0:A:h}/../actions/wsl/P144-2-hold.actions" > "$log" 2>&1 &  # opens at (32, 32) / 開在 (32, 32)
     app_pid=$!
     for i in {1..150}; do grep -qa 'P144 PASS (held)\|P144 FAIL' "$log" && break; sleep 0.1; done
     sleep 1
