@@ -129,7 +129,13 @@ final class WinUITabView: WinUI.Canvas {
     func select(_ index: Int) {
         guard index != selectedIndex, tabs.indices.contains(index) else { return }
         selectedIndex = index
-        navigation.selectedItem = tabs[index].item
+        // NavigationView takes back a selection set in code on an item with
+        // `selectsOnInvoked` off, so it is on for the assignment.
+        // 項目的 `selectsOnInvoked` 為 off 時,NavigationView 會撤回以程式設定的選取，因此在指派期間設為 on。
+        let item = tabs[index].item
+        item.selectsOnInvoked = true
+        navigation.selectedItem = item
+        item.selectsOnInvoked = false
     }
 
     var idealWidth: Int {
