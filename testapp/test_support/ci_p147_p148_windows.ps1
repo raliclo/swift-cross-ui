@@ -123,7 +123,7 @@ function Test-App([string]$name, [string]$exe, [string]$arguments, [string[]]$ty
         $id = $process.Id
     }
     if ($typed.Count -gt 0) {
-        if (-not (Wait-Log $log 'P148 ASKING 1 ' 40)) { 'the app never asked' }
+        if (-not (Wait-Log $log 'P148 ASKING 1 |P147 status before' 40)) { 'the app never asked' }
         Start-Sleep -Seconds 4
         Show-Front; Save-Screen $name
         foreach ($text in $typed) { [Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Seconds 5 }
@@ -138,17 +138,21 @@ function Test-App([string]$name, [string]$exe, [string]$arguments, [string[]]$ty
 }
 
 if ($App147) {
-    # The machine-wide switch for apps, off. / 給 app 用的全機開關，關閉。
+    # With location off for apps, asking raises Windows' own question, whose default button is No; Yes is
+    # the one before it. / 對 app 關閉定位時，詢問會引發 Windows 自己的問題，預設按鈕是 No,前一個是 Yes。
     Set-Consent Deny Allow
-    Test-App 'p147-refused' $App147 '-p147 refused' @() 'P147 PASS \(refused\)'
+    Test-App 'p147-refused' $App147 '-p147 refused' @('{ENTER}') 'P147 PASS \(refused\)'
+    Set-Consent Deny Allow
+    Test-App 'p147-allowed' $App147 '-p147 allowed' @('+{TAB}{ENTER}') 'P147 PASS \(allowed\)'
     Set-Consent Allow Allow
 }
 if ($App148) {
     $script:user = 'p148'
-    $password = 'Scui!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+    $password = 'Scui!' + [guid]::NewGuid().ToString('N').Substring(0, 9)
     net user $script:user $password /add | Out-Null
-    net localgroup Administrators $script:user /add | Out-Null
     "user $($script:user) made: exit $LASTEXITCODE"
+    # At most 14 characters: net user asks a question about a longer one.
+    # 最多 14 個字元：更長的密碼會讓 net user 提出問題。
     # SendKeys gives + ^ % ~ ( ) { } [ ] a meaning; the password has none of them.
     Test-App 'p148-password' $App148 '-p148 both=passcodeMatched' @("$password{ENTER}") 'P148 PASS' $password
     Test-App 'p148-second-try' $App148 '-p148 both=passcodeMatched' @('wrong1{ENTER}', "$password{ENTER}") 'P148 PASS' $password
@@ -156,6 +160,6 @@ if ($App148) {
     Test-App 'p148-cancelled' $App148 '-p148 both=cancelled' @('{ESC}') 'P148 PASS' $password
     Test-App 'p148-app-cancels' $App148 '-p148 both=appCancels' @() 'P148 PASS' $password
     Test-App 'p148-wrong-expected-right' $App148 '-p148 both=passcodeMatched' @('wrong1{ENTER}', 'wrong2{ENTER}', 'wrong3{ENTER}') 'P148 FAIL .*was rejected' $password
-    if (Get-ChildItem $Out -Filter *.log | Select-String -SimpleMatch $password -Quiet) { '::error::the password is in a log'; $script:failures++ }
+    if (Get-ChildItem $Out -Filter *.log | Select-String -SimpleMatch $password) { '::error::the password is in a log'; $script:failures++ }
 }
 exit [int]($script:failures -gt 0)
