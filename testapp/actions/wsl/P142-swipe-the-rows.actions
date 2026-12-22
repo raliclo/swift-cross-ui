@@ -1,0 +1,60 @@
+action,x,y,origin,button,key,micros,note,platform
+# P142 on Linux GTK: click Delta, swipe Alpha part of the way and press Flag, swipe Bravo away, swipe Charlie the other way and press Pin.
+# Rows are 80 points tall and centred near client y 78, 158, 238 and 318.
+# P142 在 Linux GTK 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
+# expect: log-contains P142 PASS
+sleep,,,,,,2000000,let P142 lay out,gtk
+taplabel,,,,,Delta,,a click selects Delta,gtk
+sleep,,,,,,1200000,,gtk
+mousedown,300,78,,left,,,Alpha: part of the way left,gtk
+sleep,,,,,,60000,,gtk
+move,282,78,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,264,78,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,245,78,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,227,78,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,209,78,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,190,78,,,,,,gtk
+sleep,,,,,,40000,,gtk
+mouseup,190,78,,left,,,,gtk
+sleep,,,,,,1200000,,gtk
+taplabel,,,,,Flag,,the second button,gtk
+sleep,,,,,,1500000,,gtk
+mousedown,405,158,,left,,,Bravo: all the way left and Delete runs by itself,gtk
+sleep,,,,,,60000,,gtk
+move,342,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,279,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,215,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,152,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,89,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,25,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+mouseup,25,158,,left,,,,gtk
+sleep,,,,,,1800000,,gtk
+mousedown,40,158,,left,,,Charlie moved up: all the way right and nothing may run,gtk
+sleep,,,,,,60000,,gtk
+move,100,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,161,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,222,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,283,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,344,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,405,158,,,,,,gtk
+sleep,,,,,,40000,,gtk
+mouseup,405,158,,left,,,,gtk
+sleep,,,,,,1200000,,gtk
+taplabel,,,,,Pin,,the leading button,gtk
+sleep,,,,,,3000000,let the verdict show,gtk

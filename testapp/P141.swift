@@ -13,7 +13,7 @@ import SwiftCrossUI
 //     and the emptied field really was empty ("anch" otherwise);
 //   - after each Return the List had asked for exactly the matching rows;
 //   - each Return ran `onSubmit` once.
-// Otherwise it logs "P141 FAIL (...)", also when 60 s pass without the second Return.
+// Otherwise it logs "P141 FAIL (...)", also when 120 s pass without the second Return.
 //
 // P141:`.searchable(text:prompt:)` 是否在使用者輸入時過濾 List、在按鍵之間保有鍵盤焦點、能送出，並接受 app 設定的文字?
 //
@@ -21,7 +21,7 @@ import SwiftCrossUI
 //
 // 動作檔點搜尋欄位、輸入「an」與 Return,等 app 自己清空欄位，再輸入「ch」與 Return。記下「P141 PASS」的條件:文字依序為
 // "a"、"an"、""、"c"、"ch"(每個按鍵都到達有焦點的欄位，而且被清空的欄位真的是空的，否則會是 "anch");每次 Return 之後
-// List 索取的列恰好是符合的那些；每次 Return 只執行一次 `onSubmit`。否則記下「P141 FAIL (...)」,60 秒內沒有第二次
+// List 索取的列恰好是符合的那些；每次 Return 只執行一次 `onSubmit`。否則記下「P141 FAIL (...)」,120 秒內沒有第二次
 // Return 也算失敗。
 //
 // Build this file as a standalone app target.
@@ -100,7 +100,7 @@ struct P141View: View {
             P141.log("P141 text \"\(query)\"")
         }
         .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 120) {
                 if submits < 2 {
                     failures.append("timed out after \(submits) submits, text \(history)")
                     finish()

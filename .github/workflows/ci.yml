@@ -63,7 +63,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -229,7 +229,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -404,7 +404,7 @@ jobs:
       matrix:
         include:
         - part: 1
-          apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P139 P140 P143 P144'
+          apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P139 P140 P141 P142 P143 P144'
         - part: 2
           apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138'
     runs-on: xcode-27
@@ -605,7 +605,7 @@ jobs:
       matrix:
         include:
         - part: 1
-          apps: 'P2 P8 P11 P12 P16 P23 P30 P31 P39 P41 P43 P48 P65'
+          apps: 'P2 P8 P11 P12 P16 P23 P30 P31 P39 P41 P43 P48 P65 P141 P142'
         - part: 2
           apps: 'P47 P49 P53 P67 P70 P71 P76 P77 P86 P91 P95 P101 P114 P139 P140 P143 P144'
         - part: 3
@@ -840,7 +840,7 @@ jobs:
     # 垂直捲動到不了外層，而 WSL 的 4.22.4 在純 Xvfb 與加 openbox 時都通過(todo.md);develop 要求 GTK 4.22(gtk_helpers.c);4.14 由 Ubuntu-24-04-branch 支援。
     runs-on: ubuntu-26.04
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -1063,7 +1063,7 @@ jobs:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
       # P138: an Azure app id WNS does not know, so CreateChannelAsync is reached and WNS's own answer is logged
       # (a real one is the user's Entra app registration). / WNS 不認得的 Azure app id,讓 CreateChannelAsync 被呼叫並記下 WNS 的回答。
       SCUI_WNS_REMOTE_ID: 00000000-0000-4000-8000-000000000138
@@ -1371,7 +1371,7 @@ jobs:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
       # P138: an Azure app id WNS does not know, so CreateChannelAsync is reached and WNS's own answer is logged
       # (a real one is the user's Entra app registration). / WNS 不認得的 Azure app id,讓 CreateChannelAsync 被呼叫並記下 WNS 的回答。
       SCUI_WNS_REMOTE_ID: 00000000-0000-4000-8000-000000000138

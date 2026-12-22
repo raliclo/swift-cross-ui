@@ -1,0 +1,25 @@
+action,x,y,origin,button,key,micros,note,platform
+# P142 on AppKit, whose rows follow a two-finger trackpad swipe and no mouse drag (`swipe`, in points).
+# Window 440x452 pt with a 28 pt title bar; the rows are centred at frame y 106, 182, 258 and 334.
+# NSTableView cannot stop a full swipe at the buttons, so a full one towards Pin only puts the row back; a short one then shows Pin.
+# P142 在 AppKit 上，列跟隨觸控板的雙指滑動、不跟隨滑鼠拖動(`swipe`,單位為點)。NSTableView 無法讓滑到底停在按鈕處，
+# 所以朝 Pin 滑到底只會把該列移回，之後再短滑一次露出 Pin。
+# expect: log-contains P142 PASS
+sleep,,,,,,1500000,let P142 lay out,macos
+click,60,334,frame,left,,,a click selects Delta,macos
+sleep,,,,,,800000,,macos
+move,150,106,frame,,,,over Alpha,macos
+swipe,-150,0,,,,,part of the way left,macos
+sleep,,,,,,900000,,macos
+click,319,106,frame,left,,,Flag,macos
+sleep,,,,,,1000000,,macos
+move,150,182,frame,,,,over Bravo,macos
+swipe,-1000,0,,,,,all the way left: Delete runs by itself,macos
+sleep,,,,,,1200000,,macos
+move,150,182,frame,,,,over Charlie; it moved up,macos
+swipe,1000,0,,,,,all the way right: nothing may run,macos
+sleep,,,,,,1200000,,macos
+swipe,150,0,,,,,part of the way right,macos
+sleep,,,,,,900000,,macos
+click,45,182,frame,left,,,Pin,macos
+sleep,,,,,,2500000,let the verdict show,macos

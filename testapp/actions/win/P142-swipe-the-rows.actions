@@ -1,0 +1,60 @@
+action,x,y,origin,button,key,micros,note,platform
+# P142 on Windows (WinUI and GTK): click Delta, swipe Alpha part of the way and press Flag, swipe Bravo away, swipe Charlie the other way and press Pin.
+# Rows are 80 points tall and centred near client y 79, 159, 239 and 319 on both backends.
+# P142 在 Windows (WinUI and GTK) 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
+# expect: log-contains P142 PASS
+sleep,,,,,,2000000,let P142 lay out,windows
+taplabel,,,,,Delta,,a click selects Delta,windows
+sleep,,,,,,1200000,,windows
+mousedown,300,79,client,left,,,Alpha: part of the way left,windows
+sleep,,,,,,60000,,windows
+move,282,79,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,264,79,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,245,79,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,227,79,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,209,79,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,190,79,client,,,,,windows
+sleep,,,,,,40000,,windows
+mouseup,190,79,client,left,,,,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,Flag,,the second button,windows
+sleep,,,,,,1500000,,windows
+mousedown,405,159,client,left,,,Bravo: all the way left and Delete runs by itself,windows
+sleep,,,,,,60000,,windows
+move,342,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,279,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,215,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,152,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,89,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,25,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+mouseup,25,159,client,left,,,,windows
+sleep,,,,,,1800000,,windows
+mousedown,40,159,client,left,,,Charlie moved up: all the way right and nothing may run,windows
+sleep,,,,,,60000,,windows
+move,100,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,161,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,222,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,283,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,344,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,405,159,client,,,,,windows
+sleep,,,,,,40000,,windows
+mouseup,405,159,client,left,,,,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,Pin,,the leading button,windows
+sleep,,,,,,3000000,let the verdict show,windows

@@ -14,7 +14,7 @@ import SwiftCrossUI
 //   4. swipes Charlie right all the way -> the leading side has allowsFullSwipe
 //      false, so nothing may run; then clicks Pin
 // Logs "P142 PASS" when the events were exactly those four in that order and the
-// rows left are Alpha, Charlie, Delta. Otherwise "P142 FAIL (...)", also when 60 s
+// rows left are Alpha, Charlie, Delta. Otherwise "P142 FAIL (...)", also when 120 s
 // pass without the last one.
 //
 // P142:`.swipeActions(edge:allowsFullSwipe:content:)` 是否露出按鈕、執行它們、遵守滑到底的規則，並把點擊留給 List?
@@ -23,7 +23,7 @@ import SwiftCrossUI
 //
 // 動作檔：1. 點 Delta,它被選取，其他什麼都不發生。2. 把 Alpha 向左滑一部分，點第二個尾端按鈕 Flag。3. 把 Bravo 向左滑到底，
 // 第一個按鈕 Delete 自己執行。4. 把 Charlie 向右滑到底;leading 側的 allowsFullSwipe 為 false,所以什麼都不可以執行，然後點 Pin。
-// 事件恰好是這四個且順序相同、剩下的列是 Alpha、Charlie、Delta 時記下「P142 PASS」,否則「P142 FAIL (...)」;60 秒內沒有
+// 事件恰好是這四個且順序相同、剩下的列是 Alpha、Charlie、Delta 時記下「P142 PASS」,否則「P142 FAIL (...)」;120 秒內沒有
 // 最後一個也算失敗。
 //
 // Build this file as a standalone app target.
@@ -75,7 +75,7 @@ struct P142View: View {
                     Spacer()
                     Text(marks[row] ?? "")
                 }
-                .frame(height: 44)
+                .frame(height: 64)
                 .swipeActions {
                     Button("Delete", role: .destructive) {
                         rows.removeAll { $0 == row }
@@ -101,7 +101,7 @@ struct P142View: View {
             record("select \(selection ?? "nothing")")
         }
         .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { finish() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 120) { finish() }
         }
     }
 

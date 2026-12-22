@@ -1,0 +1,60 @@
+action,x,y,origin,button,key,micros,note,platform
+# P142 on GtkBackend on macOS (TEST_BACKEND=gtk4): click Delta, swipe Alpha part of the way and press Flag, swipe Bravo away, swipe Charlie the other way and press Pin.
+# A mouse drag moves the row. Window 440x452 pt with a 28 pt title bar; rows 80 points tall, centred at frame y 108, 188, 268 and 348.
+# P142 在 GtkBackend on macOS (TEST_BACKEND=gtk4) 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
+# expect: log-contains P142 PASS
+sleep,,,,,,2000000,let P142 lay out,macos
+click,60,348,frame,left,,,a click selects Delta,macos
+sleep,,,,,,1200000,,macos
+mousedown,300,108,frame,left,,,Alpha: part of the way left,macos
+sleep,,,,,,60000,,macos
+move,282,108,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,264,108,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,245,108,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,227,108,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,209,108,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,190,108,frame,,,,,macos
+sleep,,,,,,40000,,macos
+mouseup,190,108,frame,left,,,,macos
+sleep,,,,,,1200000,,macos
+click,329,108,frame,left,,,the second button,macos
+sleep,,,,,,1500000,,macos
+mousedown,405,188,frame,left,,,Bravo: all the way left and Delete runs by itself,macos
+sleep,,,,,,60000,,macos
+move,342,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,279,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,215,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,152,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,89,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,25,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+mouseup,25,188,frame,left,,,,macos
+sleep,,,,,,1800000,,macos
+mousedown,40,188,frame,left,,,Charlie moved up: all the way right and nothing may run,macos
+sleep,,,,,,60000,,macos
+move,100,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,161,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,222,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,283,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,344,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,405,188,frame,,,,,macos
+sleep,,,,,,40000,,macos
+mouseup,405,188,frame,left,,,,macos
+sleep,,,,,,1200000,,macos
+click,44,188,frame,left,,,the leading button,macos
+sleep,,,,,,3000000,let the verdict show,macos

@@ -1,0 +1,20 @@
+action,x,y,origin,button,key,micros,note,platform
+# P141 on Linux GTK: type "an" and Return in the search field, let the app empty it, then "ch" and Return.
+# The field is about 34 points tall and centred near client y 56; measured on macOS GTK.
+# P141 在 Linux GTK 上：在搜尋欄位輸入「an」與 Return,由 app 清空，再輸入「ch」與 Return。
+# expect: log-contains P141 PASS
+sleep,,,,,,2000000,let P141 lay out,gtk
+click,200,58,,left,,,into the search field,gtk
+sleep,,,,,,1200000,,gtk
+key,,,,,a,,,gtk
+sleep,,,,,,600000,,gtk
+key,,,,,n,,Banana Mango Orange,gtk
+sleep,,,,,,1000000,,gtk
+key,,,,,return,,first submit,gtk
+sleep,,,,,,2500000,the app checks the rows and empties the field,gtk
+key,,,,,c,,the field must still have the focus,gtk
+sleep,,,,,,600000,,gtk
+key,,,,,h,,Cherry Peach,gtk
+sleep,,,,,,1000000,,gtk
+key,,,,,return,,second submit,gtk
+sleep,,,,,,3000000,let the verdict show,gtk

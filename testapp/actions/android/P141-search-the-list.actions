@@ -1,0 +1,20 @@
+action,x,y,origin,button,key,micros,note,platform
+# P141 on Android: type "an" and Return in the search field, let the app empty it, then "ch" and Return.
+# Points are dp from the app's client frame; the field is a SearchView 48 dp tall below one line of text.
+# P141 在 Android 上：在搜尋欄位輸入「an」與 Return,由 app 清空，再輸入「ch」與 Return。
+# expect: log-contains P141 PASS
+sleep,,,,,,2000000,let P141 lay out,android
+click,200,71,,left,,,into the search field,android
+sleep,,,,,,1200000,,android
+key,,,,,a,,,android
+sleep,,,,,,600000,,android
+key,,,,,n,,Banana Mango Orange,android
+sleep,,,,,,1000000,,android
+key,,,,,return,,first submit,android
+sleep,,,,,,2500000,the app checks the rows and empties the field,android
+key,,,,,c,,the field must still have the focus,android
+sleep,,,,,,600000,,android
+key,,,,,h,,Cherry Peach,android
+sleep,,,,,,1000000,,android
+key,,,,,return,,second submit,android
+sleep,,,,,,3000000,let the verdict show,android
