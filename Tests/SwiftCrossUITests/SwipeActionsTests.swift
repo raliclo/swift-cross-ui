@@ -153,8 +153,8 @@ struct SwipeActionsTests {
             for distance in distances { tracker.move(dx: distance, dy: 0) }
         }
 
-        @MainActor func settle() async throws {
-            try await Task.sleep(nanoseconds: 400_000_000)
+        @MainActor func settle() async {
+            await host.animation?.value
         }
     }
 
@@ -167,14 +167,14 @@ struct SwipeActionsTests {
         #expect(strip.x == 200)
         #expect(strip.width >= 128)
         row.tracker.release()
-        try await row.settle()
+        await row.settle()
         #expect(row.rowPosition == -strip.width)
         #expect(row.strip?.x == 300 - strip.width)
         #expect(row.host.isOpen)
         #expect(row.log.events.isEmpty)
 
         row.host.close()
-        try await row.settle()
+        await row.settle()
         #expect(row.rowPosition == 0)
         #expect(row.strip == nil)
         #expect(!row.host.isOpen)
@@ -186,7 +186,7 @@ struct SwipeActionsTests {
         row.drag(-20, -40)
         #expect(row.rowPosition == -40)
         row.tracker.release()
-        try await row.settle()
+        await row.settle()
         #expect(row.rowPosition == 0)
         #expect(row.strip == nil)
         #expect(row.log.events.isEmpty)
@@ -213,7 +213,7 @@ struct SwipeActionsTests {
         #expect(strip.width < 150)
         #expect(strip.x == 0)
         row.tracker.release()
-        try await row.settle()
+        await row.settle()
         #expect(row.log.events.isEmpty)
         #expect(row.host.isOpen)
         #expect(row.rowPosition == strip.width)
@@ -224,7 +224,7 @@ struct SwipeActionsTests {
         let row = Row()
         row.drag(-20, -290)
         row.tracker.cancel()
-        try await row.settle()
+        await row.settle()
         #expect(row.rowPosition == 0)
         #expect(row.log.events.isEmpty)
     }

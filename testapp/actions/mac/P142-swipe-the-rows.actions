@@ -22,4 +22,4 @@ sleep,,,,,,1200000,,macos
 swipe,150,0,,,,,part of the way right,macos
 sleep,,,,,,900000,,macos
 click,45,182,frame,left,,,Pin,macos
-sleep,,,,,,2500000,let the verdict show,macos
+sleep,,,,,,4500000,let the verdict show,macos

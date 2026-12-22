@@ -109,8 +109,10 @@ struct P142View: View {
         events.append(event)
         P142.log("P142 \(event)")
         if event.hasPrefix("pin") {
-            // Long enough for an event that should not come. / 足夠讓不該來的事件出現。
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { finish() }
+            // Long enough for the click on Pin that follows a full swipe: had the swipe
+            // run Pin by itself, that click would add an event.
+            // 足夠等到滑到底之後對 Pin 的點擊：如果滑動已自行執行 Pin,那次點擊會多出一個事件。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { finish() }
         }
     }
 

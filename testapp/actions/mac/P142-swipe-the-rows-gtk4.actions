@@ -57,4 +57,4 @@ sleep,,,,,,40000,,macos
 mouseup,405,188,frame,left,,,,macos
 sleep,,,,,,1200000,,macos
 click,44,188,frame,left,,,the leading button,macos
-sleep,,,,,,3000000,let the verdict show,macos
+sleep,,,,,,4500000,let the verdict show,macos

@@ -18,4 +18,4 @@ mousedown,40,217,client,left,,,Charlie moved up: all the way right and nothing m
 mouseup,410,217,client,left,,,,ios
 sleep,,,,,,1200000,,ios
 taplabel,,,,,Pin,,the leading button,ios
-sleep,,,,,,3000000,let the verdict show,ios
+sleep,,,,,,4500000,let the verdict show,ios

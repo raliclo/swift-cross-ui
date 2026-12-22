@@ -52,7 +52,7 @@ final class RowSwipeHost<
     /// 列被移動的距離:正值露出 leading 側的動作。
     private var offset: Double = 0
     private var offsetAtDragStart: Double = 0
-    private var animation: Task<Void, Never>?
+    private(set) var animation: Task<Void, Never>?
 
     var willOpen: (@MainActor () -> Void)?
     var onTap: (@MainActor () -> Bool)?

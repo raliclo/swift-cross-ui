@@ -57,4 +57,4 @@ sleep,,,,,,40000,,android
 mouseup,385,154,,left,,,,android
 sleep,,,,,,1200000,,android
 taplabel,,,,,Pin,,the leading button,android
-sleep,,,,,,3000000,let the verdict show,android
+sleep,,,,,,4500000,let the verdict show,android

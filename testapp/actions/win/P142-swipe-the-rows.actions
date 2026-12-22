@@ -57,4 +57,4 @@ sleep,,,,,,40000,,windows
 mouseup,405,159,client,left,,,,windows
 sleep,,,,,,1200000,,windows
 taplabel,,,,,Pin,,the leading button,windows
-sleep,,,,,,3000000,let the verdict show,windows
+sleep,,,,,,4500000,let the verdict show,windows

@@ -57,4 +57,4 @@ sleep,,,,,,40000,,gtk
 mouseup,405,158,,left,,,,gtk
 sleep,,,,,,1200000,,gtk
 taplabel,,,,,Pin,,the leading button,gtk
-sleep,,,,,,3000000,let the verdict show,gtk
+sleep,,,,,,4500000,let the verdict show,gtk
