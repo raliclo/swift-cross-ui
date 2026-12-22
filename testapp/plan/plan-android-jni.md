@@ -203,9 +203,9 @@ Open decisions for the user / 待使用者決定:
 | Photo picker | `PhotosPicker`-shaped view + `@Environment(\.choosePhotos)` | `PHPickerViewController` | `PickVisualMedia` | `PHPickerViewController` | `FileOpenPicker` | portal FileChooser (images) |
 | Contact picker | `@Environment(\.chooseContacts)` → `[Contact]` | `CNContactPickerViewController` | API 37 `ACTION_PICK_CONTACTS`; API 36 `ACTION_PICK` | `CNContactPicker` | `ContactPicker` | Evolution Data Server — to verify |
 | Notifications | `Notifications.schedule(_:)`, `.ongoingProgress(...)` | `UNUserNotificationCenter`, ActivityKit | `NotificationManager`; API 37 `ProgressStyle` | `UNUserNotificationCenter` | Toast | portal `Notification` |
-| Haptics | `.sensoryFeedback(_:trigger:)` | `UIFeedbackGenerator` | `performHapticFeedback` / `Vibrator` | `NSHapticFeedbackManager` | → `.unavailable` (to verify) | → `.unavailable` (to verify) |
+| Haptics (P143) | `.sensoryFeedback(_:trigger:)`, `@Environment(\.playSensoryFeedback)` | `UIFeedbackGenerator` | `performHapticFeedback`, `Vibrator.hasVibrator` | `NSHapticFeedbackManager` | `InputHapticsManager`, then `VibrationDevice`; `.unavailable` without either device | feedbackd, then evdev `FF_HAPTIC` / `FF_RUMBLE`; `.unavailable` without either device |
 | Biometrics | `@Environment(\.authenticate)`; `biometryType` | `LAContext` | `BiometricPrompt` via SwiftCallback | `LAContext` | `UserConsentVerifier` | fprintd / polkit — to verify |
-| Share | `ShareLink(item:)` + `@Environment(\.share)` | `UIActivityViewController` | `createChooser(ACTION_SEND)`, explicit grant | `NSSharingServicePicker` | `DataTransferManager` | portal — to verify |
+| Share (P144) | `ShareLink(item:)` + `@Environment(\.share)` | `UIActivityViewController` | `createChooser(ACTION_SEND)`, `FileProvider` with an explicit grant | `NSSharingServicePicker` | `DataTransferManager` | no share portal exists (xdg-desktop-portal #12 open, 2026-12-22); GtkBackend's own sheet: copy, mail, apps that open the item |
 | Handoff | `.userActivity`, `.onContinueUserActivity` | `NSUserActivity` | API 37 `setHandoffEnabled` (36: `.unavailable`) | `NSUserActivity` | to verify | to verify |
 
 "To verify" cells are claims to demonstrate (CLAUDE.md) before any `.unavailable`.
