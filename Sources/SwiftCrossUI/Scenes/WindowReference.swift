@@ -79,6 +79,7 @@ final class WindowReference<SceneType: WindowingScene> {
     /// Where the content sits without ``keyboardPan``. 沒有 ``keyboardPan`` 時內容的位置。
     private var contentPosition = SIMD2<Int>.zero
     private var hasScheduledReveal = false
+    private var revealsAfterUpdate = false
     /// The height the content was last laid out in. 內容上次排版所用的高度。
     private var visibleHeight = 0
 
@@ -732,9 +733,13 @@ final class WindowReference<SceneType: WindowingScene> {
         // modifiers can be used to overwrite certain SwiftCrossUI behaviors
         viewGraph.commit()
 
-        if keyboard.isVisible {
+        // Only when the keyboard or the focus moved, so that content the user has
+        // scrolled away while typing stays where they put it.
+        // 只在鍵盤或焦點改變時，讓使用者在輸入期間捲開的內容留在原處。
+        if keyboard.isVisible, revealsAfterUpdate {
             scheduleReveal(backend: backend)
         }
+        revealsAfterUpdate = false
 
         if isFirstUpdate {
             // Cleared before showing, not after. Showing can resize the window
@@ -819,6 +824,7 @@ extension WindowReference {
         keyboardBackend.setKeyboardChangeHandler(ofWindow: window) { [weak self] in
             guard let self, !self.isFirstUpdate else { return }
             self.cachedWindowSize = nil
+            self.revealsAfterUpdate = true
             self.update(nil, backend: layoutBackend, environment: self.parentEnvironment)
         }
         KeyboardInspection.readers.append { [weak self] in
