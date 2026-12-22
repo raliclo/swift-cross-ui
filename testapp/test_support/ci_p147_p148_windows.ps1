@@ -1,12 +1,12 @@
 # P147 and P148 on Windows, beyond what the sweep can do. For CI only: it changes this machine's
-# location consent and the password of the user it runs as.
+# location consent and adds a user with a password.
 #   -Prepare            before the sweep: turn location on and let desktop apps use it
-#   -App147 -App148     after it: P147 without consent and with location off; P148 with the
-#                       account's password, right, wrong three times, cancelled, and closed by the app
+#   -App147 -App148     after it: P147 refused; P148 with that user's password, right, wrong three
+#                       times, wrong then right, cancelled, and closed by the app
 #
-# Windows 上的 P147 與 P148,補足 sweep 做不到的部分。僅供 CI 使用：它會改變這台機器的定位同意設定，以及執行者的密碼。
-# -Prepare 在 sweep 之前：開啟定位並允許桌面 app 使用。-App147 -App148 在 sweep 之後:P147 在沒有同意與定位關閉時的回答;P148 以帳號密碼
-# 測試正確、錯三次、取消，以及由 app 關閉。
+# Windows 上的 P147 與 P148,補足 sweep 做不到的部分。僅供 CI 使用：它會改變這台機器的定位同意設定，並新增一個有密碼的使用者。
+# -Prepare 在 sweep 之前：開啟定位並允許桌面 app 使用。-App147 -App148 在 sweep 之後:P147 被拒絕;P148 以該使用者的密碼測試正確、
+# 錯三次、先錯後對、取消，以及由 app 關閉。
 param([switch]$Prepare, [string]$App147, [string]$App148, [string]$Out = 'testapp/output/p147-p148')
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
