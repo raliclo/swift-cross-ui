@@ -12,13 +12,13 @@ import SwiftCrossUI
 //
 // NOTHING IS EVER SENT: no target is chosen, and the items are example text.
 //
-// `-p144 hold` instead opens the sheet with the file and keeps it up for 30 s, for a screenshot.
+// `-p144 hold` instead opens the sheet with the file and keeps it up for two minutes, for a screenshot.
 // Logs "P144 PASS (...)" or "P144 FAIL (...)".
 //
 // P144:作業系統的分享表單帶著項目出現，並在不送出的情況下關閉。動作檔點按 ShareLink,接著 app 從程式碼分享文字、連結與檔案。每次都
 // 等到 backend 說表單已出現——每個 backend 都是依系統的回答而說，不是因為提出了要求：出現了視窗、表單來取走項目——檢查項目在表單收到
 // 的東西之中，關閉表單，並檢查結果是 closed 或 cancelled。不存在的檔案與空的分享必須失敗，而且沒有表單。不會送出任何東西：不選擇任何
-// 目標，項目也只是範例文字。`-p144 hold` 改為以檔案開啟表單並保持 30 秒，供擷圖。
+// 目標，項目也只是範例文字。`-p144 hold` 改為以檔案開啟表單並保持兩分鐘，供擷圖。
 //
 // Build this file as a standalone app target.
 
@@ -259,7 +259,7 @@ struct P144View: View {
             note("held file ended: \(events.result!)")
         }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            try? await Task.sleep(nanoseconds: 120_000_000_000)
             task.cancel()
         }
         return failures.isEmpty
