@@ -982,7 +982,7 @@ extension WinUIBackend {
                     guard let content = window.content as? FrameworkElement else { return }
                     try? Application.current?.exit()
                     let shot = Self.snapshot(of: content)
-                    FileHandle.standardError.write(
+                    try? FileHandle.standardError.write(contentsOf:
                         Data(
                             ("snapshot-quit-test: snapshot "
                                 + (shot == nil ? "nil" : "taken")
@@ -994,7 +994,7 @@ extension WinUIBackend {
 
         #if canImport(InputEvent)
             if ActionFileReplay.requestedFile != nil {
-                FileHandle.standardError.write(
+                try? FileHandle.standardError.write(contentsOf:
                     Data("-actionfile: WinUIBackend show(window:) scheduling replay\n".utf8)
                 )
             }
@@ -1325,7 +1325,7 @@ extension WinUIBackend {
                     if let child = menu.items.getAt(UInt32(index)) { dump(child, 1) }
                 }
             }
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data(("menu-dump begin\n" + lines.joined(separator: "\n") + "\nmenu-dump end\n").utf8))
         }
     }

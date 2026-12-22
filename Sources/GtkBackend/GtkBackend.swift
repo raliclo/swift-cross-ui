@@ -927,7 +927,7 @@ extension GtkBackend {
                 ].joined(separator: ",")
                 out += "\n"
             }
-            FileHandle.standardOutput.write(Data(out.utf8))
+            try? FileHandle.standardOutput.write(contentsOf: Data(out.utf8))
             exit(0)
         }
 
@@ -1100,7 +1100,7 @@ extension GtkBackend {
             // 的索引。詳見 testapp/plan/plan-gpu-selection.md。
             if wanted > 2 {
                 let adapters = hardwareAdapterNames()
-                FileHandle.standardError.write(
+                try? FileHandle.standardError.write(contentsOf:
                     Data(
                         """
 
@@ -1151,7 +1151,7 @@ extension GtkBackend {
 
             let current = readGpuPreference(for: executable).map(String.init) ?? "unset"
             let defaultsToYes = CommandLine.arguments.contains("-y")
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data(
                     """
 
@@ -1175,7 +1175,7 @@ extension GtkBackend {
                 .trimmingCharacters(in: .whitespaces).lowercased()
             let answer = (typed?.isEmpty ?? true) ? (defaultsToYes ? "y" : "n") : typed!
             guard answer == "y" || answer == "yes" else {
-                FileHandle.standardError.write(
+                try? FileHandle.standardError.write(contentsOf:
                     Data("Cancelled; continuing on the current adapter.\n".utf8)
                 )
                 return
@@ -1184,7 +1184,7 @@ extension GtkBackend {
                 logger.notice("Could not write the GPU preference; continuing unchanged.")
                 return
             }
-            FileHandle.standardError.write(Data("Written. Restarting.\n".utf8))
+            try? FileHandle.standardError.write(contentsOf: Data("Written. Restarting.\n".utf8))
 
             let process = Process()
             process.executableURL = URL(fileURLWithPath: executable)
@@ -2615,7 +2615,7 @@ extension GtkBackend {
                 }
             }
             describe(UnsafeMutablePointer(model.pointer), 0)
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data(("menu-dump begin\n" + lines.joined(separator: "\n") + "\nmenu-dump end\n").utf8))
         }
         #if canImport(Darwin)
@@ -6823,12 +6823,12 @@ class CustomLabel: Gtk.Label {
                 let fresh = Self.styleString(contextFont, layoutFont, attributes)
                 if fresh != style {
                     Self.styleDifferences += 1
-                    FileHandle.standardError.write(
+                    try? FileHandle.standardError.write(contentsOf:
                         Data("text-cache: DIFFERENT style kept \(style) built \(fresh)\n".utf8))
                 }
                 Self.styleChecks += 1
                 if Self.styleChecks % 5000 == 0 {
-                    FileHandle.standardError.write(
+                    try? FileHandle.standardError.write(contentsOf:
                         Data("text-cache: style checks \(Self.styleChecks) different \(Self.styleDifferences)\n".utf8))
                 }
             }

@@ -56,10 +56,15 @@ enum P137 {
     nonisolated(unsafe) static var responses: [NotificationResponse] = []
 
     static func log(_ message: String) {
-        FileHandle.standardOutput.write(Data((message + "\n").utf8))
+        // try?: Windows starts the app for a tap on a toast with no usable stdout, and the
+        // non-throwing write traps there (W11, 2026-12-22). For the same start the log falls back to
+        // the temporary directory, not to a working directory nobody chose.
+        // try?:Windows 因點擊 toast 而啟動 app 時沒有可用的 stdout,不拋錯的 write 會在那裡中止行程(W11,2026-12-22)。
+        // 同樣的啟動下，紀錄改寫到暫存目錄，而不是沒人指定的工作目錄。
+        try? FileHandle.standardOutput.write(contentsOf: Data((message + "\n").utf8))
         let path = URL(
             fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
-                ?? FileManager.default.currentDirectoryPath
+                ?? FileManager.default.temporaryDirectory.path
         ).appendingPathComponent("p137-debug-events.log")
         let data = Data("\(Date()) \(message)\n".utf8)
         if let handle = try? FileHandle(forWritingTo: path) {

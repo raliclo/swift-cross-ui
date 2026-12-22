@@ -68,7 +68,7 @@ enum UpdateTimings {
         let sortedNow = overdue ? samples.sorted() : []
         lock.unlock()
         if overdue {
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data((summary(of: sortedNow, first: firstNow) + "\n").utf8))
         }
         reportQueue.asyncAfter(deadline: .now() + 1.5) {
@@ -81,7 +81,7 @@ enum UpdateTimings {
             let sorted = samples.sorted()
             let firstNow = first
             lock.unlock()
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data((summary(of: sorted, first: firstNow) + "\n").utf8))
         }
     }

@@ -1404,7 +1404,7 @@
             pump(0.02)
             try post(phase: 4, value: 0)
             pump(0.1)
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data(
                     ("-\(magnify ? "pinch" : "rotate"): total \(total) over \(seconds)s"
                         + " via HID gesture events at (\(Int(point.x)),\(Int(point.y)))\n").utf8
@@ -1604,7 +1604,7 @@
                 // 任何東西。2026-10-16 gtk4 sweep 的每一次捲動都沒有移動。因此 GDK 的事件留在佇列裡，與上方點擊
                 // 路徑留下它的按壓一樣。
                 if Self.isGdkWindow(window) {
-                    FileHandle.standardError.write(
+                    try? FileHandle.standardError.write(contentsOf:
                         Data(
                             ("-scroll: dx=\(dx) dy=\(dy) via HID at (\(Int(point.x)),\(Int(point.y)))"
                                 + " to GDK, one event per notch, left on the queue\n").utf8
@@ -1630,7 +1630,7 @@
                 let describe: (NSPoint?) -> String = { origin in
                     origin.map { "(\(Int($0.x)),\(Int($0.y)))" } ?? "none"
                 }
-                FileHandle.standardError.write(
+                try? FileHandle.standardError.write(contentsOf:
                     Data(
                         ("-scroll: dx=\(dx) dy=\(dy) via HID at (\(Int(point.x)),\(Int(point.y)))"
                             + " scrollView=\(scrollView.map { "\(type(of: $0))" } ?? "none")"
@@ -1713,7 +1713,7 @@
                     + " lineScroll=\(Int(scrollView.verticalLineScroll))"
                     + " afterCompensation=\(describe(scrollView.contentView.bounds.origin))"
             }
-            FileHandle.standardError.write(Data((note + "\n").utf8))
+            try? FileHandle.standardError.write(contentsOf: Data((note + "\n").utf8))
         }
 
     }

@@ -254,6 +254,6 @@ extension WinUIBackend {
     /// would report.
     /// 寫到 stderr 而不是 logger:默默顯示不出來的對話框看起來就像使用者取消,而那是唯一不會有人回報的結果。
     private static func reportDialogFailure(_ message: String) {
-        FileHandle.standardError.write(Data("WinUIBackend file dialog: \(message)\n".utf8))
+        try? FileHandle.standardError.write(contentsOf: Data("WinUIBackend file dialog: \(message)\n".utf8))
     }
 }

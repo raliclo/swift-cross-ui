@@ -97,7 +97,7 @@
                 // OS 的拒絕要說出來而不是吞掉：未簽章或位置不對的 bundle 在這裡回錯誤，只看狀態會讀成「尚未詢問」。
                 let message = error.map { "\($0)" }
                 if let message {
-                    FileHandle.standardError.write(
+                    try? FileHandle.standardError.write(contentsOf:
                         Data("UNUserNotificationCenter.requestAuthorization failed: \(message)\n".utf8)
                     )
                 }

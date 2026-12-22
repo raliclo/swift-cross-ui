@@ -162,7 +162,7 @@ public class Mesh3DGLView: GLArea {
                 // shaders and nothing anywhere reported it (2026-10-07).
                 // 在 stderr 說一次：否則 view 只是一片空白、看不出原因——WSLg 下 GLES context 拒絕了 GL 3.3
                 // 的 shader,而任何地方都沒有回報(2026-10-07)。
-                FileHandle.standardError.write(Data("Mesh3DGLView: \(shaderError ?? "")\n".utf8))
+                try? FileHandle.standardError.write(contentsOf: Data("Mesh3DGLView: \(shaderError ?? "")\n".utf8))
                 return
             }
             rendererName = String(cString: scui_mesh3d_renderer_name(handle))

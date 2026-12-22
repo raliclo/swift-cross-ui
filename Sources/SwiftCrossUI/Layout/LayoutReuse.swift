@@ -135,7 +135,7 @@ public enum LayoutReuse {
     static func reportMismatch(view: String, proposal: ProposedViewSize, reused: ViewSize, computed: ViewSize) {
         mismatchCount += 1
         guard reportedMismatches.insert(view).inserted else { return }
-        FileHandle.standardError.write(
+        try? FileHandle.standardError.write(contentsOf:
             Data(
                 "layout-reuse mismatch: \(view) proposed \(proposal) reused \(reused) computed \(computed)\n".utf8
             )
@@ -155,7 +155,7 @@ public enum LayoutReuse {
     /// 第 2 項)。`reusable` 是重用了(檢查模式下是「可以重用」)的最後一次呼叫;`unreusable` 與 `no-record` 是重新計算的。
     static func reportCounts() {
         guard isChecking else { return }
-        FileHandle.standardError.write(
+        try? FileHandle.standardError.write(contentsOf:
             Data(
                 ("layout-reuse counts: reusable \(candidateCount) unreusable \(unreusableCount) "
                     + "no-record \(noRecordCount) mismatches \(mismatchCount)\n").utf8

@@ -535,7 +535,7 @@ public class Table: ScrolledWindow {
             let line =
                 "table: selectable=\(isTextSelectable) cells=\(cellWidgets.count) "
                 + "labels=\(reached) headers=\(headerLabels.count)\n"
-            FileHandle.standardError.write(Data(line.utf8))
+            try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
         }
     }
 

@@ -193,7 +193,7 @@ final class AppKitHitTestingContainer: NSView {
     /// 建置也是。寫入 stderr、不緩衝,那正是動作檔各行本來就使用的串流。
     private static func report(_ message: String) {
         guard DebugFeatures.isEnabled else { return }
-        FileHandle.standardError.write(Data("-hittest: \(message)\n".utf8))
+        try? FileHandle.standardError.write(contentsOf: Data("-hittest: \(message)\n".utf8))
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {

@@ -308,7 +308,7 @@ public enum ActionFileReplay {
     /// 輸出點,而那正是本函式自己的註記要求呼叫端避免的漂移。
     public static func report(_ message: String) {
         let line = "-actionfile: \(message)\n"
-        FileHandle.standardError.write(Data(line.utf8))
+        try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
 
         // Append, or create -- but never replace. `write(to:)` is not a
         // fallback for a handle that cannot be opened, because it truncates: a

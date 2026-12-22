@@ -2907,7 +2907,7 @@ public class NSCustomWindow: NSWindow {
     private static func traceBackSwipe(_ message: @autoclosure () -> String) {
         // stderr, unbuffered: a run ends with the app being killed.
         // 寫到 stderr(不經緩衝):一次執行以 app 被終止結束。
-        if tracesBackSwipe { FileHandle.standardError.write(Data("SCUI-BackSwipe: \(message())\n".utf8)) }
+        if tracesBackSwipe { try? FileHandle.standardError.write(contentsOf: Data("SCUI-BackSwipe: \(message())\n".utf8)) }
     }
 
     private func trackBackSwipe(_ event: NSEvent) -> Bool {

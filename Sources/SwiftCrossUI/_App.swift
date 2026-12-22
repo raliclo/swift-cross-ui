@@ -99,7 +99,7 @@ class _App<AppRoot: App> {
         let requested = GraphicsAdapterSelection(number: number)
 
         guard let adapters = backend as? any BackendFeatures.GraphicsAdapters else {
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data(
                     """
                     -GPU \(number): \(type(of: backend)) does not implement adapter selection, so \
@@ -131,7 +131,7 @@ class _App<AppRoot: App> {
         // 為了這件事：一個悄悄解析成別的東西的選擇，正是整個功能所要防止的失敗；而單獨的
         // `.applied` 即使答案是另一張卡，讀起來仍然像成功。
         let fallback = resolution.fellBackBecause.map { " (fell back: \($0))" } ?? ""
-        FileHandle.standardError.write(
+        try? FileHandle.standardError.write(contentsOf:
             Data("-GPU \(number): \(description)\(fallback)\n".utf8)
         )
     }

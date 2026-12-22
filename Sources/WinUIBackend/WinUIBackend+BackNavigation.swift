@@ -111,7 +111,7 @@ enum WinUIBackNavigation {
     /// One line on stderr, unbuffered, so it survives the app being killed.
     /// stderr 上的一行(不經緩衝),app 被終止也不會遺失。
     nonisolated static func log(_ message: String) {
-        FileHandle.standardError.write(Data("SCUI-BackNavigation: \(message)\n".utf8))
+        try? FileHandle.standardError.write(contentsOf: Data("SCUI-BackNavigation: \(message)\n".utf8))
     }
 
     // MARK: Thread messages

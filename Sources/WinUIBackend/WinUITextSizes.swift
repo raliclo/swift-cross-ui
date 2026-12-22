@@ -104,6 +104,6 @@ enum WinUITextSizes {
         }
     }
     private static func log(_ message: String) {
-        FileHandle.standardError.write(Data("text-cache: \(message)\n".utf8))
+        try? FileHandle.standardError.write(contentsOf: Data("text-cache: \(message)\n".utf8))
     }
 }

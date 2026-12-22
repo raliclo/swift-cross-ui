@@ -479,7 +479,7 @@ final class WindowReference<SceneType: WindowingScene> {
         }
 
         if ProcessInfo.processInfo.environment["SCUI_DEBUG_WINDOW_SIZE"] == "1" {
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data(
                     ("-window: proposed \(proposedWindowSize) minimum \(minimumWindowSize.vector) "
                         + "maximum \(maximumWindowSize?.vector.description ?? "nil") "

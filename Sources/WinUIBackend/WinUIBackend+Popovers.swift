@@ -387,7 +387,7 @@ final class PopoverArrow {
         if ProcessInfo.processInfo.environment["SCUI_DEBUG_POPOVER_ARROW"] == "1" {
             // stderr, unbuffered: a `print` into a pipe is lost when the process is killed.
             // 寫到不緩衝的 stderr:`print` 寫進管線時,行程被結束就會遺失。
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data(
                     ("popover arrow: panel \(panel.minX),\(panel.minY)-\(panel.maxX),\(panel.maxY)"
                         + " anchor \(target.minX),\(target.minY)-\(target.maxX),\(target.maxY)\n").utf8

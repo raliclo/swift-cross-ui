@@ -249,7 +249,7 @@ final class NSCursorTarget: NSView {
     /// `-hittest:` 行完全一致,理由也相同:那正是動作檔各行本來就使用的串流。
     private static func report(_ message: String) {
         guard DebugFeatures.isEnabled else { return }
-        FileHandle.standardError.write(Data("-cursor: \(message)\n".utf8))
+        try? FileHandle.standardError.write(contentsOf: Data("-cursor: \(message)\n".utf8))
     }
 
     /// **Only a log line. AppKit puts the arrow back by itself, measured 2026-09-27.**

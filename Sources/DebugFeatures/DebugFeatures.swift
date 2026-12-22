@@ -136,7 +136,7 @@ public enum DebugFeatures {
     public static func log(_ message: @autoclosure () -> String) {
         #if SCUI_DEBUG
         guard isEnabled else { return }
-        FileHandle.standardError.write(Data((message() + "\n").utf8))
+        try? FileHandle.standardError.write(contentsOf: Data((message() + "\n").utf8))
         #endif
     }
 

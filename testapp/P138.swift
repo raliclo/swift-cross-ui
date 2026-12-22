@@ -39,7 +39,7 @@ import SwiftCrossUI
 
 enum P138 {
     static func log(_ message: String) {
-        FileHandle.standardOutput.write(Data(("[P138] " + message + "\n").utf8))
+        try? FileHandle.standardOutput.write(contentsOf: Data(("[P138] " + message + "\n").utf8))
         let data = Data("\(Date()) \(message)\n".utf8)
         for path in paths() {
             if let handle = try? FileHandle(forWritingTo: path) {

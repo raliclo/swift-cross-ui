@@ -231,7 +231,7 @@ final class AndroidSynthesiser: Synthesiser, @unchecked Sendable {
                 // Said, because the point this origin places would otherwise be
                 // off by the push with nothing to show why.
                 // 說出來，否則這個原點所放的點會差一段下移，而沒有任何東西說明原因。
-                FileHandle.standardError.write(
+                try? FileHandle.standardError.write(contentsOf:
                     Data(
                         ("-actionfile: the root scroll host was still moving after 4 s; "
                             + "measured at (\(shift[0]), \(shift[1])) px\n").utf8
@@ -454,7 +454,7 @@ final class AndroidSynthesiser: Synthesiser, @unchecked Sendable {
             revealShift.y += Int(moved[1])
             position.x -= Int(moved[0])
             position.y -= Int(moved[1])
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data(
                     ("-actionfile: scrolled the root by (\(moved[0]), \(moved[1])) px to reach "
                         + "(\(Int(point.x)), \(Int(point.y)))\n").utf8
@@ -561,7 +561,7 @@ final class AndroidSynthesiser: Synthesiser, @unchecked Sendable {
             return (described?.toString() ?? "", [])
         }
         guard record != nil else {
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data(
                     "-actionfile: aim \(index)\t\(position.x)\t\(position.y)\t\(answer.described)\n"
                         .utf8
@@ -572,14 +572,14 @@ final class AndroidSynthesiser: Synthesiser, @unchecked Sendable {
         let resolved = answer.resolved
         let by = ["unmatched", "inside", "near", "inside-resized"]
         guard resolved.count == 5, resolved[2] != 0 else {
-            FileHandle.standardError.write(
+            try? FileHandle.standardError.write(contentsOf:
                 Data("-actionfile: aimed \(index) (\(position.x), \(position.y)) by=unmatched\n"
                     .utf8)
             )
             return position
         }
         let moved = (x: Int(resolved[0]), y: Int(resolved[1]))
-        FileHandle.standardError.write(
+        try? FileHandle.standardError.write(contentsOf:
             Data(
                 (
                     "-actionfile: aimed \(index) (\(position.x), \(position.y)) -> (\(moved.x), \(moved.y)) "
@@ -1486,7 +1486,7 @@ extension AndroidSynthesiser {
             + "window is in front, and FrontWindows found none with focus to deliver to. Touches "
             + "synthesised here then go to the activity's window and cannot reach "
             + "it; this click will do nothing. See AndroidSynthesiser.\n"
-        FileHandle.standardError.write(Data(line.utf8))
+        try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
     }
 
     /// Runs the body on the UI thread and waits for it.
