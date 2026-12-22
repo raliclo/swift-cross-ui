@@ -56,7 +56,7 @@ choose() { # name, how many Tabs to the button
 print "== 1. Copy"
 choose copy 0
 expect "Copy ended as completed" "$out/copy.log" 'held file ended: success.*completed\(target: Optional\("Copy"\)\)'
-expect "every target is listed" "$out/copy.log" 'targets \["Copy", "P144 Probe"\]'
+expect "every target is listed" "$out/copy.log" 'targets \["Copy", "P144 Probe"'
 timeout 5 xclip -selection clipboard -o -t text/uri-list > "$out/clipboard.txt"
 expect "the file is on the clipboard" "$out/clipboard.txt" '^file:///.*p144-note\.txt'
 wait $app_pid

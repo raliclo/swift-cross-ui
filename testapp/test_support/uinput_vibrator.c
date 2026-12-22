@@ -19,7 +19,11 @@ int main(void) {
     setup.id.bustype = BUS_VIRTUAL;
     strcpy(setup.name, "P143 vibrator");
     if (device < 0 || ioctl(device, UI_SET_EVBIT, EV_FF) < 0 ||
-        ioctl(device, UI_SET_FFBIT, FF_RUMBLE) < 0 || ioctl(device, UI_DEV_SETUP, &setup) < 0 ||
+        // The bits the kernel gives every rumble motor (input_ff_create_memless); feedbackd wants
+        // FF_PERIODIC as well. / 核心給每個 rumble 馬達的位元(input_ff_create_memless);feedbackd 也要求 FF_PERIODIC。
+        ioctl(device, UI_SET_FFBIT, FF_RUMBLE) < 0 || ioctl(device, UI_SET_FFBIT, FF_PERIODIC) < 0 ||
+        ioctl(device, UI_SET_FFBIT, FF_SINE) < 0 || ioctl(device, UI_SET_FFBIT, FF_GAIN) < 0 ||
+        ioctl(device, UI_DEV_SETUP, &setup) < 0 ||
         ioctl(device, UI_DEV_CREATE) < 0) {
         perror("uinput");
         return 1;
