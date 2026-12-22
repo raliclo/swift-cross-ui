@@ -52,9 +52,14 @@ scui_win_share *scui_win_share_present(void *window, const uint16_t *title,
                                        const uint16_t *link, const uint16_t *const *files,
                                        int fileCount, scui_win_share_presented presented,
                                        scui_win_share_finished finished, void *context);
-// Windows has no call that closes the share UI. It closes when another window is activated, so
-// this activates the window it was opened for. / Windows 沒有關閉分享 UI 的呼叫。另一個視窗啟用時它就關閉，
-// 所以這裡啟用當初開啟它的那個視窗。
+// Asks for the share UI again, for a request it swallowed. / 再次要求分享 UI,用於它吞掉的要求。
+void scui_win_share_show_again(scui_win_share *share);
+// 1 when a window of another process is in front, with "class (process.exe)" in `name`; else 0.
+// 前景是其他行程的視窗時為 1,`name` 為「class (process.exe)」;否則為 0。
+int scui_win_share_foreground(scui_win_share *share, char *name, int size);
+// Windows has no call that closes the share UI. This presses Escape in the window in front, when that
+// is another process's, and activates the window the UI was opened for.
+// Windows 沒有關閉分享 UI 的呼叫。前景是其他行程的視窗時，這裡在其中按 Escape,並啟用當初開啟 UI 的那個視窗。
 void scui_win_share_dismiss(scui_win_share *share);
 // Drops the caller's reference. / 釋放呼叫者的參考。
 void scui_win_share_release(scui_win_share *share);

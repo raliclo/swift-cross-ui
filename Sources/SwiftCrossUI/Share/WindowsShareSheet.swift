@@ -6,13 +6,13 @@
     /// GtkBackend. See `WindowsDeviceServices/share.c`.
     ///
     /// Windows says the UI took the content by raising `DataRequested`. It has no
-    /// call that closes the UI, which closes when another window is activated;
-    /// dismissing activates the app's window, and a dismissal that Windows does
-    /// not confirm with `ShareCanceled` ends as ``ShareResult/closed``.
+    /// call that closes the UI: dismissing presses Escape in it and activates the
+    /// app's window. A dismissal that Windows does not confirm with
+    /// `ShareCanceled` ends as ``ShareResult/closed`` once the app is in front.
     ///
     /// Windows 的分享 UI `DataTransferManager`,由 WinUIBackend 與 GtkBackend 共用。見 `WindowsDeviceServices/share.c`。
-    /// Windows 以引發 `DataRequested` 表示 UI 取走了內容。它沒有關閉 UI 的呼叫，另一個視窗啟用時 UI 就關閉；因此關閉的
-    /// 做法是啟用 app 的視窗，而 Windows 沒有以 `ShareCanceled` 確認的關閉，結果是 ``ShareResult/closed``。
+    /// Windows 以引發 `DataRequested` 表示 UI 取走了內容。它沒有關閉 UI 的呼叫：關閉的做法是在其中按 Escape,並啟用 app
+    /// 的視窗。Windows 沒有以 `ShareCanceled` 確認的關閉，在 app 回到前景時以 ``ShareResult/closed`` 結束。
     @MainActor
     public final class WindowsShareSheet {
         private static let service = "DataTransferManager"
@@ -67,11 +67,12 @@
 
             sheet.handle = scui_win_share_present(
                 window, strings[0], strings[1], strings[2], strings[3], &paths, Int32(files.count),
-                { context, evidence in
+                // @Sendable: these may arrive on any thread. / @Sendable:可能在任何執行緒上到達。
+                { @Sendable context, evidence in
                     let evidence = evidence.map { String(cString: $0) } ?? ""
                     WindowsShareSheet.onMain(context) { $0.presented(evidence) }
                 },
-                { context, status, text in
+                { @Sendable context, status, text in
                     let text = text.map { String(cString: $0) } ?? ""
                     WindowsShareSheet.onMain(context) { sheet in
                         sheet.finished(status: status, text: text)
@@ -80,15 +81,23 @@
                 },
                 context
             )
-            DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-                MainActor.assumeIsolated {
-                    guard !sheet.isPresented else { return }
-                    sheet.end(
-                        .failure(
-                            .failed(
-                                service: service,
-                                answer: "the share UI never asked for the content (DataRequested)")))
+            // A share UI that is still closing swallows the next request: it returns S_OK and never
+            // raises DataRequested (P144's second share, CI run 51053526088). So ask again.
+            // 仍在關閉中的分享 UI 會吞掉下一個要求：回傳 S_OK 卻從不引發 DataRequested(P144 的第二次分享,
+            // CI run 51053526088)。所以再要求一次。
+            Task { @MainActor in
+                for _ in 0..<4 {
+                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    guard !sheet.isPresented, !sheet.isFinished, let handle = sheet.handle else { return }
+                    scui_win_share_show_again(handle)
                 }
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                guard !sheet.isPresented else { return }
+                sheet.end(
+                    .failure(
+                        .failed(
+                            service: service,
+                            answer: "the share UI never asked for the content (DataRequested)")))
             }
         }
 
@@ -108,6 +117,29 @@
         private func presented(_ evidence: String) {
             guard !isPresented, !isFinished else { return }
             isPresented = true
+            Task { @MainActor in
+                // The UI is a window of another process that takes the foreground: wait for it.
+                // UI 是另一個行程的視窗，會取得前景：等它。
+                var front: String?
+                for _ in 0..<30 where front == nil && !isFinished {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    front = foreignForeground()
+                }
+                guard !isFinished else { return }
+                announce(evidence + "; " + (front.map { "in front: \($0)" } ?? "the app stayed in front"))
+            }
+        }
+
+        /// The foreground window when it is not the app's, as "class (process)".
+        /// 前景視窗不是 app 的時候，以「class (process)」表示。
+        private func foreignForeground() -> String? {
+            guard let handle else { return nil }
+            var name = [CChar](repeating: 0, count: 512)
+            guard scui_win_share_foreground(handle, &name, Int32(name.count)) != 0 else { return nil }
+            return name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+        }
+
+        private func announce(_ evidence: String) {
             onPresented(
                 SharePresentation(
                     service: Self.service,
@@ -122,11 +154,23 @@
                 ))
         }
 
+        /// Closed only when Windows shows it: ShareCanceled, or the app back in front.
+        /// 只有 Windows 顯示已關閉才算關閉:ShareCanceled,或 app 回到前景。
         private func dismiss() {
             guard let handle, !isFinished else { return }
             scui_win_share_dismiss(handle)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                MainActor.assumeIsolated { self.end(.success(.closed)) }
+            Task { @MainActor in
+                for attempt in 0..<50 where !isFinished {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    if attempt >= 10, foreignForeground() == nil {
+                        end(.success(.closed))
+                    }
+                }
+                end(
+                    .failure(
+                        .failed(
+                            service: Self.service,
+                            answer: "the share UI did not close: \(foreignForeground() ?? "unknown")")))
             }
         }
 

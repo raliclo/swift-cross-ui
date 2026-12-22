@@ -5,4 +5,4 @@ action,x,y,origin,button,key,micros,note,platform
 # expect: log-contains P144 PASS
 sleep,,,,,,2500000,let the window settle,windows
 taplabel,,,,,Share the link,,open the share sheet from the ShareLink,windows
-sleep,,,,,,24000000,let the four sheets open and close,windows
+sleep,,,,,,45000000,let the four sheets open and close -- Windows can swallow a request made while the last sheet closes; asked again after 2.5 s,windows

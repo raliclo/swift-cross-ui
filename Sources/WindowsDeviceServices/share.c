@@ -496,7 +496,50 @@ scui_win_share *scui_win_share_present(void *window, const uint16_t *title,
     return share;
 }
 
-void scui_win_share_dismiss(scui_win_share *share) { SetForegroundWindow(share->window); }
+void scui_win_share_show_again(scui_win_share *share) {
+    void *interop = NULL;
+    if (SUCCEEDED(scui_activation_factory(MANAGER_CLASS, &managerInteropID, &interop))) {
+        SCUI_CALL(interop, 4, (void *, HWND))(interop, share->window);
+        scui_object_release(interop);
+    }
+}
+
+int scui_win_share_foreground(scui_win_share *share, char *name, int size) {
+    HWND front = GetForegroundWindow();
+    DWORD process = 0;
+    name[0] = 0;
+    if (front == NULL || front == share->window) {
+        return 0;
+    }
+    GetWindowThreadProcessId(front, &process);
+    if (process == GetCurrentProcessId()) {
+        return 0;
+    }
+    wchar_t class[128] = L"", path[MAX_PATH] = L"";
+    DWORD length = MAX_PATH;
+    GetClassNameW(front, class, 128);
+    HANDLE handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process);
+    if (handle != NULL) {
+        QueryFullProcessImageNameW(handle, 0, path, &length);
+        CloseHandle(handle);
+    }
+    const wchar_t *file = wcsrchr(path, L'\\');
+    snprintf(name, (size_t)size, "%ls (%ls)", class, file != NULL ? file + 1 : L"unknown process");
+    return 1;
+}
+
+void scui_win_share_dismiss(scui_win_share *share) {
+    char name[256];
+    if (scui_win_share_foreground(share, name, sizeof name)) {
+        // Goes to the window in front, which is the share UI and not this app. Having made the
+        // last input also lets this process take the foreground back.
+        // 送到前景的視窗，也就是分享 UI 而不是本 app。身為最後一個輸入來源，本行程也因此能取回前景。
+        INPUT keys[2] = {{.type = INPUT_KEYBOARD, .ki = {.wVk = VK_ESCAPE}},
+                         {.type = INPUT_KEYBOARD, .ki = {.wVk = VK_ESCAPE, .dwFlags = KEYEVENTF_KEYUP}}};
+        SendInput(2, keys, sizeof keys[0]);
+    }
+    SetForegroundWindow(share->window);
+}
 
 void scui_win_share_release(scui_win_share *share) {
     // The manager lives as long as the window, and its handlers hold the share.

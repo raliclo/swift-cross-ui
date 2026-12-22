@@ -59,7 +59,11 @@
             let context = Unmanaged.passRetained(Pending(completion)).toOpaque()
             scui_win_haptics_play(
                 waveform, Waveform.click, intensity,
-                { context, status, call, answer in
+                // @Sendable: called on a worker thread. Without it the closure is main-actor code
+                // and the runtime stops the process there (P143 on Windows, CI run 51053526088).
+                // @Sendable:會在 worker 執行緒上呼叫。少了它,closure 就是 main actor 的程式碼,runtime 會在那裡中止行程
+                // (Windows 上的 P143,CI run 51053526088)。
+                { @Sendable context, status, call, answer in
                     let report = SensoryFeedbackReport(
                         service: "Windows.Devices.Haptics",
                         call: call.map { String(cString: $0) } ?? "",
