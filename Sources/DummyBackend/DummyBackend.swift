@@ -351,6 +351,18 @@ public final class DummyBackend:
     public var incomingURLHandler: ((URL) -> Void)?
     /// What ``playSensoryFeedback`` was asked for, in order. / 依序記錄要求播放的回饋。
     @_spi(Backends) public var playedSensoryFeedback: [SensoryFeedback] = []
+
+    /// Location and authentication, set and read by tests. 由測試設定與讀取的位置與驗證。
+    @_spi(Backends) public var locationPermission = DevicePermissionStatus.notDetermined
+    @_spi(Backends) public var locationPermissionAnswer = DevicePermissionStatus.authorized
+    /// The running requests, by the order they started; a stopped one is gone.
+    /// 執行中的要求，依啟動順序編號；停止的就不在了。
+    @_spi(Backends) public var runningLocationUpdates:
+        [Int: (request: LocationRequest, send: @MainActor (LocationEvent) -> Void)] = [:]
+    @_spi(Backends) public var startedLocationUpdates = 0
+    @_spi(Backends) public var authenticationAnswer:
+        Result<Authentication, AuthenticationError>?
+    @_spi(Backends) public var cancelledAuthentications = 0
     /// What the share sheet was opened with, in order. / 依序記錄分享表單開啟時帶的內容。
     @_spi(Backends) public var shareRequests: [(request: ShareRequest, hasAnchor: Bool)] = []
     public var appPhase = AppPhase.active

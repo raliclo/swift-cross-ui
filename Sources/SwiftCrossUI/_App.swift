@@ -37,6 +37,9 @@ class _App<AppRoot: App> {
         // 通知(本機與推播)經由 backend 送進 app;見 Notifications。
         Notifications.install(backend)
         RemoteNotifications.install(backend)
+        // LocationUpdates and DevicePermission have no environment to find the backend in.
+        // LocationUpdates 與 DevicePermission 沒有可以找到 backend 的 environment。
+        LocationServices.install(backend)
     }
 
     func refreshSceneGraph() {
