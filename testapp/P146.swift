@@ -215,7 +215,9 @@ struct P146View: View {
             Text(verdict)
             ScrollView {
                 VStack(spacing: 8) {
-                    ForEach(Array(1...20), id: \.self) { row in
+                    // Enough rows to put the field below the fold on a phone too.
+                    // 列數足以讓欄位在手機上也位於可見範圍之下。
+                    ForEach(Array(1...60), id: \.self) { row in
                         Text("Row \(row)")
                     }
                     TextField("Scrolled", text: $scrolledText)
