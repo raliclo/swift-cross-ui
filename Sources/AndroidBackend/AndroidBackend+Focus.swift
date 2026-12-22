@@ -169,18 +169,42 @@ extension AndroidBackend: BackendFeatures.FocusableViews {
         if let hooks = widget.as(SwiftViewGroup.self)?.hooksObject(as: FocusableHooks.self), !hooks.focusableNow {
             return false
         }
+        // A `TextField` reaches here as the container around its EditText, and a
+        // container made focusable takes the focus itself: the binding then said
+        // "focused" while no field was, and no keyboard could open (P146, CI run
+        // 51143853443). UIKitBackend looks for the one responder inside, likewise.
+        // `TextField` 抵達此處時是包著 EditText 的容器，而被設為可取得焦點的容器會自己取得焦點:binding 說「已取得焦點」,但沒有任何欄位有焦點，
+        // 鍵盤也不可能開啟(P146,CI run 51143853443)。UIKitBackend 同樣會尋找其中唯一的 responder。
+        if let input = Self.onlyTextInput(in: widget) {
+            guard input.requestFocus() else { return false }
+            // `requestFocus` alone does not open the keyboard; `@FocusState` does in
+            // SwiftUI, and UIKit does by itself.
+            // 只有 `requestFocus` 不會開啟鍵盤;SwiftUI 的 `@FocusState` 會,UIKit 本身就是如此。
+            if let ime = try? JavaClass<WindowInsetsType>(environment: Self.env).ime() {
+                input.getWindowInsetsController()?.show(ime)
+            }
+            return true
+        }
         widget.setFocusable(true)
         widget.setFocusableInTouchMode(true)
-        guard widget.requestFocus() else { return false }
-        // A text field focused in code opens the keyboard, as `@FocusState` does in
-        // SwiftUI and as UIKit does by itself; `requestFocus` alone does not.
-        // 以程式取得焦點的文字欄位會開啟鍵盤，與 SwiftUI 的 `@FocusState` 相同,UIKit 本身就是如此；只有 `requestFocus` 不會開啟。
-        if widget.as(SwiftEditText.self) != nil,
-            let ime = try? JavaClass<WindowInsetsType>(environment: Self.env).ime()
-        {
-            widget.getWindowInsetsController()?.show(ime)
+        return widget.requestFocus()
+    }
+
+    /// The one text input in `widget`; `nil` for none or several.
+    /// `widget` 中唯一的文字輸入；沒有或有多個時為 `nil`。
+    private static func onlyTextInput(in widget: Widget) -> SwiftEditText? {
+        var found: [SwiftEditText] = []
+        func search(_ view: Widget) {
+            if let input = view.as(SwiftEditText.self) {
+                found.append(input)
+            } else if let group = view.as(AndroidKit.ViewGroup.self) {
+                for index in 0..<group.getChildCount() where found.count < 2 {
+                    if let child = group.getChildAt(index) { search(child) }
+                }
+            }
         }
-        return true
+        search(widget)
+        return found.count == 1 ? found[0] : nil
     }
 
     public func unfocus(_ widget: Widget) {

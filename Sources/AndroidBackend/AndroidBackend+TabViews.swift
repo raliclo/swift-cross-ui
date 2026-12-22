@@ -254,7 +254,12 @@ extension AndroidBackend: BackendFeatures.TabViews {
 
     private func barHeight(_ state: AndroidTabState) -> Int {
         if let height = state.height { return height }
-        let height = max(naturalSize(of: state.barView).y, 56)
+        // Its minimum height, 80 in Material 3: measured without limits it says less,
+        // because `BottomNavigationView` caps its minimum by the size it is offered.
+        // 其最小高度,Material 3 為 80:不給限制時量出來較小，因為 `BottomNavigationView` 以所得到的大小限制自己的最小值。
+        let density = AndroidBackend.density { state.barView.getResources().getDisplayMetrics().density }
+        let minimum = Int((Float(state.barView.getMinimumHeight()) / density).rounded(.up))
+        let height = max(naturalSize(of: state.barView).y, minimum, 56)
         state.height = height
         return height
     }
