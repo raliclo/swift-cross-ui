@@ -113,6 +113,8 @@ public typealias FullAppBackend =
         // 宣告 `BackendFeatures.BackNavigation` 與 `BackendFeatures.SheetBackNavigation`。
         & BackendFeatures.BackNavigation
         & BackendFeatures.SheetBackNavigation
+        & BackendFeatures.SearchFields
+        & BackendFeatures.ListSwipeActions
 
 /// A typealias for ``FullAppBackend``.
 ///

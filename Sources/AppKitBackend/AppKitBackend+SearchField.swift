@@ -3,7 +3,7 @@ import AppKit
 
 /// `NSSearchField` for ``SwiftCrossUI/View/searchable(text:placement:prompt:)``.
 /// 供 ``SwiftCrossUI/View/searchable(text:placement:prompt:)`` 使用的 `NSSearchField`。
-extension AppKitBackend: BackendFeatures.SearchFields {
+extension AppKitBackend {  // BackendFeatures.SearchFields, through FullAppBackend
     public func createSearchField() -> Widget {
         NSObservableSearchField(frame: .zero)
     }

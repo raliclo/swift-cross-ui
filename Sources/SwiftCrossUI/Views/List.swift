@@ -463,6 +463,9 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
             )
             childResults.append(childResult)
         }
+        if childResults.contains(where: { !$0.preferences.swipeActions.isEmpty }) {
+            logger.warnOnce("\(type(of: backend)) doesn't support swipeActions; rows don't move")
+        }
 
         let height = childResults.map(\.size.height).map { rowHeight in
             max(

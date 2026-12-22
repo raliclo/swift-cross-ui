@@ -13,7 +13,8 @@ import SwiftCrossUI
 //   3. swipes Bravo left all the way    -> Delete, the first one, runs by itself
 //   4. swipes Charlie right all the way -> the leading side has allowsFullSwipe
 //      false, so nothing may run; then clicks Pin
-// Logs "P142 PASS" when the events were exactly those four in that order and the
+//   5. clicks Alpha, which ends the check
+// Logs "P142 PASS" when the events were exactly those five in that order and the
 // rows left are Alpha, Charlie, Delta. Otherwise "P142 FAIL (...)", also when 120 s
 // pass without the last one.
 //
@@ -22,15 +23,17 @@ import SwiftCrossUI
 // 編號查過:`ls testapp` 與所有 origin 分支是 P0..P140。
 //
 // 動作檔：1. 點 Delta,它被選取，其他什麼都不發生。2. 把 Alpha 向左滑一部分，點第二個尾端按鈕 Flag。3. 把 Bravo 向左滑到底，
-// 第一個按鈕 Delete 自己執行。4. 把 Charlie 向右滑到底;leading 側的 allowsFullSwipe 為 false,所以什麼都不可以執行，然後點 Pin。
-// 事件恰好是這四個且順序相同、剩下的列是 Alpha、Charlie、Delta 時記下「P142 PASS」,否則「P142 FAIL (...)」;120 秒內沒有
+// 第一個按鈕 Delete 自己執行。4. 把 Charlie 向右滑到底;leading 側的 allowsFullSwipe 為 false,所以什麼都不可以執行，然後點 Pin。5. 點 Alpha,結束檢查。
+// 事件恰好是這五個且順序相同、剩下的列是 Alpha、Charlie、Delta 時記下「P142 PASS」,否則「P142 FAIL (...)」;120 秒內沒有
 // 最後一個也算失敗。
 //
 // Build this file as a standalone app target.
 
 enum P142 {
     static let title = "P142 Swipe actions"
-    static let expected = ["select Delta", "flag Alpha", "delete Bravo", "pin Charlie"]
+    static let expected = [
+        "select Delta", "flag Alpha", "delete Bravo", "pin Charlie", "select Alpha",
+    ]
 
     static func log(_ message: String) {
         FileHandle.standardOutput.write(Data((message + "\n").utf8))
@@ -108,11 +111,10 @@ struct P142View: View {
     func record(_ event: String) {
         events.append(event)
         P142.log("P142 \(event)")
-        if event.hasPrefix("pin") {
-            // Long enough for the click on Pin that follows a full swipe: had the swipe
-            // run Pin by itself, that click would add an event.
-            // 足夠等到滑到底之後對 Pin 的點擊：如果滑動已自行執行 Pin,那次點擊會多出一個事件。
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { finish() }
+        if event == P142.expected.last {
+            // The last click comes after everything an earlier swipe could have set off.
+            // 最後一次點擊發生在先前任何滑動可能觸發的事件之後。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { finish() }
         }
     }
 

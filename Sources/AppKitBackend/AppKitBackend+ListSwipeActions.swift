@@ -4,7 +4,7 @@ import AppKit
 /// `NSTableViewRowAction` for
 /// ``SwiftCrossUI/View/swipeActions(edge:allowsFullSwipe:content:)``.
 /// 供 ``SwiftCrossUI/View/swipeActions(edge:allowsFullSwipe:content:)`` 使用的 `NSTableViewRowAction`。
-extension AppKitBackend: BackendFeatures.ListSwipeActions {
+extension AppKitBackend {  // BackendFeatures.ListSwipeActions, through FullAppBackend
     public func setSwipeActionsProvider(
         ofSelectableListView listView: Widget,
         to provider: @escaping @MainActor (Int, HorizontalEdge) -> SwipeActionsConfiguration?
