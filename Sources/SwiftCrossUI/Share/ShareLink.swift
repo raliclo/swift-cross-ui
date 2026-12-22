@@ -46,9 +46,13 @@ public struct ShareLink<Label: View>: View {
         message: Text? = nil,
         @ViewBuilder label: () -> Label
     ) where Items.Element: Shareable {
+        self.init(items.map(\.shareItem), subject, message, label: label())
+    }
+
+    private init(_ items: [ShareItem], _ subject: Text?, _ message: Text?, label: Label) {
         self.request = ShareRequest(
-            items: items.map(\.shareItem), subject: subject?.string, message: message?.string)
-        self.label = label()
+            items: items, subject: subject?.string, message: message?.string)
+        self.label = label
     }
 
     public var body: some View {
@@ -76,7 +80,7 @@ public struct ShareLink<Label: View>: View {
 /// The link's widget, which a popover sheet (macOS, iPad) points at.
 /// 連結的 widget,popover 形式的表單(macOS、iPad)會指向它。
 @MainActor
-final class ShareAnchor {
+final class ShareAnchor: ObservableObject {
     var widget: Any?
     nonisolated init() {}
 }
@@ -110,9 +114,7 @@ extension ShareLink where Label == DefaultShareLinkLabel {
     public init(
         _ title: Text, item: some Shareable, subject: Text? = nil, message: Text? = nil
     ) {
-        self.init(item: item, subject: subject, message: message) {
-            DefaultShareLinkLabel(title: title)
-        }
+        self.init([item.shareItem], subject, message, label: DefaultShareLinkLabel(title: title))
     }
 
     public init<Items: Collection>(
@@ -124,8 +126,7 @@ extension ShareLink where Label == DefaultShareLinkLabel {
     public init<Items: Collection>(
         _ title: Text, items: Items, subject: Text? = nil, message: Text? = nil
     ) where Items.Element: Shareable {
-        self.init(items: items, subject: subject, message: message) {
-            DefaultShareLinkLabel(title: title)
-        }
+        self.init(
+            items.map(\.shareItem), subject, message, label: DefaultShareLinkLabel(title: title))
     }
 }

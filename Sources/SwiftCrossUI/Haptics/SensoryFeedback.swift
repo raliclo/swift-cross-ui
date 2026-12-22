@@ -27,8 +27,33 @@ public struct SensoryFeedback: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case success, warning, error, selection, increase, decrease, start, stop
         case alignment, levelChange, pathComplete
-        /// `sharpness` is 0 for soft, 0.5 for solid, 1 for rigid. / `sharpness`:柔軟為 0、實心為 0.5、堅硬為 1。
-        case impact(magnitude: Double, sharpness: Double)
+        /// `intensity` is 0...1. / `intensity` 為 0...1。
+        case impact(ImpactStyle, intensity: Double)
+    }
+
+    /// The weight or flexibility of an impact. 碰撞的重量或硬度。
+    @_spi(Backends)
+    public enum ImpactStyle: Equatable, Sendable {
+        case light, medium, heavy, rigid, solid, soft
+
+        /// Strength at full intensity, 0...1. 全強度時的力道,0...1。
+        public var magnitude: Double {
+            switch self {
+                case .light: 0.4
+                case .medium, .rigid, .solid, .soft: 0.7
+                case .heavy: 1
+            }
+        }
+
+        /// Pulse length on a motor: a rigid object rings short, a soft one long.
+        /// 馬達上的脈衝長度：堅硬的物件響得短，柔軟的長。
+        var milliseconds: UInt32 {
+            switch self {
+                case .rigid: 20
+                case .soft: 50
+                default: 35
+            }
+        }
     }
 
     @_spi(Backends)
@@ -61,25 +86,24 @@ public struct SensoryFeedback: Equatable, Sendable {
 
     /// The weight of the objects in an impact. 碰撞物件的重量。
     public struct Weight: Equatable, Sendable {
-        let magnitude: Double
-        public static let light = Weight(magnitude: 0.4)
-        public static let medium = Weight(magnitude: 0.7)
-        public static let heavy = Weight(magnitude: 1)
+        let style: ImpactStyle
+        public static let light = Weight(style: .light)
+        public static let medium = Weight(style: .medium)
+        public static let heavy = Weight(style: .heavy)
     }
 
     /// How rigid the objects in an impact are. 碰撞物件的硬度。
     public struct Flexibility: Equatable, Sendable {
-        let sharpness: Double
-        public static let rigid = Flexibility(sharpness: 1)
-        public static let solid = Flexibility(sharpness: 0.5)
-        public static let soft = Flexibility(sharpness: 0)
+        let style: ImpactStyle
+        public static let rigid = Flexibility(style: .rigid)
+        public static let solid = Flexibility(style: .solid)
+        public static let soft = Flexibility(style: .soft)
     }
 
     /// An impact of objects of `weight`; `intensity` is 0...1.
     /// `weight` 重量之物件的碰撞;`intensity` 為 0...1。
     public static func impact(weight: Weight = .medium, intensity: Double = 1) -> SensoryFeedback {
-        SensoryFeedback(
-            kind: .impact(magnitude: weight.magnitude * clamped(intensity), sharpness: 0.5))
+        SensoryFeedback(kind: .impact(weight.style, intensity: clamped(intensity)))
     }
 
     /// An impact of objects of `flexibility`; `intensity` is 0...1.
@@ -87,8 +111,7 @@ public struct SensoryFeedback: Equatable, Sendable {
     public static func impact(
         flexibility: Flexibility, intensity: Double = 1
     ) -> SensoryFeedback {
-        SensoryFeedback(
-            kind: .impact(magnitude: 0.7 * clamped(intensity), sharpness: flexibility.sharpness))
+        SensoryFeedback(kind: .impact(flexibility.style, intensity: clamped(intensity)))
     }
 
     private static func clamped(_ intensity: Double) -> Double {
@@ -110,9 +133,8 @@ public struct SensoryFeedback: Equatable, Sendable {
             case .decrease: [(0.7, 25), (0, 40), (0.4, 15)]
             case .start: [(0.8, 40)]
             case .stop: [(0.8, 30), (0, 60), (0.8, 30)]
-            // A rigid object rings short, a soft one long. / 堅硬的物件響得短，柔軟的長。
-            case .impact(let magnitude, let sharpness):
-                [(magnitude, UInt32(50 - 30 * sharpness))]
+            case .impact(let style, let intensity):
+                [(style.magnitude * intensity, style.milliseconds)]
         }
     }
 }
@@ -120,8 +142,7 @@ public struct SensoryFeedback: Equatable, Sendable {
 extension SensoryFeedback: CustomStringConvertible {
     public var description: String {
         switch kind {
-            case .impact(let magnitude, let sharpness):
-                "impact(magnitude: \(magnitude), sharpness: \(sharpness))"
+            case .impact(let style, let intensity): "impact(\(style), intensity: \(intensity))"
             default: "\(kind)"
         }
     }

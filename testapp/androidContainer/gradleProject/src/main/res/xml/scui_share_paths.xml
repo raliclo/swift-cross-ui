@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one folder the share provider serves: AndroidBackend+ShareSheet.swift copies a shared file
+     here. / 分享用 provider 唯一提供的資料夾:AndroidBackend+ShareSheet.swift 把要分享的檔案複製到這裡。 -->
+<paths>
+    <cache-path name="share" path="scui-share/" />
+</paths>

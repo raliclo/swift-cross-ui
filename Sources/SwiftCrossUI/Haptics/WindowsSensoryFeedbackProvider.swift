@@ -34,7 +34,7 @@
                 case .start: (Waveform.press, 1)
                 case .stop: (Waveform.release, 1)
                 case .alignment: (Waveform.align, 1)
-                case .impact(let magnitude, _): (Waveform.click, magnitude)
+                case .impact(let style, let intensity): (Waveform.click, style.magnitude * intensity)
             }
         }
 

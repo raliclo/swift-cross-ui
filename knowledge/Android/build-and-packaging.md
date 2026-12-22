@@ -38,7 +38,7 @@ The steps and their order are Swift Bundler's APKBundler's:
 5. Mirrors `Sources/AndroidBackend/Kotlin/*.kt` into `src/main/kotlin`
    (rsync `--delete`).
 6. Writes AndroidManifest.xml from Bundler.android.toml (permissions, URL
-   schemes, `configChanges`, `singleTop`, ScuiWindowActivity, OverlayService),
+   schemes, `configChanges`, `singleTop`, ScuiWindowActivity, OverlayService, the FileProvider sharing a file needs),
    only when its text changes, so Gradle sees an unchanged input across apps.
 7. Runs `./gradlew assembleDebug` with stdin closed (with stdin open gradlew can
    hang after the build ends), passing `scuiApplicationId`, `scuiAppName`,
@@ -123,7 +123,7 @@ comparison are in android-setting.md.
 4. 由 `gradleProject/shim/shim.c` 建出 `libshim.so`:`MainActivity.setup()` 呼叫 `AndroidBackend_entrypoint`。
 5. 把 `Sources/AndroidBackend/Kotlin/*.kt` 鏡像到 `src/main/kotlin`(rsync `--delete`)。
 6. 依 Bundler.android.toml 寫出 AndroidManifest.xml(權限、URL scheme、`configChanges`、`singleTop`、ScuiWindowActivity、
-   OverlayService),只在內容改變時才寫，換 app 時 Gradle 看到的輸入不變。
+   OverlayService、分享檔案所需的 FileProvider),只在內容改變時才寫，換 app 時 Gradle 看到的輸入不變。
 7. 關閉 stdin 執行 `./gradlew assembleDebug`(stdin 開著時 gradlew 可能在建置結束後掛住),以 `-P` 屬性傳入
    `scuiApplicationId`、`scuiAppName`、`scuiVersionCode` 與 SDK level。
 

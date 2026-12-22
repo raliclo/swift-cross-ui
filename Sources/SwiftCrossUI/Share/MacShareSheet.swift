@@ -14,7 +14,7 @@
     /// 服務，藉此表示它已出現；該呼叫帶著 AppKit 所持有的項目。列出服務的 popover 是此 app 的一個新的可見視窗，也一併
     /// 檢查:`show` 不回傳任何東西，也不會卡住(macOS 27.3,2026-12-22)。
     @MainActor
-    public final class MacShareSheet: NSObject, NSSharingServicePickerDelegate {
+    public final class MacShareSheet: NSObject, @preconcurrency NSSharingServicePickerDelegate {
         /// Alive from `present` to the end; the picker holds its delegate weakly.
         /// 從 `present` 活到結束；picker 只弱引用它的 delegate。
         private static var open: Set<MacShareSheet> = []

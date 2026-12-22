@@ -349,6 +349,10 @@ public final class DummyBackend:
     public let restoresWindowFrames = false
 
     public var incomingURLHandler: ((URL) -> Void)?
+    /// What ``playSensoryFeedback`` was asked for, in order. / 依序記錄要求播放的回饋。
+    @_spi(Backends) public var playedSensoryFeedback: [SensoryFeedback] = []
+    /// What the share sheet was opened with, in order. / 依序記錄分享表單開啟時帶的內容。
+    @_spi(Backends) public var shareRequests: [(request: ShareRequest, hasAnchor: Bool)] = []
     public var appPhase = AppPhase.active
     /// What notification calls recorded; see DummyBackend+Notifications.swift.
     /// 通知呼叫的紀錄;見 DummyBackend+Notifications.swift。

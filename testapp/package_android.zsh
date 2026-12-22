@@ -280,6 +280,8 @@ url_filters = "".join(
 # activity declaration (Sources/AndroidBackend/Kotlin/WindowBehaviors.kt).
 # ScuiFixedSizeWindowActivity:不可縮放的後續視窗(windowResizeBehavior(.disabled))。resizeableActivity 只存在於這裡的
 # manifest,所以不可縮放的視窗是第二個 activity 宣告(Sources/AndroidBackend/Kotlin/WindowBehaviors.kt)。
+# FileProvider: how another app reads a file shared by ShareLink (AndroidBackend+ShareSheet.swift).
+# FileProvider:另一個 app 如何讀取 ShareLink 分享的檔案(AndroidBackend+ShareSheet.swift)。
 text = f'''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -328,6 +330,15 @@ text = f'''<?xml version="1.0" encoding="utf-8"?>
                 <action android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED" />
             </intent-filter>
         </receiver>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${{applicationId}}.scui.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/scui_share_paths" />
+        </provider>
 {firebase_service}    </application>
 </manifest>
 '''

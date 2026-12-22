@@ -356,6 +356,9 @@ let package = Package(
             dependencies: [
                 "SwiftCrossUIMacrosPlugin",
                 "SwiftCrossUIMetadataSupport",
+                // Haptics and the share UI of Windows, for WinUIBackend and GtkBackend alike.
+                // Windows 的觸覺與分享 UI,WinUIBackend 與 GtkBackend 都用。
+                .target(name: "WindowsDeviceServices", condition: .when(platforms: [.windows])),
                 .product(name: "ImageFormats", package: "swift-image-formats"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "Mutex", package: "swift-mutex"),
@@ -454,6 +457,12 @@ let package = Package(
             exclude: ["SVGFixtures"]
         ),
         .target(name: "SwiftCrossUIMetadataSupport"),
+        // Windows services called through the WinRT C ABI. Every file is empty elsewhere.
+        // 經由 WinRT C ABI 呼叫的 Windows 服務。在其他平台上每個檔案都是空的。
+        .target(
+            name: "WindowsDeviceServices",
+            linkerSettings: [.linkedLibrary("user32", .when(platforms: [.windows]))]
+        ),
         .target(
             name: "DefaultBackend",
             dependencies: defaultBackendDependencies

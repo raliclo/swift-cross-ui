@@ -60,6 +60,8 @@
 # symbols moved out of Kotlin (MaterialSymbols.kt was what R8 saw calling it). / MaterialSymbolView.swift 自 2026-12-17
 # 起指名它(Material 符號移出 Kotlin;之前 R8 看到的呼叫者是 MaterialSymbols.kt)。
 -keep class androidx.core.graphics.PathParser { *; }
+# androidx.core.content.FileProvider: called by AndroidBackend+ShareSheet.swift only. / 只有 AndroidBackend+ShareSheet.swift 呼叫。
+-keep class androidx.core.content.FileProvider { *; }
 -keep class androidx.activity.ComponentActivity { *; }
 -keep class androidx.core.app.ComponentActivity { *; }
 -keep interface androidx.lifecycle.DefaultLifecycleObserver { *; }
