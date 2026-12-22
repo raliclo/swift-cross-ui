@@ -182,6 +182,7 @@ struct DeviceServicesTests {
             #expect(error(.biometryLockout) == .lockedOut(report))
             #expect(error(.biometryNotEnrolled) == .notEnrolled(report))
             #expect(error(.passcodeNotSet) == .passcodeNotSet(report))
+            #expect(error(.biometryNotPaired) == .unavailable(report))
             #expect(AppleAuthenticationProvider.error(nil, report: report) == .failed(report))
             let availability = AppleAuthenticationProvider.availability(of: .biometrics)
             #expect(!availability.report.answer.isEmpty)

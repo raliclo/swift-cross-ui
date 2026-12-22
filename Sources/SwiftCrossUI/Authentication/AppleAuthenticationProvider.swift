@@ -41,9 +41,12 @@
             let report = DeviceServiceReport(
                 service: service, call: "canEvaluatePolicy(.\(name))",
                 answer: "\(can), biometryType \(type.rawValue)" + (error.map { ", \(describe($0))" } ?? ""))
+            let failure = can ? nil : Self.error(error, report: report)
+            var reachable = true
+            if case .unavailable? = failure { reachable = false }
             return AuthenticationAvailability(
-                biometryType: type,
-                error: can ? nil : Self.error(error, report: report),
+                biometryType: reachable ? type : .none,
+                error: failure,
                 report: report)
         }
 
@@ -96,6 +99,12 @@
                 case .biometryLockout: return .lockedOut(report)
                 case .biometryNotEnrolled: return .notEnrolled(report)
                 case .passcodeNotSet: return .passcodeNotSet(report)
+                #if os(macOS)
+                    // A Mac without a built-in sensor, whose Magic Keyboard with Touch ID is not there: none
+                    // paired, or not connected. LocalAuthentication still names Touch ID as the type.
+                    // 沒有內建感測器、也沒有 Touch ID 巧控鍵盤的 Mac:未配對或未連線。LocalAuthentication 仍說種類是 Touch ID。
+                    case .biometryNotPaired, .biometryDisconnected: return .unavailable(report)
+                #endif
                 // No sensor, or the user turned Face ID off for this app: the second still names the type.
                 // 沒有感測器，或使用者為此 app 關閉了 Face ID:後者仍會說出種類。
                 case .biometryNotAvailable:
