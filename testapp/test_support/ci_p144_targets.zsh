@@ -15,7 +15,7 @@ set -uo pipefail
 if [[ "${1:-}" != --inside ]]; then
     exec xvfb-run --auto-servernum -s "-screen 0 1280x800x24" zsh "${0:A}" --inside "$@"
 fi
-app="${2:A}" out="${3:A}"
+app="${2:A}" out="${3:A}" here="${0:A:h}"
 mkdir -p "$out/data/applications"
 export XDG_DATA_HOME="$out/data"
 {
@@ -41,7 +41,7 @@ choose() { # name, how many Tabs to the button
     local log="$out/$1.log"
     mkdir -p "$out/$1"
     SCUI_DEBUG_EVENTS_DIR="$out/$1" GDK_BACKEND=x11 timeout 20 "$app" -p144 hold \
-        -actionfile "${0:A:h}/../actions/wsl/P144-2-hold.actions" > "$log" 2>&1 &  # opens at (32, 32) / 開在 (32, 32)
+        -actionfile "$here/../actions/wsl/P144-2-hold.actions" > "$log" 2>&1 &  # opens at (32, 32) / 開在 (32, 32)
     app_pid=$!
     for i in {1..150}; do grep -qa 'P144 PASS (held)\|P144 FAIL' "$log" && break; sleep 0.1; done
     sleep 1
