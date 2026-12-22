@@ -19,12 +19,14 @@
 #include <notificationactivationcallback.h>
 #include <roapi.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 #include <windows.data.xml.dom.h>
 #include <windows.ui.notifications.h>
 #include <wrl.h>
 #include <wrl/wrappers/corewrappers.h>
 
 #include <mutex>
+#include <cstdio>
 #include <string>
 
 using Microsoft::WRL::ClassicCom;
@@ -48,7 +50,17 @@ bool g_initialized = false;
 scui_toast_activated_callback g_callback = nullptr;
 void *g_context = nullptr;
 DWORD g_cookie = 0;
-int g_registrationWaitMs = 0;
+// How notifier() names the AUMID (0: HStringReference, 1: HString, 2: the process's explicit
+// AUMID), chosen by scui_toast_initialize; and what each answered. / notifier() 指名 AUMID 的方式與各方式的回答。
+int g_mode = 1;
+HString g_aumidString;
+std::string g_diagnostics;
+
+std::string hexOf(HRESULT hr) {
+    char text[16];
+    snprintf(text, sizeof(text), "0x%08lX", (unsigned long)hr);
+    return text;
+}
 
 const wchar_t kGroup[] = L"scui";
 
@@ -138,7 +150,8 @@ HRESULT notifier(ComPtr<Notif::IToastNotifier> &result) {
         HStringReference(RuntimeClass_Windows_UI_Notifications_ToastNotificationManager).Get(),
         &statics);
     if (FAILED(hr)) return hr;
-    if (g_packaged) return statics->CreateToastNotifier(&result);
+    if (g_packaged || g_mode == 2) return statics->CreateToastNotifier(&result);
+    if (g_mode == 1) return statics->CreateToastNotifierWithId(g_aumidString.Get(), &result);
     return statics->CreateToastNotifierWithId(HStringReference(g_aumid.c_str()).Get(), &result);
 }
 
@@ -185,6 +198,7 @@ extern "C" int scui_toast_initialize(
     UINT32 length = 0;
     g_packaged = GetCurrentPackageFullName(&length, nullptr) != APPMODEL_ERROR_NO_PACKAGE;
     g_aumid = widen(aumid);
+    g_aumidString.Set(g_aumid.c_str(), (unsigned)g_aumid.size());
 
     std::wstring clsidString = widen(clsid);
     CLSID classID;
@@ -208,25 +222,34 @@ extern "C" int scui_toast_initialize(
         hr = setString(serverKey, nullptr, L"\"" + std::wstring(exe, exeLength) + L"\"");
         if (FAILED(hr)) return hr;
 
-        // **Wait until the platform knows the AUMID just written.** On a machine that has never
-        // seen it -- every CI runner -- ToastNotifier.Setting answered 0x80070490 ELEMENT_NOT_FOUND
-        // from this process right after registration and the toast it scheduled never reached the
-        // action centre, while PowerShell later reading, showing and scheduling under the same AUMID
-        // got Setting 0 and both toasts in the history (CI runs 50452840944, 50931986821). Setting is
-        // the probe: once it answers, the registration is live. Up to 5 s, first launch only.
-        // **等平台認得剛寫入的 AUMID。**在從未見過它的機器上(每台 CI runner),註冊後本行程立刻讀 ToastNotifier.Setting 得到
-        // 0x80070490,排程的 toast 也從未進入控制中心；之後 PowerShell 以同一 AUMID 讀取、顯示與排程，得到 Setting 0 且兩則
-        // toast 都在歷程裡(CI run 50452840944、50931986821)。以 Setting 探測：一旦它回答，註冊就生效。最多 5 秒，只在首次啟動。
-        g_registrationWaitMs = -1;
-        for (int waited = 0; waited <= 5000; waited += 100) {
+        // **Which way of naming the AUMID the platform answers to, from inside this process.**
+        // CI run 50953066472: every app's ToastNotifier.Setting answered ELEMENT_NOT_FOUND for the
+        // whole of a 5 s wait, even P114 on its fourth launch with the AUMID long registered, while
+        // PowerShell under the same AUMID got Setting 0 and an immediate, a scheduled and a toast
+        // shaped like P137's all in the history. So it is not the registration's timing; the way this
+        // process names the AUMID is the suspect. Three are probed once, and the first whose Setting
+        // answers is used from here on; scui_toast_diagnostics() says what each answered.
+        // **從本行程內部，平台認得哪一種 AUMID 的指名方式。**CI run 50953066472:每支 app 的 ToastNotifier.Setting 在整整 5 秒
+        // 的等待裡都回 ELEMENT_NOT_FOUND,連 AUMID 早已註冊、第四次啟動的 P114 也是；而 PowerShell 以同一 AUMID 得到 Setting 0,
+        // 立即、排程與仿 P137 的 toast 都進了歷程。所以不是註冊的時機，而是本行程指名 AUMID 的方式。三種各探測一次，
+        // 第一個讓 Setting 回答的就此沿用；scui_toast_diagnostics() 說出每一種的回答。
+        HRESULT explicitHr = SetCurrentProcessExplicitAppUserModelID(g_aumid.c_str());
+        g_diagnostics = "explicit AUMID " + hexOf(explicitHr);
+        int chosen = -1;
+        for (int mode = 0; mode < 3; mode++) {
+            g_mode = mode;
             ComPtr<Notif::IToastNotifier> probe;
             Notif::NotificationSetting setting;
-            if (SUCCEEDED(notifier(probe)) && probe->get_Setting(&setting) != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
-                g_registrationWaitMs = waited;
+            HRESULT probeHr = notifier(probe);
+            if (SUCCEEDED(probeHr)) probeHr = probe->get_Setting(&setting);
+            g_diagnostics += "; mode " + std::to_string(mode) + " Setting " + hexOf(probeHr);
+            if (SUCCEEDED(probeHr)) {
+                chosen = mode;
                 break;
             }
-            Sleep(100);
         }
+        g_mode = chosen < 0 ? 1 : chosen;
+        g_diagnostics += "; using mode " + std::to_string(g_mode);
     }
 
     ComPtr<ActivatorFactory> factory = Make<ActivatorFactory>();
@@ -348,7 +371,7 @@ extern "C" int scui_toast_cancel(const char *tag) {
             HStringReference(wideTag.c_str()).Get(), HStringReference(kGroup).Get());
     return history->RemoveGroupedTagWithId(
         HStringReference(wideTag.c_str()).Get(), HStringReference(kGroup).Get(),
-        HStringReference(g_aumid.c_str()).Get());
+        g_aumidString.Get());
 }
 
 extern "C" int scui_toast_list_scheduled(scui_toast_entry_callback callback, void *context) {
@@ -390,7 +413,7 @@ extern "C" int scui_toast_list_history(scui_toast_entry_callback callback, void 
     if (FAILED(hr)) return hr;
     ComPtr<WFC::IVectorView<Notif::ToastNotification *>> list;
     hr = g_packaged ? history2->GetHistory(&list)
-                    : history2->GetHistoryWithId(HStringReference(g_aumid.c_str()).Get(), &list);
+                    : history2->GetHistoryWithId(g_aumidString.Get(), &list);
     if (FAILED(hr)) return hr;
     unsigned count = 0;
     list->get_Size(&count);
@@ -411,7 +434,7 @@ extern "C" int scui_toast_list_history(scui_toast_entry_callback callback, void 
     return S_OK;
 }
 
-extern "C" int scui_toast_registration_wait_ms(void) { return g_registrationWaitMs; }
+extern "C" const char *scui_toast_diagnostics(void) { return g_diagnostics.c_str(); }
 
 extern "C" int scui_toast_launched_by_activation(void) {
     int count = 0;

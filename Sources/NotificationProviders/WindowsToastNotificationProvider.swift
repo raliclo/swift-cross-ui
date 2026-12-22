@@ -91,13 +91,13 @@
                 nil
             )
             initializeResult = result
-            // How long the platform took to know a new AUMID (-1: not within 5 s); 0 when known.
-            // 平台花多久認得新的 AUMID(-1:5 秒內沒有);已認得時為 0。
-            let waited = scui_toast_registration_wait_ms()
-            if waited != 0 {
+            // What initialisation found about naming the AUMID (CWindowsNotifications.h).
+            // 初始化時關於 AUMID 指名方式的發現(見 CWindowsNotifications.h)。
+            let diagnostics = String(cString: scui_toast_diagnostics())
+            if !diagnostics.isEmpty {
                 logger.notice(
-                    "toast notifications: waited for the AUMID registration",
-                    metadata: ["ms": "\(waited)", "aumid": "\(appUserModelID)"]
+                    "toast notifications: AUMID probe",
+                    metadata: ["result": "\(diagnostics)", "aumid": "\(appUserModelID)"]
                 )
             }
             if result < 0 {

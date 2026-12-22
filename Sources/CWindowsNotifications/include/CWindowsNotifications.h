@@ -79,10 +79,10 @@ int scui_toast_list_history(scui_toast_entry_callback callback, void *context);
 /// (`-Embedding` on the command line). / 本行程是否由 COM 啟動以送達 toast 點擊(命令列帶 `-Embedding`)。
 int scui_toast_launched_by_activation(void);
 
-/// Milliseconds `scui_toast_initialize` waited for the platform to know a newly registered
-/// AUMID, or -1 when it still did not after the wait. / `scui_toast_initialize` 等平台認得新註冊 AUMID
-/// 的毫秒數；等完仍不認得時為 -1。
-int scui_toast_registration_wait_ms(void);
+/// What `scui_toast_initialize` found: the explicit-AUMID call and, for each way of naming the
+/// AUMID, what ToastNotifier.Setting answered, and the way chosen. / `scui_toast_initialize` 的發現：
+/// 各種指名 AUMID 方式下 ToastNotifier.Setting 的回答，以及選用的方式。
+const char *scui_toast_diagnostics(void);
 
 #ifdef __cplusplus
 }
