@@ -956,6 +956,31 @@ wait_for_marker_wsl() {
 # 「window at」那一行(AppKitSynthesiser)。不符時,CI 上判失敗(exit 9),本機只警告：本機常是 Retina,11-13 這台 Mac 就是 2x。
 replay_screen_macos="${SCUI_REPLAY_SCREEN:-1920x1080 scale 1}"
 screen_failures=0
+# Every action-file run opens its window at (32, 32) from the work area (the user's rule, 2026-11-14).
+# GTK on macOS centred all of its windows and nothing said so until the user saw it (2026-12-22), so a
+# replay that reports another place now fails, on CI (exit 9) and locally. A log can name a second
+# window, such as a sheet; one line at (32, 32) is enough. $1: the pattern that means "at (32, 32)".
+# 每次動作檔執行，視窗都開在距工作區 (32, 32) 處(使用者的規則,2026-11-14)。macOS 上的 GTK 把視窗全部置中，直到使用者
+# 看見才發現(2026-12-22),所以現在回報其他位置的重放會判失敗,CI(exit 9)與本機皆然。紀錄可能提到第二個視窗(例如 sheet),
+# 有一行在 (32, 32) 就夠。$1:代表「在 (32, 32)」的樣式。
+check_window_place() {
+    local log="$script_dir/output/$actionfile_log" seen
+    if grep -aqE "$1" "$log" 2>/dev/null; then
+        printf '==> window: opened at (32, 32)\n'
+        return 0
+    fi
+    seen="$(grep -aoE 'window at \([-0-9, ]*\)|the window is maximised|could not move the window.*' "$log" 2>/dev/null | head -1 || true)"
+    if [ -z "$seen" ]; then
+        printf '==> window: UNCHECKED -- the replay did not report its place\n'
+    elif [[ "$seen" == *maximised* ]]; then
+        printf '==> window: maximised, left where it opened\n'
+    else
+        printf '!! window: %s, but every action-file run opens at (32, 32)\n' "$seen" >&2
+        screen_failures=$((screen_failures + 1))
+    fi
+    return 0
+}
+
 check_screen_macos() {
     [ -n "$action_file" ] || return 0
     local placed
@@ -970,6 +995,7 @@ check_screen_macos() {
     else
         printf '!! screen: %s, but the action files assume %s; captures will not match CI (a failure there)\n' "${placed##* screen }" "$replay_screen_macos" >&2
     fi
+    check_window_place 'window at \(32, 32\)'
     return 0
 }
 
@@ -1000,6 +1026,7 @@ check_screen_windows() {
         printf '!! screen: %s, but the action files assume %s; captures will not match CI (a failure there)\n' \
             "${seen#screen }" "$replay_screen_windows" >&2
     fi
+    check_window_place 'window opened at \(32, 32\)|moved the window to \(32, 32\)'
     return 0
 }
 
@@ -2491,6 +2518,6 @@ fi
 # see check_screen_macos. Exit 9, after the checks above.
 # 動作檔執行用的螢幕不是檔案所假設的那個時;見 check_screen_macos。exit 9,放在上面的檢查之後。
 if [ "$screen_failures" -gt 0 ]; then
-    printf '\n!! the replay ran on another screen than the action files assume; see "screen:" above.\n' >&2
+    printf '\n!! the replay ran on another screen, or its window at another place, than the action files assume; see "screen:" and "window:" above.\n' >&2
     exit 9
 fi

@@ -2054,8 +2054,8 @@ extension GtkBackend {
         // 的視窗開啟的 GtkDropDown popover，表現為一個無法被帶到前面、且選取後不會關閉的
         // 分離視窗。
         // An action-file run opens at a fixed place, placed while still hidden
-        // (DebugFeatures.replaysActionFile; Windows and X11, a no-op elsewhere).
-        // 動作檔執行時開在固定位置，趁還隱藏時擺好(DebugFeatures.replaysActionFile;Windows 與 X11,其他平台不做事)。
+        // (DebugFeatures.replaysActionFile; Windows and X11 -- macOS after present, below).
+        // 動作檔執行時開在固定位置，趁還隱藏時擺好(DebugFeatures.replaysActionFile;Windows 與 X11,macOS 在下方 present 之後)。
         if DebugFeatures.replaysActionFile {
             let offset = DebugFeatures.replayWindowOffset
             _ = scui_window_place_in_work_area(window.widgetPointer, Int32(offset.x), Int32(offset.y))
@@ -2080,6 +2080,9 @@ extension GtkBackend {
             // After present(), when the NSWindow exists. See GtkBackend+ColourSpace.swift.
             // 在 present() 之後，此時 NSWindow 已存在。見 GtkBackend+ColourSpace.swift。
             tagColourSpace(ofWindow: window)
+            // The macOS half of the placement above, which needs the NSWindow. See GtkBackend+ReplayPlacementMac.swift.
+            // 上方擺放動作的 macOS 部分，需要 NSWindow。見 GtkBackend+ReplayPlacementMac.swift。
+            if DebugFeatures.replaysActionFile { placeForReplay(window) }
             // After present() too: the closable, minimizable and maximum-size
             // state set before the NSWindow existed. See GtkBackend+WindowChromeMac.swift.
             // 同樣在 present() 之後:NSWindow 存在之前設定的可關閉、可最小化與最大尺寸狀態。見 GtkBackend+WindowChromeMac.swift。
