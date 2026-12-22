@@ -23,7 +23,9 @@ function Toast-Xml([string]$text) {
     return $xml
 }
 
-function History([string]$id) {
+# Not "History": PowerShell resolves that name to the Get-History alias first (CI run 50908052774).
+# 不叫「History」:PowerShell 會先把這個名字解析成 Get-History 別名(CI run 50908052774)。
+function Read-ToastHistory([string]$id) {
     try {
         $items = $manager::History.GetHistory($id)
         return "$($items.Count) [$(($items | ForEach-Object { $_.Tag }) -join ' ')]"
@@ -44,13 +46,13 @@ foreach ($id in $ids) {
 foreach ($id in ($ids + $control)) {
     Write-Host "=== $id"
     try { $notifier = $manager::CreateToastNotifier($id) } catch { Write-Host "CreateToastNotifier failed: $($_.Exception.Message)"; continue }
-    try { Write-Host "Setting: $($notifier.Setting)" } catch { Write-Host "Setting failed: $($_.Exception.HResult.ToString('X8')) $($_.Exception.Message)" }
-    Write-Host "history at start: $(History $id)"
+    try { Write-Host "Setting: $([int]$notifier.Setting) ($($notifier.Setting))" } catch { Write-Host "Setting failed: $($_.Exception.HResult.ToString('X8')) $($_.Exception.Message)" }
+    Write-Host "history at start: $(Read-ToastHistory $id)"
     $toast = New-Object Windows.UI.Notifications.ToastNotification (Toast-Xml "P137 diagnostic now")
     $toast.Tag = "diag-now"
     try { $notifier.Show($toast); Write-Host "Show: ok" } catch { Write-Host "Show failed: $($_.Exception.HResult.ToString('X8')) $($_.Exception.Message)" }
     Start-Sleep -Seconds 3
-    Write-Host "history after an immediate toast: $(History $id)"
+    Write-Host "history after an immediate toast: $(Read-ToastHistory $id)"
     $when = [DateTimeOffset]::Now.AddSeconds(5)
     $scheduled = New-Object Windows.UI.Notifications.ScheduledToastNotification (Toast-Xml "P137 diagnostic scheduled"), $when
     $scheduled.Tag = "diag-later"
@@ -59,6 +61,6 @@ foreach ($id in ($ids + $control)) {
     Write-Host "scheduled now: $(($notifier.GetScheduledToastNotifications() | ForEach-Object { $_.Id }) -join ' ')"
     Start-Sleep -Seconds 12
     Write-Host "scheduled after its time: $(($notifier.GetScheduledToastNotifications() | ForEach-Object { $_.Id }) -join ' ')"
-    Write-Host "history after a scheduled toast: $(History $id)"
+    Write-Host "history after a scheduled toast: $(Read-ToastHistory $id)"
 }
 exit 0
