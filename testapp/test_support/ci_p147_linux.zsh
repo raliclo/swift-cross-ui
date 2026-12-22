@@ -66,14 +66,14 @@ CONF
 in_use() { busctl --system get-property org.freedesktop.GeoClue2 /org/freedesktop/GeoClue2/Manager \
     org.freedesktop.GeoClue2.Manager InUse; }
 
-# GeoClue answers CreateClient only once the user has an agent: without one the call timed out after
-# 25 s (CI run 51151639270). A desktop's shell is one; here it is GeoClue's demo agent.
-# GeoClue 要在使用者有 agent 之後才回答 CreateClient:沒有 agent 時，呼叫在 25 秒後逾時(CI run 51151639270)。桌面的 shell 就是 agent;
-# 這裡用 GeoClue 的 demo agent。
+# GeoClue answers CreateClient only once the user has an agent ("waiting for agent for user ID", its
+# log in CI run 51162092794). A desktop's shell is one; here it is GeoClue's demo agent.
+# GeoClue 要在使用者有 agent 之後才回答 CreateClient(CI run 51162092794 中它的 log:「waiting for agent for user ID」)。桌面的 shell
+# 就是 agent;這裡用 GeoClue 的 demo agent。
 sudo mkdir -p /etc/systemd/system/geoclue.service.d
 printf '%s\n' '[Service]' 'Environment=G_MESSAGES_DEBUG=all' | sudo tee /etc/systemd/system/geoclue.service.d/debug.conf >/dev/null
 sudo systemctl daemon-reload
-agent="$(dpkg -L geoclue-2-demo | grep -E '/agent$')"
+agent="$(find /usr/lib /usr/libexec -path "*geoclue*" -name agent -type f | head -1)"
 print "agent: $agent"
 
 dpkg -l geoclue-2.0 | tail -1

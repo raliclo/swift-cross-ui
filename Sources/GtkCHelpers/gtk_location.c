@@ -231,7 +231,10 @@ static guint32 geoclue_level(double accuracy) {
 
 static void geoclue_got_client(GObject *source, GAsyncResult *result, gpointer data) {
     scui_location *location = data;
-    GVariant *reply = reply_of(source, result, location, "Manager.CreateClient");
+    // Without an agent for the user GeoClue never answers, and the call times out: say what is missing.
+    // 使用者沒有 agent 時 GeoClue 永遠不回答，呼叫會逾時：說明缺了什麼。
+    GVariant *reply = reply_of(source, result, location,
+                               "Manager.CreateClient (answered once the session has a GeoClue agent)");
     if (reply != NULL) {
         g_variant_get(reply, "(o)", &location->path);
         g_variant_unref(reply);

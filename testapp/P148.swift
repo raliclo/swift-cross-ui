@@ -14,7 +14,7 @@ import SwiftCrossUI
 //   query                ask what can be used; what cannot must fail to authenticate with the same
 //                        error, and what can is not tried. Shows nothing.
 // OUTCOME: biometricsMatched, passcodeMatched, matched (the system does not say which), rejected,
-// cancelled, lockedOut, notEnrolled, passcodeNotSet, unavailable, notAuthorized, failed; `|` between
+// cancelled, lockedOut, notEnrolled, passcodeNotSet, unavailable, notAuthorized, failed; `/` between
 // two that will both do.
 //
 // "P148 ASKING <n> <what>" is logged when the system's dialog has been asked for, so that a script can
@@ -175,7 +175,7 @@ struct P148View: View {
                     number += 1
                     P148.log("P148 ASKING \(number) \(parts[0])")
                     let asking = Task { @MainActor in await outcome(policy) }
-                    var accepted = expected.split(separator: "|").map(String.init)
+                    var accepted = expected.split(separator: "/").map(String.init)
                     if expected == "appCancels" {
                         try? await Task.sleep(nanoseconds: 2_000_000_000)
                         asking.cancel()

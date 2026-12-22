@@ -97,7 +97,7 @@
                 }
             }
             var handle = scui_win_location_start(
-                request.accuracy.meters, request.distanceFilter,
+                request.accuracy.meters,
                 // @Sendable: called on a worker thread; see WindowsSensoryFeedbackProvider.
                 // @Sendable:會在 worker 執行緒上呼叫；見 WindowsSensoryFeedbackProvider。
                 { @Sendable context, status, fix, call, answer in

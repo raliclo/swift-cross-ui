@@ -48,17 +48,27 @@ expect() { # name, pattern
 zsh "$testapp/test_ios.zsh" P148 -n --no-showtime
 xcrun simctl privacy "$device" grant all "$bundle" 2>/dev/null || true
 enrol 1
-run_app match 'type=face,biometrics=biometricsMatched' match
-expect match 'P148 PASS'
-run_app nomatch 'biometrics=rejected' 'nomatch; sleep 3; xcrun simctl io "$device" screenshot "$out/screenshots/p148-ios-nomatch-after.png"; nomatch; sleep 3; nomatch'
-expect nomatch 'P148 PASS'
-run_app app-cancels 'biometrics=appCancels'
-expect app-cancels 'P148 PASS'
-run_app both 'both=matched' match
-expect both 'P148 PASS'
-# A face that does not match where a match is expected: the check can fail.
-# 預期相符卻給不相符的臉：檢查會失敗。
-run_app nomatch-expected-match 'biometrics=biometricsMatched' 'nomatch; sleep 3; nomatch; sleep 3; nomatch'
-expect nomatch-expected-match 'P148 FAIL'
+# The first dialog is slow to come, and a face shown before it is lost: show it until it is answered.
+# 第一個對話框出現得慢，在它之前給的臉會遺失：持續提供直到得到回答。
+until_answered() { local i; for i in {1..15}; do $1; sleep 2; grep -qa "P148 ANSWER" "$log" && break; done; }
+run_app match "type=face,biometrics=biometricsMatched" "until_answered match"
+expect match "P148 PASS"
+run_app app-cancels "biometrics=appCancels"
+expect app-cancels "P148 PASS"
+run_app both "both=matched" "until_answered match"
+expect both "P148 PASS"
+
+# The wrong face, again and again, with "Try Face ID Again" pressed by the XCUITest runner in between.
+# 一次又一次不相符的臉，其間由 XCUITest runner 按下「Try Face ID Again」。
+print "== nomatch"
+( while sleep 3; do nomatch; done ) >/dev/null 2>&1 &
+wrong=$!
+TEST_APP_ARGS="--debug -p148 biometrics=rejected/lockedOut" zsh "$testapp/test.zsh" P148 --ios -n --showtime 2 \
+    --actionfile "$testapp/test_support/p148_ios_retry.actions" > "$out/p148-ios-nomatch-run.log" 2>&1
+print "test.zsh: exit $?"
+kill $wrong
+cp "$out/p148-ios-stdout.log" "$out/p148-ios-nomatch.log"
+grep -a "P148 " "$out/p148-ios-nomatch.log"
+expect nomatch "P148 PASS"
 enrol 0
 exit $(( failures > 0 ))

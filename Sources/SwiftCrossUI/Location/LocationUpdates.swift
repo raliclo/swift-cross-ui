@@ -104,6 +104,8 @@ private final class LocationSession {
     private let continuation: AsyncThrowingStream<Location, any Error>.Continuation
     private var stopUpdates: (@MainActor () -> Void)?
     private var isStopped = false
+    private var distanceFilter = 0.0
+    private var last: Location?
 
     init(_ continuation: AsyncThrowingStream<Location, any Error>.Continuation) {
         self.continuation = continuation
@@ -117,6 +119,7 @@ private final class LocationSession {
                 throwing: LocationError.unsupported(backend: LocationServices.backendName))
             return
         }
+        distanceFilter = request.distanceFilter
         LocationServices.activity.started += 1
         stopUpdates = backend.startLocationUpdates(request) { [weak self] event in
             // Still arriving after stop: the system's service was not stopped.
@@ -128,6 +131,11 @@ private final class LocationSession {
             switch event {
                 case .location(let location):
                     LocationServices.lastAnswer = "a location"
+                    // The systems filter too, but iOS sends its second location whatever the distance, and
+                    // Windows is not asked to (location.c). / 各系統也會篩選，但 iOS 不論距離都會送出第二筆位置，
+                    // 而 Windows 沒有被要求篩選(location.c)。
+                    if let last = self.last, last.distance(to: location) < self.distanceFilter { break }
+                    self.last = location
                     self.continuation.yield(location)
                 case .waiting(let answer):
                     LocationServices.lastAnswer = answer

@@ -51,6 +51,10 @@ struct DeviceServicesTests {
         var second = Self.square
         second.latitude += 0.01
         running.send(.location(Self.square))
+        // Five metres: less than the filter, whatever the system sends. / 五公尺：不論系統送出什麼，都小於篩選距離。
+        var near = Self.square
+        near.latitude += 0.00005
+        running.send(.location(near))
         running.send(.waiting("no signal"))
         running.send(.location(second))
         #expect(try await task.value == [Self.square, second])

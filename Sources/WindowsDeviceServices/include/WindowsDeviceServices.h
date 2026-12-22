@@ -97,12 +97,12 @@ typedef struct {
 typedef void (*scui_win_location_event)(void *context, int status, const scui_win_location_fix *fix,
                                         const char *call, const char *answer);
 typedef struct scui_win_location scui_win_location;
-// `accuracy` and `distance` in metres, 0 for the best and for every update. `event` is called on
+// `accuracy` in metres, 0 for the best; an update about every second. `event` is called on
 // any thread; one already on its way may still arrive after scui_win_location_stop.
-// `accuracy` 與 `distance` 以公尺為單位,0 表示最佳與每一筆更新。`event` 在任一執行緒上呼叫；已在途中的一個仍可能在
+// `accuracy` 以公尺為單位,0 表示最佳；約每秒一筆更新。`event` 在任一執行緒上呼叫；已在途中的一個仍可能在
 // scui_win_location_stop 之後抵達。
-scui_win_location *scui_win_location_start(double accuracy, double distance,
-                                           scui_win_location_event event, void *context);
+scui_win_location *scui_win_location_start(double accuracy, scui_win_location_event event,
+                                           void *context);
 void scui_win_location_stop(scui_win_location *location);
 
 // Authentication: Windows Hello, and the account's password. See authentication.c.

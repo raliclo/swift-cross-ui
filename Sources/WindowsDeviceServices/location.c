@@ -149,7 +149,7 @@ void scui_win_location_request_access(scui_win_location_access done, void *conte
 struct scui_win_location {
     volatile LONG references;
     HANDLE stop;
-    double accuracy, distance;
+    double accuracy;
     scui_win_location_event event;
     void *context;
 };
@@ -347,12 +347,12 @@ static DWORD WINAPI run_location(LPVOID parameter) {
         result = set_accuracy(geolocator, location->accuracy);
     }
     if (SUCCEEDED(result)) {
-        // One or the other: Windows reports by distance or by time.
-        // 二擇一:Windows 依距離或依時間回報。
-        call = "Geolocator.MovementThreshold / ReportInterval";
-        result = location->distance > 0
-                     ? SCUI_CALL(geolocator, 9, (void *, double))(geolocator, location->distance)
-                     : SCUI_CALL(geolocator, 11, (void *, UINT32))(geolocator, 1000);
+        // By time and not by MovementThreshold: a Geolocator with only a threshold went silent once
+        // another one of the app was gone (CI run 51162092794, both backends). LocationSession filters.
+        // 依時間而非 MovementThreshold:只有門檻的 Geolocator 在 app 的另一個 Geolocator 消失後就不再送出任何東西(CI run
+        // 51162092794,兩個 backend 皆然)。由 LocationSession 篩選。
+        call = "Geolocator.ReportInterval";
+        result = SCUI_CALL(geolocator, 11, (void *, UINT32))(geolocator, 1000);
     }
     if (SUCCEEDED(result)) {
         call = "Geolocator.StatusChanged";
@@ -388,13 +388,12 @@ static DWORD WINAPI run_location(LPVOID parameter) {
     return 0;
 }
 
-scui_win_location *scui_win_location_start(double accuracy, double distance,
-                                           scui_win_location_event event, void *context) {
+scui_win_location *scui_win_location_start(double accuracy, scui_win_location_event event,
+                                           void *context) {
     scui_win_location *location = calloc(1, sizeof *location);
     location->references = 2; // the caller's and the thread's / 呼叫者與執行緒各一
     location->stop = CreateEventW(NULL, TRUE, FALSE, NULL);
     location->accuracy = accuracy;
-    location->distance = distance;
     location->event = event;
     location->context = context;
     HANDLE thread = CreateThread(NULL, 0, run_location, location, 0, NULL);
