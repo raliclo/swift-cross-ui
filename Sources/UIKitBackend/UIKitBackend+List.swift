@@ -124,6 +124,9 @@ class UICustomTableViewDelegate: NSObject, UITableViewDelegate, UITableViewDataS
         ])
         cell.selectedBackgroundView = background
     }
+
+    /// The actions a row reveals when swiped. / 列被滑動時露出的動作。
+    var swipeActionsProvider: (@MainActor (Int, HorizontalEdge) -> SwipeActionsConfiguration?)?
     var selectionHandler: ((Int) -> Void)?
 
     /// Called when a row stops being displayed, so the framework can drop the

@@ -17,6 +17,7 @@ import android.widget.DatePicker
 import android.widget.PopupWindow
 import android.widget.NumberPicker
 import android.widget.RadioGroup
+import android.widget.SearchView
 import android.widget.TextView
 import android.widget.TimePicker
 import androidx.activity.result.ActivityResultCallback
@@ -78,7 +79,8 @@ class SwiftCallback(private val handle: SwiftObject) :
     ValueAnimator.AnimatorUpdateListener,
     Animator.AnimatorListener,
     DatePickerDialog.OnDateSetListener,
-    TimePickerDialog.OnTimeSetListener {
+    TimePickerDialog.OnTimeSetListener,
+    SearchView.OnQueryTextListener {
     private val handlePointer: Long = handle.pointerValue
 
     fun invoke(event: Int, args: Array<Any?>): Any? = swiftInvoke(handlePointer, event, args)
@@ -255,6 +257,12 @@ class SwiftCallback(private val handle: SwiftObject) :
         invoke(ACCEPT, arrayOf<Any?>(value))
     }
 
+    override fun onQueryTextSubmit(query: String?) =
+        invokeBoolean(QUERY_TEXT_SUBMIT, arrayOf<Any?>(query))
+
+    override fun onQueryTextChange(newText: String?) =
+        invokeBoolean(QUERY_TEXT_CHANGE, arrayOf<Any?>(newText))
+
     // Implemented in SwiftCallback.swift. 實作於 SwiftCallback.swift。
     private external fun swiftInvoke(handle: Long, event: Int, args: Array<Any?>): Any?
 
@@ -304,5 +312,7 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val LIFECYCLE_STOP = 42
         const val LIFECYCLE_DESTROY = 43
         const val ACCEPT = 44
+        const val QUERY_TEXT_SUBMIT = 45
+        const val QUERY_TEXT_CHANGE = 46
     }
 }

@@ -1667,6 +1667,8 @@ extension WinUIBackend {
             // https://github.com/marcelwgn/microsoft-ui-xaml/blob/ff21f9b212cea2191b959649e45e52486c8465aa/src/controls/dev/CommonStyles/DatePicker_themeresources.xaml#L261
             // Height is experimentally 29 which I don't see anywhere in that file.
             return SIMD2(296, 29)
+        } else if widget is SearchBox {
+            return SIMD2(100, SearchBox.height)
         } else if let wheel = widget as? WheelPicker {
             return wheel.naturalSize()
         }
@@ -2116,6 +2118,10 @@ extension WinUIBackend {
             guard selection != listView.cachedSelectedItem else {
                 return
             }
+            // The list now shows this row as selected; without the note, putting the
+            // previous one back (`setSelectedItem`) would look like no change and be
+            // skipped. / 清單現在把這一列顯示為選取;少了這個記錄，放回先前那一列(`setSelectedItem`)會看似沒有改變而被略過。
+            listView.cachedSelectedItem = selection
             listView.selectionHandler?(selection)
         }
         return listView

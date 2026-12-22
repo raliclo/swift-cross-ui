@@ -87,10 +87,10 @@ extension GtkBackend: BackendFeatures.RowSwipeGestures {
     public func updateRowSwipeTarget(
         _ target: Widget,
         environment: EnvironmentValues,
-        shouldBegin: @escaping @MainActor (Double) -> Bool,
-        onChange: @escaping @MainActor (Double) -> Void,
-        onEnd: @escaping @MainActor (Double, Bool) -> Void,
-        onTap: @escaping @MainActor () -> Bool
+        shouldBegin: @escaping (Double) -> Bool,
+        onChange: @escaping (Double) -> Void,
+        onEnd: @escaping (Double, Bool) -> Void,
+        onTap: @escaping () -> Bool
     ) {
         let tracker = (target as! RowSwipeBox).tracker
         tracker.shouldBegin = shouldBegin

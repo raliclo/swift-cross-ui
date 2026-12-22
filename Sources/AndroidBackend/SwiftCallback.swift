@@ -70,6 +70,8 @@ extension SwiftCallback {
         static let lifecycleStop = Event(rawValue: 42)
         static let lifecycleDestroy = Event(rawValue: 43)
         static let accept = Event(rawValue: 44)
+        static let queryTextSubmit = Event(rawValue: 45)
+        static let queryTextChange = Event(rawValue: 46)
     }
 
     /// The event and the callback's own arguments, boxed (an Int arrives as `java.lang.Integer`).

@@ -6,7 +6,6 @@
 /// 決定清單列上的一次按壓歸誰：橫向移動得比縱向遠時歸該列，否則歸清單。由實作 ``BackendFeatures/RowSwipeGestures`` 的
 /// backend 共用，它們把指標事件交給它，並依它的回答行動。
 @_spi(Backends)
-@MainActor
 public final class RowSwipeTracker {
     public enum Decision {
         /// Not far enough to tell. / 還不夠遠，無法判斷。
@@ -23,10 +22,10 @@ public final class RowSwipeTracker {
     /// How far the pointer moves before the drag is anyone's, in points.
     /// 指標移動多遠(點)之後才決定拖動歸誰。
     public var threshold: Double
-    public var shouldBegin: (@MainActor (Double) -> Bool)?
-    public var onChange: (@MainActor (Double) -> Void)?
-    public var onEnd: (@MainActor (Double, Bool) -> Void)?
-    public var onTap: (@MainActor () -> Bool)?
+    public var shouldBegin: ((Double) -> Bool)?
+    public var onChange: ((Double) -> Void)?
+    public var onEnd: ((Double, Bool) -> Void)?
+    public var onTap: (() -> Bool)?
 
     private var decision = Decision.refused
     private var distance = 0.0
