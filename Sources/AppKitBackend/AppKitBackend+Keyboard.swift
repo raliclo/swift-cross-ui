@@ -51,11 +51,14 @@ extension AppKitBackend {
         )
     }
 
-    public func revealFocusedTextInput(inWindow window: Window) -> Int {
+    public func revealFocusedTextInput(inWindow window: Window) -> Int? {
         guard let input = focusedTextInput(in: window),
             AppKitTextInputTraits.of(input)?.ignoresKeyboard != true
-        else { return 0 }
+        else { return nil }
         let margin: CGFloat = 8
+        // The layout for the space that is left has to be in place first.
+        // 必須先完成剩餘空間的排版。
+        window.contentView?.layoutSubtreeIfNeeded()
 
         // Every scroll view it is in, from the inside out.
         // 它所在的每一層 scroll view,由內而外。
@@ -67,10 +70,9 @@ extension AppKitBackend {
             inner = scrollView
         }
 
-        guard let state = focusedTextInputState(inWindow: window) else { return 0 }
-        let below = state.bottom + Int(margin) - state.visibleHeight
-        let above = state.top - Int(margin)
-        return above < 0 ? above : max(below, 0)
+        return focusedTextInputState(inWindow: window).map { state in
+            state.bottom + Int(margin) - state.visibleHeight
+        }
     }
 
     public func focusedTextInputState(inWindow window: Window) -> NativeTextInputState? {

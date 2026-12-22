@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# P146 on macOS: press the text field at the bottom edge. The app sets SCUI_SIMULATED_KEYBOARD_HEIGHT=180
+# (macOS has no on-screen keyboard that takes space from a window), waits, measures the field, moves the
+# focus to the two others and measures each. `-ignore-keyboard` on the launch line makes this expect line fail.
+#
+# expect: log-contains P146 PASS
+#
+# P146 在 macOS 上：按下位於下緣的文字欄位。app 設定 SCUI_SIMULATED_KEYBOARD_HEIGHT=180(macOS 沒有會佔用視窗空間的螢幕鍵盤),等待、量測欄位，
+# 再把焦點移到另外兩個欄位並各自量測。啟動行加上 `-ignore-keyboard` 會讓這行 expect 失敗。
+sleep,,,,,,2500000,let the window settle and the app clear the focus,macos
+click,240,437,,left,,,the field at the bottom,macos
+sleep,,,,,,10000000,three measurements and the verdict,macos

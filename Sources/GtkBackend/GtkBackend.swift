@@ -1992,9 +1992,12 @@ extension GtkBackend {
         to action: @escaping (_ newSize: SIMD2<Int>) -> Void
     ) {
         let child = window.getChild() as! CustomRootWidget
-        child.setResizeHandler { size in
+        child.setResizeHandler { [weak window] size in
             self.runInMainThread {
                 action(SIMD2(size.width, size.height))
+                if let window {
+                    self.windowDidResize(window, to: SIMD2(size.width, size.height))
+                }
             }
         }
     }
@@ -4717,6 +4720,7 @@ extension GtkBackend {
             applyingTo: textField
         )
         textField.css.set(properties: properties, clear: true)
+        updateKeyboardTraits(of: textField, environment: environment)
     }
 
     public func setContent(ofTextField textField: Widget, to content: String) {
@@ -4787,6 +4791,7 @@ extension GtkBackend {
         // updateButton、updateDatePicker）；少了它，位於 `.disabled(true)` 子樹中的 TextEditor 仍可編輯，
         // 外觀卻與未被 disable 者相同。
         textEditor.sensitive = environment.isEnabled
+        updateKeyboardTraits(of: textEditor, environment: environment)
 
         let undoKey = UnsafeMutableRawPointer(textEditor.widgetPointer)
         textEditor.buffer.changed = { buffer in

@@ -27,6 +27,9 @@ private protocol WidgetProtocolHelpers: WidgetProtocol {
     var topConstraint: NSLayoutConstraint? { get set }
     var widthConstraint: NSLayoutConstraint? { get set }
     var heightConstraint: NSLayoutConstraint? { get set }
+    /// Added to `height`; see ``ScrollWidget/bottomUnderlap``.
+    /// 加到 `height` 上；見 ``ScrollWidget/bottomUnderlap``。
+    var extraHeight: CGFloat { get }
 }
 
 extension WidgetProtocolHelpers {
@@ -93,9 +96,11 @@ extension WidgetProtocolHelpers {
 
     func updateHeightConstraint() {
         if let heightConstraint {
-            heightConstraint.constant = CGFloat(height)
+            heightConstraint.constant = CGFloat(height) + extraHeight
         } else {
-            let heightConstraint = view.heightAnchor.constraint(equalToConstant: CGFloat(height))
+            let heightConstraint = view.heightAnchor.constraint(
+                equalToConstant: CGFloat(height) + extraHeight
+            )
             self.heightConstraint = heightConstraint
             heightConstraint.isActive = true
         }
@@ -244,6 +249,8 @@ class BaseViewWidget: UIView, WidgetProtocolHelpers {
         }
     }
 
+    fileprivate var extraHeight: CGFloat { 0 }
+
     var blendCompositor: UIKitBlendCompositor?
     var childWidgets: [any WidgetProtocol] = []
     weak var parentWidget: (any WidgetProtocol)?
@@ -384,6 +391,14 @@ class BaseControllerWidget: UIViewController, WidgetProtocolHelpers {
     var height = 0 {
         didSet {
             if height != oldValue {
+                updateHeightConstraint()
+            }
+        }
+    }
+
+    var extraHeight: CGFloat = 0 {
+        didSet {
+            if extraHeight != oldValue, heightConstraint != nil {
                 updateHeightConstraint()
             }
         }

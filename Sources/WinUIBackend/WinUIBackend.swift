@@ -2611,7 +2611,8 @@ extension WinUIBackend {
         internalState.textFieldChangeActions[ObjectIdentifier(textEditor)] = onChange
         environment.apply(to: textEditor)
 
-        updateInputScope(of: textEditor, textContentType: environment.textContentType)
+        updateInputScope(of: textEditor, environment: environment)
+        updateKeyboardTraits(of: textEditor, environment: environment)
     }
 
     public func setContent(ofTextEditor textEditor: Widget, to content: String) {
@@ -2632,25 +2633,31 @@ extension WinUIBackend {
 
     func updateInputScope(
         of textField: some TextBoxProtocol,
-        textContentType: TextContentType
+        environment: EnvironmentValues
     ) {
+        let textContentType = environment.textContentType
 
         let inputScope: InputScopeNameValue? =
             switch textField {
                 case is TextBox:
-                    switch textContentType {
-                        case .decimal: .number
-                        case .digits: .digits
-                        case .emailAddress: .emailSmtpAddress
-                        case .name: .personalFullName
-                        case .phoneNumber: .telephoneNumber
-                        case .text: .default
-                        case .url: .url
+                    if let scope = Self.inputScope(for: environment) {
+                        scope
+                    } else {
+                        switch textContentType {
+                            case .decimal: .number
+                            case .digits: .digits
+                            case .emailAddress: .emailSmtpAddress
+                            case .name: .personalFullName
+                            case .phoneNumber: .telephoneNumber
+                            case .text: .default
+                            case .url: .url
+                        }
                     }
                 case is PasswordBox:
-                    switch textContentType {
-                        case .digits: .numericPin
-                        case .text: .password
+                    // It takes these two scopes only. 它只接受這兩種 scope。
+                    switch environment.keyboardType ?? textContentType.keyboardType {
+                        case .numberPad, .asciiCapableNumberPad: .numericPin
+                        case .default, .asciiCapable: .password
                         default: nil
                     }
                 default: nil

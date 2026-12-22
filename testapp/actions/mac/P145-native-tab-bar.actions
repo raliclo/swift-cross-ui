@@ -1,0 +1,22 @@
+action,x,y,origin,button,key,micros,note,platform
+# P145 on macOS: press the segments of the NSTabView's control, and a button in two of the pages.
+# Locked is disabled and must change nothing. `-composed` on the launch line draws the tabs as
+# buttons instead, and this expect line then fails (P145 FAIL, no native tab bar).
+#
+# expect: log-contains P145 PASS
+#
+# Measured 2026-12-23 on macOS 27 from a 560x420 window: Home 99, Inbox 215, Locked 310, News 428, all at y 72.
+#
+# P145 在 macOS 上：按下 NSTabView 控制項的各分段，以及其中兩頁的按鈕。Locked 已停用，不可改變任何東西。啟動行加上 `-composed`
+# 會改以按鈕畫出分頁，這行 expect 便會失敗(P145 FAIL,沒有原生分頁列)。2026-12-23 於 macOS 27 的 560x420 視窗量得。
+sleep,,,,,,1500000,let the window settle,macos
+click,310,72,,left,,,Locked: disabled and nothing may change,macos
+sleep,,,,,,700000,,macos
+click,215,72,,left,,,Inbox,macos
+sleep,,,,,,700000,,macos
+click,280,268,,left,,,Go home: the code moves the bar,macos
+sleep,,,,,,1200000,the app reads the bar back after 0.5 s,macos
+click,428,72,,left,,,News,macos
+sleep,,,,,,700000,,macos
+click,280,268,,left,,,Check,macos
+sleep,,,,,,1000000,let the verdict show,macos

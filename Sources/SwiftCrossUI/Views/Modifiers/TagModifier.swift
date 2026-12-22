@@ -87,11 +87,19 @@ public struct _TaggedView<Content: View>: View {
     /// 而編譯器以*「cannot convert return expression of type 'TupleView1<Content>' to return
     /// type 'Content'」*拒絕它——一個關於「原始碼從未提及之型別」的錯誤。
     /// Views/Table.swift 中的 `RowView` 出於相同理由也把它的 body 存起來。
-    public var body: Content
+    ///
+    /// In a `TupleView1`, as ``EnvironmentModifier`` keeps its child, so that the
+    /// content has a node of its own: a tagged view is also drawn, as a page of a
+    /// ``TabView``, and one that reads `@Environment` stopped the app without it.
+    ///
+    /// 放在 `TupleView1` 裡，與 ``EnvironmentModifier`` 保存其子 view 的方式相同，讓內容有自己的節點：帶標籤的 view 也會被畫出來，
+    /// 作為 ``TabView`` 的一頁；少了它，讀取 `@Environment` 的內容會讓 app 中止。
+    public var body: TupleView1<Content>
     var tag: Any
+    var content: Content { body.view0 }
 
     init(content: Content, tag: Any) {
-        self.body = content
+        self.body = TupleView1(content)
         self.tag = tag
     }
 
@@ -118,9 +126,9 @@ public struct _TaggedView<Content: View>: View {
     /// 此處解開兩種形狀,因為 `@ViewBuilder` 會包裝單一 view:裸的 `Text`,以及
     /// `TupleView1<Text>`。其餘都是不支援的情況。
     public var _asPickerOptions: [PickerOption] {
-        if let text = body as? Text {
+        if let text = content as? Text {
             return [PickerOption(tag: tag, label: text.string)]
-        } else if let tuple = body as? TupleView1<Text> {
+        } else if let tuple = content as? TupleView1<Text> {
             return [PickerOption(tag: tag, label: tuple.view0.string)]
         } else {
             DebugFeatures.log(

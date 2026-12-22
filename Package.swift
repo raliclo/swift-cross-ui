@@ -539,7 +539,7 @@ let package = Package(
             // 僅在 debug 功能開啟時才依賴 InputEvent。「連依賴一起移除」而非「只移除程式碼」，
             // 正是此邏輯必須位於 manifest 中的全部理由：SwiftPM 無法讓 target 帶條件，但 manifest
             // 本身就是 Swift，因此該清單可由環境變數建構，release 建置根本不會連結該模組。
-            dependencies: ["SwiftCrossUI", "Gtk", "CGtk", "DebugFeatures", "NotificationProviders", "WindowsPush"]
+            dependencies: ["SwiftCrossUI", "Gtk", "CGtk", "DebugFeatures", "NotificationProviders", "WindowsPush", "CWindowsInputPane"]
                 + (debugFeaturesEnabled ? ["InputEvent"] : []),
             swiftSettings: debugSwiftSettings
         ),
@@ -651,6 +651,7 @@ let package = Package(
                 "NotificationProviders",
                 "WindowsPush",
                 "WinUIInterop",
+                "CWindowsInputPane",
                 // Added 2026-09-09 so this backend can say when a platform call
                 // failed, instead of swallowing it with `try?`. GtkBackend has
                 // had it since diagnostics were introduced; this is task #48
@@ -722,6 +723,15 @@ let package = Package(
         .target(
             name: "NotificationProviders",
             dependencies: ["SwiftCrossUI", "CWindowsNotifications"]
+        ),
+        // The touch keyboard's place on Windows (InputPane), for WinUIBackend and GtkBackend; empty off Windows.
+        // Windows 上觸控鍵盤的位置(InputPane),供 WinUIBackend 與 GtkBackend 使用;非 Windows 平台為空。
+        .target(
+            name: "CWindowsInputPane",
+            linkerSettings: [
+                .linkedLibrary("runtimeobject", .when(platforms: [.windows])),
+                .linkedLibrary("user32", .when(platforms: [.windows])),
+            ]
         ),
         // Windows.UI.Notifications through WRL behind a C interface; empty off Windows.
         // 經由 WRL、以 C 介面包裝的 Windows.UI.Notifications;非 Windows 平台為空。

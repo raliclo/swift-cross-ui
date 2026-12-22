@@ -33,17 +33,23 @@ public struct TabViewChrome: Equatable, Sendable {
     public var leading: Int
     public var bottom: Int
     public var trailing: Int
-    /// The narrowest the tab view can be with every tab readable, or 0 when the
-    /// platform's bar squeezes its tabs into any width.
-    /// 每個分頁都可讀時 tab view 的最小寬度；平台的分頁列能塞進任何寬度時為 0。
+    /// The narrowest the tab view can be, or 0 when the platform's bar squeezes
+    /// its tabs, or moves some into a menu, at any width.
+    /// tab view 的最小寬度；平台的分頁列在任何寬度下都能擠進分頁、或把部分移入選單時為 0。
     public var minimumWidth: Int
+    /// The width at which every tab shows in full, used when none is offered.
+    /// 每個分頁都完整顯示的寬度，用於沒有給定寬度時。
+    public var idealWidth: Int
 
-    public init(top: Int, leading: Int, bottom: Int, trailing: Int, minimumWidth: Int) {
+    public init(
+        top: Int, leading: Int, bottom: Int, trailing: Int, minimumWidth: Int, idealWidth: Int
+    ) {
         self.top = top
         self.leading = leading
         self.bottom = bottom
         self.trailing = trailing
         self.minimumWidth = minimumWidth
+        self.idealWidth = idealWidth
     }
 }
 

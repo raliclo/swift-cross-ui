@@ -40,12 +40,9 @@ extension DummyBackend: BackendFeatures.TabViews {
     }
 
     public func tabViewChrome(of tabView: Widget) -> TabViewChrome {
-        TabViewChrome(
-            top: 30,
-            leading: 0,
-            bottom: 0,
-            trailing: 0,
-            minimumWidth: 40 * (tabView as! TabView).items.count
+        let width = 40 * (tabView as! TabView).items.count
+        return TabViewChrome(
+            top: 30, leading: 0, bottom: 0, trailing: 0, minimumWidth: width, idealWidth: width
         )
     }
 

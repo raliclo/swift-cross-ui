@@ -6,6 +6,12 @@ final class ScrollWidget: ContainerWidget {
     /// For `ScrollOffsetReporting`: the observation and the handler it calls.
     /// 供 `ScrollOffsetReporting` 使用：觀察本身與它呼叫的 handler。
     var offsetObservation: NSKeyValueObservation?
+    /// How far the view runs on under a tab bar below its layout frame.
+    /// 此 view 在其排版框架之下、延伸到分頁列底下的距離。
+    var bottomUnderlap: CGFloat {
+        get { extraHeight }
+        set { extraHeight = newValue }
+    }
     var offsetHandler: (@MainActor (SIMD2<Double>) -> Void)?
     private var childWidthConstraint: NSLayoutConstraint?
     private var childHeightConstraint: NSLayoutConstraint?

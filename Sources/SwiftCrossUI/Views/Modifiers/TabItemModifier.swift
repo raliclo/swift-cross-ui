@@ -22,15 +22,15 @@ extension View {
     ///
     /// - Parameter label: The tab's label.
     public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
-        TabItemView(body: self, label: label())
+        TabItemView(body: TupleView1(self), label: label())
     }
 }
 
 /// A view with its tab's label. 一個帶有分頁標籤的 view。
 struct TabItemView<Content: View, TabLabel: View>: View {
-    // Stored rather than computed, for the reason given in `_TaggedView`.
-    // 用 stored 而非 computed,理由見 `_TaggedView`。
-    var body: Content
+    // Stored, and in a `TupleView1`, for the reasons given in `_TaggedView`.
+    // 用 stored 且放在 `TupleView1` 裡，理由見 `_TaggedView`。
+    var body: TupleView1<Content>
     var label: TabLabel
 }
 
@@ -78,7 +78,7 @@ protocol TabLabelParts {
 
 extension TabItemView: TabItemAttributesProvider {
     var tabItemAttributes: TabItemAttributes {
-        var attributes = TabItemAttributes(of: body)
+        var attributes = TabItemAttributes(of: body.view0)
         attributes.title = nil
         attributes.symbol = nil
         attributes.readLabel(label)
@@ -88,7 +88,7 @@ extension TabItemView: TabItemAttributesProvider {
 
 extension _TaggedView: TabItemAttributesProvider {
     var tabItemAttributes: TabItemAttributes {
-        var attributes = TabItemAttributes(of: body)
+        var attributes = TabItemAttributes(of: content)
         attributes.value = (tag as? any Hashable).map { AnyHashable($0) }
         return attributes
     }

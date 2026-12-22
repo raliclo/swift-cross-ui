@@ -865,8 +865,8 @@ extension WindowReference {
         LayoutBackend: BaseAppBackend
     >(_ keyboardBackend: KeyboardBackend, layoutBackend: LayoutBackend) {
         let window = window as! KeyboardBackend.Window
-        let hidden = keyboardBackend.revealFocusedTextInput(inWindow: window)
-        let pan = max(keyboardPan + hidden, 0)
+        let rise = keyboardBackend.revealFocusedTextInput(inWindow: window)
+        let pan = rise.map { max(keyboardPan + $0, 0) } ?? 0
         guard pan != keyboardPan else { return }
         keyboardPan = pan
         layoutBackend.setPosition(

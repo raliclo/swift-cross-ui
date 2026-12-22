@@ -246,7 +246,14 @@ public struct TabView: View {
         selection: Binding<SelectionValue>,
         @TabBuilder content: () -> [Tab]
     ) {
-        self.selection = TabSelection(value: selection)
+        // Swift prefers this initializer for a `Binding<Int>`, which may well be
+        // an index: the other one takes an optional.
+        // 對 `Binding<Int>`,Swift 會優先選用這個建構式，而它很可能是索引：另一個建構式接受的是 optional。
+        if let index = selection as? Binding<Int> {
+            self.selection = TabSelection(index: index)
+        } else {
+            self.selection = TabSelection(value: selection)
+        }
         tabs = content()
     }
 
@@ -444,7 +451,7 @@ struct NativeTabView: TypeSafeView {
         // 所得到的空間；分頁列或內容放不下時則更大。沒有給定時，為兩者所需。
         let size = ViewSize(
             max(
-                proposedSize.width ?? 0,
+                proposedSize.width ?? Double(chrome.idealWidth),
                 pageResult.size.width + horizontal,
                 Double(chrome.minimumWidth)
             ),
@@ -529,7 +536,9 @@ final class NativeTabViewChildren: ViewGraphNodeChildren {
     let container: AnyWidget
     /// The native tab view, for ``TabViewInspection``. 原生 tab view,供 ``TabViewInspection`` 使用。
     var tabViewWidget: AnyWidget?
-    var chrome = TabViewChrome(top: 0, leading: 0, bottom: 0, trailing: 0, minimumWidth: 0)
+    var chrome = TabViewChrome(
+        top: 0, leading: 0, bottom: 0, trailing: 0, minimumWidth: 0, idealWidth: 0
+    )
     var requestLayout: @MainActor () -> Void = {}
 
     init<Backend: BaseAppBackend>(

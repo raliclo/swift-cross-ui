@@ -82,7 +82,8 @@ extension WinUIBackend {
         environment.apply(to: textField)
         apply(environment.backendTextFieldStyle, to: textField)
 
-        updateInputScope(of: textField, textContentType: environment.textContentType)
+        updateInputScope(of: textField, environment: environment)
+        updateKeyboardTraits(of: textField, environment: environment)
     }
 
     /// Gives a `TextBox` one of the four ``BackendTextFieldStyle`` shapes.
@@ -245,7 +246,8 @@ extension WinUIBackend {
         internalState.textFieldSubmitActions[ObjectIdentifier(secureField)] = onSubmit
         environment.apply(to: secureField)
 
-        updateInputScope(of: secureField, textContentType: environment.textContentType)
+        updateInputScope(of: secureField, environment: environment)
+        updateKeyboardTraits(of: secureField, environment: environment)
     }
 
     public func setContent(ofSecureField secureField: Widget, to content: String) {

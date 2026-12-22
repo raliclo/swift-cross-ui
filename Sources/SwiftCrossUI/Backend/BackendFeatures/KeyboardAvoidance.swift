@@ -100,13 +100,17 @@ extension BackendFeatures {
         /// Scrolls the focused text input into the visible part of the window, by
         /// moving the scroll views it is in.
         ///
-        /// - Returns: How far the input still is below the visible part, in
-        ///   points; negative when it is above it. 0 when it is visible, when no
-        ///   text input has the focus, or when it ignores the keyboard.
+        /// - Returns: How much higher the window's content has to go for the input
+        ///   to be visible, in points; negative by the room to spare when it is
+        ///   visible, so that content moved up earlier can come down again. `nil`
+        ///   when no text input has the focus, when it ignores the keyboard, or
+        ///   when the backend moves the whole content itself, as the root scroll
+        ///   views of UIKitBackend and AndroidBackend do.
         ///
-        /// 藉由移動其所在的 scroll view,把取得焦點的文字輸入捲入視窗的可見部分。回傳輸入仍在可見部分下方多遠(點);在上方時為負。
-        /// 可見、沒有文字輸入取得焦點，或該輸入忽略鍵盤時為 0。
-        func revealFocusedTextInput(inWindow window: Window) -> Int
+        /// 藉由移動其所在的 scroll view,把取得焦點的文字輸入捲入視窗的可見部分。回傳視窗內容還需要上移多少(點)才能看見該輸入；
+        /// 已可見時為負值，即多餘的空間，讓先前上移的內容可以再下移。沒有文字輸入取得焦點、該輸入忽略鍵盤，或由 backend 自行移動整個內容時
+        /// (如 UIKitBackend 與 AndroidBackend 的根 scroll view)為 `nil`。
+        func revealFocusedTextInput(inWindow window: Window) -> Int?
 
         /// The focused text input's native state, or `nil` without one. For tests.
         /// 取得焦點之文字輸入的原生狀態；沒有時為 `nil`。供測試使用。
