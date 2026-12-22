@@ -1,7 +1,7 @@
 action,x,y,origin,button,key,micros,note,platform
-# P142 on Windows (WinUI and GTK): click Delta, swipe Alpha part of the way and press Flag, swipe Bravo away, swipe Charlie the other way and press Pin.
-# Rows are 80 points tall and centred near client y 79, 159, 239 and 319 on both backends.
-# P142 在 Windows (WinUI and GTK) 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
+# P142 on Windows (WinUI): click Delta, swipe Alpha part of the way and press Flag, swipe Bravo away, swipe Charlie the other way and press Pin.
+# Rows are 80 points tall and centred near client y 79, 159, 239 and 319.
+# P142 在 Windows (WinUI) 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
 # expect: log-contains P142 PASS
 sleep,,,,,,2000000,let P142 lay out,windows
 taplabel,,,,,Delta,,a click selects Delta,windows

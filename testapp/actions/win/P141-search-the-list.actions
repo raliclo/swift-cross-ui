@@ -1,7 +1,7 @@
 action,x,y,origin,button,key,micros,note,platform
-# P141 on Windows (WinUI and GTK): type "an" and Return in the search field, let the app empty it, then "ch" and Return.
-# The field is about 34 points tall and centred near client y 60 on both backends.
-# P141 在 Windows (WinUI and GTK) 上：在搜尋欄位輸入「an」與 Return,由 app 清空，再輸入「ch」與 Return。
+# P141 on Windows (WinUI): type "an" and Return in the search field, let the app empty it, then "ch" and Return.
+# The field is about 34 points tall and centred near client y 60.
+# P141 在 Windows (WinUI) 上：在搜尋欄位輸入「an」與 Return,由 app 清空，再輸入「ch」與 Return。
 # expect: log-contains P141 PASS
 sleep,,,,,,2000000,let P141 lay out,windows
 click,200,60,client,left,,,into the search field,windows

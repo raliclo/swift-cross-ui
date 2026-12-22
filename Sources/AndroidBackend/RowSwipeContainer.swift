@@ -87,6 +87,10 @@ final class RowSwipeHooks: SwiftViewGroupHooks {
             tracker.threshold = Double(Float(configuration.getScaledTouchSlop()) / density)
         }
         tracker.press()
+        // Held until it is clear whose the touch is: a horizontal scroller around the
+        // list has the same slop and would otherwise take every swipe first.
+        // 在確定觸控歸誰之前先保留：清單外圍的水平捲動容器有相同的 slop,否則每次滑動都會先被它拿走。
+        view.getParent()?.requestDisallowInterceptTouchEvent(true)
     }
 
     /// Whether the row has the touch now. / 觸控現在是否歸該列。
@@ -95,10 +99,10 @@ final class RowSwipeHooks: SwiftViewGroupHooks {
             dx: Double((event.getX() - downX) / density),
             dy: Double((event.getY() - downY) / density)
         )
-        if decision == .claimed {
-            // From here the list may not scroll with this touch.
-            // 從這裡開始，清單不可以用這次觸控來捲動。
-            view.getParent()?.requestDisallowInterceptTouchEvent(true)
+        if decision == .refused {
+            // The list's, or its scroller's; they see the next move.
+            // 歸清單或其捲動容器所有；它們會看到下一次移動。
+            view.getParent()?.requestDisallowInterceptTouchEvent(false)
         }
         return tracker.isFollowing
     }

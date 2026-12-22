@@ -58,7 +58,11 @@ struct P142App: App {
         WindowGroup(P142.title) {
             P142View()
         }
+        // Test builds honour defaultSize in actualView, and 440 points do not fit a phone.
+        // 測試建置的 actualView 會採用 defaultSize,而手機放不下 440 點。
+        #if !os(iOS) && !os(Android)
         .defaultSize(width: 440, height: 420)
+        #endif
     }
 }
 

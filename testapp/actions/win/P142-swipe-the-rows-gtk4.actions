@@ -1,0 +1,62 @@
+action,x,y,origin,button,key,micros,note,platform
+# P142 on Windows with GtkBackend: click Delta, swipe Alpha part of the way and press Flag, swipe Bravo away, swipe Charlie the other way and press Pin.
+# GTK draws its own 50-point header bar and shadow inside the client area: rows 80 points tall, centred at client y 129, 209, 289 and 369 (CI run 51062268053).
+# P142 在 Windows 的 GtkBackend 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
+# expect: log-contains P142 PASS
+sleep,,,,,,2000000,let P142 lay out,windows
+taplabel,,,,,Delta,,a click selects Delta,windows
+sleep,,,,,,1200000,,windows
+mousedown,313,129,client,left,,,Alpha: part of the way left,windows
+sleep,,,,,,60000,,windows
+move,295,129,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,277,129,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,258,129,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,240,129,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,222,129,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,203,129,client,,,,,windows
+sleep,,,,,,40000,,windows
+mouseup,203,129,client,left,,,,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,Flag,,the second button,windows
+sleep,,,,,,1500000,,windows
+mousedown,418,209,client,left,,,Bravo: all the way left and Delete runs by itself,windows
+sleep,,,,,,60000,,windows
+move,355,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,292,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,228,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,165,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,102,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,38,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+mouseup,38,209,client,left,,,,windows
+sleep,,,,,,1800000,,windows
+mousedown,53,209,client,left,,,Charlie moved up: all the way right and nothing may run,windows
+sleep,,,,,,60000,,windows
+move,113,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,174,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,235,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,296,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,357,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,418,209,client,,,,,windows
+sleep,,,,,,40000,,windows
+mouseup,418,209,client,left,,,,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,Pin,,the leading button,windows
+sleep,,,,,,1500000,,windows
+taplabel,,,,,Alpha,,a click ends the check,windows
+sleep,,,,,,2500000,let the verdict show,windows

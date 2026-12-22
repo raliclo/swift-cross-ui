@@ -1,10 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
 # P141 on Android: type "an" and Return in the search field, let the app empty it, then "ch" and Return.
-# Points are dp from the app's client frame; the field is a SearchView 48 dp tall below one line of text.
+# Measured in CI run 51062268053 (1080 x 2400 px at 2.625): the field, a SearchView 48 dp tall, is centred at screen y 157 dp, and a point is the screen position minus the 36 dp the mode button pushes the content down.
 # P141 在 Android 上：在搜尋欄位輸入「an」與 Return,由 app 清空，再輸入「ch」與 Return。
 # expect: log-contains P141 PASS
 sleep,,,,,,2000000,let P141 lay out,android
-click,200,71,,left,,,into the search field,android
+click,200,121,,left,,,into the search field,android
 sleep,,,,,,1200000,,android
 key,,,,,a,,,android
 sleep,,,,,,600000,,android

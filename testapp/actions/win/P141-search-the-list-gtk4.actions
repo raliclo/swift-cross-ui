@@ -1,0 +1,20 @@
+action,x,y,origin,button,key,micros,note,platform
+# P141 on Windows with GtkBackend: type "an" and Return in the search field, let the app empty it, then "ch" and Return.
+# GTK draws its own 50-point header bar and shadow inside the client area: the field is at client y 114, x from 34 to 434 (CI run 51062268053).
+# P141 在 Windows 的 GtkBackend 上：在搜尋欄位輸入「an」與 Return,由 app 清空，再輸入「ch」與 Return。
+# expect: log-contains P141 PASS
+sleep,,,,,,2000000,let P141 lay out,windows
+click,213,114,client,left,,,into the search field,windows
+sleep,,,,,,1200000,,windows
+key,,,,,a,,,windows
+sleep,,,,,,600000,,windows
+key,,,,,n,,Banana Mango Orange,windows
+sleep,,,,,,1000000,,windows
+key,,,,,return,,first submit,windows
+sleep,,,,,,2500000,the app checks the rows and empties the field,windows
+key,,,,,c,,the field must still have the focus,windows
+sleep,,,,,,600000,,windows
+key,,,,,h,,Cherry Peach,windows
+sleep,,,,,,1000000,,windows
+key,,,,,return,,second submit,windows
+sleep,,,,,,3000000,let the verdict show,windows

@@ -1,60 +1,60 @@
 action,x,y,origin,button,key,micros,note,platform
 # P142 on Android: click Delta, swipe Alpha part of the way and press Flag, swipe Bravo away, swipe Charlie the other way and press Pin.
-# Points are dp from the app's client frame. Rows are 76 dp tall and centred near y 78, 154, 230 and 306.
+# Measured in CI run 51062268053 (1080 x 2400 px at 2.625): rows 76 dp tall, centred at screen y 163, 239, 315 and 391 dp; a point is that minus the 36 dp the mode button pushes the content down.
 # P142 在 Android 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
 # expect: log-contains P142 PASS
 sleep,,,,,,2000000,let P142 lay out,android
 taplabel,,,,,Delta,,a click selects Delta,android
 sleep,,,,,,1200000,,android
-mousedown,300,78,,left,,,Alpha: part of the way left,android
+mousedown,300,127,,left,,,Alpha: part of the way left,android
 sleep,,,,,,60000,,android
-move,282,78,,,,,,android
+move,282,127,,,,,,android
 sleep,,,,,,40000,,android
-move,264,78,,,,,,android
+move,264,127,,,,,,android
 sleep,,,,,,40000,,android
-move,245,78,,,,,,android
+move,245,127,,,,,,android
 sleep,,,,,,40000,,android
-move,227,78,,,,,,android
+move,227,127,,,,,,android
 sleep,,,,,,40000,,android
-move,209,78,,,,,,android
+move,209,127,,,,,,android
 sleep,,,,,,40000,,android
-move,190,78,,,,,,android
+move,190,127,,,,,,android
 sleep,,,,,,40000,,android
-mouseup,190,78,,left,,,,android
+mouseup,190,127,,left,,,,android
 sleep,,,,,,1200000,,android
 taplabel,,,,,Flag,,the second button,android
 sleep,,,,,,1500000,,android
-mousedown,385,154,,left,,,Bravo: all the way left and Delete runs by itself,android
+mousedown,385,203,,left,,,Bravo: all the way left and Delete runs by itself,android
 sleep,,,,,,60000,,android
-move,325,154,,,,,,android
+move,325,203,,,,,,android
 sleep,,,,,,40000,,android
-move,265,154,,,,,,android
+move,265,203,,,,,,android
 sleep,,,,,,40000,,android
-move,205,154,,,,,,android
+move,205,203,,,,,,android
 sleep,,,,,,40000,,android
-move,145,154,,,,,,android
+move,145,203,,,,,,android
 sleep,,,,,,40000,,android
-move,85,154,,,,,,android
+move,85,203,,,,,,android
 sleep,,,,,,40000,,android
-move,25,154,,,,,,android
+move,25,203,,,,,,android
 sleep,,,,,,40000,,android
-mouseup,25,154,,left,,,,android
+mouseup,25,203,,left,,,,android
 sleep,,,,,,1800000,,android
-mousedown,40,154,,left,,,Charlie moved up: all the way right and nothing may run,android
+mousedown,40,203,,left,,,Charlie moved up: all the way right and nothing may run,android
 sleep,,,,,,60000,,android
-move,97,154,,,,,,android
+move,97,203,,,,,,android
 sleep,,,,,,40000,,android
-move,155,154,,,,,,android
+move,155,203,,,,,,android
 sleep,,,,,,40000,,android
-move,212,154,,,,,,android
+move,212,203,,,,,,android
 sleep,,,,,,40000,,android
-move,270,154,,,,,,android
+move,270,203,,,,,,android
 sleep,,,,,,40000,,android
-move,327,154,,,,,,android
+move,327,203,,,,,,android
 sleep,,,,,,40000,,android
-move,385,154,,,,,,android
+move,385,203,,,,,,android
 sleep,,,,,,40000,,android
-mouseup,385,154,,left,,,,android
+mouseup,385,203,,left,,,,android
 sleep,,,,,,1200000,,android
 taplabel,,,,,Pin,,the leading button,android
 sleep,,,,,,1500000,,android

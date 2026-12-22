@@ -67,6 +67,10 @@ extension AndroidBackend: BackendFeatures.SearchFields {
         // `SearchView.setEnabled` 不會影響它裡面的文字。
         text.setEnabled(environment.isEnabled)
         getTextStyle(from: environment).apply(to: text)
+        // The style aligns text to the top, for paragraphs; here it is one centred line.
+        // Gravity.START | Gravity.CENTER_VERTICAL.
+        // 文字樣式為了段落而靠上對齊；這裡是單行、垂直置中。
+        text.setGravity(0x0080_0013)
         let foreground = environment.suggestedForegroundColor.resolve(in: environment).asColorInt()
         text.setHintTextColor((foreground & 0x00FF_FFFF) | 0x4D00_0000)
     }
