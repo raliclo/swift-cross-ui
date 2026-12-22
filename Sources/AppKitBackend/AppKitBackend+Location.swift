@@ -10,7 +10,7 @@ extension AppKitBackend: BackendFeatures.DeviceLocations {
         _ access: LocationAccess,
         completion: @escaping @MainActor (DevicePermissionStatus) -> Void
     ) {
-        completion(AppleLocationProvider.status(access))
+        AppleLocationProvider.status(access, completion: completion)
     }
 
     public func requestLocationPermission(

@@ -166,6 +166,23 @@ extension AndroidBackend: BackendFeatures.DeviceAuthentication {
                 case .authenticationError:
                     let code = number(0)
                     let text = args.count > 1 ? args[1]?.toString() ?? "" : ""
+                    if misses >= 4 && (code == 5 || code == 10) {
+                        // Android 15 and later lock the device at the fifth wrong finger, and that ends
+                        // the prompt as "canceled", not as LOCKOUT (CI run 51162092794, API 36). The lock
+                        // comes a moment after the callback; without it the user pressed Cancel.
+                        // Android 15 起在第五次錯誤指紋時鎖定裝置，而提示以「canceled」而非 LOCKOUT 結束(CI run
+                        // 51162092794,API 36)。鎖定在 callback 之後片刻才生效；沒有鎖定就是使用者按了取消。
+                        let ended = "onAuthenticationError \(code) \(text), \(misses) misses"
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 700_000_000)
+                            let locked =
+                                AndroidBackend.activity.getSystemService("keyguard")?
+                                .as(AndroidKit.KeyguardManager.self)?.isDeviceLocked() ?? false
+                            let answer = report("\(ended), isDeviceLocked \(locked)")
+                            completion(.failure(locked ? .lockedOut(answer) : .cancelled(answer)))
+                        }
+                        return nil
+                    }
                     result = .failure(
                         Self.error(code, report("onAuthenticationError \(code) \(text), \(misses) misses")))
                 case .authenticationFailed:

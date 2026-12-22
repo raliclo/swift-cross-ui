@@ -23,7 +23,7 @@ extension GtkBackend: BackendFeatures.DeviceLocations {
         completion: @escaping @MainActor (DevicePermissionStatus) -> Void
     ) {
         #if os(macOS)
-            completion(AppleLocationProvider.status(access))
+            AppleLocationProvider.status(access, completion: completion)
         #elseif os(Windows)
             WindowsLocationProvider.status(completion: completion)
         #else

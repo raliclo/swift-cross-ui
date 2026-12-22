@@ -96,9 +96,9 @@ sed '/Historical\|Event Log/,$d' "$output/p147-dumpsys-running.log" | grep "$p14
 [ "$(registered stopped)" -eq 0 ] || fail "dumpsys still lists P147 after both streams were cancelled"
 
 # ------------------------------------------------------------------------ PIN and finger
-# The emulator turned its screen off while the reader was being touched, and that cancels the prompt
-# (error 5), before the fifth miss (CI run 51151639270).
-# 觸碰辨識器期間模擬器關掉了螢幕，這會取消提示(錯誤 5),早於第五次失敗(CI run 51151639270)。
+# The screen stays on by itself for the minutes this takes.
+# 讓螢幕在這幾分鐘內保持開啟。
+
 "${adb[@]}" shell svc power stayon true
 "${adb[@]}" shell settings put system screen_off_timeout 1800000
 "${adb[@]}" shell locksettings set-pin $pin
@@ -147,13 +147,13 @@ launch p148 '-p148 biometrics=appCancels'
 wait_for 'P148 (PASS|FAIL)' 30
 verdict app-cancels 'P148 PASS'
 
-# Last: Android keeps the reader locked for 30 seconds. / 最後才做:Android 會把辨識器鎖住 30 秒。
+# Last: the fifth wrong finger locks the reader, or the whole device. / 最後才做：第五次錯誤指紋會鎖住辨識器，或整台裝置。
 launch p148 '-p148 biometrics=lockedOut'
 asked 1
 for i in {1..6}; do finger 9; sleep 1; done
 shot wrong-finger; wait_for 'P148 (PASS|FAIL)' 30
 verdict wrong-finger 'P148 PASS'
-verdict wrong-finger 'onAuthenticationError 7 .*5 misses|onAuthenticationError 7 '
+"${adb[@]}" logcat -d | grep -aE "Biometric|Fingerprint|AdaptiveAuth|Keyguard|PowerManager" | tail -150 > "$output/p148-android-wrong-finger-system.log"
 
 "${adb[@]}" shell locksettings clear --old $pin
 exit $(( failures > 0 ))

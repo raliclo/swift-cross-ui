@@ -54,7 +54,9 @@ on run {names}
     set wanted to text items of names
     tell application "System Events"
         repeat 40 times
-            repeat with p in (processes whose name is in {"CoreLocationAgent", "UserNotificationCenter", "universalAccessAuthWarn", "coreautha", "SecurityAgent", "LocalAuthenticationRemoteService"})
+            repeat with n in {"CoreLocationAgent", "UserNotificationCenter", "universalAccessAuthWarn", "coreautha", "SecurityAgent", "LocalAuthenticationRemoteService"}
+              if exists process (n as string) then
+                set p to process (n as string)
                 repeat with w in windows of p
                     repeat with b in (entire contents of w)
                         try
@@ -66,6 +68,7 @@ on run {names}
                         end try
                     end repeat
                 end repeat
+              end if
             end repeat
             delay 0.5
         end repeat
@@ -79,6 +82,13 @@ password="scui-$RANDOM$RANDOM"
 
 print "== 1. the location dialog"
 sw_vers; csrutil status
+# As the runner comes: location is off for the whole machine. / runner 原本的狀態：整台機器的定位是關閉的。
+start p147-off "$(bundle "$app147" off)" -p147 off
+finish p147-off 30
+expect p147-off 'P147 PASS \(off\)'
+sudo defaults write /var/db/locationd/Library/Preferences/ByHost/com.apple.locationd LocationServicesEnabled -int 1
+sudo killall locationd; sleep 5
+
 start p147-refused "$(bundle "$app147" refused)" -p147 refused
 sleep 4; screencapture -x "$out/p147-prompt.png"
 press "Don’t Allow|Don't Allow"
@@ -94,6 +104,9 @@ finish p147-allowed 60
 expect p147-allowed 'P147 PASS \(allowed\)'
 
 print "== 2. the authentication dialog"
+# Without its secure token, root may set the password of this throwaway machine's user.
+# 去掉 secure token 之後,root 就能設定這台用完即丟的機器上使用者的密碼。
+sudo dscl . -delete "/Users/$USER" AuthenticationAuthority
 sudo dscl . -passwd "/Users/$USER" "$password" && dscl . -authonly "$USER" "$password" && print "the password is set"
 exe148="$(bundle "$app148" authenticate)"
 # name, steps, what to type for the first dialog, the verdict. / 名稱、步驟、對第一個對話框輸入什麼、預期結果。
@@ -116,7 +129,9 @@ authenticate() {
 authenticate p148-app-cancels both=appCancels '' 'P148 PASS'
 authenticate p148-password both=matched "$password" 'P148 PASS'
 authenticate p148-cancelled both=cancelled Escape 'P148 PASS'
-authenticate p148-wrong 'both=rejected|lockedOut' 'wrong1 wrong2 wrong3 wrong4 wrong5' 'P148 PASS'
-authenticate p148-wrong-expected-right both=matched 'wrong1 wrong2 wrong3 wrong4 wrong5' 'P148 FAIL'
+# LocalAuthentication keeps asking after a wrong password, so it ends with Escape: cancelled, not matched.
+# LocalAuthentication 在密碼錯誤後會繼續詢問，所以以 Escape 結束：是取消，不是相符。
+authenticate p148-wrong both=cancelled "wrong1 wrong2 wrong3 Escape" "P148 PASS"
+authenticate p148-wrong-expected-right both=matched "wrong1 Escape" "P148 FAIL .*was cancelled"
 rm -rf "$out"/*.app
 exit $(( failures > 0 ))

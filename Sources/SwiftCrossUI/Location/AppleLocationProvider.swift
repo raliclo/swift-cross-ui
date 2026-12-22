@@ -20,8 +20,11 @@
     public enum AppleLocationProvider {
         public nonisolated static let service = "CLLocationManager"
 
-        public static func status(_ access: LocationAccess) -> DevicePermissionStatus {
-            status(of: CLLocationManager().authorizationStatus, for: access)
+        public static func status(
+            _ access: LocationAccess,
+            completion: @escaping @MainActor (DevicePermissionStatus) -> Void
+        ) {
+            AppleAuthorizationReader.read { completion(status(of: $0, for: access)) }
         }
 
         nonisolated static func status(
@@ -43,18 +46,26 @@
             _ access: LocationAccess,
             completion: @escaping @MainActor (DevicePermissionStatus) -> Void
         ) {
-            let current = status(access)
-            guard current == .notDetermined else {
-                completion(current)
-                return
+            status(access) { current in
+                guard current == .notDetermined else {
+                    completion(current)
+                    return
+                }
+                ask(access, completion: completion)
             }
+        }
+
+        private static func ask(
+            _ access: LocationAccess,
+            completion: @escaping @MainActor (DevicePermissionStatus) -> Void
+        ) {
             // Without the usage string the system ignores the request and never answers.
             // 沒有用途說明字串時，系統會忽略要求且永遠不回答。
             let keys = usageKeys(access)
             guard keys.contains(where: { Bundle.main.object(forInfoDictionaryKey: $0) != nil }) else {
                 logger.error(
                     "location permission not asked: Info.plist has none of \(keys.joined(separator: ", "))")
-                completion(current)
+                completion(.notDetermined)
                 return
             }
             let asker = AppleLocationPermissionAsker(access: access, completion: completion)
@@ -97,6 +108,42 @@
 
         private nonisolated static func known(_ value: Double) -> Double? {
             value >= 0 ? value : nil
+        }
+    }
+
+    /// Reads the permission. A new `CLLocationManager` can say "not determined", or the opposite, before
+    /// it has heard from the system (macOS, CI run 51151913206); it calls
+    /// `locationManagerDidChangeAuthorization` once it has.
+    /// 讀取權限。新的 `CLLocationManager` 在得到系統的消息之前，可能說「未決定」,也可能相反(macOS,CI run 51151913206);得到之後會呼叫
+    /// `locationManagerDidChangeAuthorization`。
+    @MainActor
+    private final class AppleAuthorizationReader: NSObject, CLLocationManagerDelegate {
+        private let manager = CLLocationManager()
+        private var completion: (@MainActor (CLAuthorizationStatus) -> Void)?
+        private var keepAlive: AppleAuthorizationReader?
+
+        static func read(_ completion: @escaping @MainActor (CLAuthorizationStatus) -> Void) {
+            let reader = AppleAuthorizationReader()
+            reader.completion = completion
+            reader.keepAlive = reader
+            reader.manager.delegate = reader
+            // Not promised in a time; two seconds is plenty. / 沒有保證時限；兩秒已綽綽有餘。
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                reader.finish()
+            }
+        }
+
+        nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+            MainActor.assumeIsolated { self.finish() }
+        }
+
+        private func finish() {
+            guard let completion else { return }
+            self.completion = nil
+            manager.delegate = nil
+            keepAlive = nil
+            completion(manager.authorizationStatus)
         }
     }
 
@@ -175,9 +222,17 @@
         }
 
         func start(_ request: LocationRequest) {
-            let status = manager.authorizationStatus
+            AppleAuthorizationReader.read { self.start(request, as: $0) }
+        }
+
+        private func start(_ request: LocationRequest, as status: CLAuthorizationStatus) {
+            guard handler != nil else { return }  // stopped meanwhile / 期間已停止
             let allowed = AppleLocationProvider.status(of: status, for: .whenInUse)
             guard allowed == .authorized else {
+                if allowed == .denied {
+                    reportDenial("authorizationStatus", Self.name(status))
+                    return
+                }
                 fail(
                     .notAuthorized(
                         allowed,
@@ -229,7 +284,7 @@
                     // "Unable to obtain a location value right away": the manager keeps trying.
                     // 「無法立即取得位置」:manager 會繼續嘗試。
                     case .locationUnknown?: self.handler?(.waiting(text))
-                    case .denied?: self.reportDenial(text)
+                    case .denied?: self.reportDenial("startUpdatingLocation()", text)
                     default:
                         self.fail(
                             .failed(
@@ -243,11 +298,11 @@
         /// `.denied` is the app's permission taken away, or location turned off for the whole device.
         /// `locationServicesEnabled()` can block, so it is asked off the main thread.
         /// `.denied` 是 app 的權限被收回，或整台裝置的定位被關閉。`locationServicesEnabled()` 可能卡住，所以不在主執行緒上詢問。
-        private func reportDenial(_ text: String) {
+        private func reportDenial(_ call: String, _ text: String) {
             Task { @MainActor in
                 let enabled = await Task.detached { CLLocationManager.locationServicesEnabled() }.value
                 let report = DeviceServiceReport(
-                    service: AppleLocationProvider.service, call: "startUpdatingLocation()",
+                    service: AppleLocationProvider.service, call: call,
                     answer: "\(text), locationServicesEnabled \(enabled)")
                 self.fail(enabled ? .notAuthorized(.denied, report) : .servicesDisabled(report))
             }
