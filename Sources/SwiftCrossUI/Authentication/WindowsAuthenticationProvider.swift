@@ -61,17 +61,19 @@
             init(_ known: @escaping @MainActor (Facts) -> Void) { self.known = known }
         }
 
+        /// A char array of C. / C 的 char 陣列。
+        private nonisolated static func text<T>(_ field: inout T) -> String {
+            withUnsafeBytes(of: &field) { bytes in
+                String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+            }
+        }
+
         private static func query(_ known: @escaping @MainActor (Facts) -> Void) {
             scui_win_auth_query(
                 { @Sendable context, facts in
                     guard var facts = facts?.pointee else { return }
-                    func text<T>(_ field: inout T) -> String {
-                        withUnsafeBytes(of: &field) { bytes in
-                            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
-                        }
-                    }
-                    let hello = text(&facts.helloAnswer)
-                    let sensors = text(&facts.sensorAnswer)
+                    let hello = WindowsAuthenticationProvider.text(&facts.helloAnswer)
+                    let sensors = WindowsAuthenticationProvider.text(&facts.sensorAnswer)
                     let known = Facts(
                         hello: facts.hello, sensors: facts.sensors, enrolled: facts.enrolled,
                         answer: "\(hello); \(sensors)")

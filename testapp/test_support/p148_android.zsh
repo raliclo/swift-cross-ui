@@ -81,21 +81,26 @@ for i in {1..15}; do ui="$(screen)"; tap_text "While using the app" && break; sl
 [ $i -lt 15 ] || { fail "no \"While using the app\" in Android's dialog"; print -r -- "$ui" | grep -oE 'text="[^"]+"' | head -20; }
 unset ui
 wait_for 'P147 every 2:' 40
-"${adb[@]}" shell dumpsys location > "$output/p147-dumpsys-running.txt"
+"${adb[@]}" shell dumpsys location > "$output/p147-dumpsys-running.log"
 wait_for 'P147 all stopped' 60
-"${adb[@]}" shell dumpsys location > "$output/p147-dumpsys-stopped.txt"
+"${adb[@]}" shell dumpsys location > "$output/p147-dumpsys-stopped.log"
 wait_for 'P147 (PASS|FAIL)' 30
 kill $mover
 verdict route 'P147 PASS \(route\)'
 # Registrations are listed under "listeners:" of each provider, by package. History comes later.
 # 註冊列在每個 provider 的「listeners:」之下，以 package 表示。歷史紀錄在更後面。
-registered() { sed '/Historical\|Event Log/,$d' "$output/p147-dumpsys-$1.txt" | grep -cE "/$p147[/ ].*Request\[" ; }
+registered() { sed "/Historical\|Event Log/,\$d" "$output/p147-dumpsys-$1.log" | grep -aF "$p147" | grep -c "Request" ; }
 say "dumpsys location: $(registered running) registrations while running, $(registered stopped) after"
-sed '/Historical\|Event Log/,$d' "$output/p147-dumpsys-running.txt" | grep "$p147" | head -4
+sed '/Historical\|Event Log/,$d' "$output/p147-dumpsys-running.log" | grep "$p147" | head -4
 [ "$(registered running)" -gt 0 ] || fail "dumpsys never listed P147 while it ran"
 [ "$(registered stopped)" -eq 0 ] || fail "dumpsys still lists P147 after both streams were cancelled"
 
 # ------------------------------------------------------------------------ PIN and finger
+# The emulator turned its screen off while the reader was being touched, and that cancels the prompt
+# (error 5), before the fifth miss (CI run 51151639270).
+# 觸碰辨識器期間模擬器關掉了螢幕，這會取消提示(錯誤 5),早於第五次失敗(CI run 51151639270)。
+"${adb[@]}" shell svc power stayon true
+"${adb[@]}" shell settings put system screen_off_timeout 1800000
 "${adb[@]}" shell locksettings set-pin $pin
 enrolled() { "${adb[@]}" shell dumpsys fingerprint | tr -d '\r' | grep -qE '"count":[1-9]'; }
 "${adb[@]}" shell am start -W -a android.settings.FINGERPRINT_ENROLL >/dev/null

@@ -4,4 +4,4 @@ action,x,y,origin,button,key,micros,note,platform
 # grant-permissions: ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION
 # launch-args: -p147 route
 # expect: log-contains P147 PASS
-sleep,,,,,,75000000,nothing is pressed; wait for the verdict,android
+sleep,,,,,,50000000,nothing is pressed; wait for the verdict,android

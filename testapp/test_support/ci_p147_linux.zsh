@@ -58,9 +58,23 @@ users=
 CONF
     sudo systemctl restart geoclue; sleep 1
     systemctl is-active geoclue
+    [[ -n "${agent_pid:-}" ]] && kill $agent_pid 2>/dev/null
+    "$agent" >> "$out/agent.log" 2>&1 &
+    agent_pid=$!
+    sleep 2
 }
 in_use() { busctl --system get-property org.freedesktop.GeoClue2 /org/freedesktop/GeoClue2/Manager \
     org.freedesktop.GeoClue2.Manager InUse; }
+
+# GeoClue answers CreateClient only once the user has an agent: without one the call timed out after
+# 25 s (CI run 51151639270). A desktop's shell is one; here it is GeoClue's demo agent.
+# GeoClue 要在使用者有 agent 之後才回答 CreateClient:沒有 agent 時，呼叫在 25 秒後逾時(CI run 51151639270)。桌面的 shell 就是 agent;
+# 這裡用 GeoClue 的 demo agent。
+sudo mkdir -p /etc/systemd/system/geoclue.service.d
+printf '%s\n' '[Service]' 'Environment=G_MESSAGES_DEBUG=all' | sudo tee /etc/systemd/system/geoclue.service.d/debug.conf >/dev/null
+sudo systemctl daemon-reload
+agent="$(dpkg -L geoclue-2-demo | grep -E '/agent$')"
+print "agent: $agent"
 
 dpkg -l geoclue-2.0 | tail -1
 printf '%s\n' 51.50800 -0.12800 15 5 | sudo tee /etc/geolocation >/dev/null
@@ -91,6 +105,8 @@ printf '%s\n' 51.50800 -0.12800 15 5 | sudo tee /etc/geolocation >/dev/null
 run_app still route 100
 expect still.log 'P147 FAIL .*never went from one end to the other'
 
+sudo journalctl -u geoclue --no-pager -o cat > "$out/geoclue.log"
+kill $agent_pid
 print "== 4. the portal"
 export SCUI_LOCATION_PORTAL=1
 python3 "$here/p147_portal.py" 0 > "$out/portal-service.log" 2>&1 &
