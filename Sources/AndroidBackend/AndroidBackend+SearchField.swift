@@ -34,6 +34,17 @@ extension AndroidBackend: BackendFeatures.SearchFields {
                     // Handled: without this `SearchView` looks for a search activity.
                     // 已處理：否則 `SearchView` 會去找搜尋用的 activity。
                     return SwiftCallback.boolean(true)
+                case .key:
+                    guard let key = SwiftCallback.argument(args, 2, as: AndroidView.KeyEvent.self),
+                        // KEYCODE_ENTER, KEYCODE_NUMPAD_ENTER
+                        [66, 160].contains(key.getKeyCode())
+                    else { return nil }
+                    if key.getAction() == AndroidConstants.keyActionDown,
+                        key.getRepeatCount() == 0
+                    {
+                        state.onSubmit?()
+                    }
+                    return SwiftCallback.boolean(true)
                 default:
                     return nil
             }
@@ -44,6 +55,16 @@ extension AndroidBackend: BackendFeatures.SearchFields {
 
         let widget = field.as(AndroidKit.View.self)!
         Self.searchFields.set(state, for: widget)
+        // Return on a hardware keyboard is taken before the field sees it. Left to
+        // `SearchView`, one press submitted twice: `TextView` calls the editor action
+        // for the key's down and again for its up (P141, CI run 51091498798). The
+        // on-screen keyboard's search key is no key event and still submits through
+        // the query listener.
+        // 實體鍵盤的 Return 在欄位看到之前就先接下。交給 `SearchView` 的話，按一次會送出兩次:`TextView` 在按鍵的 down 與
+        // up 各呼叫一次 editor action(P141,CI run 51091498798)。螢幕鍵盤的搜尋鍵不是按鍵事件，仍經由 query listener 送出。
+        queryText(of: widget)?.setOnKeyListener(
+            listener.as(AndroidView.View.OnKeyListener.self)
+        )
         return widget
     }
 
