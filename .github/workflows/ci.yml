@@ -404,7 +404,7 @@ jobs:
       matrix:
         include:
         - part: 1
-          apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116'
+          apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P139 P140'
         - part: 2
           apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136'
     runs-on: xcode-27
@@ -602,7 +602,7 @@ jobs:
         - part: 1
           apps: 'P2 P8 P11 P12 P16 P23 P30 P31 P39 P41 P43 P48 P65'
         - part: 2
-          apps: 'P47 P49 P53 P67 P70 P71 P76 P77 P86 P91 P95 P101 P114'
+          apps: 'P47 P49 P53 P67 P70 P71 P76 P77 P86 P91 P95 P101 P114 P139 P140'
         - part: 3
           apps: 'P10 P19 P29 P50 P55 P72 P74 P90 P116 P120 P121 P122 P123 P124'
         - part: 4
