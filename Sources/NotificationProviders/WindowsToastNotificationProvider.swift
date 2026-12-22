@@ -41,6 +41,7 @@
         /// `nil` before `start`, then the HRESULT of `scui_toast_initialize`.
         /// `start` 之前為 `nil`,之後為 `scui_toast_initialize` 的 HRESULT。
         private var initializeResult: Int32?
+        private var loggedDiagnostics = false
         nonisolated(unsafe) private static var runOnMain: (@escaping @MainActor () -> Void) -> Void = {
             action in DispatchQueue.main.async { MainActor.assumeIsolated { action() } }
         }
@@ -91,15 +92,6 @@
                 nil
             )
             initializeResult = result
-            // What initialisation found about naming the AUMID (CWindowsNotifications.h).
-            // 初始化時關於 AUMID 指名方式的發現(見 CWindowsNotifications.h)。
-            let diagnostics = String(cString: scui_toast_diagnostics())
-            if !diagnostics.isEmpty {
-                logger.notice(
-                    "toast notifications: AUMID probe",
-                    metadata: ["result": "\(diagnostics)", "aumid": "\(appUserModelID)"]
-                )
-            }
             if result < 0 {
                 logger.warning(
                     "toast notifications: identity registration failed",
@@ -135,6 +127,18 @@
                 return
             }
             let setting = scui_toast_setting()
+            // How the platform took this app's identity (CWindowsNotifications.h), once per launch.
+            // 平台如何接受本 app 的身分(見 CWindowsNotifications.h),每次啟動記一次。
+            if !loggedDiagnostics {
+                loggedDiagnostics = true
+                logger.notice(
+                    "toast notifications: identity",
+                    metadata: [
+                        "result": "\(String(cString: scui_toast_diagnostics()))",
+                        "aumid": "\(appUserModelID)",
+                    ]
+                )
+            }
             switch setting {
                 case 0: completion(.authorized)
                 case 1, 2, 3, 4: completion(.denied)

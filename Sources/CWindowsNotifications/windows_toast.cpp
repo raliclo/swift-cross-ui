@@ -50,9 +50,8 @@ bool g_initialized = false;
 scui_toast_activated_callback g_callback = nullptr;
 void *g_context = nullptr;
 DWORD g_cookie = 0;
-// How notifier() names the AUMID (0: HStringReference, 1: HString, 2: the process's explicit
-// AUMID), chosen by scui_toast_initialize; and what each answered. / notifier() 指名 AUMID 的方式與各方式的回答。
-int g_mode = 1;
+// Set once the platform knows the AUMID; see ensureRegistered. / 平台認得 AUMID 之後設定；見 ensureRegistered。
+bool g_registered = false;
 HString g_aumidString;
 std::string g_diagnostics;
 
@@ -137,10 +136,8 @@ public:
 };
 
 HRESULT setString(const std::wstring &key, const wchar_t *name, const std::wstring &value) {
-    // Left alone when it already holds the value: a launch rewrites nothing, so the platform
-    // has no reason to look at the AUMID again (CI runs 50953066472, 50973827644 saw Setting
-    // answer ELEMENT_NOT_FOUND right after every launch's rewrite). / 已是同一值時不動：啟動不重寫任何東西，
-    // 平台就沒有理由重新查看 AUMID(兩次 CI 都在每次啟動重寫後立刻讀到 ELEMENT_NOT_FOUND)。
+    // Left alone when it already holds the value, so a launch rewrites nothing.
+    // 已是同一值時不動，所以啟動不重寫任何東西。
     wchar_t current[1024];
     DWORD size = sizeof(current);
     if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_SZ, nullptr, current, &size)
@@ -160,9 +157,8 @@ HRESULT notifier(ComPtr<Notif::IToastNotifier> &result) {
         HStringReference(RuntimeClass_Windows_UI_Notifications_ToastNotificationManager).Get(),
         &statics);
     if (FAILED(hr)) return hr;
-    if (g_packaged || g_mode == 2) return statics->CreateToastNotifier(&result);
-    if (g_mode == 1) return statics->CreateToastNotifierWithId(g_aumidString.Get(), &result);
-    return statics->CreateToastNotifierWithId(HStringReference(g_aumid.c_str()).Get(), &result);
+    if (g_packaged) return statics->CreateToastNotifier(&result);
+    return statics->CreateToastNotifierWithId(g_aumidString.Get(), &result);
 }
 
 HRESULT xmlOf(Dom::IXmlDocument *document, std::string &out) {
@@ -191,6 +187,109 @@ HRESULT documentFrom(const char *xml, ComPtr<Dom::IXmlDocument> &document) {
     return io->LoadXml(HStringReference(wide.c_str()).Get());
 }
 
+// **The first toast registers the app; until then the platform drops scheduled ones.**
+//
+// Writing the AUMID to the registry is not enough. On a Windows 11 machine whose P137 AUMID had
+// been in the registry for seven launches, ToastNotifier.Setting still answered 0x80070490
+// ELEMENT_NOT_FOUND and the platform logged every scheduled toast as received (event 2416) and
+// then dropped (2417, "Element not found") -- 2026-12-22. On windows-latest the same exe failed in
+// the sweep and passed once a diagnostic had shown one toast under its AUMID (CI run 51003024195).
+// Microsoft's own compat library does the same thing for the same reason
+// (ToastNotificationManagerCompat.PreRegisterIdentityLessApp: "we first have to have send a toast
+// notification once before using scheduled toasts").
+//
+// So when Setting answers ELEMENT_NOT_FOUND, one toast is shown without a popup, set to expire,
+// and removed again. Done on the first use of notifications, not at launch: an app that never
+// notifies shows nothing. Setting is asked again afterwards, and its failure is returned.
+//
+// **第一則 toast 才會完成註冊；在那之前，平台會丟棄排程的 toast。**只把 AUMID 寫進登錄不夠:Windows 11 上 P137 的 AUMID 已在
+// 登錄中七次啟動，Setting 仍回 ELEMENT_NOT_FOUND,平台把每一則排程 toast 記為收到(事件 2416)後丟棄(2417)。windows-latest 上
+// 同一支 exe 在 sweep 中失敗，在診斷以它的 AUMID 顯示過一則 toast 之後就通過(CI run 51003024195)。微軟自己的相容函式庫因同一理由
+// 做同一件事。所以 Setting 回 ELEMENT_NOT_FOUND 時，顯示一則不彈出、會過期的 toast 再移除。只在第一次使用通知時做，不在啟動時做。
+// 之後重問 Setting,失敗就如實回傳。
+HRESULT readSetting(Notif::NotificationSetting &setting) {
+    ComPtr<Notif::IToastNotifier> toastNotifier;
+    HRESULT hr = notifier(toastNotifier);
+    if (FAILED(hr)) return hr;
+    return toastNotifier->get_Setting(&setting);
+}
+
+HRESULT showRegisteringToast(const wchar_t *tag) {
+    ComPtr<Dom::IXmlDocument> document;
+    HRESULT hr = documentFrom(
+        "<toast><visual><binding template=\"ToastGeneric\"><text>New notification</text>"
+        "</binding></visual></toast>", document);
+    if (FAILED(hr)) return hr;
+    ComPtr<Notif::IToastNotificationFactory> factory;
+    hr = WF::GetActivationFactory(
+        HStringReference(RuntimeClass_Windows_UI_Notifications_ToastNotification).Get(), &factory);
+    if (FAILED(hr)) return hr;
+    ComPtr<Notif::IToastNotification> toast;
+    hr = factory->CreateToastNotification(document.Get(), &toast);
+    if (FAILED(hr)) return hr;
+
+    // Without this it would pop up, so its failure stops here. / 沒有這一步它會彈出，所以失敗就停在這裡。
+    ComPtr<Notif::IToastNotification2> toast2;
+    hr = toast.As(&toast2);
+    if (SUCCEEDED(hr)) hr = toast2->put_SuppressPopup(true);
+    if (SUCCEEDED(hr)) hr = toast2->put_Tag(HStringReference(tag).Get());
+    if (SUCCEEDED(hr)) hr = toast2->put_Group(HStringReference(kGroup).Get());
+    if (FAILED(hr)) return hr;
+
+    // In case the removal below misses it: it leaves the notification centre by itself.
+    // 萬一下面的移除沒移掉它：它會自己離開通知中心。
+    ComPtr<WF::IPropertyValueStatics> values;
+    if (SUCCEEDED(WF::GetActivationFactory(
+            HStringReference(RuntimeClass_Windows_Foundation_PropertyValue).Get(), &values))) {
+        FILETIME now;
+        GetSystemTimeAsFileTime(&now);
+        WF::DateTime expiry;
+        expiry.UniversalTime =
+            (((INT64)now.dwHighDateTime << 32) | now.dwLowDateTime) + 15 * 10000000LL;
+        ComPtr<IInspectable> boxed;
+        ComPtr<WF::IReference<WF::DateTime>> reference;
+        if (SUCCEEDED(values->CreateDateTime(expiry, &boxed)) && SUCCEEDED(boxed.As(&reference)))
+            toast->put_ExpirationTime(reference.Get());
+    }
+
+    ComPtr<Notif::IToastNotifier> toastNotifier;
+    hr = notifier(toastNotifier);
+    if (FAILED(hr)) return hr;
+    return toastNotifier->Show(toast.Get());
+}
+
+HRESULT ensureRegistered() {
+    if (g_packaged || g_registered) return S_OK;
+    Notif::NotificationSetting setting;
+    HRESULT hr = readSetting(setting);
+    if (hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
+        const wchar_t tag[] = L"scui-register";
+        g_diagnostics += "; Setting " + hexOf(hr);
+        HRESULT showHr = showRegisteringToast(tag);
+        g_diagnostics += "; registering toast " + hexOf(showHr);
+        if (FAILED(showHr)) return showHr;
+        // The platform registers the app on another process's thread; 2 s is only reached when it does not.
+        // 平台在另一個行程中完成註冊；只有它沒完成時才會等滿 2 秒。
+        int waited = 0;
+        while ((hr = readSetting(setting)) == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) && waited < 2000) {
+            Sleep(50);
+            waited += 50;
+        }
+        g_diagnostics += "; Setting " + hexOf(hr) + " after " + std::to_string(waited) + " ms";
+
+        ComPtr<Notif::IToastNotificationManagerStatics2> statics2;
+        ComPtr<Notif::IToastNotificationHistory> history;
+        if (SUCCEEDED(WF::GetActivationFactory(
+                HStringReference(
+                    RuntimeClass_Windows_UI_Notifications_ToastNotificationManager).Get(),
+                &statics2))
+            && SUCCEEDED(statics2->get_History(&history)))
+            history->RemoveGroupedTagWithId(
+                HStringReference(tag).Get(), HStringReference(kGroup).Get(), g_aumidString.Get());
+    }
+    if (SUCCEEDED(hr)) g_registered = true;
+    return hr;
+}
 } // namespace
 
 extern "C" int scui_toast_initialize(
@@ -232,34 +331,8 @@ extern "C" int scui_toast_initialize(
         hr = setString(serverKey, nullptr, L"\"" + std::wstring(exe, exeLength) + L"\"");
         if (FAILED(hr)) return hr;
 
-        // **Which way of naming the AUMID the platform answers to, from inside this process.**
-        // CI run 50953066472: every app's ToastNotifier.Setting answered ELEMENT_NOT_FOUND for the
-        // whole of a 5 s wait, even P114 on its fourth launch with the AUMID long registered, while
-        // PowerShell under the same AUMID got Setting 0 and an immediate, a scheduled and a toast
-        // shaped like P137's all in the history. So it is not the registration's timing; the way this
-        // process names the AUMID is the suspect. Three are probed once, and the first whose Setting
-        // answers is used from here on; scui_toast_diagnostics() says what each answered.
-        // **從本行程內部，平台認得哪一種 AUMID 的指名方式。**CI run 50953066472:每支 app 的 ToastNotifier.Setting 在整整 5 秒
-        // 的等待裡都回 ELEMENT_NOT_FOUND,連 AUMID 早已註冊、第四次啟動的 P114 也是；而 PowerShell 以同一 AUMID 得到 Setting 0,
-        // 立即、排程與仿 P137 的 toast 都進了歷程。所以不是註冊的時機，而是本行程指名 AUMID 的方式。三種各探測一次，
-        // 第一個讓 Setting 回答的就此沿用；scui_toast_diagnostics() 說出每一種的回答。
         HRESULT explicitHr = SetCurrentProcessExplicitAppUserModelID(g_aumid.c_str());
         g_diagnostics = "explicit AUMID " + hexOf(explicitHr);
-        int chosen = -1;
-        for (int mode = 0; mode < 3; mode++) {
-            g_mode = mode;
-            ComPtr<Notif::IToastNotifier> probe;
-            Notif::NotificationSetting setting;
-            HRESULT probeHr = notifier(probe);
-            if (SUCCEEDED(probeHr)) probeHr = probe->get_Setting(&setting);
-            g_diagnostics += "; mode " + std::to_string(mode) + " Setting " + hexOf(probeHr);
-            if (SUCCEEDED(probeHr)) {
-                chosen = mode;
-                break;
-            }
-        }
-        g_mode = chosen < 0 ? 1 : chosen;
-        g_diagnostics += "; using mode " + std::to_string(g_mode);
     }
 
     ComPtr<ActivatorFactory> factory = Make<ActivatorFactory>();
@@ -273,47 +346,20 @@ extern "C" int scui_toast_initialize(
     return S_OK;
 }
 
-// The switches the Settings app writes, read when ToastNotifier.Setting cannot answer.
-//
-// For an unpackaged process whose AUMID exists only in the registry (no Start menu shortcut),
-// get_Setting fails with 0x80070490 ELEMENT_NOT_FOUND -- measured on windows-latest, CI run
-// 50432324922 -- while showing and scheduling toasts under that AUMID work. Settings > System >
-// Notifications keeps its switches here: PushNotifications\ToastEnabled for all apps, and
-// Notifications\Settings\<AUMID>\Enabled per app; a missing value means on.
-// 設定 app 寫下的開關，在 ToastNotifier.Setting 回答不了時讀取。AUMID 只存在於登錄(沒有開始功能表捷徑)
-// 的未封裝行程，get_Setting 會以 0x80070490 失敗(windows-latest、CI run 50432324922 實測),但以該 AUMID 顯示與
-// 排程 toast 都可運作。設定 > 系統 > 通知把開關放在這裡：全部 app 一個、每個 app 一個；值不存在表示開啟。
-static DWORD readDword(const std::wstring &key, const wchar_t *name, DWORD fallback) {
-    DWORD value = 0, size = sizeof(value);
-    if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_DWORD, nullptr, &value, &size)
-        != ERROR_SUCCESS)
-        return fallback;
-    return value;
-}
-
-static int settingFromRegistry() {
-    const std::wstring base = L"Software\\Microsoft\\Windows\\CurrentVersion\\";
-    if (readDword(base + L"PushNotifications", L"ToastEnabled", 1) == 0)
-        return 2;  // NotificationSetting_DisabledForUser
-    if (readDword(base + L"Notifications\\Settings\\" + g_aumid, L"Enabled", 1) == 0)
-        return 1;  // NotificationSetting_DisabledForApplication
-    return 0;  // NotificationSetting_Enabled
-}
-
 extern "C" int scui_toast_setting(void) {
-    ComPtr<Notif::IToastNotifier> toastNotifier;
-    HRESULT hr = notifier(toastNotifier);
+    HRESULT hr = ensureRegistered();
     if (FAILED(hr)) return hr;
     Notif::NotificationSetting setting;
-    hr = toastNotifier->get_Setting(&setting);
-    if (hr == HRESULT_FROM_WIN32(ERROR_NOT_FOUND) && !g_packaged) return settingFromRegistry();
+    hr = readSetting(setting);
     if (FAILED(hr)) return hr;
     return (int)setting;
 }
 
 extern "C" int scui_toast_schedule(const char *tag, const char *xml, double unix_seconds) {
+    HRESULT hr = ensureRegistered();
+    if (FAILED(hr)) return hr;
     ComPtr<Dom::IXmlDocument> document;
-    HRESULT hr = documentFrom(xml, document);
+    hr = documentFrom(xml, document);
     if (FAILED(hr)) return hr;
 
     ComPtr<Notif::IScheduledToastNotificationFactory> factory;
