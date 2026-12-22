@@ -68,13 +68,32 @@ open class ListView: Widget {
     public func refreshBoundRows() {
         for (position, item) in Array(boundItems) {
             guard let row = rowProvider?(position) else { continue }
-            if boundRows[position] !== row {
-                boundRows[position]?.parentWidget = nil
-                gtk_list_item_set_child(item, row.widgetPointer)
-                boundRows[position] = row
-                row.parentWidget = self
-            }
+            if boundRows[position] !== row { show(row, in: item, at: position) }
         }
+    }
+
+    /// Makes `row` the child of `item`, taking it from the item it was in.
+    ///
+    /// Rows follow their element, so after a deletion the row for position N is still
+    /// the child of the item at N+1, and after an insertion of the one at N-1.
+    /// `gtk_list_item_set_child` refuses a widget that has a parent and leaves the old
+    /// one there, so the deleted row stayed on screen whenever N was visited first --
+    /// 9 of 12 launches, `boundItems` being a Dictionary (2026-12-22).
+    /// 讓 `row` 成為 `item` 的子 widget，並從原本的 item 取走它。列跟著它的元素走，所以刪除之後，位置 N 的列仍是 N+1 那個 item 的
+    /// 子 widget，插入之後則是 N-1 的。`gtk_list_item_set_child` 會拒絕已有 parent 的 widget 並保留舊的，因此只要先走訪到 N,被刪除的
+    /// 列就留在畫面上——12 次啟動中 9 次，因為 `boundItems` 是 Dictionary(2026-12-22)。
+    private func show(_ row: Widget, in item: OpaquePointer, at position: Int) {
+        if let previous = boundRows.first(where: { $0.value === row })?.key,
+            let previousItem = boundItems[previous], previousItem != item
+        {
+            gtk_list_item_set_child(previousItem, nil)
+            boundRows[previous] = nil
+        }
+        if boundRows[position] !== row { boundRows[position]?.parentWidget = nil }
+        boundRows[position] = row
+        boundItems[position] = item
+        gtk_list_item_set_child(item, row.widgetPointer)
+        row.parentWidget = self
     }
 
     /// The selection model, kept because the list view's own reference to it is
@@ -252,10 +271,7 @@ open class ListView: Widget {
                 gtk_list_item_set_child(listItem, nil)
                 return
             }
-            view.boundRows[position] = row
-            view.boundItems[position] = listItem
-            gtk_list_item_set_child(listItem, row.widgetPointer)
-            row.parentWidget = view
+            view.show(row, in: listItem, at: position)
         }
         bindHandlerID = g_signal_connect_data(
             UnsafeMutableRawPointer(factory),
