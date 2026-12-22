@@ -75,7 +75,7 @@ extension WinUIBackend {
     ///
     /// XAML resolves this left to right and uses the first one installed.
     /// 為符號字符所嘗試的字型家族，依序排列。XAML 由左至右解析，並採用其中第一個已安裝者。
-    static let iconFontFamilies = "Segoe Fluent Icons, Segoe MDL2 Assets"
+    nonisolated static let iconFontFamilies = "Segoe Fluent Icons, Segoe MDL2 Assets"
 
     private static func apply(
         _ symbol: SystemSymbol,

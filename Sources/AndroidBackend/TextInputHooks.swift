@@ -99,7 +99,8 @@ final class TextInputHooks: SwiftEditTextHooks {
         var options = view.getImeOptions()
         if label != submitLabel {
             submitLabel = label
-            let wanted = label?.imeAction ?? (Self.imeActionGo, nil)
+            let wanted: (action: Int32, text: String?) =
+                label?.imeAction ?? (action: Self.imeActionGo, text: nil)
             options = (options & ~Self.imeMaskAction) | wanted.action
             view.setImeActionLabel(
                 wanted.text.map { javaCharSequence($0, environment: view.javaEnvironment) },

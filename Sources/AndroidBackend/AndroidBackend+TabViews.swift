@@ -294,6 +294,12 @@ extension AndroidBackend: BackendFeatures.TabViews {
     }
 }
 
+extension AndroidKit.Context {
+    /// AndroidKit leaves it out. AndroidKit 沒有綁定它。
+    @JavaMethod
+    func getDrawable(_ id: Int32) -> AndroidKit.Drawable?
+}
+
 /// What a tab view's bar shows, kept in the bar's tag.
 /// tab view 分頁列所顯示的內容，保存在分頁列的 tag 中。
 final class AndroidTabState {

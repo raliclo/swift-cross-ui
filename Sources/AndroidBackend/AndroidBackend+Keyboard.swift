@@ -198,7 +198,7 @@ extension AndroidBackend: BackendFeatures.KeyboardAvoidance {
 
     /// `EditorInfo.IME_FLAG_FORCE_ASCII`, for the ASCII-only keyboard.
     /// 用於只有 ASCII 的鍵盤。
-    static let imeFlagForceASCII = Int32(bitPattern: 0x8000_0000)
+    nonisolated static let imeFlagForceASCII = Int32(bitPattern: 0x8000_0000)
 }
 
 extension SubmitLabel {
