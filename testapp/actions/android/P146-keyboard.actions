@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# P146: press the text field at the bottom edge. The platform's own keyboard opens.
+# The app waits, measures the field, moves the focus to the two others and measures each.
+# `-ignore-keyboard` on the launch line makes this expect line fail.
+#
+# expect: log-contains P146 PASS
+#
+# P146:按下位於下緣的文字欄位。開啟的是平台自己的鍵盤。 app 等待、量測欄位，
+# 再把焦點移到另外兩個欄位並各自量測。啟動行加上 `-ignore-keyboard` 會讓這行 expect 失敗。
+sleep,,,,,,3000000,let the window settle and the app clear the focus,android
+taplabel,0,30,,,Bottom field,,the field under this line,android
+sleep,,,,,,11000000,three measurements and the verdict,android

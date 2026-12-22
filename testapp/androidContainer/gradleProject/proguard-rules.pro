@@ -56,6 +56,10 @@
 -keep class com.google.android.material.bottomsheet.** { *; }
 -keep class com.google.android.material.shape.** { *; }
 -keep class com.google.android.material.slider.** { *; }
+# TabView's bar and its badges, named by AndroidBackend+TabViews.swift since 2026-12-23. / TabView 的分頁列與徽章，自 2026-12-23 起由 AndroidBackend+TabViews.swift 指名。
+-keep class com.google.android.material.bottomnavigation.** { *; }
+-keep class com.google.android.material.navigation.** { *; }
+-keep class com.google.android.material.badge.** { *; }
 # androidx.core.graphics.PathParser: named by MaterialSymbolView.swift since 2026-12-17, when the Material
 # symbols moved out of Kotlin (MaterialSymbols.kt was what R8 saw calling it). / MaterialSymbolView.swift 自 2026-12-17
 # 起指名它(Material 符號移出 Kotlin;之前 R8 看到的呼叫者是 MaterialSymbols.kt)。

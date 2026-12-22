@@ -72,8 +72,28 @@ final class RootViewController: UIViewController {
     /// Moves the content down by `inset` and shortens it by the same amount.
     /// 把內容往下移 `inset`,並等量縮短它。
     func setContentTopInset(_ inset: CGFloat) {
+        contentTopInset = inset
         scrollHostTopConstraint?.constant = inset
-        scrollHostHeightConstraint?.constant = -inset
+        scrollHostHeightConstraint?.constant = -inset - keyboardInset
+        view.setNeedsLayout()
+    }
+
+    private(set) var contentTopInset: CGFloat = 0
+    /// How much of the safe area, from below, the keyboard covers
+    /// (UIKitBackend+Keyboard.swift). 鍵盤從下方遮住 safe area 的高度(UIKitBackend+Keyboard.swift)。
+    private(set) var keyboardInset: CGFloat = 0
+    var keyboardFrame = CGRect.null
+    var keyboardHandler: (@MainActor () -> Void)?
+    weak var sheetWithKeyboard: UIViewController?
+
+    /// Ends the scroll view at the keyboard. 讓 scroll view 止於鍵盤。
+    func applyKeyboardInset(_ inset: CGFloat) {
+        guard inset != keyboardInset else { return }
+        keyboardInset = inset
+        if inset == 0 {
+            scrollHost.isRevealing = false
+        }
+        scrollHostHeightConstraint?.constant = -contentTopInset - inset
         view.setNeedsLayout()
     }
 

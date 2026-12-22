@@ -62,12 +62,15 @@ extension AndroidBackend {
         textField.setEnabled(environment.isEnabled)
         textField.setMaxLines(isMultiline ? .max : 1)
 
-        let expectedInputType = environment.textContentType.toInputType(isMultiline: isMultiline)
+        let expectedInputType =
+            Self.inputType(for: environment.keyboardType, isMultiline: isMultiline)
+                ?? environment.textContentType.toInputType(isMultiline: isMultiline)
         if textField.getInputType() != expectedInputType {
             hooks.applyInputType(textField, expectedInputType)
         }
 
         hooks.setOnSubmit(textField, onSubmit)
+        hooks.applyKeyboard(textField, environment: environment)
         // Disabled, the text in the default colour at 30% unless the app chose
         // one, as UIKitBackend's resolvedForegroundColor colours a text field and
         // a text editor: P29's disabled editor read black on Android, grey on

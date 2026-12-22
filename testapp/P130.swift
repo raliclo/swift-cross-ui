@@ -1,18 +1,21 @@
 import DefaultBackend
 import Foundation
-import SwiftCrossUI
+@_spi(Backends) import SwiftCrossUI
 
 // P130 badge(_:): a count, a text, and a count of zero, on tabs and on list rows.
 //
 // A tab strip shows Inbox with 3, News with "New" and Archive with 0, which
 // hides the badge. A list below shows the same three rows plus one without any
-// badge. The screenshot is the check for the look: a red pill after the Inbox
-// and News tab buttons, a grey pill at the trailing edge of the Inbox and News
-// rows, and nothing beside Archive in either place.
+// badge. The screenshot is the check for the look: a red pill on the Inbox and
+// News tabs, a grey pill at the trailing edge of the Inbox and News rows, and
+// nothing beside Archive in either place.
 //
 // The app also measures, a second after it appears, and logs "P130 PASS" or
 // "P130 FAIL (...)" to p130-debug-events.log (SCUI_DEBUG_EVENTS_DIR) and stdout:
-// - a fixed-size strip with badges is wider than the same strip without them,
+// - the native tab bars (TabView is the platform's own since 2026-12-23) hold
+//   3, "New" and nothing in the first, and nothing at all in the other two;
+// - a fixed-size strip with badges is wider than the same strip without them --
+//   except on iOS and Android, whose badges sit on the icon and take no width --
 //   and a strip whose badges are all 0 is exactly as wide as the plain one;
 // - the 3 and "New" rows are as wide as each other (the badge pushes them to
 //   the row's trailing edge), wider than the 0 row, and the 0 row is exactly
@@ -21,12 +24,14 @@ import SwiftCrossUI
 // P130 badge(_:):數字、文字與數字零，分別用於分頁與清單列。
 //
 // 分頁列顯示 Inbox 帶 3、News 帶「New」、Archive 帶 0(即隱藏徽章)。下方的清單顯示相同的三列，
-// 再加上一列沒有徽章的。截圖用來檢查外觀:Inbox 與 News 分頁按鈕後面各有一顆紅色膠囊，Inbox 與
+// 再加上一列沒有徽章的。截圖用來檢查外觀:Inbox 與 News 分頁上各有一顆紅色膠囊，Inbox 與
 // News 列的尾端各有一顆灰色膠囊，Archive 在兩處旁邊都沒有任何東西。
 //
 // app 也在出現一秒後量測，並在 p130-debug-events.log(SCUI_DEBUG_EVENTS_DIR)與 stdout 記下
 // 「P130 PASS」或「P130 FAIL (...)」:
-// - 帶徽章的固定尺寸分頁列比同一個不帶徽章的分頁列寬，而徽章全為 0 的分頁列與無徽章者完全等寬；
+// - 原生分頁列(TabView 自 2026-12-23 起是平台自己的)中，第一個持有 3、「New」與空，另外兩個完全沒有；
+// - 帶徽章的固定尺寸分頁列比同一個不帶徽章的分頁列寬(iOS 與 Android 除外：其徽章位於圖示上，不佔寬度),而徽章全為 0
+//   的分頁列與無徽章者完全等寬；
 // - 3 與「New」兩列彼此等寬(徽章把它們推到列尾端)、比 0 那列寬，而 0 那列與無徽章那列完全等寬。
 //
 // Build this file as a standalone app target.
@@ -65,8 +70,18 @@ enum P130 {
         if let badged = width("tabs badged"), let plain = width("tabs plain"),
             let zero = width("tabs zero")
         {
-            if !(badged > plain) { failures.append("tab badges add no width") }
+            #if !os(iOS) && !os(Android)
+                if !(badged > plain) { failures.append("tab badges add no width") }
+            #endif
+            if badged < plain { failures.append("tab badges took width away") }
             if zero != plain { failures.append("badge(0) changed the tab strip") }
+        }
+        let native = TabViewInspection.nativeTabBars.map { bar in
+            bar.items.map { $0.badge ?? "-" }.joined(separator: " ")
+        }
+        log("P130 native badges: \(native)")
+        if native != ["3 New -", "- - -", "- - -"] {
+            failures.append("native badges are \(native)")
         }
         if let three = width("row Inbox"), let new = width("row News"),
             let zero = width("row Archive"), let plain = width("row Plain")

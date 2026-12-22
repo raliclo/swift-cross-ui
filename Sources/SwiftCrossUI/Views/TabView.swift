@@ -437,14 +437,29 @@ struct NativeTabView: TypeSafeView {
             backend: tabBackend(backend)
         )
         let horizontal = Double(chrome.leading + chrome.trailing)
-        let vertical = Double(chrome.top + chrome.bottom)
+
+        // A bar along the bottom stays where it is and the keyboard covers it, as
+        // on iOS: the whole tab view reaches down behind the keyboard, and the
+        // content stops at the keyboard's edge or the bar's, whichever is higher.
+        // 位於底部的分頁列留在原處，由鍵盤蓋住，與 iOS 相同：整個 tab view 延伸到鍵盤後方，內容則止於鍵盤或分頁列的邊緣，取較高者。
+        let keyboard = chrome.bottom > 0 ? environment.keyboardRegion?.overlap ?? 0 : 0
+        let bottom = max(chrome.bottom - keyboard, 0)
+        var pageEnvironment = environment
+        if keyboard > 0 {
+            pageEnvironment.keyboardRegion?.overlap = keyboard - chrome.bottom
+            if keyboard <= chrome.bottom {
+                pageEnvironment.keyboardRegion = nil
+            }
+        }
+        children.behindKeyboard = keyboard
+        let vertical = Double(chrome.top + bottom)
         let pageResult = children.page.computeLayout(
             with: page,
             proposedSize: ProposedViewSize(
                 proposedSize.width.map { max($0 - horizontal, 0) },
                 proposedSize.height.map { max($0 - vertical, 0) }
             ),
-            environment: environment
+            environment: pageEnvironment
         )
         // The offered space, or more when the bar or the content cannot fit it;
         // with none offered, what the two need.
@@ -471,11 +486,12 @@ struct NativeTabView: TypeSafeView {
         let chrome = children.chrome
         let pageSize = children.page.commit().size.vector
         let size = layout.size.vector
+        let keyboard = children.behindKeyboard
         let contentSize = SIMD2(
             max(size.x - chrome.leading - chrome.trailing, 0),
-            max(size.y - chrome.top - chrome.bottom, 0)
+            max(size.y - chrome.top - max(chrome.bottom - keyboard, 0), 0)
         )
-        backend.setSize(of: widget, to: size)
+        backend.setSize(of: widget, to: size &+ SIMD2(0, keyboard))
         let container: Backend.Widget = children.container.into()
         backend.setSize(of: container, to: contentSize)
         backend.setPosition(ofChildAt: 0, in: container, to: (contentSize &- pageSize) / 2)
@@ -540,6 +556,9 @@ final class NativeTabViewChildren: ViewGraphNodeChildren {
         top: 0, leading: 0, bottom: 0, trailing: 0, minimumWidth: 0, idealWidth: 0
     )
     var requestLayout: @MainActor () -> Void = {}
+    /// How far the tab view reaches down behind the keyboard.
+    /// tab view 延伸到鍵盤後方的距離。
+    var behindKeyboard = 0
 
     init<Backend: BaseAppBackend>(
         page: TabPage,

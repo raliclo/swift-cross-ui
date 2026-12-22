@@ -1,0 +1,20 @@
+action,x,y,origin,button,key,micros,note,platform
+# P145: press the tabs of the native bar (NavigationView, or GtkNotebook with GtkBackend) by their titles, and a button in
+# two of the pages. Locked is disabled and must change nothing. `-composed` on the launch line draws the
+# tabs as buttons instead, and this expect line then fails (P145 FAIL, no native tab bar).
+#
+# expect: log-contains P145 PASS
+#
+# P145:以標題按下原生分頁列(NavigationView, or GtkNotebook with GtkBackend)的分頁，以及其中兩頁的按鈕。Locked 已停用，不可改變任何東西。啟動行加上 `-composed` 會改以按鈕
+# 畫出分頁，這行 expect 便會失敗(P145 FAIL,沒有原生分頁列)。
+sleep,,,,,,2500000,let the window settle,windows
+taplabel,,,,,Locked,,disabled: nothing may change,windows
+sleep,,,,,,1000000,,windows
+taplabel,,,,,Inbox,,,windows
+sleep,,,,,,1000000,,windows
+taplabel,,,,,Go home,,the code moves the bar,windows
+sleep,,,,,,1500000,the app reads the bar back after 0.5 s,windows
+taplabel,,,,,News,,,windows
+sleep,,,,,,1000000,,windows
+taplabel,,,,,Check,,,windows
+sleep,,,,,,1500000,let the verdict show,windows

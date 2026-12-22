@@ -230,6 +230,9 @@ public final class AndroidBackend: BaseAppBackend {
         var minimumSize: SIMD2<Int>?
         var maximumSize: SIMD2<Int>?
         var requestedSize: SIMD2<Int>?
+        /// AndroidBackend+Keyboard.swift.
+        var keyboardHandler: (@MainActor () -> Void)?
+        var keyboardOverlap = 0
 
         init(token: String?) {
             self.token = token
@@ -730,6 +733,7 @@ public final class AndroidBackend: BaseAppBackend {
                 SwiftAction(environment: Self.env) { [weak self, weak window] in
                     guard let self, let window else { return }
                     self.updateInsets(ofWindow: window)
+                    self.watchKeyboard(of: window)
                     window.resizeHandler?(self.size(ofWindow: window))
                 }
             )

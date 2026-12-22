@@ -1,4 +1,5 @@
 import AndroidKit
+@_spi(Backends) import SwiftCrossUI
 import SwiftJava
 
 /// The text field, secure field and text editor on Android: a `SwiftEditText` driven by this
@@ -77,8 +78,44 @@ final class TextInputHooks: SwiftEditTextHooks {
     private static let imeActionSend: Int32 = 4
     private static let imeMaskAction: Int32 = 0xFF
 
-    private static func isSubmitAction(_ action: Int32) -> Bool {
-        action == imeActionSend || action == imeActionGo || action == imeActionSearch
+    /// Whether `.ignoresSafeArea(.keyboard)` is around the input.
+    /// 輸入是否位於 `.ignoresSafeArea(.keyboard)` 之中。
+    var ignoresKeyboard = false
+    private var submitLabel: SubmitLabel?
+
+    /// The action `submitLabel(_:)` chose, which submits as Go, Search and Send do.
+    /// `submitLabel(_:)` 所選的動作，與 Go、Search、Send 一樣會送出。
+    private func isSubmitAction(_ action: Int32) -> Bool {
+        action == Self.imeActionSend || action == Self.imeActionGo || action == Self.imeActionSearch
+            || action == submitLabel?.imeAction.action
+    }
+
+    /// Puts `submitLabel(_:)` on the keyboard's action key, and asks for ASCII keys
+    /// when `keyboardType(_:)` does.
+    /// 把 `submitLabel(_:)` 放到鍵盤的動作鍵上，並在 `keyboardType(_:)` 要求時要求 ASCII 按鍵。
+    func applyKeyboard(_ view: SwiftEditText, environment: EnvironmentValues) {
+        ignoresKeyboard = environment.ignoresKeyboardSafeArea
+        let label = environment.submitLabel
+        var options = view.getImeOptions()
+        if label != submitLabel {
+            submitLabel = label
+            let wanted = label?.imeAction ?? (Self.imeActionGo, nil)
+            options = (options & ~Self.imeMaskAction) | wanted.action
+            view.setImeActionLabel(
+                wanted.text.map { javaCharSequence($0, environment: view.javaEnvironment) },
+                wanted.action
+            )
+        }
+        if environment.keyboardType == .asciiCapable {
+            options |= AndroidBackend.imeFlagForceASCII
+        } else {
+            options &= ~AndroidBackend.imeFlagForceASCII
+        }
+        guard options != view.getImeOptions() else { return }
+        view.setImeOptions(options)
+        view.getContext().getSystemService("input_method")?
+            .as(InputMethodManager.self)?
+            .restartInput(view)
     }
 
     /// The editor-action listener's body, installed on every field at creation.
@@ -86,7 +123,7 @@ final class TextInputHooks: SwiftEditTextHooks {
     func editorAction(_ view: AndroidKit.TextView, actionId: Int32) -> Bool {
         let action =
             actionId == Self.imeNull ? view.getImeOptions() & Self.imeMaskAction : actionId
-        guard Self.isSubmitAction(action) else { return false }
+        guard isSubmitAction(action) else { return false }
         onSubmit?()
         return onSubmit != nil
     }
@@ -97,7 +134,7 @@ final class TextInputHooks: SwiftEditTextHooks {
         onSubmit = action
         guard action != nil else { return }
         let currentOptions = view.getImeOptions()
-        if !Self.isSubmitAction(currentOptions & Self.imeMaskAction) {
+        if !isSubmitAction(currentOptions & Self.imeMaskAction) {
             view.setImeOptions((currentOptions & ~Self.imeMaskAction) | Self.imeActionGo)
         }
     }

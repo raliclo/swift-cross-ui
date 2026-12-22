@@ -224,6 +224,9 @@ struct P146View: View {
                         .submitLabel(.done)
                 }
             }
+            // The action files find the field by this line, 30 points above it.
+            // 動作檔以這一行找到其下方 30 點處的欄位。
+            Text("Bottom field")
             TextField("Bottom", text: $bottomText)
                 .focused($focus, equals: .bottom)
                 .keyboardType(.emailAddress)

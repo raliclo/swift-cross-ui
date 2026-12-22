@@ -104,6 +104,12 @@ final class RootScrollHost: UIScrollView {
     /// box 可能是從一個還在建構中的階層量出來的——P17 的是 (-228, -61, 8, 39)——而依它設下的捲動位置會一直
     /// 留到視窗關閉。在第一次拖曳之前一路跟著 box 走,就不可能釘住一個錯的值。
     private var userHasScrolled = false
+    /// Whether the content has been scrolled to a text input above the keyboard;
+    /// it goes back when the keyboard closes.
+    /// 內容是否已為了鍵盤上方的文字輸入而捲動；鍵盤關閉時會回到原位。
+    var isRevealing = false {
+        didSet { if isRevealing != oldValue { setNeedsLayout() } }
+    }
     private var observesPan = false
 
     @objc private func panStateChanged(_ gesture: UIPanGestureRecognizer) {
@@ -534,7 +540,7 @@ final class RootScrollHost: UIScrollView {
                     observesPan = true
                 }
                 let topLeft = CGPoint(x: -overflow.left, y: -overflow.top)
-                if !userHasScrolled, contentOffset != topLeft {
+                if !userHasScrolled, !isRevealing, contentOffset != topLeft {
                     contentOffset = topLeft
                 }
                 // A refresh control needs the pull even when nothing overflows:

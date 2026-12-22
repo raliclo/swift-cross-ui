@@ -27,7 +27,8 @@ final class ButtonWidget: WrapperWidget<UIButton> {
     }
 }
 
-final class TextFieldWidget: WrapperWidget<UITextField>, UITextFieldDelegate {
+final class TextFieldWidget: WrapperWidget<UITextField>, UITextFieldDelegate, KeyboardAvoidingWidget {
+    var ignoresKeyboard = false
     var onChange: ((String) -> Void)?
     var onSubmit: (() -> Void)?
 
@@ -61,7 +62,8 @@ final class TextFieldWidget: WrapperWidget<UITextField>, UITextFieldDelegate {
     }
 }
 
-final class TextEditorWidget: WrapperWidget<UITextView>, UITextViewDelegate {
+final class TextEditorWidget: WrapperWidget<UITextView>, UITextViewDelegate, KeyboardAvoidingWidget {
+    var ignoresKeyboard = false
     var onChange: ((String) -> Void)?
     var isEditable: Bool = true {
         didSet {
@@ -447,8 +449,13 @@ extension UIKitBackend {
         textFieldWidget.onSubmit = onSubmit
 
         let (keyboardType, contentType) = splitTextContentType(environment.textContentType)
-        textFieldWidget.child.keyboardType = keyboardType
+        if environment.keyboardType == nil {
+            textFieldWidget.child.keyboardType = keyboardType
+        }
         textFieldWidget.child.textContentType = contentType
+        Self.updateKeyboardTraits(
+            of: textFieldWidget.child, in: textFieldWidget, environment: environment
+        )
 
         // UIKit names all four shapes on one property, so there is nothing to
         // synthesise -- see `Self.borderStyle(for:)`. Assigned unconditionally
@@ -584,8 +591,13 @@ extension UIKitBackend {
         textEditorWidget.onChange = onChange
 
         let (keyboardType, contentType) = splitTextContentType(environment.textContentType)
-        textEditorWidget.child.keyboardType = keyboardType
+        if environment.keyboardType == nil {
+            textEditorWidget.child.keyboardType = keyboardType
+        }
         textEditorWidget.child.textContentType = contentType
+        Self.updateKeyboardTraits(
+            of: textEditorWidget.child, in: textEditorWidget, environment: environment
+        )
 
         #if os(iOS)
             if let updateToolbar = environment.updateToolbar {

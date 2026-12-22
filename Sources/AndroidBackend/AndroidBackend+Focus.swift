@@ -171,7 +171,16 @@ extension AndroidBackend: BackendFeatures.FocusableViews {
         }
         widget.setFocusable(true)
         widget.setFocusableInTouchMode(true)
-        return widget.requestFocus()
+        guard widget.requestFocus() else { return false }
+        // A text field focused in code opens the keyboard, as `@FocusState` does in
+        // SwiftUI and as UIKit does by itself; `requestFocus` alone does not.
+        // 以程式取得焦點的文字欄位會開啟鍵盤，與 SwiftUI 的 `@FocusState` 相同,UIKit 本身就是如此；只有 `requestFocus` 不會開啟。
+        if widget.as(SwiftEditText.self) != nil,
+            let ime = try? JavaClass<WindowInsetsType>(environment: Self.env).ime()
+        {
+            widget.getWindowInsetsController()?.show(ime)
+        }
+        return true
     }
 
     public func unfocus(_ widget: Widget) {

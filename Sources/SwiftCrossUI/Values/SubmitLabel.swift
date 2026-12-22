@@ -14,6 +14,10 @@ public struct SubmitLabel: Hashable, Sendable {
 
     @_spi(Backends) public var kind: Kind
 
+    @_spi(Backends) public init(kind: Kind) {
+        self.kind = kind
+    }
+
     /// "Done". 「完成」。
     public static let done = SubmitLabel(kind: .done)
     /// "Go". 「前往」。

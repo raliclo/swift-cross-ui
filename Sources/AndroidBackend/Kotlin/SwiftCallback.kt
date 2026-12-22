@@ -13,6 +13,7 @@ import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.WindowInsets
 import android.widget.AdapterView
 import android.widget.CompoundButton
 import android.widget.DatePicker
@@ -57,6 +58,7 @@ class SwiftCallback(private val handle: SwiftObject) :
     View.OnUnhandledKeyEventListener,
     View.OnDragListener,
     View.OnScrollChangeListener,
+    View.OnApplyWindowInsetsListener,
     CompoundButton.OnCheckedChangeListener,
     MenuItem.OnMenuItemClickListener,
     PopupWindow.OnDismissListener,
@@ -278,6 +280,12 @@ class SwiftCallback(private val handle: SwiftObject) :
         invoke(LOCATION_PROVIDER_DISABLED, arrayOf<Any?>(provider))
     }
 
+    // Swift returns null to have the view apply the insets as it would without a listener.
+    // Swift 回傳 null 時,view 以沒有 listener 時的方式套用 insets。
+    override fun onApplyWindowInsets(view: View, insets: WindowInsets): WindowInsets =
+        invoke(APPLY_WINDOW_INSETS, arrayOf<Any?>(view, insets)) as? WindowInsets
+            ?: view.onApplyWindowInsets(insets)
+
     // Implemented in SwiftCallback.swift. 實作於 SwiftCallback.swift。
     private external fun swiftInvoke(handle: Long, event: Int, args: Array<Any?>): Any?
 
@@ -336,5 +344,6 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val AUTHENTICATION_SUCCEEDED = 50
         const val AUTHENTICATION_ERROR = 51
         const val AUTHENTICATION_FAILED = 52
+        const val APPLY_WINDOW_INSETS = 53
     }
 }

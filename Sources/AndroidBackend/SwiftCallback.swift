@@ -78,6 +78,7 @@ extension SwiftCallback {
         static let authenticationSucceeded = Event(rawValue: 50)
         static let authenticationError = Event(rawValue: 51)
         static let authenticationFailed = Event(rawValue: 52)
+        static let applyWindowInsets = Event(rawValue: 53)
     }
 
     /// The event and the callback's own arguments, boxed (an Int arrives as `java.lang.Integer`).

@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# P146: press the text field at the bottom edge. The app sets SCUI_SIMULATED_KEYBOARD_HEIGHT=180, because a CI desktop has no touch screen and opens no keyboard.
+# The app waits, measures the field, moves the focus to the two others and measures each.
+# `-ignore-keyboard` on the launch line makes this expect line fail.
+#
+# expect: log-contains P146 PASS
+#
+# P146:按下位於下緣的文字欄位。app 設定 SCUI_SIMULATED_KEYBOARD_HEIGHT=180,因為 CI 的桌面機器沒有觸控螢幕，不會開啟鍵盤。 app 等待、量測欄位，
+# 再把焦點移到另外兩個欄位並各自量測。啟動行加上 `-ignore-keyboard` 會讓這行 expect 失敗。
+sleep,,,,,,3000000,let the window settle and the app clear the focus,macos
+taplabel,0,30,,,Bottom field,,the field under this line,macos
+sleep,,,,,,11000000,three measurements and the verdict,macos
