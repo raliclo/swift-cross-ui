@@ -123,7 +123,9 @@ extension GtkBackend: BackendFeatures.KeyboardAvoidance {
             }
             g_signal_connect_data(
                 pointer, "realize", unsafeBitCast(realized, to: GCallback.self),
-                Unmanaged.passUnretained(watch).toOpaque(), nil, G_CONNECT_AFTER
+                // G_CONNECT_AFTER, which the Windows import does not name.
+                // 即 G_CONNECT_AFTER,Windows 的匯入沒有這個名稱。
+                Unmanaged.passUnretained(watch).toOpaque(), nil, GConnectFlags(rawValue: 1)
             )
         #endif
     }
