@@ -1,29 +1,20 @@
 # Puts swift_tar on PATH. swift_tar is the one tool CI uses to compress and
 # decompress (the user, 2026-12-19).
 #
-# From the release after 0.2.2, swift_tar publishes each runtime file uncompressed
-# (swift_tar-<v>-<platform>-<file>) with a manifest, swift_tar-<v>-<platform>.files.sha256
-# (Swift_tar-M4, 2026-12-19; swift_tar publish.zsh 312be1c). Those files are fetched
-# one by one, checked against the manifest and renamed back: nothing is decompressed.
-#
-# **0.2.2 has no such files**, and its owner decided not to add them. For 0.2.2 only,
-# the release .tar.zst is opened once by the runner's zstd and tar -- the one archive
-# in CI not opened by swift_tar -- and the step then lists that archive with swift_tar
-# to prove the binary works. Raising `version` past 0.2.2 removes the exception; a
-# newer release without the files fails here instead of falling back.
+# Each runtime file is published uncompressed (swift_tar-<v>-<platform>-<file>) with a
+# manifest, swift_tar-<v>-<platform>.files.sha256, since 0.2.3. They are fetched one by
+# one, checked against the manifest and renamed back: nothing is decompressed. A release
+# without those files fails here; 0.2.2 and older have none.
 #
 # 把 swift_tar 放上 PATH。swift_tar 是 CI 壓縮與解壓唯一使用的工具(使用者,2026-12-19)。
-# 自 0.2.2 之後的版本起，swift_tar 把每個執行期檔案未壓縮地發布(swift_tar-<v>-<平台>-<檔名>),
-# 並附清單 swift_tar-<v>-<平台>.files.sha256(Swift_tar-M4,2026-12-19)。逐一下載、依清單核對、改回原名：完全不解壓。
-# **0.2.2 沒有這些檔案**,其擁有者決定不補。只有 0.2.2 會由 runner 的 zstd 與 tar 打開一次 release 的 .tar.zst
-# ——CI 中唯一不經 swift_tar 打開的封存檔——之後再用 swift_tar 列出該檔，證明執行檔可用。把 version 調到 0.2.2
-# 之後即移除這個例外；較新的版本若沒有這些檔案，會在這裡失敗，而不是退回舊做法。
+# 自 0.2.3 起，每個執行期檔案都未壓縮地發布，並附清單 swift_tar-<v>-<平台>.files.sha256。逐一下載、依清單核對、
+# 改回原名：完全不解壓。沒有這些檔案的版本(0.2.2 及更早)會在這裡失敗。
 name: Set up swift_tar
 description: Download, verify and put swift_tar on PATH
 inputs:
   version:
     description: swift_tar release, without the v
-    default: "0.2.2"
+    default: "0.2.3"
 runs:
   using: composite
   steps:
@@ -50,30 +41,19 @@ runs:
         base="${SWIFT_TAR_RELEASE_BASE:-https://github.com/raliclo/swift_tar/releases/download}/v$v"
         get() { curl -fsSLO --retry 5 --retry-all-errors "$base/$1"; }
         check() { if command -v sha256sum >/dev/null 2>&1; then sha256sum -c "$1"; else shasum -a 256 -c "$1"; fi; }
-        if [ "$v" = 0.2.2 ]; then
-          f="swift_tar-$v-$p.tar.zst"
-          get "$f"; get "$f.sha256"; check "$f.sha256"
-          # The bootstrap for 0.2.2: the only archive in CI not opened by swift_tar (see the top).
-          # 0.2.2 的自舉：CI 中唯一不經 swift_tar 打開的封存檔(見開頭)。
-          zstd -dc "$f" | tar -x
-          bin=$(find "$dir" -type f \( -name swift_tar -o -iname swift_tar.exe \) | head -1)
-          test -n "$bin"
-          "$bin" -t -f "$f" > /dev/null
-        else
-          m="swift_tar-$v-$p.files.sha256"
-          get "$m"
-          # "<sha256>  <asset>" per line; the asset list (the Windows DLLs too) comes from the manifest.
-          # 每行「<sha256>  <asset>」;要下載哪些檔案(含 Windows 的 DLL)由清單決定。
-          while read -r _ asset; do [ -n "$asset" ] && get "$asset"; done < "$m"
-          check "$m"
-          mkdir -p bin
-          while read -r _ asset; do
-            [ -n "$asset" ] || continue
-            mv "$asset" "bin/${asset#"swift_tar-$v-$p-"}"
-          done < "$m"
-          bin="$dir/bin/swift_tar"
-          if [ "$RUNNER_OS" = Windows ]; then bin="$dir/bin/swift_tar.exe"; else chmod +x "$bin"; fi
-          test -f "$bin"
-        fi
+        m="swift_tar-$v-$p.files.sha256"
+        get "$m"
+        # "<sha256>  <asset>" per line; the asset list (the Windows DLLs too) comes from the manifest.
+        # 每行「<sha256>  <asset>」;要下載哪些檔案(含 Windows 的 DLL)由清單決定。
+        while read -r _ asset; do [ -n "$asset" ] && get "$asset"; done < "$m"
+        check "$m"
+        mkdir -p bin
+        while read -r _ asset; do
+          [ -n "$asset" ] || continue
+          mv "$asset" "bin/${asset#"swift_tar-$v-$p-"}"
+        done < "$m"
+        bin="$dir/bin/swift_tar"
+        if [ "$RUNNER_OS" = Windows ]; then bin="$dir/bin/swift_tar.exe"; else chmod +x "$bin"; fi
+        test -f "$bin"
         "$bin" --version
         if [ "$RUNNER_OS" = Windows ]; then cygpath -w "${bin%/*}" >> "$GITHUB_PATH"; else echo "${bin%/*}" >> "$GITHUB_PATH"; fi
