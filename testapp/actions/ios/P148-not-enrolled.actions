@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P148 on ios: a simulated iPhone has Face ID and no face, which is not "no hardware". No dialog appears. test_support/p148_ios.zsh enrols one.
+# P148 在 ios 上:模擬的 iPhone 有 Face ID、沒有登錄臉部，這不同於「沒有硬體」。不會出現對話框。test_support/p148_ios.zsh 會登錄一個。
+# launch-args: -p148 type=face,biometrics=notEnrolled,query
+# expect: log-contains P148 PASS
+sleep,,,,,,12000000,nothing is pressed; wait for the verdict,ios

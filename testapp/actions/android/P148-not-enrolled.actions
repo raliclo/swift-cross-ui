@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P148 on android: an emulator has a fingerprint reader, no finger and no passcode, and each is a different answer. No dialog appears. test_support/p148_android.zsh gives it both.
+# P148 在 android 上:模擬器有指紋辨識器、沒有登錄指紋也沒有密碼，三者是不同的回答。不會出現對話框。test_support/p148_android.zsh 會替它設定兩者。
+# launch-args: -p148 type=fingerprint,biometrics=notEnrolled,both=passcodeNotSet,query
+# expect: log-contains P148 PASS
+sleep,,,,,,12000000,nothing is pressed; wait for the verdict,android

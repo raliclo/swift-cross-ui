@@ -161,6 +161,14 @@ permissions = [
     "POST_NOTIFICATIONS",
     "USE_EXACT_ALARM",
     "RECEIVE_BOOT_COMPLETED",
+    # Location (LocationUpdates, P147) and authentication (authenticate, P148), 2026-12-23. The two
+    # location permissions are asked for together at run time by DevicePermission.location; an app that
+    # wants .always adds ACCESS_BACKGROUND_LOCATION. USE_BIOMETRIC is a normal permission.
+    # 位置(LocationUpdates,P147)與驗證(authenticate,P148),2026-12-23。兩個位置權限在執行期由 DevicePermission.location 一起要求;
+    # 需要 .always 的 app 再加 ACCESS_BACKGROUND_LOCATION。USE_BIOMETRIC 是一般權限。
+    "ACCESS_COARSE_LOCATION",
+    "ACCESS_FINE_LOCATION",
+    "USE_BIOMETRIC",
 ]
 
 # The API the apps are written against. 35 is what the last build produced, so

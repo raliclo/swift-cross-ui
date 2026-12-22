@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P147 on wsl: this machine has no GeoClue (CI, WSLg), so the answer is .unavailable, naming GeoClue and what the bus said. A machine with GeoClue fails this file; test_support/ci_p147_linux.zsh runs P147 with a real one.
+# P147 在 wsl 上:這台機器沒有 GeoClue(CI、WSLg),所以回答是 .unavailable,並指名 GeoClue 與 bus 說了什麼。有 GeoClue 的機器會讓本檔失敗;test_support/ci_p147_linux.zsh 以真正的 GeoClue 執行 P147。
+# launch-args: -p147 unavailable
+# expect: log-contains P147 PASS
+sleep,,,,,,8000000,nothing is pressed; wait for the verdict,gtk

@@ -56,5 +56,9 @@
 	<string>A web page in this app asked to use the camera (webViewMediaCapture).</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>A web page in this app asked to use the microphone (webViewMediaCapture).</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>P147 shows where the device is (LocationUpdates).</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>P148 checks that it is you (authenticate).</string>
 </dict>
 </plist>

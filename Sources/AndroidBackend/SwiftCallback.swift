@@ -72,6 +72,12 @@ extension SwiftCallback {
         static let accept = Event(rawValue: 44)
         static let queryTextSubmit = Event(rawValue: 45)
         static let queryTextChange = Event(rawValue: 46)
+        static let locationChanged = Event(rawValue: 47)
+        static let locationProviderEnabled = Event(rawValue: 48)
+        static let locationProviderDisabled = Event(rawValue: 49)
+        static let authenticationSucceeded = Event(rawValue: 50)
+        static let authenticationError = Event(rawValue: 51)
+        static let authenticationFailed = Event(rawValue: 52)
     }
 
     /// The event and the callback's own arguments, boxed (an Int arrives as `java.lang.Integer`).

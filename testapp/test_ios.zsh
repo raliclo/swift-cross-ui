@@ -484,6 +484,19 @@ if [ "${SCUI_UPDATE_STATS:-0}" = 1 ]; then
 fi
 printf '==> Installing %s as %s\n' "$target" "$bundle_id"
 xcrun simctl install "$device_name" "$bundle_dir"
+# `# grant-permissions: location` and `# reset-permissions: location` in an action file: permissions
+# granted, or forgotten, with simctl privacy after the install, by simctl's own names (P147). Every
+# test app has the same bundle identifier, so what an earlier one was granted is still there.
+# 動作檔中的 `# grant-permissions: location` 與 `# reset-permissions: location`:安裝後以 simctl privacy 授予或清除權限，使用
+# simctl 自己的名稱(P147)。每支測試 app 的 bundle identifier 都相同，所以先前授予的權限仍在。
+if [ -n "${expect_source:-}" ]; then
+    for verb in reset grant; do
+        for service in ${=${"$(grep -m1 -E "^# *$verb-permissions:" "$expect_source" || true)"#*:}}; do
+            printf '==> simctl privacy %s %s\n' "$verb" "$service"
+            xcrun simctl privacy "$device_name" "$verb" "$service" "$bundle_id"
+        done
+    done
+fi
 if [ -z "$action_file" ] && [ "$keep_stdout" -eq 1 ]; then
     # The app's stdout kept without the XCUITest runner, for apps that run their own
     # steps: the runner attaches about 2 s after launch and its accessibility

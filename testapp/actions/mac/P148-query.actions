@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P148 on mac: what can be used, asked without showing anything. What cannot must fail to authenticate with the same error; what can is not tried, so no dialog appears.
+# P148 在 mac 上:詢問可以使用什麼，不顯示任何東西。不能用的，驗證必須以同一個錯誤失敗；能用的不會嘗試，所以不會出現對話框。
+# launch-args: -p148 query
+# expect: log-contains P148 PASS
+sleep,,,,,,8000000,nothing is pressed; wait for the verdict,macos

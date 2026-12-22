@@ -1,0 +1,7 @@
+action,x,y,origin,button,key,micros,note,platform
+# P147 on ios: test_support/p147_route.zsh moves the device round a fixed route while this runs (CI starts it). One location, a stream without a filter and one with 500 m, and the first stops when its task is cancelled. No position is logged, only names of places on the route. Fails without the route.
+# P147 在 ios 上:執行期間由 test_support/p147_route.zsh 讓裝置沿固定路線移動(由 CI 啟動)。取得單一位置、一個無篩選與一個 500 公尺篩選的串流，前者在 task 取消時停止。只記錄路線地點的名稱，不記錄位置。沒有路線就會失敗。
+# grant-permissions: location
+# launch-args: -p147 route
+# expect: log-contains P147 PASS
+sleep,,,,,,75000000,nothing is pressed; wait for the verdict,ios

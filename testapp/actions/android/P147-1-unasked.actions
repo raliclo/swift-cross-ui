@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P147 on android: before the user was asked. The status says so, and a stream throws .notAuthorized(.notDetermined) without asking: no prompt, no position.
+# P147 在 android 上:尚未詢問使用者。狀態如實回答，串流不詢問就丟出 .notAuthorized(.notDetermined):沒有詢問視窗，也不讀取位置。
+# launch-args: -p147 unasked
+# expect: log-contains P147 PASS
+sleep,,,,,,8000000,nothing is pressed; wait for the verdict,android
