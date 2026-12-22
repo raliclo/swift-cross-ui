@@ -17,6 +17,8 @@ import Foundation
 //   5. the second is cancelled: every service started has been stopped.
 // `-p147 unasked`: before the user was asked. The status says so, and a stream throws
 //   .notAuthorized(.notDetermined) without asking. Nothing is shown and no position is read.
+// `-p147 allowed`: request() says authorized and a stream is let in, whether or not the machine then
+//   knows where it is. For a system that cannot be told where it is (macOS).
 // `-p147 refused`: request() says denied, and a stream throws .notAuthorized(.denied).
 // `-p147 off`: .servicesDisabled. `-p147 unavailable`: .unavailable, with what was asked.
 // Without an argument: buttons, for a person.
@@ -155,6 +157,7 @@ struct P147View: View {
                 switch mode {
                     case "route": await route(&failures)
                     case "unasked": await error(&failures, asking: false, expect: mode)
+                    case "allowed": await allowed(&failures)
                     case "refused", "off", "unavailable":
                         await error(&failures, asking: true, expect: mode)
                     default: failures.append("no mode \(mode)")
@@ -243,6 +246,26 @@ struct P147View: View {
         // Time for a script to ask the system who still wants the location (dumpsys, GeoClue).
         // 讓腳本有時間詢問系統還有誰要位置(dumpsys、GeoClue)。
         await sleep(5)
+    }
+
+    @MainActor
+    func allowed(_ failures: inout [String]) async {
+        let permission = DevicePermission.location(.whenInUse)
+        P147.log("P147 status before asking: \(await permission.status())")
+        let answer = await permission.request()
+        P147.log("P147 request: \(answer), status \(await permission.status())")
+        if answer != .authorized { failures.append("request() is \(answer)") }
+        do {
+            _ = try await LocationUpdates().currentLocation(timeout: 15)
+            P147.log("P147 the machine knows where it is")
+        } catch LocationError.timedOut(let report) {
+            P147.log("P147 let in, and no position: \(report)")
+        } catch {
+            failures.append("the stream threw \(error)")
+        }
+        let activity = LocationServices.activity
+        P147.log("P147 \(activity)")
+        if activity.started != 1 { failures.append("no service was started") }
     }
 
     /// A stream that must throw, and which error. / 必須丟出錯誤的串流，以及是哪個錯誤。
