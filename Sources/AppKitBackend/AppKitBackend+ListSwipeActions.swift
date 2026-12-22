@@ -15,6 +15,7 @@ extension AppKitBackend: BackendFeatures.ListSwipeActions {
 }
 
 extension NSCustomTableViewDelegate {
+    @MainActor
     func tableView(
         _ tableView: NSTableView,
         rowActionsForRow row: Int,
@@ -28,8 +29,12 @@ extension NSCustomTableViewDelegate {
                 style: action.role == .destructive ? .destructive : .regular,
                 title: action.title
             ) { [weak tableView] _, _ in
-                tableView?.rowActionsVisible = false
-                action.perform()
+                // AppKit calls this on the main thread; the block has no isolation of its own.
+                // AppKit 在主執行緒呼叫它；這個 block 本身沒有 isolation。
+                MainActor.assumeIsolated {
+                    tableView?.rowActionsVisible = false
+                    action.perform()
+                }
             }
             rowAction.backgroundColor = action.fill.nsColor
             if let symbol = action.symbol {

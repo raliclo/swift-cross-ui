@@ -36,6 +36,7 @@ public struct SwipeActionElement {
     /// their environment gives them. Anything that is not a button is skipped, as
     /// SwiftUI does.
     /// `elements` 中的按鈕，依序排列，並帶有其環境所給的 tint 與啟用狀態。不是按鈕的東西會被略過，與 SwiftUI 相同。
+    @MainActor
     static func resolve(
         _ elements: [SwipeActionElement],
         in environment: EnvironmentValues
@@ -102,6 +103,7 @@ public struct ResolvedSwipeAction: Sendable {
 
     private var action: @MainActor @Sendable () -> Void
 
+    @MainActor
     init(
         title: String,
         symbol: SystemSymbol?,
