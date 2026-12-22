@@ -85,7 +85,7 @@ jobs:
               no-to-image) export GSK_GPU_DISABLE=to-image ;;
             esac
             zsh testapp/test.zsh P132 --macos --no-build --showtime 2 \
-              --actionfile testapp/actions/mac/P132-blend-mode.actions \
+              --actionfile testapp/actions/mac/P132-blend-mode-gtk4.actions \
               > "testapp/output/gtk-blend/replay-$mode.log" 2>&1
           done
       - name: Upload window captures
