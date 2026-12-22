@@ -61,6 +61,9 @@ if command -v feedbackd >/dev/null || [[ -x /usr/libexec/feedbackd ]]; then
         sudo tee /etc/udev/rules.d/99-p143.rules >/dev/null
     sudo udevadm control --reload && sudo udevadm trigger --action=change "/sys/class/input/${node:t}" && sudo udevadm settle
     udevadm info "$node" | grep -E 'FEEDBACKD|ID_INPUT'
+    # The first run started feedbackd before the rule existed; a new one finds the vibrator.
+    # 第一次執行時在規則存在之前就啟動了 feedbackd;新的 feedbackd 會找到震動器。
+    pkill -x feedbackd; sleep 1
     run_app feedbackd -p143 played
     expect feedbackd.log 'P143 PASS \(16 feedbacks played\)'
     expect feedbackd.log 'feedbackd: true'

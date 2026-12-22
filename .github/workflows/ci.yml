@@ -1005,6 +1005,16 @@ jobs:
         zsh testapp/test_support/with_secret_service.zsh zsh testapp/test_support/ci_p143_vibrator.zsh \
           testapp/output/P143 testapp/output/p143-vibrator
 
+    # The share sheet on Linux is GtkBackend's own, so its targets are tested as well: Copy puts the
+    # file on the clipboard, and a stand-in application is handed it. Nothing is sent.
+    # Linux 上的分享表單是 GtkBackend 自己的，所以也測試它的目標:Copy 把檔案放上剪貼簿，替身 app 會收到它。不送出任何東西。
+    - name: P144 targets (Linux)
+      if: ${{ !cancelled() }}
+      run: |
+        sudo apt-get install -y --no-install-recommends xclip desktop-file-utils
+        zsh testapp/test_support/with_secret_service.zsh zsh testapp/test_support/ci_p144_targets.zsh \
+          testapp/output/P144 testapp/output/p144-targets
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1044,6 +1054,9 @@ jobs:
           testapp/output/sweep-linux/*-desktop.png
           testapp/output/sweep-linux/*-behind.png
           testapp/output/p143-vibrator/*.log
+          testapp/output/p144-targets/*.log
+          testapp/output/p144-targets/*.txt
+          testapp/output/p144-targets/*.png
         if-no-files-found: warn
 
   windows:

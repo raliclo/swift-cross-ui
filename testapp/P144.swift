@@ -255,6 +255,10 @@ struct P144View: View {
         }
         let failures = problems("held file", sheet, item: file.lastPathComponent)
         Task { @MainActor in
+            while events.result == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+            note("held file ended: \(events.result!)")
+        }
+        Task { @MainActor in
             try? await Task.sleep(nanoseconds: 30_000_000_000)
             task.cancel()
         }
