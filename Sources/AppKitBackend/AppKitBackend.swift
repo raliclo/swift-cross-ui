@@ -2349,7 +2349,13 @@ class NSCustomTableView: NSTableView {
     private func applyColumnWidths() {
         let columns = tableColumns
         guard !columns.isEmpty else { return }
-        let total = enclosingScrollView?.contentSize.width ?? bounds.width
+        // `NSTableView` adds `intercellSpacing` to every column, 17 points for a List (a Table
+        // sets it to 0), so columns that share the whole visible width make the table wider than
+        // it: a List lost the right end of its selection, and its full swipes.
+        // `NSTableView` 會為每一欄加上 `intercellSpacing`,List 是 17 點(Table 設為 0),所以平分整個可見寬度的欄會讓表格
+        // 比可見範圍更寬:List 的選取少了右端，滑到底也不被辨識。
+        let visible = enclosingScrollView?.contentSize.width ?? bounds.width
+        let total = max(0, visible - intercellSpacing.width * CGFloat(columns.count))
         let widths = (0..<columns.count).map { index in
             index < columnWidthSpecification.count ? columnWidthSpecification[index] : nil
         }
