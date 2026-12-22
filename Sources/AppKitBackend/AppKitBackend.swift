@@ -2541,6 +2541,10 @@ class NSCustomTableViewDelegate: NSObject, NSTableViewDelegate, NSTableViewDataS
         handler(column)
     }
 
+    /// The actions a row reveals when swiped; `nil` for a table, which has none.
+    /// 列被滑動時露出的動作；表格沒有，為 `nil`。
+    var swipeActionsProvider: (@MainActor (Int, HorizontalEdge) -> SwipeActionsConfiguration?)?
+
     /// The identifier is what makes `NSTableView` RECYCLE these.
     /// 這個識別碼正是讓 `NSTableView` **回收**它們的東西。
     static let rowViewIdentifier = NSUserInterfaceItemIdentifier("dev.swiftcrossui.listRow")

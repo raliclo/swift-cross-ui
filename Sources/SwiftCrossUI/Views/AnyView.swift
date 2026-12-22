@@ -16,6 +16,8 @@ public struct AnyView: TypeSafeView {
         self.child = child
     }
 
+    public var _asSwipeActions: [SwipeActionElement] { child._asSwipeActions }
+
     func children<Backend: BaseAppBackend>(
         backend: Backend,
         snapshots: [ViewGraphSnapshotter.NodeSnapshot]?,

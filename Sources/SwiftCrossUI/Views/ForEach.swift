@@ -140,6 +140,10 @@ extension ForEach: TypeSafeView, View where Child: View {
         elements.map(child).flatMap(\._asPickerOptions)
     }
 
+    public var _asSwipeActions: [SwipeActionElement] {
+        elements.map(child).flatMap(\._asSwipeActions)
+    }
+
     func children<Backend: BaseAppBackend>(
         backend: Backend,
         snapshots: [ViewGraphSnapshotter.NodeSnapshot]?,

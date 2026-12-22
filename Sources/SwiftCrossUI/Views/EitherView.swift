@@ -49,6 +49,13 @@ extension EitherView: View {
             case .b(let b): b._asPickerOptions
         }
     }
+
+    public var _asSwipeActions: [SwipeActionElement] {
+        switch storage {
+            case .a(let a): a._asSwipeActions
+            case .b(let b): b._asSwipeActions
+        }
+    }
 }
 
 extension EitherView: TypeSafeView {

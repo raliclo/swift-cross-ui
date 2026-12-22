@@ -108,6 +108,23 @@ public struct Button<Label: View> {
         self.action = action
     }
 
+    /// Creates a button with a role that displays a custom view as label, as
+    /// SwiftUI's `Button(role:action:label:)`. The destructive colour reaches the
+    /// label through the environment, so it applies to a ``Label`` too.
+    ///
+    /// 建立一個帶有 role、以自訂 view 為 label 的按鈕，同 SwiftUI 的 `Button(role:action:label:)`。destructive 的顏色
+    /// 經由環境抵達 label,所以對 ``Label`` 也有效。
+    @MainActor
+    public init(
+        role: ButtonRole?,
+        action: @escaping @MainActor @Sendable () -> Void,
+        @ViewBuilder label: @escaping @MainActor @Sendable () -> Label
+    ) {
+        self.label = label
+        self.role = role
+        self.action = action
+    }
+
     private struct ConstrainedButtonLabel<ConstrainedLabel: View>: View {
         @Environment(\.buttonPadding.x) var horizontalPadding
 
@@ -559,5 +576,13 @@ extension Button: TypeSafeView {
             // TODO(stackotter): Figure out a better fallback for non-text buttons in menus
             return body._asMenuItems
         }
+    }
+
+    public var _asSwipeActions: [SwipeActionElement] {
+        [
+            SwipeActionElement(
+                .button(label: label()._asSwipeActions, role: role, action: action)
+            )
+        ]
     }
 }

@@ -60,6 +60,8 @@ extension Text: View {
     public var _asMenuItems: [MenuItem] {
         [.text(self)]
     }
+
+    public var _asSwipeActions: [SwipeActionElement] { [SwipeActionElement(.text(string))] }
 }
 
 extension Text: ElementaryView {

@@ -133,6 +133,19 @@ public protocol View {
     /// 預設實作與 ``_asMenuItems`` 相同地轉發給 ``body``;只有在「**帶有**標籤」或
     /// 「**容納多個**子項」的 view 上才需要覆寫它,因為那兩種情況是 `body` 回答不了的。
     var _asPickerOptions: [PickerOption] { get }
+
+    /// Returns the buttons, texts and symbols this view offers
+    /// ``View/swipeActions(edge:allowsFullSwipe:content:)``.
+    ///
+    /// The default implementation forwards to ``body``, the same as ``_asMenuItems``;
+    /// a view whose `body` is not its content has to override it.
+    ///
+    /// - Warning: This is an implementation detail and is subject to be changed
+    ///   or removed at any time.
+    ///
+    /// 回傳此 view 提供給 ``View/swipeActions(edge:allowsFullSwipe:content:)`` 的按鈕、文字與符號。預設實作與
+    /// ``_asMenuItems`` 相同地轉發給 ``body``;`body` 不是其內容的 view 必須覆寫它。
+    var _asSwipeActions: [SwipeActionElement] { get }
 }
 
 extension View {
@@ -337,6 +350,8 @@ extension View {
     public var _asMenuItems: [MenuItem] { body._asMenuItems }
 
     public var _asPickerOptions: [PickerOption] { body._asPickerOptions }
+
+    public var _asSwipeActions: [SwipeActionElement] { body._asSwipeActions }
 
     /// Resolves this view's menu content to the representation used by backends.
     ///

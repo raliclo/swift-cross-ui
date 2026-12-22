@@ -72,6 +72,12 @@ public struct Label<Title: View, Icon: View>: View {
             )
         )
     }
+
+    /// The title and the icon themselves; `body` belongs to the label style.
+    /// 標題與圖示本身；`body` 屬於 label style。
+    public var _asSwipeActions: [SwipeActionElement] {
+        title._asSwipeActions + icon._asSwipeActions
+    }
 }
 
 extension Label where Title == Text, Icon == Image {

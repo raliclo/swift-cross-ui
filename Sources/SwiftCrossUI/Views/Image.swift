@@ -114,6 +114,13 @@ public struct Image: Sendable {
 
 extension Image: View {
     public var body: some View { return EmptyView() }
+
+    /// Only a named symbol: a row action takes an icon, not a picture.
+    /// 只有具名符號：列動作收的是圖示，不是圖片。
+    public var _asSwipeActions: [SwipeActionElement] {
+        guard case .symbol(let symbol) = source else { return [] }
+        return [SwipeActionElement(.symbol(symbol))]
+    }
 }
 
 extension Image: TypeSafeView {

@@ -240,6 +240,7 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
                 // it was shown before. 這一列的節點是為這個元素建立的那一個，不論它之前顯示在哪裡。
                 let key = AnyHashable(associatedSelectionValue(index))
                 children.place(key, at: index)
+                let isNewNode = children.lazyNodes[key] == nil
                 let node: AnyViewGraphNode<PaddingModifierView<RowView>>
                 if let cached = children.lazyNodes[key] {
                     node = cached
@@ -283,7 +284,28 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
                     result.size.height + baseRowPadding.axisTotals.y
                 )
                 children.lazyHeights[index] = height
-                return (node.widget, height)
+                let widget = swipeableWidget(
+                    for: node.widget,
+                    key: key,
+                    groups: result.preferences.swipeActions,
+                    size: SIMD2(
+                        LayoutSystem.roundSize(
+                            children.committedRowWidth ?? proposedRowWidth ?? result.size.width
+                        ),
+                        LayoutSystem.roundSize(result.size.height)
+                    ),
+                    isNewNode: isNewNode,
+                    children: children,
+                    environment: environment,
+                    backend: backend
+                )
+                guard let widget else {
+                    // Its first actions came after it was shown: build it again.
+                    // 它的第一個動作在顯示之後才出現：重新建立。
+                    children.lazyNodes[key] = nil
+                    return buildRow(index)
+                }
+                return (widget, height)
             }
 
             func install<B: BackendFeatures.LazyListRows>(_ lazy: B) {
@@ -513,6 +535,21 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
             children.committedRowWidth = committedWidth
             children.pendingLazyInstall?()
             children.pendingLazyInstall = nil
+            if let swipeBackend = backend as? any BackendFeatures.ListSwipeActions {
+                func setProvider<B: BackendFeatures.ListSwipeActions>(_ backend: B) {
+                    backend.setSwipeActionsProvider(
+                        ofSelectableListView: widget as! B.Widget
+                    ) { [weak children] row, edge in
+                        guard let children, row >= 0, row < rowCount else { return nil }
+                        let key = AnyHashable(associatedSelectionValue(row))
+                        return SwipeActionsConfiguration(
+                            children.swipeActionGroups[key] ?? [],
+                            edge: edge
+                        )
+                    }
+                }
+                setProvider(swipeBackend)
+            }
             if let scrollingBackend = backend as? any BackendFeatures.ScrollingLists {
                 func setViewport<B: BackendFeatures.ScrollingLists>(backend: B) {
                     backend.setViewportHeight(
@@ -523,7 +560,17 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
                 setViewport(backend: scrollingBackend)
             }
             backend.setSize(of: widget, to: layout.size.vector)
-            backend.setSelectionHandler(forSelectableListView: widget) { selectedIndex in
+            backend.setSelectionHandler(forSelectableListView: widget) { [weak children] selectedIndex in
+                // A click while a row shows its actions puts the row back and
+                // chooses nothing, as on iOS.
+                // 有列正顯示動作時，點擊只會把該列移回，不選取任何東西，與 iOS 相同。
+                if children?.closeSwipedRows() == true {
+                    backend.setSelectedItem(
+                        ofSelectableListView: widget,
+                        toItemAt: selection.wrappedValue.flatMap { find($0) }
+                    )
+                    return
+                }
                 let chosen = associatedSelectionValue(selectedIndex)
                 selection.wrappedValue = chosen
                 // In a NavigationSplitView column, a chosen row moves a compact window to the
@@ -594,6 +641,60 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
         backend.updateSelectableListView(widget, environment: environment)
         backend.setSelectedItem(ofSelectableListView: widget, toItemAt: selectedIndex)
     }
+
+    /// The widget to show for a row: `row` itself, or a host around it that moves
+    /// it aside to show its swipe actions, on a backend whose list cannot.
+    ///
+    /// `nil` when the row needs a host but `row` may already be inside the list,
+    /// where it cannot be wrapped; the caller then builds the row again. The host
+    /// stays once made, so a row whose actions go away keeps its widget.
+    ///
+    /// 一列要顯示的 widget:`row` 本身，或(在清單做不到的 backend 上)包在它外面、能把它移開以露出滑動動作的 host。
+    /// 當該列需要 host、而 `row` 可能已在清單中無法再被包住時回傳 `nil`,由呼叫端重新建立該列。host 建立後就保留，
+    /// 所以動作消失的列仍保有它的 widget。
+    private func swipeableWidget<Backend: BaseAppBackend>(
+        for row: AnyWidget,
+        key: AnyHashable,
+        groups: [SwipeActionGroup],
+        size: SIMD2<Int>,
+        isNewNode: Bool,
+        children: Children,
+        environment: EnvironmentValues,
+        backend: Backend
+    ) -> AnyWidget? {
+        if backend is any BackendFeatures.ListSwipeActions {
+            children.swipeActionGroups[key] = groups.isEmpty ? nil : groups
+            return row
+        }
+        guard let swipeBackend = backend as? any BaseAppBackend & BackendFeatures.RowSwipeGestures
+        else {
+            if !groups.isEmpty {
+                logger.warnOnce("\(type(of: backend)) doesn't support swipeActions; rows don't move")
+            }
+            return row
+        }
+
+        if isNewNode { children.swipeHosts[key] = nil }
+        if children.swipeHosts[key] == nil {
+            guard !groups.isEmpty else { return row }
+            guard isNewNode else { return nil }
+            func makeHost<B: BaseAppBackend & BackendFeatures.RowSwipeGestures>(
+                _ backend: B
+            ) -> any AnyRowSwipeHost {
+                RowSwipeHost(row: row.into(), backend: backend, environment: environment)
+            }
+            let host = makeHost(swipeBackend)
+            // One row at a time shows its actions, as on every platform that has them.
+            // 一次只有一列顯示動作，與每一個有此功能的平台相同。
+            host.willOpen = { [weak children, weak host] in
+                children?.closeSwipedRows(except: host)
+            }
+            children.swipeHosts[key] = host
+        }
+        guard let host = children.swipeHosts[key] else { return row }
+        host.update(groups: groups, size: size, environment: environment)
+        return host.widget
+    }
 }
 
 class ListViewChildren<RowView: View>: ViewGraphNodeChildren {
@@ -627,6 +728,28 @@ class ListViewChildren<RowView: View>: ViewGraphNodeChildren {
     /// 每個已建立的列顯示在哪裡，雙向記錄:backend 以索引釋放列，而節點以 id 為鍵。
     var lazyKeyAtIndex: [Int: AnyHashable] = [:]
     var lazyIndexOfKey: [AnyHashable: Int] = [:]
+
+    /// The row hosts of rows with swipe actions, on a backend that builds them
+    /// itself (``BackendFeatures/RowSwipeGestures``), keyed as `lazyNodes` is.
+    /// 具有滑動動作之列的 host,用於自行建構它們的 backend,鍵與 `lazyNodes` 相同。
+    var swipeHosts: [AnyHashable: any AnyRowSwipeHost] = [:]
+    /// Each row's swipe actions, on a backend whose list asks for them
+    /// (``BackendFeatures/ListSwipeActions``). / 每一列的滑動動作，用於由清單來詢問的 backend。
+    var swipeActionGroups: [AnyHashable: [SwipeActionGroup]] = [:]
+
+    /// Moves every row that shows its actions back, except `kept`.
+    /// - Returns: Whether there was one.
+    /// 把每一個正顯示動作的列移回原位，`kept` 除外。回傳是否有這樣的列。
+    @discardableResult
+    @MainActor
+    func closeSwipedRows(except kept: (any AnyRowSwipeHost)? = nil) -> Bool {
+        var closed = false
+        for host in swipeHosts.values where host.isOpen && host !== kept {
+            host.close()
+            closed = true
+        }
+        return closed
+    }
 
     /// The heights those rows reported, so the backend can be told a real
     /// height for a row it has already seen.
@@ -776,6 +899,8 @@ class ListViewChildren<RowView: View>: ViewGraphNodeChildren {
 
     private func forgetLazyRow(_ key: AnyHashable) {
         lazyNodes[key] = nil
+        swipeHosts[key] = nil
+        swipeActionGroups[key] = nil
         if let index = lazyIndexOfKey.removeValue(forKey: key), lazyKeyAtIndex[index] == key {
             lazyKeyAtIndex[index] = nil
         }

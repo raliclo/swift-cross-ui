@@ -87,6 +87,11 @@ public struct PreferenceValues: Sendable {
     /// ``navigationTitle`` 取第一個、而此處不取的原因。
     public var toolbarItems: [ToolbarItem] = []
 
+    /// The actions a list row reveals when swiped; set by
+    /// ``View/swipeActions(edge:allowsFullSwipe:content:)`` and read by ``List``.
+    /// 清單列被滑動時露出的動作;由 ``View/swipeActions(edge:allowsFullSwipe:content:)`` 設定，由 ``List`` 讀取。
+    public var swipeActions: [SwipeActionGroup] = []
+
     /// Controls whether the user can interactively dismiss enclosing sheets.
     public var interactiveDismissDisabled: Bool?
 
@@ -204,6 +209,10 @@ extension PreferenceValues {
         // order the view tree declares it.
         // 依子節點順序串接,如此工具列的閱讀順序便與 view 樹宣告它的順序一致。
         toolbarItems = children.flatMap(\.toolbarItems)
+
+        // Two views in one row may each bring actions, and the row shows them all.
+        // 一列中的兩個 view 可以各自帶來動作，該列全部顯示。
+        swipeActions = children.flatMap(\.swipeActions)
 
         windowDismissBehavior = children.compactMap(\.windowDismissBehavior).first
         preferredWindowMinimizeBehavior =

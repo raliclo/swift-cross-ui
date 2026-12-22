@@ -65,6 +65,8 @@ public struct EmptyView: View, Sendable {
     public var _asMenuItems: [MenuItem] { [] }
 
     public var _asPickerOptions: [PickerOption] { [] }
+
+    public var _asSwipeActions: [SwipeActionElement] { [] }
 }
 
 /// The children of a node with no children.
@@ -85,4 +87,6 @@ extension Never: View {
     public var _asMenuItems: [MenuItem] { [] }
 
     public var _asPickerOptions: [PickerOption] { [] }
+
+    public var _asSwipeActions: [SwipeActionElement] { [] }
 }

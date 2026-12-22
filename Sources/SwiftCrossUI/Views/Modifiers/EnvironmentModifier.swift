@@ -56,6 +56,10 @@ struct EnvironmentModifier<Child: View>: View {
             .modifiedEnvironment({ menuItem }, { self.modification })
         }
     }
+
+    public var _asSwipeActions: [SwipeActionElement] {
+        [SwipeActionElement(.modifiedEnvironment(body._asSwipeActions, modification))]
+    }
 }
 
 extension View {

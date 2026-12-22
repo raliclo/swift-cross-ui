@@ -18,6 +18,10 @@ extension OptionalView: View {
     public var _asPickerOptions: [PickerOption] {
         view?._asPickerOptions ?? []
     }
+
+    public var _asSwipeActions: [SwipeActionElement] {
+        view?._asSwipeActions ?? []
+    }
 }
 
 extension OptionalView: TypeSafeView {
