@@ -48,6 +48,7 @@ bool g_initialized = false;
 scui_toast_activated_callback g_callback = nullptr;
 void *g_context = nullptr;
 DWORD g_cookie = 0;
+int g_registrationWaitMs = 0;
 
 const wchar_t kGroup[] = L"scui";
 
@@ -206,6 +207,26 @@ extern "C" int scui_toast_initialize(
         std::wstring serverKey = L"Software\\Classes\\CLSID\\" + clsidString + L"\\LocalServer32";
         hr = setString(serverKey, nullptr, L"\"" + std::wstring(exe, exeLength) + L"\"");
         if (FAILED(hr)) return hr;
+
+        // **Wait until the platform knows the AUMID just written.** On a machine that has never
+        // seen it -- every CI runner -- ToastNotifier.Setting answered 0x80070490 ELEMENT_NOT_FOUND
+        // from this process right after registration and the toast it scheduled never reached the
+        // action centre, while PowerShell later reading, showing and scheduling under the same AUMID
+        // got Setting 0 and both toasts in the history (CI runs 50452840944, 50931986821). Setting is
+        // the probe: once it answers, the registration is live. Up to 5 s, first launch only.
+        // **等平台認得剛寫入的 AUMID。**在從未見過它的機器上(每台 CI runner),註冊後本行程立刻讀 ToastNotifier.Setting 得到
+        // 0x80070490,排程的 toast 也從未進入控制中心；之後 PowerShell 以同一 AUMID 讀取、顯示與排程，得到 Setting 0 且兩則
+        // toast 都在歷程裡(CI run 50452840944、50931986821)。以 Setting 探測：一旦它回答，註冊就生效。最多 5 秒，只在首次啟動。
+        g_registrationWaitMs = -1;
+        for (int waited = 0; waited <= 5000; waited += 100) {
+            ComPtr<Notif::IToastNotifier> probe;
+            Notif::NotificationSetting setting;
+            if (SUCCEEDED(notifier(probe)) && probe->get_Setting(&setting) != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
+                g_registrationWaitMs = waited;
+                break;
+            }
+            Sleep(100);
+        }
     }
 
     ComPtr<ActivatorFactory> factory = Make<ActivatorFactory>();
@@ -389,6 +410,8 @@ extern "C" int scui_toast_list_history(scui_toast_entry_callback callback, void 
     }
     return S_OK;
 }
+
+extern "C" int scui_toast_registration_wait_ms(void) { return g_registrationWaitMs; }
 
 extern "C" int scui_toast_launched_by_activation(void) {
     int count = 0;

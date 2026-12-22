@@ -62,5 +62,16 @@ foreach ($id in ($ids + $control)) {
     Start-Sleep -Seconds 12
     Write-Host "scheduled after its time: $(($notifier.GetScheduledToastNotifications() | ForEach-Object { $_.Id }) -join ' ')"
     Write-Host "history after a scheduled toast: $(Read-ToastHistory $id)"
+    # The toast as P137 schedules it: launch payload, two texts, Group "scui", a 12-digit Id.
+    # 與 P137 排程時相同的 toast:launch 內容、兩行文字、Group「scui」、12 位 Id。
+    $appXml = New-Object Windows.Data.Xml.Dom.XmlDocument
+    $appXml.LoadXml("<toast launch=`"scui-notification:{&quot;id&quot;:&quot;p137-diag&quot;,&quot;userInfo&quot;:{&quot;appointment&quot;:&quot;42&quot;}}`"><visual><binding template=`"ToastGeneric`"><text>P137 appointment</text><text>P137 diagnostic shaped like the app</text></binding></visual></toast>")
+    $shaped = New-Object Windows.UI.Notifications.ScheduledToastNotification $appXml, ([DateTimeOffset]::Now.AddSeconds(5))
+    $shaped.Id = "0123456789ab"
+    $shaped.Tag = "0123456789ab"
+    $shaped.Group = "scui"
+    try { $notifier.AddToSchedule($shaped); Write-Host "AddToSchedule (app-shaped): ok" } catch { Write-Host "AddToSchedule (app-shaped) failed: $($_.Exception.HResult.ToString("X8")) $($_.Exception.Message)" }
+    Start-Sleep -Seconds 12
+    Write-Host "history after the app-shaped toast: $(Read-ToastHistory $id)"
 }
 exit 0

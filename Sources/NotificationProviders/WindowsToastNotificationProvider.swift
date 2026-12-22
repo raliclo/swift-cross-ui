@@ -91,6 +91,15 @@
                 nil
             )
             initializeResult = result
+            // How long the platform took to know a new AUMID (-1: not within 5 s); 0 when known.
+            // 平台花多久認得新的 AUMID(-1:5 秒內沒有);已認得時為 0。
+            let waited = scui_toast_registration_wait_ms()
+            if waited != 0 {
+                logger.notice(
+                    "toast notifications: waited for the AUMID registration",
+                    metadata: ["ms": "\(waited)", "aumid": "\(appUserModelID)"]
+                )
+            }
             if result < 0 {
                 logger.warning(
                     "toast notifications: identity registration failed",
