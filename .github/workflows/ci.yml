@@ -1567,5 +1567,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
+    # A new Pn missing from a job's list, or without an action file, leaves that job green without running it.
+    # 新的 Pn 若漏列在某個工作的清單，或沒有動作檔，該工作會在沒跑過它的情況下仍是綠燈。
+    - name: Every new test app runs on every platform
+      run: bash testapp/test_support/check_sweep_lists.sh
+
     - name: SwiftLint
       uses: norio-nomura/action-swiftlint@3.2.1
