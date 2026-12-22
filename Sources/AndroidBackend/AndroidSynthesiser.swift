@@ -317,6 +317,11 @@ final class AndroidSynthesiser: Synthesiser, @unchecked Sendable {
             case .scroll(let dx, let dy):
                 try scroll(dx: dx, dy: dy)
 
+            case .swipe:
+                // A trackpad's; here a row is dragged with `mousedown` and `move`.
+                // 屬於觸控板；在這裡以 `mousedown` 與 `move` 拖動一列。
+                throw SynthesiserError.unsupported("swipe is a trackpad gesture, macOS only")
+
             case .pinch(let scalePercent, let velocityPercent):
                 try twoContactGesture(
                     scale: Double(scalePercent) / 100,

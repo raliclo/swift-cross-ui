@@ -58,16 +58,20 @@ extension BackendFeatures {
         ///   - onChange: Called with the distance from where the press began.
         ///   - onEnd: Called once with the last distance, also when the platform
         ///     cancels the drag -- then with `cancelled` set.
+        ///   - onTap: Called when a press ends without having moved. `true` means it
+        ///     put a moved row back, and a backend that passes the press on to the
+        ///     list itself must then not do so.
         ///
         /// 設定橫向拖動的作用。`shouldBegin` 在指標橫向移動得夠遠時呼叫一次，帶入水平距離(負值為向左);回傳 `false`
         /// 表示把這次拖動留給清單。`onChange` 帶入與按下處的距離。`onEnd` 以最後的距離呼叫一次；平台取消拖動時也會呼叫，
-        /// 此時 `cancelled` 為 true。
+        /// 此時 `cancelled` 為 true。`onTap` 在按壓沒有移動就結束時呼叫；回傳 `true` 表示它把被移開的列移回，自行把按壓轉交給清單的 backend 就不可再轉交。
         func updateRowSwipeTarget(
             _ target: Widget,
             environment: EnvironmentValues,
             shouldBegin: @escaping @MainActor (Double) -> Bool,
             onChange: @escaping @MainActor (Double) -> Void,
-            onEnd: @escaping @MainActor (_ distance: Double, _ cancelled: Bool) -> Void
+            onEnd: @escaping @MainActor (_ distance: Double, _ cancelled: Bool) -> Void,
+            onTap: @escaping @MainActor () -> Bool
         )
     }
 }

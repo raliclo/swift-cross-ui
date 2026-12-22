@@ -203,6 +203,13 @@ public enum ActionFile {
                     throw ActionFileError.missingPosition(verb: verb, line: line)
                 }
                 return .scroll(dx: Int(point.x), dy: Int(point.y))
+            case "swipe":
+                // A distance, not a position; see `InputAction.swipe`.
+                // 是距離，不是位置；見 `InputAction.swipe`。
+                guard let point else {
+                    throw ActionFileError.missingPosition(verb: verb, line: line)
+                }
+                return .swipe(dx: Int(point.x), dy: Int(point.y))
             case "pinch", "rotate":
                 // x and y are not a position here, the same way they are not
                 // one for `scroll` -- see `InputAction.pinch` for what each

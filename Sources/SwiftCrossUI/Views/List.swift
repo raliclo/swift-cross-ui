@@ -689,6 +689,9 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
             host.willOpen = { [weak children, weak host] in
                 children?.closeSwipedRows(except: host)
             }
+            host.onTap = { [weak children] in
+                children?.closeSwipedRows() ?? false
+            }
             children.swipeHosts[key] = host
         }
         guard let host = children.swipeHosts[key] else { return row }

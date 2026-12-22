@@ -278,6 +278,11 @@
                         try run(["click", "--repeat", "\(abs(dx))", dx > 0 ? "7" : "6"])
                     }
 
+                case .swipe:
+                    // A trackpad's; here a row is dragged with `mousedown` and `move`.
+                    // 屬於觸控板；在這裡以 `mousedown` 與 `move` 拖動一列。
+                    throw SynthesiserError.unsupported("swipe is a trackpad gesture, macOS only")
+
                 case .pinch, .rotate:
                     // XTEST synthesises pointer and key events; it has no gesture
                     // channel at all, and neither does xdotool's command surface.

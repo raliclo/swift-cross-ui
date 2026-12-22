@@ -961,6 +961,11 @@
                         try send(wheelFlags: MOUSEEVENTF_HWHEEL, delta: dx * Int(WHEEL_DELTA))
                     }
 
+                case .swipe:
+                    // A trackpad's; here a row is dragged with `mousedown` and `move`.
+                    // 屬於觸控板；在這裡以 `mousedown` 與 `move` 拖動一列。
+                    throw SynthesiserError.unsupported("swipe is a trackpad gesture, macOS only")
+
                 case .pinch, .rotate:
                     // Windows drives these already, but not through here:
                     // testapp/touch_gesture.zsh injects a two-contact touch stream

@@ -1030,6 +1030,9 @@
                     case .scroll(let dx, let dy):
                         try self.postScroll(dx: dx, dy: dy, at: try location(nil), in: window)
 
+                    case .swipe(let dx, let dy):
+                        try self.postSwipe(dx: dx, dy: dy, at: try location(nil), in: window)
+
                     case .pinch(let scalePercent, let velocityPercent):
                         let scale = Double(scalePercent) / 100
                         let perSecond = velocityPercent == 0 ? 1 : Double(velocityPercent) / 100
@@ -1201,6 +1204,69 @@
         @MainActor
         static func isGdkWindow(_ window: NSWindow) -> Bool {
             NSStringFromClass(type(of: window)).hasPrefix("Gdk")
+        }
+
+        /// A two-finger trackpad swipe: a run of pixel scroll events that says where
+        /// it begins and ends, as a trackpad's does and a wheel's does not. Posted
+        /// from a background queue, as GDK's notches are, so that the main thread
+        /// reads each one; ``perform(_:in:)`` waits for the last.
+        ///
+        /// 兩指在觸控板上滑動：一串以像素為單位、標明開始與結束的捲動事件，與觸控板相同、與滾輪不同。與 GDK 的刻度一樣由背景
+        /// 佇列送出，好讓主執行緒逐一讀取;``perform(_:in:)`` 會等最後一個。
+        @MainActor
+        private func postSwipe(dx: Int, dy: Int, at point: NSPoint, in window: NSWindow) throws {
+            guard AXIsProcessTrusted() else {
+                throw SynthesiserError.unsupported(
+                    "swipe is posted through the HID tap, which needs the Accessibility grant"
+                )
+            }
+            let onScreen = window.convertPoint(toScreen: point)
+            let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+            let at = CGPoint(x: onScreen.x, y: primaryHeight - onScreen.y)
+            CGEvent(
+                mouseEventSource: nil,
+                mouseType: .mouseMoved,
+                mouseCursorPosition: at,
+                mouseButton: .left
+            )?.post(tap: .cghidEventTap)
+
+            let steps = 20
+            func event(_ phase: CGScrollPhase, _ x: Int, _ y: Int) -> CGEvent? {
+                let event = CGEvent(
+                    scrollWheelEvent2Source: nil,
+                    units: .pixel,
+                    wheelCount: 2,
+                    wheel1: Int32(y),
+                    wheel2: Int32(x),
+                    wheel3: 0
+                )
+                event?.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                event?.setIntegerValueField(
+                    .scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
+                event?.location = at
+                return event
+            }
+            // Each step is what is left of the whole after the ones before it, so
+            // that rounding loses nothing. / 每一步都是全程扣掉前幾步之後的部分，捨入不會少掉任何距離。
+            nonisolated(unsafe) let events: [CGEvent] =
+                ([event(.began, dx.signum(), dy.signum())]
+                    + (1...steps).map { step in
+                        event(
+                            .changed,
+                            dx * step / steps - dx * (step - 1) / steps,
+                            dy * step / steps - dy * (step - 1) / steps
+                        )
+                    } + [event(.ended, 0, 0)]).compactMap { $0 }
+            let done = DispatchSemaphore(value: 0)
+            Self.scrollInFlight = done
+            DispatchQueue.global(qos: .userInitiated).async {
+                usleep(150_000)
+                for one in events {
+                    one.post(tap: .cghidEventTap)
+                    usleep(16_000)
+                }
+                done.signal()
+            }
         }
 
     }

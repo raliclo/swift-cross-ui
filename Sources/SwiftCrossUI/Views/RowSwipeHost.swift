@@ -17,6 +17,9 @@ protocol AnyRowSwipeHost: AnyObject {
     var isOpen: Bool { get }
     /// Called when a drag starts moving the row. / 拖動開始移動該列時呼叫。
     var willOpen: (@MainActor () -> Void)? { get set }
+    /// Called when the row is tapped; returns whether that put a row back.
+    /// 該列被點擊時呼叫；回傳那是否把某列移回原位。
+    var onTap: (@MainActor () -> Bool)? { get set }
     func update(
         groups: [SwipeActionGroup],
         size: SIMD2<Int>,
@@ -52,6 +55,7 @@ final class RowSwipeHost<
     private var animation: Task<Void, Never>?
 
     var willOpen: (@MainActor () -> Void)?
+    var onTap: (@MainActor () -> Bool)?
     var widget: AnyWidget { AnyWidget(target) }
     var isOpen: Bool { offset != 0 }
 
@@ -81,7 +85,8 @@ final class RowSwipeHost<
             onChange: { [weak self] distance in self?.drag(distance) },
             onEnd: { [weak self] distance, cancelled in
                 self?.end(distance, cancelled: cancelled)
-            }
+            },
+            onTap: { [weak self] in self?.onTap?() ?? false }
         )
         guard let stripEdge else { return }
         if configuration(stripEdge) == nil {

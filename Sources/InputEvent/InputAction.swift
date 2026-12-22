@@ -105,7 +105,7 @@ public enum InputAction: Equatable, Sendable {
             // `orientation` 轉的是裝置,不是指標。
             // `tapLabel` names a view by its text; where that is, is the point of asking.
             // `tapLabel` 以文字指名 view;它在哪裡，正是要問的事。
-            case .keyDown, .keyUp, .key, .scroll, .sleep, .focus, .pinch, .rotate, .orientation,
+            case .keyDown, .keyUp, .key, .scroll, .sleep, .focus, .pinch, .rotate, .swipe, .orientation,
                  .tapLabel: nil
         }
     }
@@ -187,6 +187,16 @@ public enum InputAction: Equatable, Sendable {
     /// `x` 是角度,正值為順時針;`y` 是每秒幾度,0 代表由實作挑預設。用度而不用弧度,
     /// 因為這種檔案是人寫的,也是人讀回來的。
     case rotate(degrees: Int, degreesPerSecond: Int)
+
+    /// A two-finger swipe on a trackpad where the pointer is: how far the
+    /// fingers move, in points. Negative `dx` is left, negative `dy` up.
+    ///
+    /// Not a `scroll`: a wheel notch has no beginning and no end, and AppKit's row
+    /// actions (P142) follow only a scroll that has both. macOS only.
+    ///
+    /// 在指標所在處，以兩指在觸控板上滑動：手指移動多遠，單位為點。`dx` 為負是向左，`dy` 為負是向上。這不是 `scroll`:滾輪
+    /// 刻度沒有開始也沒有結束，而 AppKit 的列動作(P142)只跟隨兩者都有的捲動。僅限 macOS。
+    case swipe(dx: Int, dy: Int)
 
     case sleep(microseconds: Int)
 
@@ -289,7 +299,7 @@ extension InputAction {
             case .mouseDown(let button, let point): return .mouseDown(button, at: shift(point))
             case .mouseUp(let button, let point): return .mouseUp(button, at: shift(point))
             case .longPress(let point, let micros): return .longPress(at: shift(point), micros: micros)
-            case .keyDown, .keyUp, .key, .scroll, .sleep, .focus, .pinch, .rotate, .orientation,
+            case .keyDown, .keyUp, .key, .scroll, .sleep, .focus, .pinch, .rotate, .swipe, .orientation,
                  .tapLabel:
                 return self
         }
