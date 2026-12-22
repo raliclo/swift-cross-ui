@@ -1099,7 +1099,17 @@ jobs:
         echo "SCUI_SWIFT_TOOLSET=$toolset" >> "$GITHUB_ENV"
 
     - name: Build WinUIBackend
-      run: swift build --target WinUIBackend --toolset $env:SCUI_SWIFT_TOOLSET
+      # The exit code in hex: this step has ended with a bare "exit code 1" and no message just
+      # after resolving packages (runs 50917127058, ajni-push twice), and pwsh reports a crash as 1 too.
+      # 以十六進位印出結束碼：這一步曾在解析套件之後無訊息地以 1 結束,而 pwsh 對當掉也回報 1。
+      run: |
+        swift build --target WinUIBackend --toolset $env:SCUI_SWIFT_TOOLSET
+        $code = $LASTEXITCODE
+        'swift build exit code: {0} (0x{0:X8})' -f $code
+        if ($code -ne 0) {
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', 'Windows Error Reporting'; StartTime = (Get-Date).AddMinutes(-15) } -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
+        }
+        exit $code
 
     # wincap writes a BMP; screenshot.zsh uses FFmpeg to produce the required PNG.
     # wincap 寫出 BMP；screenshot.zsh 用 FFmpeg 轉成驗收所需的 PNG。
