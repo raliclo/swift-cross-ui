@@ -1,5 +1,7 @@
 action,x,y,origin,button,key,micros,note,platform
 # P26: switch to the SwiftCrossUI tab and let AsyncImage finish.
 # P26：切換至 SwiftCrossUI 分頁，並等待 AsyncImage 完成。
-click,225,17,,left,,,the SwiftCrossUI tab,macos
+# Measured 2026-12-23 at 900x660, on the segmented control TabView became that day.
+# 2026-12-23 於 900x660 量得，位於 TabView 當天改用的分段控制項上。
+click,525,16,,left,,,the SwiftCrossUI tab,macos
 sleep,,,,,,3000000,let the fetch finish,macos
