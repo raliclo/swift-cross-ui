@@ -29,9 +29,35 @@ typedef struct {
     double intensity;
     scui_win_haptics_done done;
     void *context;
+    DWORD thread; // the UI thread, whose InputHapticsManager plays / UI 執行緒，由它的 InputHapticsManager 播放
     BOOL inputDevicePresent;
-    char inputAnswer[256];
+    BOOL retryInput; // the class answered E_NOINTERFACE / 類別回答了 E_NOINTERFACE
+    char inputAnswer[384];
 } HapticsRequest;
+
+// What a class that is there but lacks the interface asked for does have, so that "not on this
+// Windows" is shown and not assumed. / 類別存在卻沒有所要的介面時，它有的是什麼；如此「這個 Windows 上沒有」是有證據的，不是假定。
+static void describe_factory(const wchar_t *name, char *text, size_t size) {
+    static const IID inspectableID = {
+        0xAF86E2E0, 0xB12D, 0x4C6A, {0x9C, 0x5A, 0xD7, 0xAA, 0x65, 0x10, 0x1E, 0x90}};
+    void *factory = NULL;
+    HRESULT result = scui_activation_factory(name, &inspectableID, &factory);
+    if (FAILED(result)) {
+        snprintf(text, size, "no factory (0x%08lX)", (unsigned long)result);
+        return;
+    }
+    ULONG count = 0;
+    IID *iids = NULL;
+    SCUI_CALL(factory, 3, (void *, ULONG *, IID **))(factory, &count, &iids);
+    int used = snprintf(text, size, "its factory has %lu interfaces:", (unsigned long)count);
+    for (ULONG i = 0; i < count && i < 4 && used > 0 && (size_t)used < size; i++) {
+        used += snprintf(text + used, size - (size_t)used, " %08lx-%04x-%04x-%02x%02x",
+                         (unsigned long)iids[i].Data1, iids[i].Data2, iids[i].Data3,
+                         iids[i].Data4[0], iids[i].Data4[1]);
+    }
+    CoTaskMemFree(iids);
+    scui_object_release(factory);
+}
 
 // TRUE when the input device played it. / 輸入裝置播放了時為 TRUE。
 static BOOL play_on_input_device(HapticsRequest *request) {
@@ -39,8 +65,14 @@ static BOOL play_on_input_device(HapticsRequest *request) {
     HRESULT result = scui_activation_factory(L"Windows.Devices.Haptics.InputHapticsManager",
                                              &inputManagerStaticsID, &statics);
     if (FAILED(result)) {
+        char detail[256] = "";
+        if (result == E_NOINTERFACE) {
+            describe_factory(L"Windows.Devices.Haptics.InputHapticsManager", detail, sizeof detail);
+        }
+        request->retryInput = result == E_NOINTERFACE;
         snprintf(request->inputAnswer, sizeof request->inputAnswer,
-                 "InputHapticsManager: not on this Windows (0x%08lX)", (unsigned long)result);
+                 "InputHapticsManager: RoGetActivationFactory(IInputHapticsManagerStatics) 0x%08lX%s%s",
+                 (unsigned long)result, detail[0] != 0 ? ", " : "", detail);
         return FALSE;
     }
     boolean supported = 0, present = 0, sent = 0;
@@ -56,7 +88,9 @@ static BOOL play_on_input_device(HapticsRequest *request) {
         return FALSE;
     }
     void *manager = NULL;
-    result = SCUI_CALL(statics, 8, (void *, void **))(statics, &manager);
+    result = GetCurrentThreadId() == request->thread
+                 ? SCUI_CALL(statics, 8, (void *, void **))(statics, &manager)
+                 : SCUI_CALL(statics, 9, (void *, UINT32, void **))(statics, request->thread, &manager);
     if (SUCCEEDED(result) && manager != NULL) {
         result = SCUI_CALL(manager, 10, (void *, UINT16, UINT16, DOUBLE, boolean *))(
             manager, request->waveform, request->fallback, request->intensity, &sent);
@@ -106,6 +140,19 @@ static DWORD WINAPI play_on_vibration_device(LPVOID parameter) {
     int status = 0;
     const char *call = "VibrationDevice.GetDefaultAsync";
     HRESULT apartment = scui_ro_initialize();
+
+    // E_NOINTERFACE on the UI thread is also what a class of the other apartment gives when its
+    // interface has no proxy, so ask once more from here before believing it.
+    // UI 執行緒上的 E_NOINTERFACE,也是屬於另一種 apartment 的類別在其介面沒有 proxy 時的回答，所以相信之前在這裡再問一次。
+    if (request->retryInput && play_on_input_device(request)) {
+        request->done(request->context, 1, "InputHapticsManager.TrySendHapticWaveformWithIntensity",
+                      request->inputAnswer);
+        if (SUCCEEDED(apartment)) {
+            scui_ro_uninitialize();
+        }
+        free(request);
+        return 0;
+    }
 
     void *statics = NULL, *operation = NULL, *device = NULL, *controller = NULL, *feedback = NULL;
     int access = -1; // VibrationAccessStatus: 0 allowed, 1 by user, 2 by system, 3 energy saver
@@ -178,6 +225,7 @@ void scui_win_haptics_play(uint16_t waveform, uint16_t fallback, double intensit
     request->intensity = intensity;
     request->done = done;
     request->context = context;
+    request->thread = GetCurrentThreadId();
     if (play_on_input_device(request)) {
         done(context, 1, "InputHapticsManager.TrySendHapticWaveformWithIntensity",
              request->inputAnswer);

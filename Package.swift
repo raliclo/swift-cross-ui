@@ -461,7 +461,10 @@ let package = Package(
         // 經由 WinRT C ABI 呼叫的 Windows 服務。在其他平台上每個檔案都是空的。
         .target(
             name: "WindowsDeviceServices",
-            linkerSettings: [.linkedLibrary("user32", .when(platforms: [.windows]))]
+            linkerSettings: [
+                .linkedLibrary("user32", .when(platforms: [.windows])),
+                .linkedLibrary("ole32", .when(platforms: [.windows])),
+            ]
         ),
         .target(
             name: "DefaultBackend",
