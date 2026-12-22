@@ -204,8 +204,10 @@ final class RowSwipeHost<
         // At least its natural width, wider when the row is pulled past it.
         // 至少是自然寬度；列被拉得更遠時變寬。
         let width = max(LayoutSystem.roundSize(stripNaturalWidth), abs(shift))
+        var view = view(for: edge, configuration)
+        view.extraWidth = Double(width) - stripNaturalWidth
         _ = strip.computeLayout(
-            with: view(for: edge, configuration),
+            with: view,
             proposedSize: ProposedViewSize(Double(width), Double(size.y)),
             environment: environment
         )
@@ -269,6 +271,10 @@ struct SwipeActionStrip: View {
     var edge: HorizontalEdge
     var actions: [ResolvedSwipeAction]
     var height: Double
+    /// Width beyond what the buttons need, when the row is pulled past them. It goes
+    /// to the outermost one, on its outer side, so its label stays by the row.
+    /// 列被拉得比按鈕更遠時，超出按鈕所需的寬度。它給最外側的按鈕、加在外側，所以標籤留在列旁邊。
+    var extraWidth: Double = 0
     var choose: @MainActor @Sendable (ResolvedSwipeAction) -> Void
 
     private var indices: [Int] {
@@ -296,12 +302,8 @@ struct SwipeActionStrip: View {
             }
             .foregroundColor(.white)
             .padding(.horizontal, 14)
-            .frame(
-                minWidth: 64.0,
-                maxWidth: isOutermost ? .infinity : nil,
-                minHeight: height,
-                maxHeight: height
-            )
+            .frame(minWidth: 64.0, minHeight: height, maxHeight: height)
+            .padding(edge == .leading ? .leading : .trailing, isOutermost ? extraWidth : 0)
             .background(Color(action.fill))
         }
         .buttonStyle(.plain)
