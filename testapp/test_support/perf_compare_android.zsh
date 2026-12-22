@@ -90,22 +90,13 @@ last_logged() {
     a logcat -d -s "$tag:I" 2>/dev/null | grep -ao "$key=[0-9]*" | tail -1 | sed "s/^$key=//"
 }
 
-# Waits up to $2 s for a logcat line matching $1. / 最多等 $2 秒，直到 logcat 出現符合 $1 的行。
-wait_for_log() {
-    local pattern="$1" limit="$2" i
-    for i in {1..$limit}; do
-        a logcat -d 2>/dev/null | grep -aqE "$pattern" && return 0
-        sleep 1
-    done
-    return 1
-}
-
 gfx_parse() {
     python3 -c '
 import math, sys
 text = sys.stdin.read()
 frames = jank = None
 durations = []
+worst = (0, {})
 header = None
 for line in text.splitlines():
     s = line.strip()
@@ -128,6 +119,8 @@ for line in text.splitlines():
             continue
         if d > 0:
             durations.append(d / 1e6)
+            if d > worst[0]:
+                worst = (d, rec)
 def pct(p):
     if not durations:
         return ""
@@ -137,6 +130,12 @@ def pct(p):
 print("frames=%s jank_pct=%s p50=%s p90=%s p99=%s sampled=%d" % (
     "" if frames is None else frames, "" if jank is None else "%.2f" % jank,
     pct(50), pct(90), pct(99), len(durations)))
+# The slowest frame, phase by phase, in ms from its vsync: which side it waited on.
+# 最慢的一幀，各階段距其 vsync 的毫秒數：看它在等哪一邊。
+if worst[1]:
+    start = int(worst[1]["IntendedVsync"])
+    keys = ["HandleInputStart", "AnimationStart", "PerformTraversalsStart", "DrawStart", "SyncStart", "IssueDrawCommandsStart", "SwapBuffers", "FrameCompleted"]
+    print("worst " + " ".join("%s=%.0f" % (k, (int(worst[1][k]) - start) / 1e6) for k in keys if k in worst[1]))
 '
 }
 
@@ -166,10 +165,12 @@ measure() {
     start_out="$(a shell am start -W -n "$pkg/dev.swiftcrossui.testapp.MainActivity" 2>&1 | tr -d '\r')"
     total="$(print -r -- "$start_out" | sed -n 's/^TotalTime: *//p' | head -1)"
     sample "$ref" "$app" "$round" "$order" am_start_total_ms "$total" ms
-    # The app's line when the build has perf.c, else 15 s, then 3 s more to settle.
-    # 建置有 perf.c 時等 app 的那一行，否則等 15 秒；之後再靜置 3 秒。
-    wait_for_log 'scui-perf.*first-frame' 15
-    sleep 3
+    # Every launch is left alone for the same time, then the app's own first-frame line is read if the
+    # build has perf.c. Until 2026-12-22 a build with it was measured about 4 s after its launch and one
+    # without it 18 s after, which run 50221475382 did to its two refs, so they were not comparable.
+    # 每次啟動都靜置同樣久，之後若建置有 perf.c 再讀 app 自己的第一幀行。2026-12-22 之前，有它的建置在啟動約 4 秒後量測，沒有的
+    # 在 18 秒後;run 50221475382 的兩個 ref 正是如此，因此無法互相比較。
+    sleep "${PERF_SETTLE_SECONDS:-18}"
     displayed="$(a logcat -d 2>/dev/null | grep -a "Displayed $pkg/" | head -1 \
         | grep -oE '\+([0-9]+s)?[0-9]+ms' | sed -E 's/^\+//; s/^([0-9]+)s([0-9]+)ms$/\1 \2/; s/^([0-9]+)ms$/0 \1/' \
         | awk '{print $1 * 1000 + $2}')"
