@@ -88,7 +88,7 @@ final class WinUITabView: WinUI.Canvas {
         navigation.height = Double(Self.barHeight)
         children.append(navigation)
         children.append(content)
-        try! Canvas.setTop(content, Double(Self.barHeight))
+        try? Canvas.setTop(content, Double(Self.barHeight))
         sizeChanged.addHandler { [weak self] _, args in
             guard let self, let args else { return }
             self.navigation.width = Double(args.newSize.width)
