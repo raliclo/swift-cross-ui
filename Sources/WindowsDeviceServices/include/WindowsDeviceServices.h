@@ -64,6 +64,81 @@ void scui_win_share_dismiss(scui_win_share *share);
 // Drops the caller's reference. / 釋放呼叫者的參考。
 void scui_win_share_release(scui_win_share *share);
 
+// Location: Windows.Devices.Geolocation.Geolocator. See location.c.
+// 位置:Windows.Devices.Geolocation.Geolocator。見 location.c。
+enum {
+    SCUI_WIN_ACCESS_ALLOWED = 1,
+    SCUI_WIN_ACCESS_NOT_ASKED = 0,
+    SCUI_WIN_ACCESS_DENIED = -1,
+    SCUI_WIN_ACCESS_OFF = -2,         // location is off for the whole device / 整台裝置的定位已關閉
+    SCUI_WIN_ACCESS_UNAVAILABLE = -3, // the class cannot be made / 類別無法建立
+};
+typedef void (*scui_win_location_access)(void *context, int status, const char *call,
+                                         const char *answer);
+// What the app may, without asking the user. `answer` gets what was said.
+// app 目前可以做什麼，不詢問使用者。`answer` 收到系統的回答。
+int scui_win_location_status(char *answer, int size);
+// Asks; on the UI thread, with the app in front. `done` is called once, on any thread.
+// 詢問；在 UI 執行緒上、app 在前景時呼叫。`done` 在任一執行緒上呼叫一次。
+void scui_win_location_request_access(scui_win_location_access done, void *context);
+
+enum {
+    SCUI_WIN_LOCATION_FIX = 1,
+    SCUI_WIN_LOCATION_WAITING = 0,
+    SCUI_WIN_LOCATION_DISABLED = -1,    // no permission, or location is off / 沒有權限，或定位已關閉
+    SCUI_WIN_LOCATION_UNAVAILABLE = -2, // PositionStatus.NotAvailable
+    SCUI_WIN_LOCATION_FAILED = -3,
+};
+// NAN where Windows gave no value; `timestamp` in seconds since 1970.
+// Windows 沒有給值的欄位是 NAN;`timestamp` 是自 1970 年起的秒數。
+typedef struct {
+    double latitude, longitude, accuracy, altitude, altitudeAccuracy, heading, speed, timestamp;
+} scui_win_location_fix;
+typedef void (*scui_win_location_event)(void *context, int status, const scui_win_location_fix *fix,
+                                        const char *call, const char *answer);
+typedef struct scui_win_location scui_win_location;
+// `accuracy` and `distance` in metres, 0 for the best and for every update. `event` is called on
+// any thread; one already on its way may still arrive after scui_win_location_stop.
+// `accuracy` 與 `distance` 以公尺為單位,0 表示最佳與每一筆更新。`event` 在任一執行緒上呼叫；已在途中的一個仍可能在
+// scui_win_location_stop 之後抵達。
+scui_win_location *scui_win_location_start(double accuracy, double distance,
+                                           scui_win_location_event event, void *context);
+void scui_win_location_stop(scui_win_location *location);
+
+// Authentication: Windows Hello, and the account's password. See authentication.c.
+// 驗證:Windows Hello 與帳號密碼。見 authentication.c。
+typedef struct {
+    int hello;         // UserConsentVerifierAvailability, 0 available; -1 when it could not be asked
+                       // UserConsentVerifierAvailability,0 可用；無法詢問時為 -1
+    uint32_t sensors;  // WINBIO_TYPE_ bits: 2 face, 8 fingerprint, 16 iris / 2 臉部、8 指紋、16 虹膜
+    uint32_t enrolled; // of the current user / 目前使用者已登錄的
+    char helloAnswer[160];
+    char sensorAnswer[256];
+} scui_win_auth_facts;
+// Called once, on any thread; `facts` is valid during the call only.
+// 在任一執行緒上呼叫一次；`facts` 只在呼叫期間有效。
+typedef void (*scui_win_auth_known)(void *context, const scui_win_auth_facts *facts);
+void scui_win_auth_query(scui_win_auth_known known, void *context);
+
+enum {
+    SCUI_WIN_AUTH_HELLO = 1,    // Windows Hello verified: finger, face or PIN / 指紋、臉部或 PIN
+    SCUI_WIN_AUTH_PASSWORD = 2, // the account's password / 帳號密碼
+    SCUI_WIN_AUTH_CANCELLED = 0,
+    SCUI_WIN_AUTH_REJECTED = -1,
+    SCUI_WIN_AUTH_LOCKED_OUT = -2,
+    SCUI_WIN_AUTH_FAILED = -3,
+};
+typedef void (*scui_win_auth_finished)(void *context, int status, const char *call,
+                                       const char *answer);
+typedef struct scui_win_auth scui_win_auth;
+// On the UI thread. `hello` 1 asks Windows Hello, 0 the account's password. `finished` is called
+// once, on any thread; release the result after it.
+// 在 UI 執行緒上呼叫。`hello` 為 1 時詢問 Windows Hello,0 時詢問帳號密碼。`finished` 在任一執行緒上呼叫一次；之後釋放回傳值。
+scui_win_auth *scui_win_auth_start(void *window, const uint16_t *reason, int hello,
+                                   scui_win_auth_finished finished, void *context);
+void scui_win_auth_cancel(scui_win_auth *auth);
+void scui_win_auth_release(scui_win_auth *auth);
+
 #ifdef __cplusplus
 }
 #endif

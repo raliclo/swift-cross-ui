@@ -464,6 +464,8 @@ let package = Package(
             linkerSettings: [
                 .linkedLibrary("user32", .when(platforms: [.windows])),
                 .linkedLibrary("ole32", .when(platforms: [.windows])),
+                .linkedLibrary("advapi32", .when(platforms: [.windows])),
+                .linkedLibrary("credui", .when(platforms: [.windows])),
             ]
         ),
         .target(
