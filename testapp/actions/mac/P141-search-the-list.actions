@@ -1,0 +1,20 @@
+action,x,y,origin,button,key,micros,note,platform
+# P141 on AppKit: type "an" and Return in the search field, let the app empty it, then "ch" and Return.
+# The field is at frame y 88 (440x512 pt window, 28 pt title bar).
+# P141 在 AppKit 上：在搜尋欄位輸入「an」與 Return,由 app 清空，再輸入「ch」與 Return。
+# expect: log-contains P141 PASS
+sleep,,,,,,1500000,let P141 lay out,macos
+click,200,88,frame,left,,,into the search field,macos
+sleep,,,,,,500000,,macos
+key,,,,,a,,,macos
+sleep,,,,,,400000,,macos
+key,,,,,n,,Banana Mango Orange,macos
+sleep,,,,,,600000,,macos
+key,,,,,return,,first submit,macos
+sleep,,,,,,1800000,the app checks the rows and empties the field,macos
+key,,,,,c,,the field must still have the focus,macos
+sleep,,,,,,400000,,macos
+key,,,,,h,,Cherry Peach,macos
+sleep,,,,,,600000,,macos
+key,,,,,return,,second submit,macos
+sleep,,,,,,2000000,let the verdict show,macos

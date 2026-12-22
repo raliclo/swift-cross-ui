@@ -1230,39 +1230,63 @@
                 mouseButton: .left
             )?.post(tap: .cghidEventTap)
 
+            // A trackpad sends each step twice: a scroll event, and a gesture event
+            // (type 29) of the same motion. `NSTableView` asks for a row's actions at
+            // the first and moves the row by the second; with the scroll events alone
+            // it asked and the row stayed where it was (measured with P142 on macOS
+            // 27.3, 2026-12-22). 110 is the HID event type, 6 a scroll; 116 and 119
+            // are its deltas, 132 its phase -- the fields `postGesture` uses.
+            //
+            // The deltas are negated: without natural scrolling's flag, which these
+            // events do not carry, they say how the viewport moves, not the fingers.
+            //
+            // 觸控板每一步送兩次：一個捲動事件，以及同一動作的手勢事件(type 29)。`NSTableView` 以前者詢問該列的動作，以後者移動
+            // 該列；只有捲動事件時，它問了，但該列留在原地(以 P142 在 macOS 27.3 實測，2026-12-22)。110 是 HID 事件類型，6 為捲動；
+            // 116 與 119 是它的 delta,132 是階段——與 `postGesture` 使用的欄位相同。delta 取負號：這些事件不帶自然捲動的旗標，
+            // 此時它們說的是視口如何移動，而不是手指。
             let steps = 20
-            func event(_ phase: CGScrollPhase, _ x: Int, _ y: Int) -> CGEvent? {
-                let event = CGEvent(
-                    scrollWheelEvent2Source: nil,
-                    units: .pixel,
-                    wheelCount: 2,
-                    wheel1: Int32(y),
-                    wheel2: Int32(x),
-                    wheel3: 0
-                )
-                event?.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
-                event?.setIntegerValueField(
+            func step(_ phase: CGScrollPhase, _ x: Int, _ y: Int) -> [CGEvent] {
+                guard
+                    let scroll = CGEvent(
+                        scrollWheelEvent2Source: nil,
+                        units: .pixel,
+                        wheelCount: 2,
+                        wheel1: Int32(-y),
+                        wheel2: Int32(-x),
+                        wheel3: 0
+                    ),
+                    let gesture = CGEvent(source: nil)
+                else { return [] }
+                scroll.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                scroll.setIntegerValueField(
                     .scrollWheelEventScrollPhase, value: Int64(phase.rawValue))
-                event?.location = at
-                return event
+                scroll.location = at
+                gesture.type = CGEventType(rawValue: 29)!
+                gesture.setIntegerValueField(CGEventField(rawValue: 110)!, value: 6)
+                gesture.setDoubleValueField(CGEventField(rawValue: 116)!, value: Double(-x))
+                gesture.setDoubleValueField(CGEventField(rawValue: 119)!, value: Double(-y))
+                gesture.setIntegerValueField(
+                    CGEventField(rawValue: 132)!, value: Int64(phase.rawValue))
+                gesture.location = at
+                return [scroll, gesture]
             }
             // Each step is what is left of the whole after the ones before it, so
             // that rounding loses nothing. / 每一步都是全程扣掉前幾步之後的部分，捨入不會少掉任何距離。
-            nonisolated(unsafe) let events: [CGEvent] =
-                ([event(.began, dx.signum(), dy.signum())]
-                    + (1...steps).map { step in
-                        event(
+            nonisolated(unsafe) let events: [[CGEvent]] =
+                [step(.mayBegin, 0, 0), step(.began, 2 * dx.signum(), 2 * dy.signum())]
+                    + (1...steps).map {
+                        step(
                             .changed,
-                            dx * step / steps - dx * (step - 1) / steps,
-                            dy * step / steps - dy * (step - 1) / steps
+                            dx * $0 / steps - dx * ($0 - 1) / steps,
+                            dy * $0 / steps - dy * ($0 - 1) / steps
                         )
-                    } + [event(.ended, 0, 0)]).compactMap { $0 }
+                    } + [step(.ended, 0, 0)]
             let done = DispatchSemaphore(value: 0)
             Self.scrollInFlight = done
             DispatchQueue.global(qos: .userInitiated).async {
                 usleep(150_000)
-                for one in events {
-                    one.post(tap: .cghidEventTap)
+                for pair in events {
+                    for one in pair { one.post(tap: .cghidEventTap) }
                     usleep(16_000)
                 }
                 done.signal()
