@@ -1295,6 +1295,15 @@ jobs:
       shell: powershell
       run: powershell -NoProfile -ExecutionPolicy Bypass -File testapp/test_support/p137_windows_platform.ps1
 
+    # P137 launched from zsh in variants: plain, with the sweep's arguments, through cmd start and
+    # through PowerShell, plus the environment both shells give it (log only, 2026-12-22).
+    # P137 由 zsh 以數種變體啟動，並列出兩個 shell 給它的環境差異(僅記錄,2026-12-22)。
+    - name: P137 launched from zsh (log only)
+      if: always()
+      continue-on-error: true
+      shell: bash
+      run: zsh testapp/test_support/p137_windows_from_zsh.zsh
+
     - name: Upload Windows captures and logs
       if: always()
       uses: ./.github/actions/upload-swift-tar
