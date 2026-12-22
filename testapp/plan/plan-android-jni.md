@@ -248,6 +248,7 @@ CI 以 Xcode 27、iOS 27 模擬器建置 iOS。除另有標示外，均對照 Ap
 - A3 Swift Bundler's iOS Info.plist has no `UIApplicationSceneManifest` (generator code read; launch not tested).
 - A5 deprecated calls (warnings): `UIWindow()` (Window.swift:331, :336), `UIScreen.main` (4 places), `traitCollectionDidChange` (2).
 - A6 SwiftUI `@State` is a macro with init-once semantics; swift-cross-ui's `State.init(wrappedValue:)` re-evaluates on every rebuild. `FileDocument` deprecated in favour of `ReadableDocument` / `WritableDocument` / `Document`.
+  Done 2026-12-22: the initial value is evaluated once, on first read (P140, all five backends). / 2026-12-22 完成：初始值只在第一次讀取時求值一次(P140,五個 backend)。
 
 **B. iOS 26 / 27 UI APIs missing**
 - Liquid Glass cannot be opted out of when building for iOS 27; no `glassEffect`, `GlassEffectContainer`, `.glass` button styles, materials.
