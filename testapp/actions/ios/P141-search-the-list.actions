@@ -1,10 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
 # P141 on iOS: type "an" and Return in the search field, let the app empty it, then "ch" and Return.
-# The field is a UISearchBar 56 points tall, below the 62-point safe area, the padding and one line of text.
+# Screen points on the 440 x 956 simulator: the mode button pushes the content to y 99, so the 56-point UISearchBar is centred near y 175.
 # P141 在 iOS 上：在搜尋欄位輸入「an」與 Return,由 app 清空，再輸入「ch」與 Return。
 # expect: log-contains P141 PASS
 sleep,,,,,,2000000,let P141 lay out,ios
-click,200,139,client,left,,,into the search field,ios
+click,220,175,client,left,,,into the search field,ios
 sleep,,,,,,1200000,,ios
 key,,,,,a,,,ios
 sleep,,,,,,600000,,ios

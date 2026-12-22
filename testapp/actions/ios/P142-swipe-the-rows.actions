@@ -1,21 +1,21 @@
 action,x,y,origin,button,key,micros,note,platform
 # P142 on iOS: click Delta, swipe Alpha part of the way and press Flag, swipe Bravo away, swipe Charlie the other way and press Pin.
-# Rows are 76 points tall and centred near y 141, 217, 293 and 369 (62-point safe area, padding, one line of text).
+# Screen points on the 440 x 956 simulator: the mode button pushes the content to y 99, so the 76-point rows are centred near y 177, 253, 329 and 405.
 # P142 在 iOS 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
 # expect: log-contains P142 PASS
 sleep,,,,,,2000000,let P142 lay out,ios
 taplabel,,,,,Delta,,a click selects Delta,ios
 sleep,,,,,,1200000,,ios
-mousedown,300,141,client,left,,,Alpha: part of the way left,ios
-mouseup,190,141,client,left,,,,ios
+mousedown,300,168,client,left,,,Alpha: part of the way left,ios
+mouseup,190,168,client,left,,,,ios
 sleep,,,,,,1200000,,ios
 taplabel,,,,,Flag,,the second button,ios
 sleep,,,,,,1500000,,ios
-mousedown,410,217,client,left,,,Bravo: all the way left and Delete runs by itself,ios
-mouseup,25,217,client,left,,,,ios
+mousedown,410,244,client,left,,,Bravo: all the way left and Delete runs by itself,ios
+mouseup,25,244,client,left,,,,ios
 sleep,,,,,,1800000,,ios
-mousedown,40,217,client,left,,,Charlie moved up: all the way right and nothing may run,ios
-mouseup,410,217,client,left,,,,ios
+mousedown,40,244,client,left,,,Charlie moved up: all the way right and nothing may run,ios
+mouseup,410,244,client,left,,,,ios
 sleep,,,,,,1200000,,ios
 taplabel,,,,,Pin,,the leading button,ios
 sleep,,,,,,1500000,,ios
