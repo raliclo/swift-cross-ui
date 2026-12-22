@@ -63,7 +63,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -229,7 +229,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -404,7 +404,7 @@ jobs:
       matrix:
         include:
         - part: 1
-          apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P139 P140'
+          apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P139 P140 P143 P144'
         - part: 2
           apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138'
     runs-on: xcode-27
@@ -607,7 +607,7 @@ jobs:
         - part: 1
           apps: 'P2 P8 P11 P12 P16 P23 P30 P31 P39 P41 P43 P48 P65'
         - part: 2
-          apps: 'P47 P49 P53 P67 P70 P71 P76 P77 P86 P91 P95 P101 P114 P139 P140'
+          apps: 'P47 P49 P53 P67 P70 P71 P76 P77 P86 P91 P95 P101 P114 P139 P140 P143 P144'
         - part: 3
           apps: 'P10 P19 P29 P50 P55 P72 P74 P90 P116 P120 P121 P122 P123 P124'
         - part: 4
@@ -781,6 +781,7 @@ jobs:
           case " $PART_APPS " in *" P132 "*) zsh testapp/test_support/ci_p132_bench_mobile.zsh --android testapp/output/p132-bench-android.log 12 || echo "P132 bench failed (log only)" ;; esac
           case " $PART_APPS " in *" P138 "*) zsh testapp/test_support/p138_push_android.zsh ;; esac
           case " $PART_APPS " in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
+          case " $PART_APPS " in *" P143 "*) adb shell dumpsys vibrator_manager > testapp/output/p143-vibrator.log ;; esac
 
     # Saved even when a row fails, but only once P2 was packaged: a cache from a failed download would
     # be incomplete, and a later run would take it as an exact hit. Part 1 only: one artifact per name and run.
@@ -839,7 +840,7 @@ jobs:
     # 垂直捲動到不了外層，而 WSL 的 4.22.4 在純 Xvfb 與加 openbox 時都通過(todo.md);develop 要求 GTK 4.22(gtk_helpers.c);4.14 由 Ubuntu-24-04-branch 支援。
     runs-on: ubuntu-26.04
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
     steps:
     - uses: actions/checkout@v4
 
@@ -990,6 +991,20 @@ jobs:
       run: |
         sudo apt-get install -y kunifiedpush dbus-daemon
         xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" dbus-run-session -- zsh testapp/test_support/p138_push_linux.zsh testapp/output/P138
+
+    # The sweep machine has no vibrator, so its P143 row proves "unavailable" only. This makes one
+    # through /dev/uinput and proves "played" through the kernel and through feedbackd, and that a
+    # device the app may not open fails. feedbackd is installed here, after the sweep, so the sweep
+    # ran without it. See test_support/ci_p143_vibrator.zsh.
+    # sweep 的機器沒有震動器，所以 P143 那一列只證明「unavailable」。這裡經由 /dev/uinput 建立一個，證明經由核心與 feedbackd 都能
+    # 「played」,並證明 app 無權開啟的裝置會失敗。feedbackd 在 sweep 之後才於此安裝，所以 sweep 執行時沒有它。
+    - name: P143 with a virtual vibrator (Linux)
+      if: ${{ !cancelled() }}
+      run: |
+        sudo apt-get install -y --no-install-recommends feedbackd
+        zsh testapp/test_support/with_secret_service.zsh zsh testapp/test_support/ci_p143_vibrator.zsh \
+          testapp/output/P143 testapp/output/p143-vibrator
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1028,13 +1043,14 @@ jobs:
           testapp/output/sweep-linux/*.log
           testapp/output/sweep-linux/*-desktop.png
           testapp/output/sweep-linux/*-behind.png
+          testapp/output/p143-vibrator/*.log
         if-no-files-found: warn
 
   windows:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
       # P138: an Azure app id WNS does not know, so CreateChannelAsync is reached and WNS's own answer is logged
       # (a real one is the user's Entra app registration). / WNS 不認得的 Azure app id,讓 CreateChannelAsync 被呼叫並記下 WNS 的回答。
       SCUI_WNS_REMOTE_ID: 00000000-0000-4000-8000-000000000138
@@ -1342,7 +1358,7 @@ jobs:
     if: ${{ inputs.only != 'android' }}
     runs-on: windows-latest
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140' }}
+      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P143 P144' }}
       # P138: an Azure app id WNS does not know, so CreateChannelAsync is reached and WNS's own answer is logged
       # (a real one is the user's Entra app registration). / WNS 不認得的 Azure app id,讓 CreateChannelAsync 被呼叫並記下 WNS 的回答。
       SCUI_WNS_REMOTE_ID: 00000000-0000-4000-8000-000000000138

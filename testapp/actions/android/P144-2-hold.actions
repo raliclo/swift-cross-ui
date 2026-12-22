@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P144 on android: the sheet opens with a file and stays up, for the screenshot; the app closes it after 30 s.
+# P144 在 android 上：表單帶著檔案開啟並停留，供擷圖;30 秒後由 app 關閉。
+# expect: log-contains P144 PASS (held)
+# launch-args: -p144 hold
+sleep,,,,,,9000000,let the sheet open; it is still up in the capture,android

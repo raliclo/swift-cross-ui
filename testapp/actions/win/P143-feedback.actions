@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P143 on win: the app changes its own triggers and plays every feedback. Nothing is pressed. All must be played, or all
+# unavailable with the OS call that said so; the log names each. / P143 在 win 上:app 自行改變 trigger 並播放每種回饋，不按任何東西。
+# 必須全部都播放，或全部都 unavailable 並指名是哪個作業系統呼叫如此回答；log 逐一列出。
+# expect: log-contains P143 PASS
+sleep,,,,,,16000000,let the nine steps and the 16 feedbacks run,windows

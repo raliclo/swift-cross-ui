@@ -1,0 +1,8 @@
+action,x,y,origin,button,key,micros,note,platform
+# P144 on wsl: tap the ShareLink; the app closes the sheet once it is up, then shares text, a link and a file from code
+# and closes each. Nothing is sent. / P144 在 wsl 上：點按 ShareLink,表單出現後 app 將它關閉，接著從程式碼分享文字、連結與檔案並逐一
+# 關閉。不送出任何東西。
+# expect: log-contains P144 PASS
+sleep,,,,,,2500000,let the window settle,gtk
+taplabel,,,,,Share the link,,open the share sheet from the ShareLink,gtk
+sleep,,,,,,24000000,let the four sheets open and close,gtk

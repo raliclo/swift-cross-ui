@@ -193,6 +193,8 @@ struct P143View: View {
             } catch {
                 (outcome, detail) = ("failed", "\(error)")
             }
+            // Apart enough to be felt one by one. / 間隔夠開，才能一個一個感覺到。
+            try? await Task.sleep(nanoseconds: 300_000_000)
             if outcomes.insert(outcome).inserted { lines.append("\(outcome): \(detail)") }
             P143.log("P143 \(feedback) \(outcome): \(detail)")
             if outcome == "failed" { failures.append("\(feedback): \(detail)") }

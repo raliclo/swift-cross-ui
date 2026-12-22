@@ -1,4 +1,4 @@
-import DummyBackend
+@_spi(Backends) import DummyBackend
 import Foundation
 import Testing
 
@@ -11,15 +11,13 @@ import Testing
 @Suite("Sensory feedback")
 @MainActor
 struct SensoryFeedbackTests {
-    @Test("Every shipped host backend and DummyBackend implements it")
-    func conformances() {
-        #expect(DummyBackend() is any BackendFeatures.SensoryFeedbacks)
-        #expect(DummyBackend() is any BackendFeatures.ShareSheets)
-        #if os(macOS)
-            #expect((AppKitBackend.self as Any) is any BackendFeatures.SensoryFeedbacks.Type)
-            #expect((AppKitBackend.self as Any) is any BackendFeatures.ShareSheets.Type)
-        #endif
-    }
+    #if os(macOS)
+        @Test("AppKitBackend implements both; the compiler checks it")
+        func conformances() {
+            func takes(_: (some BackendFeatures.SensoryFeedbacks & BackendFeatures.ShareSheets).Type) {}
+            takes(AppKitBackend.self)
+        }
+    #endif
 
     @Test("The action plays through the backend and returns its report")
     func action() async throws {
