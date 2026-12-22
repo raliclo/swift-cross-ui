@@ -63,8 +63,9 @@ CONF
     agent_pid=$!
     sleep 2
 }
-in_use() { busctl --system get-property org.freedesktop.GeoClue2 /org/freedesktop/GeoClue2/Manager \
-    org.freedesktop.GeoClue2.Manager InUse; }
+# GeoClue's own count of clients, from its log. Its InUse property stayed false all the while (CI run 51181203662).
+# GeoClue 自己的 client 數，取自它的 log。它的 InUse 屬性始終是 false(CI run 51181203662)。
+clients() { sudo journalctl -u geoclue --no-pager -o cat | grep -a "Number of connected clients" | tail -1; }
 
 # GeoClue answers CreateClient only once the user has an agent ("waiting for agent for user ID", its
 # log in CI run 51162092794). A desktop's shell is one; here it is GeoClue's demo agent.
@@ -90,14 +91,16 @@ configure true
 zsh "$here/p147_route.zsh" linux > "$out/route-linux.log" 2>&1 &
 mover=$!
 # Who uses GeoClue, once a second, beside the app's own words. / 每秒記錄誰在使用 GeoClue,與 app 自己的說法並列。
-( while sleep 1; do print "$(date +%T) $(in_use)"; done ) > "$out/in-use.log" 2>&1 &
+( while sleep 1; do print "$(date +%T) $(clients)"; done ) > "$out/in-use.log" 2>&1 &
 watcher=$!
 run_app route route 100
 expect route.log 'P147 PASS \(route\)'
-expect in-use.log 'b true'
-kill $watcher; sleep 1
-[[ "$(in_use)" == "b false" ]] && print "ok: GeoClue is no longer in use" \
-    || { print "::error::GeoClue is still in use"; failures=$((failures + 1)); }
+kill $watcher
+expect in-use.log 'clients: 2$'
+# The app lives on for most of a minute after its streams were cancelled, so this is not its exit.
+# 串流取消後 app 還會存活將近一分鐘，所以這不是因為它結束。
+[[ "$(tail -10 "$out/in-use.log" | head -1)" == *"clients: 0" ]] && print "ok: GeoClue has no client left while the app runs" \
+    || { print "::error::GeoClue still has a client"; failures=$((failures + 1)); tail -12 "$out/in-use.log"; }
 
 print "== 3. nothing moves"
 kill $mover; sleep 1
