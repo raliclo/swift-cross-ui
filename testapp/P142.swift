@@ -13,7 +13,8 @@ import SwiftCrossUI
 //   3. swipes Bravo left all the way    -> Delete, the first one, runs by itself
 //   4. swipes Charlie right all the way -> the leading side has allowsFullSwipe
 //      false, so nothing may run; then clicks Pin
-//   5. clicks Alpha, which ends the check
+//   5. clicks Alpha, which ends the check, and leaves Delta swiped open so that
+//      the last screenshot shows the buttons
 // Logs "P142 PASS" when the events were exactly those five in that order and the
 // rows left are Alpha, Charlie, Delta. Otherwise "P142 FAIL (...)", also when 120 s
 // pass without the last one.
@@ -23,7 +24,7 @@ import SwiftCrossUI
 // 編號查過:`ls testapp` 與所有 origin 分支是 P0..P140。
 //
 // 動作檔：1. 點 Delta,它被選取，其他什麼都不發生。2. 把 Alpha 向左滑一部分，點第二個尾端按鈕 Flag。3. 把 Bravo 向左滑到底，
-// 第一個按鈕 Delete 自己執行。4. 把 Charlie 向右滑到底;leading 側的 allowsFullSwipe 為 false,所以什麼都不可以執行，然後點 Pin。5. 點 Alpha,結束檢查。
+// 第一個按鈕 Delete 自己執行。4. 把 Charlie 向右滑到底;leading 側的 allowsFullSwipe 為 false,所以什麼都不可以執行，然後點 Pin。5. 點 Alpha,結束檢查，並讓 Delta 停在滑開的狀態，使最後的截圖看得到按鈕。
 // 事件恰好是這五個且順序相同、剩下的列是 Alpha、Charlie、Delta 時記下「P142 PASS」,否則「P142 FAIL (...)」;120 秒內沒有
 // 最後一個也算失敗。
 //
@@ -78,6 +79,10 @@ struct P142View: View {
             Text(verdict)
             List(rows, id: \.self, selection: $selection) { row in
                 HStack {
+                    // Solid, so an action file can read from a screenshot that rows are drawn:
+                    // on Android they once took clicks and swipes while blank.
+                    // 純色，讓動作檔能從截圖讀出列有被畫出來:Android 上的列曾經空白，卻照樣接受點擊與滑動。
+                    Color(red: 0, green: 0.5, blue: 0).frame(width: 20, height: 20)
                     Text(row)
                     Spacer()
                     Text(marks[row] ?? "")

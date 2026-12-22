@@ -59,4 +59,20 @@ sleep,,,,,,1200000,,macos
 click,44,188,frame,left,,,the leading button,macos
 sleep,,,,,,1500000,,macos
 click,60,108,frame,left,,,a click ends the check,macos
-sleep,,,,,,2500000,let the verdict show,macos
+sleep,,,,,,1500000,let the verdict show,macos
+mousedown,300,268,frame,left,,,Delta: left open for the screenshot,macos
+sleep,,,,,,60000,,macos
+move,282,268,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,264,268,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,245,268,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,227,268,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,209,268,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,190,268,frame,,,,,macos
+sleep,,,,,,40000,,macos
+mouseup,190,268,frame,left,,,,macos
+sleep,,,,,,1500000,the buttons stay,macos

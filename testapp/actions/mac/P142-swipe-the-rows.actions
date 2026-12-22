@@ -24,4 +24,7 @@ sleep,,,,,,900000,,macos
 click,45,182,frame,left,,,Pin,macos
 sleep,,,,,,1500000,,macos
 click,60,106,frame,left,,,a click ends the check,macos
-sleep,,,,,,2500000,let the verdict show,macos
+sleep,,,,,,1500000,let the verdict show,macos
+move,150,258,frame,,,,over Delta,macos
+swipe,-150,0,,,,,left open for the screenshot,macos
+sleep,,,,,,1500000,the buttons stay,macos

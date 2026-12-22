@@ -3,6 +3,8 @@ action,x,y,origin,button,key,micros,note,platform
 # Measured in CI run 51062268053 (1080 x 2400 px at 2.625): rows 76 dp tall, centred at screen y 163, 239, 315 and 391 dp; a point is that minus the 36 dp the mode button pushes the content down.
 # P142 在 Android 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
 # expect: log-contains P142 PASS
+# expect: pixel 79,627 0,128,0 14 P142 ROW DRAWN
+# expect: pixel 1032,827 255,60,64 14 P142 DELETE BUTTON DRAWN
 sleep,,,,,,2000000,let P142 lay out,android
 taplabel,,,,,Delta,,a click selects Delta,android
 sleep,,,,,,1200000,,android
@@ -59,4 +61,20 @@ sleep,,,,,,1200000,,android
 taplabel,,,,,Pin,,the leading button,android
 sleep,,,,,,1500000,,android
 taplabel,,,,,Alpha,,a click ends the check,android
-sleep,,,,,,2500000,let the verdict show,android
+sleep,,,,,,1500000,let the verdict show,android
+mousedown,300,279,,left,,,Delta: left open for the screenshot,android
+sleep,,,,,,60000,,android
+move,282,279,,,,,,android
+sleep,,,,,,40000,,android
+move,264,279,,,,,,android
+sleep,,,,,,40000,,android
+move,245,279,,,,,,android
+sleep,,,,,,40000,,android
+move,227,279,,,,,,android
+sleep,,,,,,40000,,android
+move,209,279,,,,,,android
+sleep,,,,,,40000,,android
+move,190,279,,,,,,android
+sleep,,,,,,40000,,android
+mouseup,190,279,,left,,,,android
+sleep,,,,,,1500000,the buttons stay,android

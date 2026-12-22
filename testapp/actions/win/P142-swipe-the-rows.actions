@@ -3,6 +3,8 @@ action,x,y,origin,button,key,micros,note,platform
 # Rows are 80 points tall and centred near client y 79, 159, 239 and 319.
 # P142 在 Windows (WinUI) 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
 # expect: log-contains P142 PASS
+# expect: pixel 48,233 0,128,0 14 P142 ROW DRAWN
+# expect: pixel 512,333 255,60,64 14 P142 DELETE BUTTON DRAWN
 sleep,,,,,,2000000,let P142 lay out,windows
 taplabel,,,,,Delta,,a click selects Delta,windows
 sleep,,,,,,1200000,,windows
@@ -59,4 +61,20 @@ sleep,,,,,,1200000,,windows
 taplabel,,,,,Pin,,the leading button,windows
 sleep,,,,,,1500000,,windows
 taplabel,,,,,Alpha,,a click ends the check,windows
-sleep,,,,,,2500000,let the verdict show,windows
+sleep,,,,,,1500000,let the verdict show,windows
+mousedown,300,239,client,left,,,Delta: left open for the screenshot,windows
+sleep,,,,,,60000,,windows
+move,282,239,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,264,239,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,245,239,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,227,239,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,209,239,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,190,239,client,,,,,windows
+sleep,,,,,,40000,,windows
+mouseup,190,239,client,left,,,,windows
+sleep,,,,,,1500000,the buttons stay,windows

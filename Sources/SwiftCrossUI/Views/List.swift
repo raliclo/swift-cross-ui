@@ -294,6 +294,7 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
                         ),
                         LayoutSystem.roundSize(result.size.height)
                     ),
+                    rowSize: result.size.vector,
                     isNewNode: isNewNode,
                     children: children,
                     environment: environment,
@@ -660,6 +661,7 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
         key: AnyHashable,
         groups: [SwipeActionGroup],
         size: SIMD2<Int>,
+        rowSize: SIMD2<Int>,
         isNewNode: Bool,
         children: Children,
         environment: EnvironmentValues,
@@ -698,7 +700,7 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
             children.swipeHosts[key] = host
         }
         guard let host = children.swipeHosts[key] else { return row }
-        host.update(groups: groups, size: size, environment: environment)
+        host.update(groups: groups, size: size, rowSize: rowSize, environment: environment)
         return host.widget
     }
 }

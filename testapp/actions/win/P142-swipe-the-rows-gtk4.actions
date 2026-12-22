@@ -3,6 +3,8 @@ action,x,y,origin,button,key,micros,note,platform
 # GTK draws its own 50-point header bar and shadow inside the client area: rows 80 points tall, centred at client y 129, 209, 289 and 369 (CI run 51062268053).
 # P142 在 Windows 的 GtkBackend 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
 # expect: log-contains P142 PASS
+# expect: pixel 46,209 0,128,0 14 P142 ROW DRAWN
+# expect: pixel 440,289 255,60,64 14 P142 DELETE BUTTON DRAWN
 sleep,,,,,,2000000,let P142 lay out,windows
 taplabel,,,,,Delta,,a click selects Delta,windows
 sleep,,,,,,1200000,,windows
@@ -59,4 +61,20 @@ sleep,,,,,,1200000,,windows
 taplabel,,,,,Pin,,the leading button,windows
 sleep,,,,,,1500000,,windows
 taplabel,,,,,Alpha,,a click ends the check,windows
-sleep,,,,,,2500000,let the verdict show,windows
+sleep,,,,,,1500000,let the verdict show,windows
+mousedown,313,289,client,left,,,Delta: left open for the screenshot,windows
+sleep,,,,,,60000,,windows
+move,295,289,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,277,289,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,258,289,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,240,289,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,222,289,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,203,289,client,,,,,windows
+sleep,,,,,,40000,,windows
+mouseup,203,289,client,left,,,,windows
+sleep,,,,,,1500000,the buttons stay,windows

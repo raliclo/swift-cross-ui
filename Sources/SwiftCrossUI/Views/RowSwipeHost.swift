@@ -23,6 +23,7 @@ protocol AnyRowSwipeHost: AnyObject {
     func update(
         groups: [SwipeActionGroup],
         size: SIMD2<Int>,
+        rowSize: SIMD2<Int>,
         environment: EnvironmentValues
     )
     /// Moves the row back, in a few steps. / 分幾步把列移回原位。
@@ -40,6 +41,7 @@ final class RowSwipeHost<
     private let backend: Backend
     private let target: Backend.Widget
     private let clip: Backend.Widget
+    private let row: Backend.Widget
 
     private var groups: [SwipeActionGroup] = []
     private var size: SIMD2<Int> = .zero
@@ -60,6 +62,7 @@ final class RowSwipeHost<
     var isOpen: Bool { offset != 0 }
 
     init(row: Backend.Widget, backend: Backend, environment: EnvironmentValues) {
+        self.row = row
         self.backend = backend
         self.environment = environment
         clip = backend.createClippedContainer()
@@ -71,11 +74,18 @@ final class RowSwipeHost<
     func update(
         groups: [SwipeActionGroup],
         size: SIMD2<Int>,
+        rowSize: SIMD2<Int>,
         environment: EnvironmentValues
     ) {
         self.groups = groups
         self.size = size
         self.environment = environment
+        // The row was sized before it was put in the clip. A widget takes its size from its
+        // parent on Android, where that first size was lost and the row stayed 0 by 0:
+        // clicks and swipes worked on rows that were blank (CI run 51091498798).
+        // 列在放進 clip 之前就已設定尺寸。Android 上的 widget 由 parent 取得尺寸，那第一次設定遺失了，列一直是 0 x 0:
+        // 點擊與滑動都有作用，但列是空白的(CI run 51091498798)。
+        backend.setSize(of: row, to: rowSize)
         backend.setSize(of: clip, to: size)
         backend.setSize(of: target, to: size)
         backend.updateRowSwipeTarget(

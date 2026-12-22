@@ -20,4 +20,7 @@ sleep,,,,,,1200000,,ios
 taplabel,,,,,Pin,,the leading button,ios
 sleep,,,,,,1500000,,ios
 taplabel,,,,,Alpha,,a click ends the check,ios
-sleep,,,,,,2500000,let the verdict show,ios
+sleep,,,,,,1500000,let the verdict show,ios
+mousedown,300,320,client,left,,,Delta: left open for the screenshot,ios
+mouseup,190,320,client,left,,,,ios
+sleep,,,,,,1500000,the buttons stay,ios

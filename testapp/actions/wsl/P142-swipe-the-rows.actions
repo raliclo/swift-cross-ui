@@ -3,6 +3,8 @@ action,x,y,origin,button,key,micros,note,platform
 # Rows are 80 points tall and centred near client y 78, 158, 238 and 318.
 # P142 在 Linux GTK 上：點 Delta,把 Alpha 滑一部分後按 Flag,把 Bravo 滑到底刪除，把 Charlie 往另一邊滑到底後按 Pin。
 # expect: log-contains P142 PASS
+# expect: pixel 33,175 0,128,0 14 P142 ROW DRAWN
+# expect: pixel 427,255 255,60,64 14 P142 DELETE BUTTON DRAWN
 sleep,,,,,,2000000,let P142 lay out,gtk
 taplabel,,,,,Delta,,a click selects Delta,gtk
 sleep,,,,,,1200000,,gtk
@@ -59,4 +61,20 @@ sleep,,,,,,1200000,,gtk
 taplabel,,,,,Pin,,the leading button,gtk
 sleep,,,,,,1500000,,gtk
 taplabel,,,,,Alpha,,a click ends the check,gtk
-sleep,,,,,,2500000,let the verdict show,gtk
+sleep,,,,,,1500000,let the verdict show,gtk
+mousedown,300,238,,left,,,Delta: left open for the screenshot,gtk
+sleep,,,,,,60000,,gtk
+move,282,238,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,264,238,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,245,238,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,227,238,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,209,238,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,190,238,,,,,,gtk
+sleep,,,,,,40000,,gtk
+mouseup,190,238,,left,,,,gtk
+sleep,,,,,,1500000,the buttons stay,gtk

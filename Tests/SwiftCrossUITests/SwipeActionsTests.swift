@@ -133,6 +133,7 @@ struct SwipeActionsTests {
             host.update(
                 groups: groups,
                 size: SIMD2(300, 44),
+                rowSize: SIMD2(280, 40),
                 environment: SwipeActionsTests.environment
             )
             let target: DummyBackend.Widget = host.widget.into()
@@ -178,6 +179,13 @@ struct SwipeActionsTests {
         #expect(row.rowPosition == 0)
         #expect(row.strip == nil)
         #expect(!row.host.isOpen)
+    }
+
+    @Test("The row keeps its own size inside the host")
+    func rowSize() {
+        let row = Row()
+        #expect(row.clip.children[0].widget.size == SIMD2(280, 40))
+        #expect(row.clip.size == SIMD2(300, 44))
     }
 
     @Test("Letting go early puts the row back")
@@ -254,6 +262,7 @@ struct SwipeActionsTests {
         host.update(
             groups: groups(of: Text("Row").swipeActions { Button("Delete") {} }),
             size: SIMD2(300, 44),
+            rowSize: SIMD2(280, 40),
             environment: Self.environment
         )
         let target: DummyBackend.Widget = host.widget.into()
