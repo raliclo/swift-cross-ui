@@ -74,4 +74,25 @@ foreach ($id in ($ids + $control)) {
     Start-Sleep -Seconds 12
     Write-Host "history after the app-shaped toast: $(Read-ToastHistory $id)"
 }
+
+# P137 itself, launched from this PowerShell twice (not from the sweep's bash): which of the
+# parent, a first versus a later launch, and the app process itself is what Windows refuses.
+# P137 本身，由這個 PowerShell 啟動兩次(不是由 sweep 的 bash):分辨 Windows 拒絕的是父行程、首次與後續啟動，還是 app 行程本身。
+$exe = Join-Path (Get-Location) "testapp\output\P137-WinUI.exe"
+if (Test-Path $exe) {
+    foreach ($round in 1, 2) {
+        $dir = Join-Path $env:RUNNER_TEMP "p137-ps-$round"
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        $env:SCUI_DEBUG_EVENTS_DIR = $dir
+        $out = Join-Path $dir "stdout.txt"
+        $process = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -RedirectStandardOutput $out -RedirectStandardError "$out.err" -PassThru
+        Start-Sleep -Seconds 35
+        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+        Write-Host "--- P137 launched from PowerShell, round $round"
+        Get-Content $out, "$out.err" -ErrorAction SilentlyContinue | Select-String "P137 |AUMID probe" | ForEach-Object { Write-Host $_.Line }
+        Write-Host "history now: $(Read-ToastHistory "SwiftCrossUI.P137-WinUI")"
+    }
+} else {
+    Write-Host "no $exe"
+}
 exit 0

@@ -137,6 +137,16 @@ public:
 };
 
 HRESULT setString(const std::wstring &key, const wchar_t *name, const std::wstring &value) {
+    // Left alone when it already holds the value: a launch rewrites nothing, so the platform
+    // has no reason to look at the AUMID again (CI runs 50953066472, 50973827644 saw Setting
+    // answer ELEMENT_NOT_FOUND right after every launch's rewrite). / 已是同一值時不動：啟動不重寫任何東西，
+    // 平台就沒有理由重新查看 AUMID(兩次 CI 都在每次啟動重寫後立刻讀到 ELEMENT_NOT_FOUND)。
+    wchar_t current[1024];
+    DWORD size = sizeof(current);
+    if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name, RRF_RT_REG_SZ, nullptr, current, &size)
+            == ERROR_SUCCESS
+        && value == current)
+        return S_OK;
     LSTATUS status = RegSetKeyValueW(
         HKEY_CURRENT_USER, key.c_str(), name, REG_SZ, value.c_str(),
         (DWORD)((value.size() + 1) * sizeof(wchar_t)));
