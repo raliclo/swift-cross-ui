@@ -11,6 +11,10 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   P5-stacked-alerts：唯一的檔案是 GtkBackend 的座標；需要 -gtk4 對應檔與 WinUI 檔。
 - [ ] P6-transport-toggles: the runner has no video, so no frame is ever presented; generate one with ffmpeg. The wsl.exe text in its log is the cleanup step, not the cause.
   P6-transport-toggles：runner 上沒有影片，所以永遠不會呈現影格；改用 ffmpeg 產生。log 中的 wsl.exe 文字來自清理步驟，不是原因。
+- [ ] P10-secondary-and-longpress on Windows GTK: the only file held WinUI positions, 25 px above the row; a -gtk4 twin is added.
+  Windows GTK 的 P10-secondary-and-longpress：唯一的檔案是 WinUI 的位置，比該列高 25 px；已補 -gtk4 對應檔。
+- [ ] P6-transport-toggles on macOS CI: same missing video; test_P6.zsh generates it there too, and the macos job needs ffmpeg installed.
+  macOS CI 的 P6-transport-toggles：同樣缺影片；test_P6.zsh 在那裡也會產生，macos 工作需要安裝 ffmpeg。
 
 ## Screenshot follow-up / 截圖修正後續（2026-12-05）
 
