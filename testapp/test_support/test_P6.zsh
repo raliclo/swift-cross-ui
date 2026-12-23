@@ -84,7 +84,7 @@ fi
 # asked for and what came back.
 # `ffmpeg args:` 記錄解碼管線（含像素格式），`frame` 帶有時間戳與尺寸，因此摘要能
 # 同時看到「要求了什麼」與「回來了什麼」。
-export TEST_SUMMARY_PATTERN="frame |ffmpeg args:|decoder pipe|window metrics|dropped"
+export TEST_SUMMARY_PATTERN="frame |ffmpeg args:|decoder pipe|window metrics|dropped|Playback failed|End of stream|playback clock|audio|ffplay|surface|runtime"
 
 export TEST_TARGET="both"
 exec zsh "$support_dir/test_common.zsh" "$@"
