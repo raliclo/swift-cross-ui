@@ -23,10 +23,10 @@ extension WinUIBackend: BackendFeatures.KeyboardAvoidance {
             guard focusedTextInput(in: window) != nil else { return .none }
             return KeyboardSafeArea(isVisible: true, overlap: min(simulated, height))
         }
-        guard WinUIKeyboardWatch.watches[ObjectIdentifier(window)] != nil,
-            let handle = window.getHWND()
-        else { return .none }
-        let pixels = Double(scui_input_pane_overlap(UnsafeMutableRawPointer(handle)))
+        guard let handle = WinUIKeyboardWatch.watches[ObjectIdentifier(window)]?.handle else {
+            return .none
+        }
+        let pixels = Double(scui_input_pane_overlap(handle))
         let overlap = min(Int((pixels / window.scaleFactor).rounded(.up)), height)
         return overlap > 0 ? KeyboardSafeArea(isVisible: true, overlap: overlap) : .none
     }
@@ -54,24 +54,34 @@ extension WinUIBackend: BackendFeatures.KeyboardAvoidance {
                 WinUIKeyboardWatch.watches[ObjectIdentifier(window)] = nil
             }
         }
-        guard KeyboardSafeArea.simulatedHeight == nil, let handle = window.getHWND() else { return }
-        // The watch is kept for the C side, which calls it for as long as the
-        // window lives. 為 C 端保留 watch,在視窗存活期間由它呼叫。
-        let result = scui_input_pane_watch(
-            UnsafeMutableRawPointer(handle),
-            { context in
-                guard let context else { return }
-                let watch = Unmanaged<WinUIKeyboardWatch>.fromOpaque(context).takeUnretainedValue()
-                DispatchQueue.main.async { watch.changed() }
-            },
-            Unmanaged.passRetained(watch).toOpaque()
-        )
-        if result != 0 {
-            WinUIKeyboardWatch.watches[ObjectIdentifier(window)] = nil
-            logger.warning(
-                "InputPane is not available; the touch keyboard will not be avoided",
-                metadata: ["hresult": "\(String(UInt32(bitPattern: result), radix: 16))"]
+        guard KeyboardSafeArea.simulatedHeight == nil else { return }
+        // Not now: it talks to other processes, and no keyboard opens before a
+        // text box has the focus.
+        // 現在還不監看：它會與其他行程通訊，而在文字框取得焦點之前不會有鍵盤開啟。
+        watch.start = { [weak window, weak watch] in
+            guard let window, let watch, !window.isClosed, let handle = window.getHWND() else {
+                return
+            }
+            // The watch is kept for the C side, which calls it for as long as the
+            // window lives. 為 C 端保留 watch,在視窗存活期間由它呼叫。
+            let result = scui_input_pane_watch(
+                UnsafeMutableRawPointer(handle),
+                { context in
+                    guard let context else { return }
+                    let watch = Unmanaged<WinUIKeyboardWatch>.fromOpaque(context)
+                        .takeUnretainedValue()
+                    DispatchQueue.main.async { watch.changed() }
+                },
+                Unmanaged.passRetained(watch).toOpaque()
             )
+            if result == 0 {
+                watch.handle = UnsafeMutableRawPointer(handle)
+            } else {
+                logger.warning(
+                    "InputPane is not available; the touch keyboard will not be avoided",
+                    metadata: ["hresult": "\(String(UInt32(bitPattern: result), radix: 16))"]
+                )
+            }
         }
     }
 
@@ -167,6 +177,11 @@ extension WinUIBackend: BackendFeatures.KeyboardAvoidance {
 final class WinUIKeyboardWatch: @unchecked Sendable {
     @MainActor static var watches: [ObjectIdentifier: WinUIKeyboardWatch] = [:]
     let changed: @MainActor () -> Void
+    /// Starts watching the touch keyboard; run once, at the first focus.
+    /// 開始監看觸控鍵盤；只在第一次取得焦點時執行一次。
+    @MainActor var start: (@MainActor () -> Void)?
+    /// The window, once it is watched. 視窗開始受監看之後的 handle。
+    @MainActor var handle: UnsafeMutableRawPointer?
     /// Whether a move of the focus matters: only while a keyboard is open.
     /// 焦點移動是否需要處理：只在鍵盤開啟時。
     let followsFocus: @MainActor () -> Bool
@@ -181,8 +196,14 @@ final class WinUIKeyboardWatch: @unchecked Sendable {
 
     @MainActor
     static func focusMoved() {
-        for watch in watches.values where watch.followsFocus() {
-            DispatchQueue.main.async { watch.changed() }
+        for watch in watches.values {
+            if let start = watch.start {
+                watch.start = nil
+                DispatchQueue.main.async { start() }
+            }
+            if watch.followsFocus() {
+                DispatchQueue.main.async { watch.changed() }
+            }
         }
     }
 }

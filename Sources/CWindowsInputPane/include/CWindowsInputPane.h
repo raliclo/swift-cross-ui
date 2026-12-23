@@ -25,14 +25,16 @@ typedef void (*scui_input_pane_callback)(void *context);
 
 /// Watches the touch keyboard for `hwnd`. Returns 0, or the HRESULT that failed;
 /// with REGDB_E_CLASSNOTREG or E_NOTIMPL the machine has no InputPane at all.
-/// `context` is kept for as long as the process runs.
+/// `context` is kept for as long as the process runs. Call it once a text input
+/// has the focus, not while the app launches: it talks to other processes.
 ///
-/// 為 `hwnd` 監看觸控鍵盤。回傳 0,或失敗的 HRESULT。`context` 會保留到行程結束。
+/// 為 `hwnd` 監看觸控鍵盤。回傳 0,或失敗的 HRESULT。`context` 會保留到行程結束。請在文字輸入取得焦點後呼叫，不要在 app 啟動期間：它會與其他行程通訊。
 int32_t scui_input_pane_watch(void *hwnd, scui_input_pane_callback callback, void *context);
 
 /// The bottom part of `hwnd`'s client area the keyboard covers, in physical
-/// pixels; 0 when it is hidden or elsewhere.
-/// 鍵盤遮住 `hwnd` client 區域下方的高度(實體像素);隱藏或位於別處時為 0。
+/// pixels; 0 when it is hidden or elsewhere, and before the window is watched.
+/// Answers from what the last event said, so it never waits.
+/// 鍵盤遮住 `hwnd` client 區域下方的高度(實體像素);隱藏、位於別處或尚未監看時為 0。依最近一次事件回答，因此永遠不會等待。
 int32_t scui_input_pane_overlap(void *hwnd);
 
 /// Asks for the keyboard, as a touch on a WinUI text box does. Returns 1 when

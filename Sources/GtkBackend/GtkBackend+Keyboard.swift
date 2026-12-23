@@ -98,12 +98,14 @@ extension GtkBackend: BackendFeatures.KeyboardAvoidance {
                 else { return }
                 _ = scui_input_pane_try_show(handle)
             }
-            // The HWND exists once the window is realised. 視窗 realize 之後才有 HWND。
-            let realized: @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void = {
-                window, data in
-                guard let window, let data,
-                    let handle = scui_window_hwnd(window.assumingMemoryBound(to: GtkWidget.self))
+            // At the first text input to take the focus, not while the app launches:
+            // it talks to other processes. 在第一個文字輸入取得焦點時，而不是在 app 啟動期間：它會與其他行程通訊。
+            watch.start = { [weak self, weak window, weak watch] in
+                guard let self, let window, let watch,
+                    self.focusedTextInput(in: window) != nil,
+                    let handle = scui_window_hwnd(window.widgetPointer)
                 else { return }
+                watch.start = nil
                 let result = scui_input_pane_watch(
                     handle,
                     { context in
@@ -112,7 +114,7 @@ extension GtkBackend: BackendFeatures.KeyboardAvoidance {
                             .takeUnretainedValue()
                         DispatchQueue.main.async { watch.changed() }
                     },
-                    data
+                    Unmanaged.passUnretained(watch).toOpaque()
                 )
                 if result != 0 {
                     logger.warning(
@@ -121,12 +123,6 @@ extension GtkBackend: BackendFeatures.KeyboardAvoidance {
                     )
                 }
             }
-            g_signal_connect_data(
-                pointer, "realize", unsafeBitCast(realized, to: GCallback.self),
-                // G_CONNECT_AFTER, which the Windows import does not name.
-                // 即 G_CONNECT_AFTER,Windows 的匯入沒有這個名稱。
-                Unmanaged.passUnretained(watch).toOpaque(), nil, GConnectFlags(rawValue: 1)
-            )
         #endif
     }
 
@@ -277,6 +273,9 @@ final class GtkTextInputTraits {
 final class GtkKeyboardWatch: @unchecked Sendable {
     let changed: @MainActor () -> Void
     var requestKeyboard: (@MainActor () -> Void)?
+    /// Starts watching the touch keyboard; clears itself once it has.
+    /// 開始監看觸控鍵盤；完成後會清除自己。
+    var start: (@MainActor () -> Void)?
     /// Whether a move of the focus matters: only while a keyboard is open.
     /// 焦點移動是否需要處理：只在鍵盤開啟時。
     let followsFocus: @MainActor () -> Bool
@@ -291,6 +290,7 @@ final class GtkKeyboardWatch: @unchecked Sendable {
 
     @MainActor
     func focusChanged() {
+        start?()
         requestKeyboard?()
         if followsFocus() {
             changed()
