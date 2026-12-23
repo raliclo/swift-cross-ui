@@ -61,6 +61,14 @@ enum P146Field: String, Hashable {
 
 enum P146 {
     static let title = "P146 Keyboard"
+    #if os(iOS)
+        /// Clear of the test build's mode button, which otherwise pushes the whole
+        /// layout down and the bottom field off the screen.
+        /// 避開測試建置的模式按鈕，否則它會把整個版面往下推，使底部的欄位超出螢幕。
+        static let topPadding = 44.0
+    #else
+        static let topPadding = 0.0
+    #endif
     static let ignoresKeyboard = CommandLine.arguments.contains("-ignore-keyboard")
     @MainActor static var failures: [String] = []
     @MainActor static var hasStarted = false
@@ -209,10 +217,33 @@ struct P146View: View {
         }
     }
 
-    var fields: some View {
+    /// The title and the verdict; on iOS the verdict as a colour as well, because
+    /// under the XCUITest runner the app's log is not checked and the action file
+    /// reads the screenshot: grey, then green for PASS or red for FAIL.
+    /// 標題與結論;iOS 上另以顏色表示結論，因為在 XCUITest runner 之下不會檢查 app 的 log,由動作檔讀取截圖：先為灰色，之後 PASS 為綠色、FAIL 為紅色。
+    var heading: some View {
         VStack(spacing: 8) {
+            #if os(iOS)
+                verdictColor.frame(height: 24)
+            #endif
             Text(P146.title)
             Text(verdict)
+        }
+    }
+
+    var verdictColor: Color {
+        if verdict.contains("PASS") {
+            Color(red: 0, green: 0.6, blue: 0)
+        } else if verdict.contains("FAIL") {
+            Color(red: 0.8, green: 0, blue: 0)
+        } else {
+            Color(red: 0.5, green: 0.5, blue: 0.5)
+        }
+    }
+
+    var fields: some View {
+        VStack(spacing: 8) {
+            heading
             ScrollView {
                 VStack(spacing: 8) {
                     // Enough rows to put the field below the fold on a phone too.
@@ -235,17 +266,18 @@ struct P146View: View {
                 .submitLabel(.search)
         }
         .padding(12)
+        .padding(.top, P146.topPadding)
     }
 
     var ignoringPage: some View {
         VStack(spacing: 8) {
-            Text(P146.title)
-            Text(verdict)
+            heading
             Spacer()
             TextField("Ignoring", text: $ignoringText)
                 .focused($focus, equals: .ignoring)
         }
         .padding(12)
+        .padding(.top, P146.topPadding)
         .ignoresSafeArea(.keyboard)
     }
 

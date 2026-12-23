@@ -200,13 +200,15 @@ final class TabWidget: WrapperControllerWidget<UITabBarController>, UITabBarCont
     /// 分頁列的高度。
     private func extendScrollViewUnderBar(of page: Page) {
         let bar = page.view.safeAreaInsets.bottom
-        guard bar > 0, let scroll = scrollWidgetAtBottom(in: content, of: page.view, bar: bar) else {
-            page.setContentScrollView(nil, for: .bottom)
-            return
-        }
-        scroll.bottomUnderlap = bar
-        page.setContentScrollView(scroll.scrollView, for: .bottom)
+        let scroll = bar > 0 ? scrollWidgetAtBottom(in: content, of: page.view, bar: bar) : nil
+        scroll?.bottomUnderlap = bar
+        guard scroll !== underlapping else { return }
+        underlapping?.bottomUnderlap = 0
+        underlapping = scroll
+        page.setContentScrollView(scroll?.scrollView, for: .bottom)
     }
+
+    private weak var underlapping: ScrollWidget?
 
     private func scrollWidgetAtBottom(
         in widget: any WidgetProtocol, of view: UIView, bar: CGFloat

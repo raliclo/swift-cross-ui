@@ -52,6 +52,14 @@ enum P145Page: String, Hashable {
 enum P145 {
     static let title = "P145 Native tab bar"
     static let isComposed = CommandLine.arguments.contains("-composed")
+    #if os(iOS)
+        /// Clear of the test build's mode button, which otherwise pushes the whole
+        /// layout down and the tab bar off the bottom of the screen.
+        /// 避開測試建置的模式按鈕，否則它會把整個版面往下推，使分頁列超出螢幕底部。
+        static let topPadding = 52.0
+    #else
+        static let topPadding = 8.0
+    #endif
 
     @MainActor static var selections: [P145Page] = []
     @MainActor static var shown: [P145Page] = []
@@ -133,6 +141,12 @@ struct P145View: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            #if os(iOS)
+                // The verdict as a colour: under the XCUITest runner the app's log is
+                // not checked, so the action file reads this from the screenshot.
+                // 以顏色表示的結論：在 XCUITest runner 之下不會檢查 app 的 log,所以動作檔從截圖讀取它。
+                P145VerdictStrip(verdict: verdict)
+            #endif
             Text(P145.title)
             Text(verdict)
             TabView(selection: $page) {
@@ -158,7 +172,7 @@ struct P145View: View {
             .tint(.purple)
             .environment(\.composesTabViews, P145.isComposed)
         }
-        .padding(.top, 8)
+        .padding(.top, P145.topPadding)
         .onChange(of: page) {
             P145.log("P145 selection \(page.rawValue)")
             P145.selections.append(page)
@@ -174,6 +188,26 @@ struct P145View: View {
         // 在把 selection 帶到分頁列的那次更新之後。
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             P145.nativeIndexAfterCode = TabViewInspection.nativeTabBars.first?.selectedIndex
+        }
+    }
+}
+
+/// Grey until the verdict, then green for PASS and red for FAIL.
+/// 結論出現前為灰色，之後 PASS 為綠色、FAIL 為紅色。
+struct P145VerdictStrip: View {
+    var verdict: String
+
+    var body: some View {
+        color.frame(height: 24)
+    }
+
+    var color: Color {
+        if verdict.contains("PASS") {
+            Color(red: 0, green: 0.6, blue: 0)
+        } else if verdict.contains("FAIL") {
+            Color(red: 0.8, green: 0, blue: 0)
+        } else {
+            Color(red: 0.5, green: 0.5, blue: 0.5)
         }
     }
 }

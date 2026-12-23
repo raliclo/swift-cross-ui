@@ -4,6 +4,10 @@ action,x,y,origin,button,key,micros,note,platform
 # `-ignore-keyboard` on the launch line makes this expect line fail.
 #
 # expect: log-contains P146 PASS
+# The runner does not keep the app's log for a file that presses something, so the verdict is also read
+# from the strip above the title: green for PASS, red for FAIL (iPhone 17 Pro Max, 1320x2868).
+# runner 不會為有按壓動作的檔案保留 app 的 log,所以也從標題上方的色條讀取結論:PASS 為綠色,FAIL 為紅色。
+# expect: pixel 660,384 0,153,0 45 P146 VERDICT
 #
 # P146:按下位於下緣的文字欄位。開啟的是平台自己的鍵盤。 app 等待、量測欄位，
 # 再把焦點移到另外兩個欄位並各自量測。啟動行加上 `-ignore-keyboard` 會讓這行 expect 失敗。
