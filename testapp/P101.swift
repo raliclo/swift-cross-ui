@@ -20,6 +20,8 @@
 //   CENTER3  scrollTo(3, anchor: .center): rows cut at both edges. Pass: err <= 0.01,
 //            row 15 LEAVE logged.
 //   SCRUB    at each step the player's progress equals offset / (1000 - 300).
+// VERDICT  "P101 PASS" when every line above holds, "P101 FAIL (...)" naming what did not (2026-12-23).
+//          以上每一項都成立時記下「P101 PASS」,否則「P101 FAIL (...)」並列出不符之處(2026-12-23)。
 //
 // P101:GSAP 的 ScrollTrigger——scrollTransition、onScrollVisibilityChange 與 onScrollGeometryChange,也就是
 // SwiftUI 對捲動驅動動畫的名稱。300 點高的 ScrollView 裡有 20 列、每列 50 點、無間距：每列以 interactive(線性)
@@ -35,7 +37,7 @@ import Foundation
 enum P101Log {
     /// Appends a line to p101-scroll.log and stdout. / 在 p101-scroll.log 與 stdout 加一行。
     static func write(_ line: String) {
-        print("[P101] \(line)")
+        FileHandle.standardOutput.write(Data("[P101] \(line)\n".utf8))
         let directory =
             ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
             ?? {
@@ -212,6 +214,7 @@ struct P101RootView: View {
 
     func runSteps() {
         var lines: [String] = []
+        var failures: [String] = []
         func record(_ line: String) {
             P101Log.write(line)
             lines.append(line)
@@ -231,6 +234,20 @@ struct P101RootView: View {
                 )
             )
         }
+        /// What the header asks of a step; anything else is a failure. / 檔頭對每一步的要求，不符即為失敗。
+        func judge(_ name: String, offset wanted: Double, identity: [Int]?, row15: String) {
+            let offset = probe.geometry?.contentOffset.y ?? .nan
+            let (err, drawn, rows) = check(offset: offset)
+            let progress = probe.player?.progress ?? -1
+            if !(abs(offset - wanted) <= 1) { failures.append("\(name) offset \(offset), want \(wanted)") }
+            if rows != Self.rows { failures.append("\(name) measured \(rows) rows, want \(Self.rows)") }
+            if !(err <= 0.01) { failures.append("\(name) opacity err \(err)") }
+            if let identity, drawn != identity { failures.append("\(name) identity rows \(drawn), want \(identity)") }
+            if (probe.visibility.last ?? "") != row15 {
+                failures.append("\(name) row 15 \(probe.visibility.last ?? "never reported"), want \(row15)")
+            }
+            if !(abs(progress - offset / 700) <= 0.005) { failures.append("\(name) scrub \(progress)") }
+        }
         func after(_ seconds: Double, _ step: @escaping @MainActor () -> Void) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
                 MainActor.assumeIsolated { step() }
@@ -238,13 +255,19 @@ struct P101RootView: View {
         }
 
         report("START")
+        judge("START", offset: 0, identity: Array(0...5), row15: probe.visibility.last ?? "")
         probe.proxy?.scrollTo(10, anchor: .top)
         after(0.6) {
             report("TO10")
+            judge("TO10", offset: 500, identity: Array(10...15), row15: "ENTER")
             probe.proxy?.scrollTo(3, anchor: .center)
             after(0.6) {
                 report("CENTER3")
+                judge("CENTER3", offset: 25, identity: nil, row15: "LEAVE")
                 P101Log.write("STEPS DONE")
+                record(
+                    failures.isEmpty ? "P101 PASS" : "P101 FAIL (\(failures.joined(separator: "; ")))"
+                )
             }
         }
     }

@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P101 on macOS, AppKit and GTK: scrollTransition, onScrollVisibilityChange and onScrollGeometryChange follow a scroll the app makes itself.
+# The app scrolls to three places, judges them against the pass values in testapp/P101.swift's header (offset, every row's opacity, which rows
+# are drawn whole, row 15's ENTER and LEAVE, the scrubbed bar) and logs the verdict; nothing is pressed. "P101 FAIL (...)" names what was off.
+# P101 在 macOS 上(AppKit 與 GTK):scrollTransition、onScrollVisibilityChange 與 onScrollGeometryChange 跟隨 app 自己做的捲動。app 捲到
+# 三個位置，對照 testapp/P101.swift 檔頭的通過值(offset、每列不透明度、哪些列完整畫出、第 15 列的 ENTER 與 LEAVE、擦洗的長條)並記下判定；
+# 本檔什麼都不按。「P101 FAIL (...)」會列出不符之處。
+# expect: log-contains P101 PASS
+sleep,,,,,,7000000,let P101 run its steps and log the verdict,macos

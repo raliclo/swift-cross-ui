@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P101 on iOS: scrollTransition, onScrollVisibilityChange and onScrollGeometryChange follow a scroll the app makes itself.
+# The app runs its own steps at launch, judges them against the pass values in testapp/P101.swift's header and logs the verdict;
+# nothing is pressed, so the file runs without the XCUITest runner, whose first snapshot stalls the main thread for most of a second.
+# "P101 FAIL (...)" names every value that was off.
+# P101 在 iOS 上：scrollTransition、onScrollVisibilityChange 與 onScrollGeometryChange 跟隨 app 自己做的捲動。app 啟動後自己執行步驟，對照 testapp/P101.swift 檔頭的通過值並記下判定；本檔什麼都不按，所以不經 XCUITest runner
+# ——它的第一次快照會佔住主執行緒將近一秒。「P101 FAIL (...)」會列出每個不符的值。
+# expect: log-contains P101 PASS
+sleep,,,,,,7000000,let P101 run its steps and log the verdict,ios
