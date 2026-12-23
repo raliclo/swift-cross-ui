@@ -318,7 +318,10 @@ final class ActionFileUITests: XCTestCase {
                     // 用於設定裝置(iPad 的視窗化模式在 com.apple.Preferences 裡),不是用來測試它。
                     let target = action.key.isEmpty
                         ? app : XCUIApplication(bundleIdentifier: action.key)
-                    target.activate()
+                    // SpringBoard is always there to be searched, and its alerts (P118's icon change) are shown over
+                    // the app; activating it would leave the app instead. / SpringBoard 隨時都能搜尋，它的提示(P118 換圖示)
+                    // 顯示在 app 之上；activate 它反而會離開 app。
+                    if action.key != "com.apple.springboard" { target.activate() }
                     frontApp = target
                     FileHandle.standardError.write(
                         Data(
