@@ -917,6 +917,11 @@ extension WinUIBackend {
 
         (window.appWindow.presenter as? OverlappedPresenter)?.isMinimizable = minimizable
         (window.appWindow.presenter as? OverlappedPresenter)?.isResizable = resizable
+        // `isResizable` fixes the borders only: the maximise button and a double-click on the title bar still made
+        // the window fill the screen (P113, CI run 51338903185). GTK's `resizable` covers both.
+        // `isResizable` 只固定邊框：最大化鈕與雙擊標題列仍會讓視窗填滿螢幕(P113,CI run 51338903185)。GTK 的 `resizable` 兩者都管。
+        (window.appWindow.presenter as? OverlappedPresenter)?.isMaximizable = resizable
+        window.isClosable = closable
     }
 
     public func setLevel(ofWindow window: Window, to level: WindowLevel) {
@@ -4060,6 +4065,11 @@ public class CustomWindow: WinUI.Window {
     /// can still be reached for it (activation, scale queries) checks this.
     /// 由 `Closed` 事件設定。已關閉的視窗沒有 HWND,因此仍可能為它執行的程式碼(啟用、縮放查詢)會檢查這個。
     private(set) var isClosed = false
+    /// Whether the user may close the window (`setBehaviors`). Disabling the system menu's Close greys the button, but
+    /// Alt-F4 closed the window all the same (P113, CI run 51338903185), so `closing` is cancelled too; it is raised
+    /// for the user's gestures and not for `close()`. / 使用者能否關閉視窗(`setBehaviors`)。停用系統選單的 Close 會讓按鈕變灰，
+    /// 但 Alt-F4 照樣關閉了視窗，所以也取消 `closing`;它只在使用者的手勢時發生，`close()` 不會。
+    var isClosable = true
     /// The last scale factor read while the window had a handle; what
     /// `scaleFactor` answers once it has none. 視窗還有 handle 時最後讀到的縮放比例;沒有 handle 之後 `scaleFactor` 回答這個值。
     private var lastScaleFactor: Double = 1
@@ -4226,6 +4236,10 @@ public class CustomWindow: WinUI.Window {
         // Caching appWindow is apparently a good idea in terms of performance:
         // https://github.com/thebrowsercompany/swift-winrt/issues/199#issuecomment-2611006020
         cachedAppWindow = appWindow
+        cachedAppWindow.closing.addHandler { [weak self] _, args in
+            guard let self, !self.isClosable else { return }
+            args?.cancel = true
+        }
         installSizeLimitHandler()
 
         // Default to not showing the menu bar; we only want to show it when it's non-empty
