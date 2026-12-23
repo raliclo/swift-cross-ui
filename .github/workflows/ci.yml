@@ -169,6 +169,12 @@ jobs:
         now=$(show | head -1); echo "$now"
         test "$now" = "screen 1920x1080 scale 1"
 
+    # P6 plays a video, and the runner has none: test_P6.zsh makes a 60 s clip with ffmpeg (libx264).
+    # P6 會播放影片，而 runner 上沒有:test_P6.zsh 以 ffmpeg(libx264)產生 60 秒的短片。
+    - name: Install ffmpeg (P6)
+      if: ${{ contains(matrix.apps, ' P6 ') }}
+      run: brew install ffmpeg && ffmpeg -hide_banner -encoders | grep libx264
+
     # One step per ten apps; a skipped step is a group outside this job or not asked for (ci_plan.py).
     # A failed group does not stop the next ones, but a failed setup does.
     # 每十支 app 一個步驟；略過的步驟是不在這個工作、或這次沒有要求的組(ci_plan.py)。
