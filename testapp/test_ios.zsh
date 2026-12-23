@@ -576,9 +576,19 @@ if [ -n "$action_file" ]; then
     # 沒有。pty 是行緩衝的。`--console-pty` 會一直附著到 app 結束,因此放在背景執行。
     app_stdout="$output_dir/${target:l}-ios-stdout.log"
     rm -f "$app_stdout"
-    xcrun simctl launch --console-pty --terminate-running-process \
-        "$device_name" "$bundle_id" "${app_args[@]}" > "$app_stdout" 2>&1 < /dev/null &
-    sleep 2
+    # Not launched for a file whose first row is `terminate` (P78): the runner would end it at once, and
+    # twice on 2026-12-23 it could not ("Failed to terminate", 60 s; jobs 158288064022 and 158302378803)
+    # and P78 failed before it sent a URL. XCUIApplication.terminate() has nothing to do for an app that is not running.
+    # 第一列是 `terminate` 的動作檔(P78)不先啟動 app:runner 會立刻結束它，而 2026-12-23 有兩次結束不了
+    # (「Failed to terminate」,60 秒;job 158288064022 與 158302378803),P78 還沒送出 URL 就失敗。app 沒在執行時 terminate() 沒有事要做。
+    if [ "${action_rows[1]%% *}" = terminate ]; then
+        printf '==> %s starts with terminate: %s is not launched before it\n' "${action_file:t}" "$bundle_id"
+        xcrun simctl terminate "$device_name" "$bundle_id" >/dev/null 2>&1 || true
+    else
+        xcrun simctl launch --console-pty --terminate-running-process \
+            "$device_name" "$bundle_id" "${app_args[@]}" > "$app_stdout" 2>&1 < /dev/null &
+        sleep 2
+    fi
     /usr/libexec/PlistBuddy -c "Add :iOSActionFileRunner:TestingEnvironmentVariables:IOS_ACTION_FILE string $action_file" "$xctestrun_path" 2>/dev/null \
         || /usr/libexec/PlistBuddy -c "Set :iOSActionFileRunner:TestingEnvironmentVariables:IOS_ACTION_FILE $action_file" "$xctestrun_path"
 
@@ -712,18 +722,18 @@ if [ "$screenshot_failures" -gt 0 ]; then
 fi
 
 # `# expect: log-contains <text>` lines of the action file, looked for in the app's
-# stdout. That is kept for files that only wait, which run without the XCUITest
-# runner; a file that presses something runs under the runner, whose app stdout is not
-# kept, and its lines are reported UNCHECKED rather than passed. An unmet line ends
+# stdout, which every launch above keeps except the plain one without an action file.
+# Until 2026-12-23 a file that presses something was reported UNCHECKED and its row read
+# as a pass, although its stdout was there. No stdout is still UNCHECKED. An unmet line ends
 # the run with 8, as test_common.zsh and test_android.zsh do.
-# 動作檔的 `# expect: log-contains <文字>` 行，在 app 的 stdout 裡尋找。只有等待的動作檔不經 XCUITest runner 執行,
-# 會保留 stdout;有按任何東西的動作檔在 runner 下執行,app 的 stdout 不保留，其期望行回報為 UNCHECKED,而不是當作通過。
+# 動作檔的 `# expect: log-contains <文字>` 行，在 app 的 stdout 裡尋找。除了沒有動作檔的一般啟動，上面每一種啟動都保留 stdout。
+# 2026-12-23 之前，有按任何東西的動作檔即使有 stdout 也回報為 UNCHECKED,而那一列仍被讀成通過。沒有 stdout 時仍是 UNCHECKED。
 # 未達成的行以 8 結束，與 test_common.zsh 及 test_android.zsh 相同。
 expect_unmet=0
 if [ -n "$expect_source" ] && [ -f "$expect_source" ]; then
     while IFS= read -r expectation; do
         expected_text="${expectation#\# expect: log-contains }"
-        if [ "$keep_stdout" -ne 1 ] || [ ! -f "${app_stdout:-}" ]; then
+        if [ ! -f "${app_stdout:-}" ]; then
             print -u2 -r -- "!! expect: UNCHECKED -- the app's stdout was not kept, so \"$expected_text\" was not looked for"
         elif grep -qaF -- "$expected_text" "$app_stdout"; then
             print -r -- "==> expect: MET -- the run logged \"$expected_text\""
