@@ -11,8 +11,10 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   P5-stacked-alerts：唯一的檔案是 GtkBackend 的座標；現在有 -gtk4 對應檔與 WinUI 檔。通過：WinUI run 51348022245、Windows GTK run 51343315652。
 - [x] P6-transport-toggles: the runner has no video; one is generated with ffmpeg. Playback then stalled because a stopped session ended only Chocolatey's ffmpeg launcher and left the real ffmpeg; P6 now ends the whole process tree, and the file requires playback after the last change. Passed in WinUI runs 51370082285 and 51370090676, every session started playing.
   P6-transport-toggles：runner 上沒有影片，改用 ffmpeg 產生。之後播放會卡住，因為停止工作時只結束了 Chocolatey 的 ffmpeg 啟動器，留下真正的 ffmpeg；P6 現在會結束整個行程樹，動作檔也要求最後一次變更後確實播放。WinUI run 51370082285 與 51370090676 通過，每個工作都有開始播放。
-- [ ] WinUIBackend reported a slider value set from code as the user's, so P6 sought and restarted about once a second (same two runs). It is no longer reported; to confirm in CI: the P6 event log has no session that no click started, and P21 and P61 still pass.
-  WinUIBackend 會把程式設定的滑桿數值當成使用者的回報，P6 因此約每秒跳轉並重啟一次（同樣那兩次 run）。現在不再回報；待 CI 確認：P6 事件 log 沒有並非點擊造成的工作，且 P21、P61 仍通過。
+- [x] WinUIBackend reported a slider value set from code as the user's, so P6 sought and restarted about once a second (same two runs). It is no longer reported: in run 51378114156 P6 restarted only for the three clicks that ask for it, and P61 still passes.
+  WinUIBackend 會把程式設定的滑桿數值當成使用者的回報，P6 因此約每秒跳轉並重啟一次（同樣那兩次 run）。現在不再回報：run 51378114156 中 P6 只因三次操作而重啟，P61 仍通過。
+- [ ] P21-slider-step and P21-buttons-and-disabled held GtkBackend positions; the second missed every control on WinUI and still passed, as it had no expect: line. Both now have a -gtk4 twin, a WinUI file and a pass condition. To confirm in CI on both backends.
+  P21-slider-step 與 P21-buttons-and-disabled 是 GtkBackend 的位置；後者在 WinUI 上每個控制項都沒點到，卻因沒有 expect: 行而仍算通過。兩者現在都有 -gtk4 對應檔、WinUI 檔與通過條件。待 CI 在兩個 backend 上確認。
 - [x] P10-secondary-and-longpress on Windows GTK: the only file held WinUI positions, 25 px above the row; a -gtk4 twin is added. Passed in run 51343315652, long press included.
   Windows GTK 的 P10-secondary-and-longpress：唯一的檔案是 WinUI 的位置，比該列高 25 px；已補 -gtk4 對應檔。run 51343315652 通過，含長按。
 - [ ] P6-transport-toggles on macOS CI: same missing video; test_P6.zsh generates it there too, and the macos job needs ffmpeg installed.
