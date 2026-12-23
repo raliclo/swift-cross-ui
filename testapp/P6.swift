@@ -2787,6 +2787,8 @@ final class P6WideWin32Pipe {
 final class P6WindowlessProcess: @unchecked Sendable {
     private let lock = NSLock()
     private var processHandle: HANDLE?
+    /// Holds the child and everything it starts; nil when it could not be made. 裝著子行程與它啟動的一切；建立失敗時為 nil。
+    private var job: HANDLE?
     let processID: DWORD
 
     /// `standardInput`, `standardOutput` and `standardError` are inherited by
@@ -2904,7 +2906,7 @@ final class P6WindowlessProcess: @unchecked Sendable {
                             nil,
                             true,
                             DWORD(CREATE_NO_WINDOW) | DWORD(CREATE_UNICODE_ENVIRONMENT)
-                                | DWORD(EXTENDED_STARTUPINFO_PRESENT),
+                                | DWORD(EXTENDED_STARTUPINFO_PRESENT) | DWORD(CREATE_SUSPENDED),
                             nil,
                             nil,
                             plain,
@@ -2920,6 +2922,15 @@ final class P6WindowlessProcess: @unchecked Sendable {
                 executable.lastPathComponent, Int32(bitPattern: GetLastError())
             )
         }
+        // Suspended until it is in the job, so that nothing it starts is outside. 進入 job 之後才開始執行，它啟動的一切才都在其中。
+        let ownJob = P6ChildProcessReaper.makeJob()
+        if let ownJob, AssignProcessToJobObject(ownJob, information.hProcess) {
+            job = ownJob
+        } else {
+            P6Diagnostics.write("child job unavailable for \(executable.lastPathComponent), error \(GetLastError())")
+            if let ownJob { CloseHandle(ownJob) }
+        }
+        _ = ResumeThread(information.hThread)
         CloseHandle(information.hThread)
         processHandle = information.hProcess
         processID = information.dwProcessId
@@ -2994,6 +3005,15 @@ final class P6WindowlessProcess: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard let processHandle else { return }
+        // The job, not only the process: ffmpeg.exe can be a launcher whose child is the
+        // real ffmpeg (Chocolatey's shim, as on the CI runner). Ending the launcher alone left
+        // that child blocked on a full pipe, holding the write end of stderr; closing our read
+        // end then waited for the ReadFile pending on it, for good, and each stopped session
+        // took a thread of the Swift pool with it. With four cores, playback soon could not start.
+        // 結束整個 job,而不只是那個行程:ffmpeg.exe 可能是啟動器，真正的 ffmpeg 是它的子行程(CI runner 上
+        // Chocolatey 的 shim 即是)。只結束啟動器時，那個子行程會卡在寫滿的管線上，並握著 stderr 的寫入端；我方關閉
+        // 讀取端時便永遠等著其上未完成的 ReadFile,每停一個工作就賠上 Swift 執行緒池的一條執行緒。四核心下很快就無法播放。
+        if let job, TerminateJobObject(job, 1) { return }
         _ = TerminateProcess(processHandle, 1)
     }
 
@@ -3014,6 +3034,8 @@ final class P6WindowlessProcess: @unchecked Sendable {
         if let processHandle {
             CloseHandle(processHandle)
         }
+        // Closing the job ends whatever is still in it. 關閉 job 會結束仍在其中的一切。
+        if let job { CloseHandle(job) }
     }
 }
 #endif
@@ -3314,7 +3336,6 @@ final class P6DecoderSession: @unchecked Sendable {
                 standardOutput: widePipe.writeHandle,
                 standardError: windowsErrorPipe?.writeHandle
             )
-            P6ChildProcessReaper.adopt(pid: decoder.processID)
             self.ffmpeg = decoder
 
             if let zstdURL, let zstdArguments, let sourcePipe {
@@ -3324,7 +3345,6 @@ final class P6DecoderSession: @unchecked Sendable {
                     standardOutput: sourcePipe.writeHandle,
                     standardError: windowsErrorPipe?.writeHandle
                 )
-                P6ChildProcessReaper.adopt(pid: compressor.processID)
                 self.zstd = compressor
                 sourcePipe.closeWriteEnd()
             } else {
@@ -3767,7 +3787,6 @@ final class P6AudioSession: @unchecked Sendable {
         let audio = try P6WindowlessProcess(
             executable: ffplayURL, arguments: process.arguments ?? []
         )
-        P6ChildProcessReaper.adopt(pid: audio.processID)
         ffplay = audio
         #else
         do {
@@ -4097,12 +4116,14 @@ enum P6PlayerError: LocalizedError {
 ///
 /// On macOS the close-confirmation and signal handlers already reap them, but
 /// those are AppKit-only, so on Windows a closed window could leave ffplay
-/// still playing audio. A Job Object with KILL_ON_JOB_CLOSE makes Windows
-/// itself terminate every adopted child as soon as the P6 process exits --
-/// including on a crash or force-kill, which no in-process handler can cover.
+/// still playing audio. There each child is in a Job Object of its own with
+/// KILL_ON_JOB_CLOSE (P6WindowlessProcess), so Windows itself terminates it, and
+/// whatever it started, as soon as the P6 process exits -- including on a crash
+/// or force-kill, which no in-process handler can cover.
 enum P6ChildProcessReaper {
     #if os(Windows)
-    private static let job: HANDLE? = {
+    /// A job that kills everything in it when its last handle closes. 最後一個 handle 關閉時，結束其中所有行程的 job。
+    static func makeJob() -> HANDLE? {
         guard let job = CreateJobObjectW(nil, nil) else { return nil }
         var limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
         limits.BasicLimitInformation.LimitFlags =
@@ -4120,38 +4141,11 @@ enum P6ChildProcessReaper {
             return nil
         }
         return job
-    }()
-    #endif
-
-    #if os(Windows)
-    static func adopt(pid: DWORD) {
-        adoptPID(pid)
     }
     #endif
 
     static func adopt(_ process: Process) {
-        #if os(Windows)
-        adoptPID(DWORD(process.processIdentifier))
-        #endif
     }
-
-    #if os(Windows)
-    private static func adoptPID(_ pid: DWORD) {
-        guard let job else {
-            P6Diagnostics.write("child reaper unavailable; job object not created")
-            return
-        }
-        guard let handle = OpenProcess(DWORD(PROCESS_SET_QUOTA | PROCESS_TERMINATE), false, pid)
-        else {
-            P6Diagnostics.write("child reaper could not open pid \(pid)")
-            return
-        }
-        defer { CloseHandle(handle) }
-        if !AssignProcessToJobObject(job, handle) {
-            P6Diagnostics.write("child reaper could not adopt pid \(pid)")
-        }
-    }
-    #endif
 }
 
 /// Per-stage frame timings, summarised once a second.
