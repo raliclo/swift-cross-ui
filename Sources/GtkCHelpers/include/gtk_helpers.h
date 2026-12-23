@@ -831,10 +831,6 @@ void scui_content_shape_set_press_forwarder(ScuiPressForwarder forwarder);
 // 被送錯的按下尚未放開、且 `widget` 不同時在新舊目標兩條鏈上時為 FALSE:其下的新鏈部分由轉交遞送。
 gboolean scui_content_shape_press_reaches(GtkWidget *widget);
 
-// The window's HWND, or NULL off Windows and before the window is realized.
-// 視窗的 HWND;非 Windows 平台或視窗尚未 realize 時為 NULL。
-void *scui_window_hwnd(GtkWidget *window);
-
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
