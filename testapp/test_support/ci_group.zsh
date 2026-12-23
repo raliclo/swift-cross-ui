@@ -61,10 +61,24 @@ started=$SECONDS
 # Built first: the sweep's limit per action file then covers the replay alone (2026-11-07). The
 # Android sweep builds, packages and installs each app itself.
 # 先建置,sweep 每份動作檔的時限就只涵蓋重放(2026-11-07)。Android 的 sweep 自己建置、打包並安裝每支 app。
+# A build that could not fetch a package is tried again, three times in all: GitHub once refused an anonymous
+# clone of swift-winui for a minute (run 51366543910). A compile error is not retried.
+# 抓不到套件的建置會重試，共三次:GitHub 曾有一分鐘拒絕匿名 clone swift-winui(run 51366543910)。編譯錯誤不重試。
+build() { # app
+    local log="$output/build-$platform-$1.log" try
+    for try in 1 2 3; do
+        env $build_env zsh "$testapp/compile.zsh" $build_args "$1" 2>&1 | tee "$log"
+        (( pipestatus[1] == 0 )) && return 0
+        grep -qE 'Failed to clone repository|Could not resolve host|RPC failed|Connection (reset|timed out)' "$log" || return 1
+        print "==> $1: a package could not be fetched (try $try of 3)"
+        (( try < 3 )) && sleep 30
+    done
+    return 1
+}
 unbuilt=()
 if [ "$platform" != android ]; then
     for app in $apps; do
-        env $build_env zsh "$testapp/compile.zsh" $build_args "$app" || unbuilt+=("$app")
+        build "$app" || unbuilt+=("$app")
     done
 fi
 built=$(( SECONDS - started ))
