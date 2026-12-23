@@ -5,6 +5,8 @@ action,x,y,origin,button,key,micros,note,platform
 # Label centres: type A (57, 199), save (309, 199); clear is (383, 199), so save is aimed at its own centre.
 # Pass: the window is titled Untitled.txt after Return.
 # P62(WSL):在未命名文件輸入 A、存檔，以 Return 接受 Untitled.txt;之後視窗標題必須是 Untitled.txt。
+# Read back from the disk by the app since 2026-12-23. / 自 2026-12-23 起由 app 從磁碟讀回。
+# expect: log-contains P62 PASS saved Untitled.txt
 sleep,,,,,,2500000,let the document window lay out,gtk
 click,57,199,,left,,,type A -- the document reads A,gtk
 sleep,,,,,,400000,,gtk

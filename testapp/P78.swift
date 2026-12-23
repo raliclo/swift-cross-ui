@@ -1,6 +1,9 @@
 import DefaultBackend
 import Foundation
 import SwiftCrossUI
+#if canImport(AppKit)
+    import AppKit
+#endif
 
 // P78: does `.onOpenURL` hear the URL an app is opened with, and the ones sent
 // to it while it runs?
@@ -48,7 +51,7 @@ enum P78Diagnostics {
 
     static func write(_ message: String) {
         guard isEnabled else { return }
-        print("[P78] \(message)")
+        FileHandle.standardOutput.write(Data("[P78] \(message)\n".utf8))
 
         guard let data = "P78 \(Date()) \(message)\n".data(using: .utf8) else { return }
         let url = URL(
@@ -110,6 +113,45 @@ struct P78RootView: View {
         }
         .onAppear {
             P78Diagnostics.renderComplete()
+            #if canImport(AppKit)
+                if CommandLine.arguments.contains("--self-urls") { sendURLsToSelf() }
+            #endif
         }
     }
+
+    #if canImport(AppKit)
+        /// With --self-urls (actions/mac): sends this process the two "get URL" Apple events macOS sends an app whose
+        /// scheme is opened, so the whole path from the event to `.onOpenURL` runs with no URL opened, no Launch
+        /// Services registration and no permission. What it does not show is that macOS picks this app for the scheme.
+        /// 帶 --self-urls 時(actions/mac):向本行程送出兩個「get URL」Apple event——macOS 開啟某個 scheme 時送給 app 的正是它，
+        /// 所以從事件到 `.onOpenURL` 的整條路徑都會執行，而不需開啟任何 URL、不需向 Launch Services 登記，也不需權限。
+        /// 它沒有證明的是:macOS 會為該 scheme 選中這支 app。
+        func sendURLsToSelf() {
+            let wanted = ["scui-testapp://launch", "scui-testapp://running"]
+            for (index, url) in wanted.enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(index)) {
+                    let event = NSAppleEventDescriptor(
+                        eventClass: AEEventClass(kInternetEventClass),
+                        eventID: AEEventID(kAEGetURL),
+                        targetDescriptor: NSAppleEventDescriptor(processIdentifier: getpid()),
+                        returnID: AEReturnID(kAutoGenerateReturnID),
+                        transactionID: AETransactionID(kAnyTransactionID)
+                    )
+                    event.setParam(NSAppleEventDescriptor(string: url), forKeyword: AEKeyword(keyDirectObject))
+                    do {
+                        _ = try event.sendEvent(options: .noReply, timeout: 5)
+                    } catch {
+                        P78Diagnostics.write("could not send \(url): \(error)")
+                    }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                MainActor.assumeIsolated {
+                    P78Diagnostics.write(
+                        received == wanted ? "P78 PASS received 2" : "P78 FAIL (received \(received), want \(wanted))"
+                    )
+                }
+            }
+        }
+    #endif
 }

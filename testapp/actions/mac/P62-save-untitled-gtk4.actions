@@ -4,6 +4,8 @@ action,x,y,origin,button,key,micros,note,platform,target
 # Buttons at y 224-248: type A 19-82, type B 90-152, open... 160-225, save 233-284, clear 292-345.
 # After this file the window must be titled Untitled.txt.
 # macOS 上 GtkBackend 的 P62:按鈕與 AppKit 相差 2 點以內,save 瞄準其中心 (258,236)(x 300 是 clear)。之後視窗標題必須是 Untitled.txt。
+# Read back from the disk by the app since 2026-12-23. / 自 2026-12-23 起由 app 從磁碟讀回。
+# expect: log-contains P62 PASS saved Untitled.txt
 sleep,,,,,,1200000,let the document window lay out,macos,
 click,50,236,frame,left,,,"type A -- the document reads A; centre of type A (19-82)",macos,
 sleep,,,,,,300000,,macos,

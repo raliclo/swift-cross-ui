@@ -1,4 +1,6 @@
 action,x,y,origin,button,key,micros,note,platform,target
+# Read back from the disk by the app since 2026-12-23. / 自 2026-12-23 起由 app 從磁碟讀回。
+# expect: log-contains P62 PASS saved Untitled.txt
 sleep,,,,,,1200000,let the document window lay out,macos,
 click,48,237,frame,left,,,type A -- the document reads A,macos,
 sleep,,,,,,300000,,macos,

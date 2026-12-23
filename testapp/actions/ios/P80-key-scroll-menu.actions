@@ -1,0 +1,20 @@
+action,x,y,origin,button,key,micros,note,platform
+# P80 on iPhone: a key, a scroll gesture and a context menu each reach the app through UIKitBackend.
+# The six cursors need a pointer, which an iPhone does not have; P80-cursor-ipad.actions has them. The menu choice comes last, and the app
+# judges on it: "P80 FAIL (...)" names the key, the scroll or the item that did not arrive.
+# P80 在 iPhone 上：按鍵、捲動手勢與內容選單各自經由 UIKitBackend 送達 app。六種游標需要指標，而 iPhone 沒有；它們在 P80-cursor-ipad.actions。
+# 選單的選取在最後，app 以它為時機判定:「P80 FAIL (...)」會指出沒有送達的是按鍵、捲動還是選單項目。
+# expect: log-contains P80 PASS
+sleep,,,,,,3000000,let P80 lay out and take the keyboard focus,ios
+key,,,,,a,,last key must read a,ios
+sleep,,,,,,1000000,,ios
+taplabel,0,60,,,"scroll: 0, 0   ended: 0",,the scroll box under this line; the finger stays there,ios
+sleep,,,,,,500000,,ios
+scroll,0,2,,,,,two notches in the scroll box,ios
+sleep,,,,,,1500000,,ios
+taplabel,0,38,,,menu picked: nothing,,the menu box under this line,ios
+sleep,,,,,,500000,,ios
+longpress,,,,,,900000,the menu with First and Second,ios
+sleep,,,,,,2500000,let the menu finish presenting,ios
+taplabel,,,,,Second,,the app judges on this choice,ios
+sleep,,,,,,2000000,let the verdict show,ios

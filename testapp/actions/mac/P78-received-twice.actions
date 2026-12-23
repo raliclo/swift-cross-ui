@@ -1,0 +1,13 @@
+action,x,y,origin,button,key,micros,note,platform
+# P78 on macOS, AppKit and GTK: .onOpenURL hears two URLs sent to a running app, each once and in order.
+# As on Windows and Linux, the file opens no URL: no action does, and which app macOS picks for a scheme depends on what this machine has
+# registered. With --self-urls the app sends itself the "get URL" Apple event macOS sends for an opened link, twice, so the path from
+# the event to the handler runs without Launch Services, a browser or a permission. Pass: the capture reads "received 2", launch then
+# running; a handler that fires twice for one URL, or not at all, logs "P78 FAIL (received [...])".
+# P78 在 macOS 上(AppKit 與 GTK):.onOpenURL 收到送給執行中 app 的兩個 URL,各一次且依序。與 Windows、Linux 相同，本檔不開啟任何 URL:
+# 沒有這種動作，而 macOS 為某個 scheme 選中哪支 app 取決於這台機器登記了什麼。加上 --self-urls 時,app 對自己送出兩次 macOS 開啟連結時
+# 所送的「get URL」Apple event,所以從事件到 handler 的路徑會執行，而不需要 Launch Services、瀏覽器或權限。通過：擷圖顯示「received 2」,
+# 先 launch 後 running;對同一 URL 觸發兩次或完全沒觸發的 handler 會記下「P78 FAIL (received [...])」。
+# launch-args: --self-urls
+# expect: log-contains P78 PASS received 2
+sleep,,,,,,6000000,let the two events arrive and the verdict show,macos

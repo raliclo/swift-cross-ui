@@ -1,0 +1,15 @@
+action,x,y,origin,button,key,micros,note,platform
+# P62 on Windows, WinUI: type A into an untitled document and save it; the steps of P62-save-untitled-gtk4.actions, with the buttons
+# pressed by their text. Return accepts Untitled.txt in the system's save dialog.
+# Pass: the app reads the folder back and finds Untitled.txt, alone, holding the document's text. A dialog that never came, or a save
+# that answered true without writing, logs no PASS.
+# P62(Windows,WinUI):在未命名文件輸入 A 並存檔；步驟同 P62-save-untitled-gtk4.actions,按鈕以文字按下。在系統的存檔對話框以 Return 接受
+# Untitled.txt。通過:app 讀回資料夾，只找到 Untitled.txt,且內容為文件的文字。對話框沒出現，或回答 true 卻沒有寫入，都不會記下 PASS。
+# expect: log-contains P62 PASS saved Untitled.txt
+sleep,,,,,,2000000,let the document window lay out,windows
+taplabel,,,,,type A,,the document reads A,windows
+sleep,,,,,,600000,,windows
+taplabel,,,,,save,,"untitled, so the save dialog opens with Untitled.txt",windows
+sleep,,,,,,4000000,let the save dialog appear,windows
+key,,,,,return,,accept Untitled.txt,windows
+sleep,,,,,,4000000,let the file be written and read back,windows

@@ -43,7 +43,7 @@ enum P62Diagnostics {
 
     static func write(_ message: String) {
         guard isEnabled else { return }
-        print("[P62] \(message)")
+        FileHandle.standardOutput.write(Data("[P62] \(message)\n".utf8))
 
         guard let data = "P62 \(Date()) \(message)\n".data(using: .utf8) else { return }
         let directory =
@@ -182,6 +182,16 @@ struct P62EditorView: View {
                         )
                         let saved = await saveDocument(initialDirectory: folder)
                         P62Diagnostics.write("window \(windowNumber) save -> \(saved)")
+                        // What reached the disk, not what the dialog answered. / 看寫進磁碟的內容，而不是對話框的回答。
+                        let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+                        let written = try? String(
+                            contentsOf: folder.appendingPathComponent("Untitled.txt"), encoding: .utf8
+                        )
+                        P62Diagnostics.write(
+                            files == ["Untitled.txt"] && written == document.text && !document.text.isEmpty
+                                ? "P62 PASS saved Untitled.txt"
+                                : "P62 FAIL (the folder holds \(files), Untitled.txt reads \(written ?? "nothing"))"
+                        )
                     }
                 }
                 Button("clear") {

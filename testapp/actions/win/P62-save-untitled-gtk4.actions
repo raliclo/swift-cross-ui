@@ -5,6 +5,8 @@ action,x,y,origin,button,key,micros,note,platform
 # buttons at y 237-269; type A 32-98, save 272-330, clear 340-402. save is aimed at its own centre.
 # Pass: "save -> true" in the run log and the window titled Untitled.txt.
 # P62(Windows,GtkBackend):在未命名文件輸入 A、存檔，以 Return 接受 Untitled.txt;之後視窗標題必須是 Untitled.txt。
+# Read back from the disk by the app since 2026-12-23. / 自 2026-12-23 起由 app 從磁碟讀回。
+# expect: log-contains P62 PASS saved Untitled.txt
 sleep,,,,,,1500000,let the document window lay out,windows
 click,65,253,frame,left,,,type A -- the document reads A,windows
 sleep,,,,,,400000,,windows
