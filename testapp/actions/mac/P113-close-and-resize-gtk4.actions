@@ -1,0 +1,20 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P113 on macOS GtkBackend: a window that is not closable stays when its close button is pressed, and goes once it is.
+# In the second window: the close button while closable is off, then again once its toggle is on; the same click before and after, so one that
+# misses cannot pass. The resizing half is in P113-close-and-resize.actions for AppKit: a replayed double-click on the title bar does not zoom a
+# GTK window even when it is resizable (CI run 51364333343), so it could not show that a non-resizable one refuses.
+# P113 在 macOS 的 GtkBackend 上：不可關閉的視窗在關閉鈕被按時仍留著，可關閉後則會關閉。在第二個視窗中:closable 關閉時按一次關閉鈕，打開
+# 開關後再按一次；前後是同一個點擊，沒點中的不可能通過。縮放的部分在 AppKit 用的 P113-close-and-resize.actions:重放雙擊標題列不會縮放 GTK 視窗，
+# 即使它可縮放(CI run 51364333343),所以無法用來證明不可縮放的視窗會拒絕。
+# expect: log-contains P113 PASS closed only once closable
+sleep,,,,,,2000000,let P113 lay out,macos,
+taplabel,,,,,open second window,,the second window opens,macos,
+sleep,,,,,,3000000,let it come to the front and settle,macos,
+focus,,,,,,,send the rest to the second window,macos,P113 second window
+sleep,,,,,,600000,,macos,
+click,16,16,frame,left,,,the close button while not closable -- the window stays,macos,
+sleep,,,,,,1500000,,macos,
+taplabel,,,,,closable,,turn closable on,macos,
+sleep,,,,,,1000000,,macos,
+click,16,16,frame,left,,,the close button now closable -- the window closes and the app judges,macos,
+sleep,,,,,,2500000,let the window go and the verdict be logged,macos,

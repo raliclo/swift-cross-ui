@@ -1,0 +1,32 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P113 on macOS AppKit: a window that is not closable stays when the user closes it, and one that is not resizable keeps its size.
+# In the second window: Command-W, File > Close's key, and a double-click on the title bar (maximise) while both behaviours are off, then each
+# again once its toggle is on. Not the close button: a replayed click on it did nothing even when closable (CI run 51360541099).
+# The app logs every size and the closing. Pass: the first pair changes nothing, the second resizes and closes. The same gesture is used
+# before and after, so one that misses its target cannot pass: "never resized" or no closing line at all is then what the log has.
+# P113 在 macOS 的 AppKit 上：不可關閉的視窗在使用者關閉它時仍留著，不可縮放的視窗保持大小。在第二個視窗中：兩項行為都關閉時先試 Command-W
+# (File > Close 的按鍵)與雙擊標題列(最大化),開關打開後再各試一次。不用關閉鈕：重放的點擊即使在可關閉時也沒有作用(CI run 51360541099)。
+# 通過：第一輪什麼都不改變，第二輪會縮放並關閉。前後用同一個手勢，所以沒點中目標的手勢不可能通過：那時紀錄裡是「never resized」,或根本沒有
+# 關閉那一行。
+# expect: log-contains P113 PASS closed only once closable, resized only once resizable
+sleep,,,,,,2000000,let P113 lay out,macos,
+taplabel,,,,,open second window,,the second window opens,macos,
+sleep,,,,,,3000000,let it come to the front and settle,macos,
+focus,,,,,,,send the rest to the second window,macos,P113 second window
+sleep,,,,,,600000,,macos,
+doubleclick,200,14,frame,left,,,the title bar while not resizable -- the size stays,macos,
+sleep,,,,,,1500000,,macos,
+keydown,,,,,command,,,macos,
+key,,,,,w,,Command-W while not closable -- the window stays,macos,
+keyup,,,,,command,,,macos,
+sleep,,,,,,1500000,,macos,
+taplabel,,,,,resizable,,turn resizable on,macos,
+sleep,,,,,,1000000,,macos,
+doubleclick,200,14,frame,left,,,the title bar now resizable -- the window grows,macos,
+sleep,,,,,,2000000,,macos,
+taplabel,,,,,closable,,turn closable on,macos,
+sleep,,,,,,1000000,,macos,
+keydown,,,,,command,,,macos,
+key,,,,,w,,Command-W now closable -- the window closes and the app judges,macos,
+keyup,,,,,command,,,macos,
+sleep,,,,,,2500000,let the window go and the verdict be logged,macos,
