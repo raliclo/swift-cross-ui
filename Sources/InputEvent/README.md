@@ -101,7 +101,7 @@ action,x,y,origin,button,key,micros,note,platform
 | `sleep` | `micros` | wait |
 | `pinch` | `x` = scale × 100, `y` = velocity × 100 (0 = default) | two-finger pinch around the last pointer position; refused on Windows (use `testapp/touch_gesture.zsh`) and Linux |
 | `rotate` | `x` = degrees clockwise, `y` = degrees per second (0 = default) | two-finger rotation; same platforms as `pinch` |
-| `swipe` | `x`, `y` = how far the fingers move, in points | two-finger trackpad swipe where the pointer is; macOS only, needs the Accessibility grant. An `NSTableView` row moves 3/8 of it (300 moves it about 113 points), so leave a margin on both sides of the distance that opens its actions (P142) |
+| `swipe` | `x`, `y` = how far the fingers move, in points | two-finger trackpad swipe where the pointer is; macOS only, needs the Accessibility grant. An `NSTableView` row moves 3/8 of it. Move it past half the width of its buttons: below that it opens only if it is let go fast enough, and the speed of a replay varies (P142) |
 | `orient` | `key` = `portrait`, `portraitUpsideDown`, `landscapeLeft` or `landscapeRight` | turn the device; phone and tablet only |
 | `taplabel` | `key` = the text; `x,y` optional | tap the view showing that text, wherever it is laid out; with `x,y`, that many points from its centre (2026-10-29). The pointer (or finger) stays where it tapped, so a following `mousedown` or `longpress` with no position acts there (2026-11-25) |
 | `focus` | `target` = the window title, matched exactly | bring that window to the front; later coordinates resolve against it |
