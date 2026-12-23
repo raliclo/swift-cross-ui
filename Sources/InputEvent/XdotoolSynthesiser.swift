@@ -761,8 +761,13 @@
                 case .seven: "7"
                 case .eight: "8"
                 case .nine: "9"
-                // Letters and function keys share their spelling with X, so the raw
-                // value is already the keysym.
+                // X names the function keys F1 to F35. The raw value is f4, which xdotool ignores and still exits 0,
+                // so no function key ever arrived (P113's Alt-F4, CI run 51330176908, 2026-12-23).
+                // X 的功能鍵名稱是 F1 到 F35。原始值是 f4,xdotool 會忽略它並仍以 0 結束，所以功能鍵從未送達(P113 的 Alt-F4)。
+                case _ where key.rawValue.first == "f" && Int(key.rawValue.dropFirst()) != nil:
+                    key.rawValue.uppercased()
+                // Letters share their spelling with X, so the raw value is already the keysym.
+                // 字母的拼法與 X 相同，原始值就是 keysym。
                 default: key.rawValue
             }
         }
