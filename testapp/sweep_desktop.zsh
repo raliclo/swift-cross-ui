@@ -288,6 +288,11 @@ for f in "${files[@]}"; do
         replay_log="$log"
         [ -f "$output_dir/${app:l}-actionfile.log" ] && cp "$output_dir/${app:l}-actionfile.log" "$run_dir/$stem-actionfile.log" \
             && replay_log="$run_dir/$stem-actionfile.log"
+        # The app's own events, whole and with their times: test.zsh prints a filtered, sorted summary, which
+        # could not show where P6 stopped waiting for a frame (run 51339351112, 2026-12-23).
+        # app 自己的事件，完整且帶時間:test.zsh 印的是篩選並排序過的摘要，看不出 P6 停在哪裡等影格(run 51339351112,2026-12-23)。
+        [ -f "$script_dir/debug-events/${app:l}-debug-events.log" ] \
+            && cp "$script_dir/debug-events/${app:l}-debug-events.log" "$run_dir/$stem-events.log"
         for s in "$shots_dir"/${app:l}-windows*-final-*.png(N.om); do
             [ "$s" -nt "$marker" ] && shot="$s"
             break
