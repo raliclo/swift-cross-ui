@@ -184,37 +184,10 @@ extension List {
     }
 }
 
-/// The split view controller whose view is at or below `view`; a controller view's next responder is its controller.
-/// `view` 或其底下某個 view 所屬的 split view controller;controller 的 view 的 next responder 就是該 controller。
-@MainActor
-private func scuiFirstSplitController(in view: UIView) -> UISplitViewController? {
-    if let controller = view.next as? UISplitViewController { return controller }
-    return view.subviews.lazy.compactMap { scuiFirstSplitController(in: $0) }.first
-}
-
-extension SideBySideSplitView {
-    /// Searched, as the other overloads are: the split view is one or more views down from this one's widget.
-    /// 與其他 overload 一樣用搜尋：split view 在這個 view 的 widget 底下一層或更多層。
-    public func inspect(
-        _ inspectionPoints: InspectionPoints = .onCreate,
-        _ action: @escaping @MainActor @Sendable (UISplitViewController) -> Void
-    ) -> some View {
-        InspectView(child: self, inspectionPoints: inspectionPoints) {
-            (widget: any WidgetProtocol, graph: [any WidgetProtocol]) in
-            guard
-                let match = scuiFirstSplitController(in: widget.view)
-                    ?? graph.lazy.compactMap({ scuiFirstSplitController(in: $0.view) }).first
-            else {
-                fatalError(
-                    "inspect: no UISplitViewController at or below this view. The tree is:\n"
-                        + scuiDescribe(widget.view)
-                )
-            }
-            action(match)
-        }
-    }
-}
-
+// `SideBySideSplitView` has no overload of its own: `View.inspect` hands over its `UIView`. The native type depends on
+// the device -- UISplitViewController on iPad, PhoneSplitWidget on iPhone, where the overload below finds no controller.
+// `SideBySideSplitView` 沒有自己的 overload:`View.inspect` 會交出它的 `UIView`。原生型別因裝置而異——iPad 上是
+// UISplitViewController,iPhone 上是 PhoneSplitWidget,而下面那個 overload 在 iPhone 上找不到 controller。
 extension NavigationSplitView {
     public func inspect(
         _ inspectionPoints: InspectionPoints = .onCreate,

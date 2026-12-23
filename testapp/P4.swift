@@ -140,7 +140,7 @@ struct P4WinUISpecificAndStressView: View {
                     }
                     .frame(width: 320, height: 90)
                 #elseif canImport(UIKitBackend)
-                    .inspect(.afterUpdate) { (native: UISplitViewController) in
+                    .inspect(.afterUpdate) { (native: UIView) in
                         Self.report("SideBySideSplitView -> \(type(of: native))")
                     }
                     .frame(width: 320, height: 90)
