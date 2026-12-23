@@ -1,7 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
-# P141 on iOS: type "an" and Return in the search field, let the app empty it, then "ch" and Return.
+# P141 on iOS: type "an" and press the search key in the search field, let the app empty it, then "ch" and the search key.
 # Screen points on the 440 x 956 simulator: the mode button pushes the content to y 99, so the 56-point UISearchBar is centred near y 175.
 # P141 在 iOS 上：在搜尋欄位輸入「an」與 Return,由 app 清空，再輸入「ch」與 Return。
+# Not `key,return`: XCUITest types letters into the app but its Return never arrives, neither as a press nor as a key command
+# (CI run 51248660900). The iOS runner reports the expect line as UNCHECKED; the verdict is in p141-ios-stdout.log and on screen.
+# 不用 `key,return`:XCUITest 的字母會送到 app,它的 Return 卻從未抵達，既不是 press 也不是 key command。
 # expect: log-contains P141 PASS
 sleep,,,,,,2000000,let P141 lay out,ios
 click,220,175,client,left,,,into the search field,ios
@@ -10,11 +13,11 @@ key,,,,,a,,,ios
 sleep,,,,,,600000,,ios
 key,,,,,n,,Banana Mango Orange,ios
 sleep,,,,,,1000000,,ios
-key,,,,,return,,first submit,ios
+taplabel,,,,,search,,first submit -- the on-screen search key,ios
 sleep,,,,,,2500000,the app checks the rows and empties the field,ios
 key,,,,,c,,the field must still have the focus,ios
 sleep,,,,,,600000,,ios
 key,,,,,h,,Cherry Peach,ios
 sleep,,,,,,1000000,,ios
-key,,,,,return,,second submit,ios
+taplabel,,,,,search,,second submit -- the on-screen search key,ios
 sleep,,,,,,3000000,let the verdict show,ios
