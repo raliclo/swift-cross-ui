@@ -1472,8 +1472,8 @@ shortcut controller 來吃掉 `Escape`，使其無法關閉對話框，回應處
    差異，而非 SwiftCrossUI 的差異。
 2. 對每個取得焦點的控制項按 Space 與 Return，記錄哪些會被觸發。「可到達但無法用鍵盤操作」的控制項
    在截圖上看起來完全正確。
-3. 按 Ctrl+Q。在 GtkBackend 下 app 必須結束。在 WinUIBackend 下應該毫無反應，因為沒有安裝對應的
-   綁定；該不對稱本身就是發現，而不是任一 backend 的缺陷。
+3. 按 Ctrl+Q。兩個 backend 下 app 都必須結束。（2026-12-23 之前 WinUIBackend 沒有這個綁定，本步驟把該不對稱
+   稱為發現而非缺陷；其實是缺少的功能：見 WinUIBackend+QuitShortcut.swift，由 P10-ctrl-q.actions 檢查。）
 4. 開啟 alert 並按 Escape，確認對話框仍然開著。接著按下它的其中一個按鈕，確認回應有抵達。
    「Escape 毫無作用」與「Escape 關掉了對話框卻沒有回報任何回應」是不同的失敗，唯有事後再按一次
    按鈕才能把兩者分開。

@@ -58,6 +58,27 @@ export TEST_MARKER="frame [0-9][0-9]:[0-9][0-9]\|first present ok"
 # 一次；WSL 端在複製過去之前一直沒有，這正是 P6 從未在 Linux 上跑過的原因。
 export TEST_APP_ARGS="-f -autoplay --debug"
 
+# A CI runner has no such file, and P6 with nothing to play never presents a frame, so
+# the marker above timed out (run 51322301417, 2026-12-23). A Windows run without the
+# default video plays a generated clip: 60 s, longer than any P6 action file, so playback
+# does not end during a replay. WSL runs are left alone: their output directory is another one.
+# CI runner 上沒有那個檔案，而沒有東西可播的 P6 永遠不會呈現影格，因此上方的標記逾時
+# (run 51322301417,2026-12-23)。Windows 執行若沒有預設影片，就播放產生出來的片段:60 秒，比任何 P6 動作檔都長，
+# 重放期間不會播完。WSL 執行不受影響：它們的 output 是另一個目錄。
+output_dir="${support_dir:h}/output"
+default_videos=("$output_dir"/*耶利米*.(mp4|webm|y4m|zst|mkv|mov)(N))
+if [[ " $* " == *" -win "* || " $* " == *" --windows "* ]] && (( ! ${#default_videos} )); then
+    clip="p6-test-clip.mp4"
+    if [[ ! -s "$output_dir/$clip" ]]; then
+        printf '==> No default video; generating %s\n' "$clip"
+        mkdir -p "$output_dir"
+        (cd "$output_dir" && ffmpeg -nostdin -hide_banner -loglevel error -y \
+            -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=frequency=440 \
+            -t 60 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "$clip")
+    fi
+    export TEST_APP_ARGS="-f $clip -autoplay --debug"
+fi
+
 # `ffmpeg args:` records the decode pipeline including the pixel format, and
 # `frame` carries the timestamp and size, so the summary shows both what was
 # asked for and what came back.
