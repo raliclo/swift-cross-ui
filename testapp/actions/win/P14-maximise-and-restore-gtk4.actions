@@ -1,0 +1,18 @@
+action,x,y,origin,button,key,micros,note,platform
+# P14 on Windows GtkBackend: the width given to the content when its window is made wide and brought back.
+# P14 is about a phone's rotation (#324: a proposal wider than the screen, corrected only by the next update). A desktop does not rotate;
+# maximising and restoring the window asks the same question of the same code -- the window changes size and GeometryReader reports each
+# proposal. Pass: the width settles at the first value, a wider one, and the first again, and nothing proposed on the way out was wider
+# than the wide one. The theme half (#254) needs the system's appearance switched and is not touched here.
+# P14 在 Windows 的 GtkBackend 上：視窗變寬再還原時，內容取得的寬度。P14 談的是手機旋轉(#324:提議寬度超過螢幕，要到下一次更新才修正)。
+# 桌面不會旋轉；最大化再還原視窗，對同一段程式問的是同一個問題——視窗改變大小,GeometryReader 回報每一次提議。通過：寬度依序停在
+# 最初的值、較寬的值、再回到最初的值，且途中的提議不可以超過較寬的那個值。主題的部分(#254)需要切換系統外觀，本檔不涉及。
+# expect: log-contains P14 PASS
+# GTK draws its own 47-point header bar inside a 14-point shadow, so the title bar is at frame y 31. / GTK 在 14 點的陰影內自己畫 47 點高的標題列，所以標題列在 frame y 31。
+# The replay keeps measuring from where the window opened, (32, 32), so the maximised window's title bar is at y -16. / 重放一直以視窗開啟處 (32, 32)
+# 為原點，所以最大化後的標題列在 y -16。
+sleep,,,,,,3000000,let P14 lay out and its first width settle,windows
+doubleclick,200,31,frame,left,,,the title bar -- maximise,windows
+sleep,,,,,,2500000,let the wide width settle,windows
+doubleclick,200,-16,frame,left,,,"the maximised window's title bar, at the top of the screen -- restore",windows
+sleep,,,,,,2500000,let the first width settle again,windows

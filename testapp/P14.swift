@@ -28,7 +28,7 @@ enum P14Diagnostics {
 
     static func write(_ message: String) {
         guard isEnabled else { return }
-        print("[P14] \(message)")
+        FileHandle.standardOutput.write(Data("[P14] \(message)\n".utf8))
 
         guard let data = "P14 \(Date()) \(message)\n".data(using: .utf8) else { return }
         // SCUI_DEBUG_EVENTS_DIR when a launcher sets it, so every app's log lands
@@ -47,6 +47,38 @@ enum P14Diagnostics {
             try? handle.close()
         } else {
             try? data.write(to: url)
+        }
+    }
+
+    nonisolated(unsafe) private static var proposals: [Int] = []
+    nonisolated(unsafe) private static var settled: [Int] = []
+
+    /// The verdict for #324, on any platform that can widen the window and bring it back -- a rotation, or a desktop
+    /// window maximised and restored. A width counts as settled when nothing follows it for a second. Going out and
+    /// back must settle at the first width again, and nothing proposed on the way may be wider than the wide one:
+    /// that transient is what #324 reports. / #324 的判定，適用於任何能把視窗變寬再還原的平台——旋轉，或桌面視窗最大化後
+    /// 還原。某個寬度之後一秒內沒有新值就算停穩。來回之後必須回到最初的寬度，途中被提議的寬度不可以超過較寬的那一個:
+    /// 那個暫時值正是 #324 所說的。
+    static func proposed(_ width: Int) {
+        guard proposals.last != width else { return }
+        proposals.append(width)
+        let count = proposals.count
+        write("width \(width)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            guard proposals.count == count, settled.last != width else { return }
+            settled.append(width)
+            write("width settled at \(width)")
+            guard settled.count >= 3 else { return }
+            let (before, wide, after) = (settled[settled.count - 3], settled[settled.count - 2], width)
+            guard wide > before else { return }
+            var failures: [String] = []
+            if after != before { failures.append("came back to \(after), not \(before)") }
+            if let most = proposals.max(), most > wide { failures.append("was proposed \(most) on the way to \(wide)") }
+            write(
+                failures.isEmpty
+                    ? "P14 PASS \(before) -> \(wide) -> \(after)"
+                    : "P14 FAIL (\(failures.joined(separator: "; ")))"
+            )
         }
     }
 
@@ -103,8 +135,10 @@ struct P14RootView: View {
                         Text("Current proposed width: \(width)")
                         Text("Screen edge to edge should match this.")
                     }
+                    .onAppear { P14Diagnostics.proposed(width) }
                     .onChange(of: width) {
                         lastWidth = width
+                        P14Diagnostics.proposed(width)
                         widthLog.append("\(width)")
                         if widthLog.count > 8 {
                             widthLog.removeFirst()

@@ -1,0 +1,18 @@
+action,x,y,origin,button,key,micros,note,platform
+# P14 on Linux GTK: the width given to the content when its window is made wide and brought back.
+# P14 is about a phone's rotation (#324: a proposal wider than the screen, corrected only by the next update). A desktop does not rotate;
+# maximising and restoring the window asks the same question of the same code -- the window changes size and GeometryReader reports each
+# proposal. Pass: the width settles at the first value, a wider one, and the first again, and nothing proposed on the way out was wider
+# than the wide one. The theme half (#254) needs the system's appearance switched and is not touched here.
+# The title bar is the window manager's (openbox on CI), 20 points tall. The replay keeps measuring from where the window opened, (32, 32),
+# so the title bar of the maximised window, at the top of the screen, is at y -22.
+# P14 在 Linux GTK 上：視窗變寬再還原時，內容取得的寬度。P14 談的是手機旋轉(#324:提議寬度超過螢幕，要到下一次更新才修正)。桌面不會旋轉；
+# 最大化再還原視窗，對同一段程式問的是同一個問題。通過：寬度依序停在最初的值、較寬的值、再回到最初的值，且途中的提議不可以超過較寬的那個值。
+# 主題的部分(#254)需要切換系統外觀，本檔不涉及。標題列屬於視窗管理員(CI 上是 openbox),高 20 點。重放一直以視窗開啟處 (32, 32) 為原點，
+# 所以最大化後位於螢幕頂端的標題列在 y -22。
+# expect: log-contains P14 PASS
+sleep,,,,,,3000000,let P14 lay out and its first width settle,gtk
+doubleclick,200,10,frame,left,,,the title bar -- maximise,gtk
+sleep,,,,,,2500000,let the wide width settle,gtk
+doubleclick,200,-22,frame,left,,,the maximised window's title bar -- restore,gtk
+sleep,,,,,,2500000,let the first width settle again,gtk
