@@ -1,27 +1,31 @@
-# CI for this fork: started by hand; a push starts nothing (the user, 2026-12-23).
-# 本 fork 的 CI:只能手動啟動，推送不會觸發(使用者,2026-12-23)。
+# CI for this fork. Started by hand only: a push starts nothing (the user, 2026-12-23).
+# 本 fork 的 CI。只能手動啟動，推送不會觸發(使用者,2026-12-23)。
 #
-# Six jobs, each covering what the local machines cannot check on every push:
-# - macos: the core and AppKitBackend, built and tested (swift test), on the xcode-27 image (macOS 27).
-# - ios: the test apps built with xcodebuild and their action files replayed on the
-#   iOS Simulator (sweep_apple.zsh), on the xcode-27 image.
-# - android: the test apps built for x86_64, installed on an emulator and their
-#   action files replayed (sweep_android.zsh), on Ubuntu with KVM.
-# - linux: GtkBackend on Ubuntu, built and tested under a virtual X display;
-#   there is no bare Linux machine here, so this is the only routine Linux check; SWEEP_APPS replayed from actions/wsl under xvfb (sweep_desktop.zsh).
-# - windows: WinUIBackend built, plus SWEEP_APPS through compile.zsh, replayed from actions/win at 125% and photographed (sweep_desktop.zsh).
-# - lint: SwiftLint.
-# All five platforms sweep P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P138 (windows since WinUIBackend gained focusEffectDisabled and focusDisabled, 2026-11-24); macos, linux and windows also sweep P119 (only linux, on GTK, really checks it; ios and android use ci_p119_mobile.zsh); run by hand with full=true for every app.
-# macos, linux and windows build P2 and P116 and launch each for 20 s (ci_launch_check.zsh); all three also replay and photograph the same apps (actions/mac, actions/wsl, actions/win; 2026-11-15).
-# 六個工作，各自涵蓋本機無法在每次推送時檢查的部分:
-# - macos:核心與 AppKitBackend,建置並測試(swift test),使用 xcode-27 映像(macOS 27)。
-# - ios:以 xcodebuild 建置測試 app,在 iOS 模擬器上重放動作檔(sweep_apple.zsh),使用 xcode-27 映像。
-# - android:以 x86_64 建置測試 app,裝到 emulator 上並重放動作檔(sweep_android.zsh),在有 KVM 的 Ubuntu 上。
-# - linux:GtkBackend 在 Ubuntu 上建置，並在虛擬 X 顯示器下測試；這裡沒有實體 Linux 機器，所以這是唯一的例行 Linux 檢查；在 xvfb 下重放 actions/wsl 的 SWEEP_APPS(sweep_desktop.zsh)。
-# - windows:建置 WinUIBackend,另以 compile.zsh 建置 SWEEP_APPS,在 125% 下重放 actions/win 並拍照(sweep_desktop.zsh)。
-# - lint:SwiftLint。
-# 五個平台都跑 P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P138(windows 自 2026-11-24 WinUIBackend 有了 focusEffectDisabled 與 focusDisabled 起);macos、linux 與 windows 另外 sweep P119(只有 linux 的 GTK 真正檢查它,ios 與 android 用 ci_p119_mobile.zsh);手動執行時加 full=true 則跑每一支 app。
-# macos、linux 與 windows 建置 P2 與 P116,並各啟動 20 秒(ci_launch_check.zsh);三者也重放同一組 app 的動作檔並拍照(actions/mac、actions/wsl、actions/win;2026-11-15)。
+#   gh workflow run ci.yml -R raliclo/swift-cross-ui --ref BRANCH                      what this branch changed
+#   gh workflow run ci.yml -R raliclo/swift-cross-ui --ref BRANCH -f apps='P1-P10 P57'  those apps, every platform
+#   gh workflow run ci.yml -R raliclo/swift-cross-ui --ref BRANCH -f apps=P57 -f only=linux
+#   gh workflow run ci.yml -R raliclo/swift-cross-ui --ref BRANCH -f apps=all           every test app
+#
+# The plan job (testapp/test_support/ci_plan.py) picks the test apps and spreads them over jobs that run
+# at the same time. In a job each group of ten apps is one step, P1-P10, P11-P20 and so on
+# (testapp/test_support/ci_group.zsh): build, replay every action file, every row a pass. A new test app is
+# found by its files; a new group of ten needs its step in six jobs, and the lint job says so when it is missing.
+# plan 工作(ci_plan.py)選出測試 app 並分到同時執行的工作。工作裡每十支 app 是一個步驟，P1-P10、P11-P20,依此類推
+# (ci_group.zsh):建置、重放每一份動作檔、每一列都必須通過。新的測試 app 由檔案自動找到；新的一組十支則要在六個工作裡
+# 加上步驟，漏加時 lint 工作會指出。
+#
+# The jobs, each covering what the local machines cannot check on every change:
+# - macos, macos-gtk: AppKitBackend with the core tests, and GtkBackend, on the xcode-27 image (macOS 27); actions/mac.
+# - ios: xcodebuild and the iOS Simulator on the xcode-27 image; actions/ios.
+# - android: x86_64 apps on an emulator, Ubuntu with KVM; actions/android. One group a job: the emulator lives in one step.
+# - linux: GtkBackend, built and tested, then the apps under Xvfb; actions/wsl. There is no bare Linux machine here.
+# - windows, windows-gtk: WinUIBackend and GtkBackend at 1920x1080 and 125%; actions/win.
+# - lint: SwiftLint, and that every test app has its action files and its step.
+# The core tests run when anything the apps share changed, and with apps=all or smoke; not for a list of apps.
+# 各工作涵蓋本機無法在每次變更時檢查的部分:macos、macos-gtk(xcode-27 映像,actions/mac)、ios(iOS 模擬器,actions/ios)、
+# android(有 KVM 的 Ubuntu 上的 emulator,actions/android;emulator 只活在一個步驟裡，所以一個工作一組)、linux(Xvfb,actions/wsl;
+# 這裡沒有實體 Linux 機器)、windows、windows-gtk(1920x1080、125%,actions/win)、lint(SwiftLint,以及每支測試 app 是否都有動作檔與步驟)。
+# 核心測試在 app 共用的部分有變動、或 apps=all、smoke 時執行；只指定 app 清單時不執行。
 #
 # Swift 6.4.3, the newest release, on macos, linux, android and windows (2026-11-24); ios builds with Xcode's own Swift.
 # macos、linux、android 與 windows 用最新的 release 6.4.3(2026-11-24);ios 用 Xcode 附的 Swift。
@@ -30,37 +34,65 @@ name: CI
 on:
   workflow_dispatch:
     inputs:
-      full:
-        # Every app with an action file, instead of the few below (SWEEP_APPS); slow.
-        # 跑每一支有動作檔的 app,而不是下面那幾支(SWEEP_APPS);很慢。
-        description: 'Sweep every iOS, Android and macOS app (-full)'
-        type: boolean
-        default: false
+      apps:
+        # changed: the apps whose own files differ from develop, and the smoke set when anything they share does.
+        # changed:自己的檔案與 develop 不同的 app;它們共用的部分有變動時，再加上 smoke 組。
+        description: 'Test apps: changed, smoke, all, or a list such as "P1-P10 P57"'
+        type: string
+        default: changed
       only:
-        # android: only the android job (all four parts) and lint, for the ajni-* branches of the
-        # Android-JNI refactor (the user, 2026-12-17); Android-JNI itself runs everything.
-        # android:只跑 android(四段)與 lint,供 Android-JNI 重構的 ajni-* 分支使用(使用者,2026-12-17);
-        # Android-JNI 本身仍跑全部。
-        description: 'Which jobs: all, or android (android + lint)'
+        description: 'Which platform'
         type: choice
-        options: [all, android]
+        options: [all, macos, macos-gtk, ios, android, linux, windows, windows-gtk]
         default: all
 
+# Runs that ask for different apps or platforms go on side by side; the same request again replaces the older run.
+# 要求不同 app 或平台的執行可以同時進行；同樣的要求再送一次則取代較舊的執行。
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.only }}-${{ inputs.apps }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      core: ${{ steps.plan.outputs.core }}
+      macos: ${{ steps.plan.outputs.macos }}
+      macos_gtk: ${{ steps.plan.outputs.macos-gtk }}
+      ios: ${{ steps.plan.outputs.ios }}
+      android: ${{ steps.plan.outputs.android }}
+      linux: ${{ steps.plan.outputs.linux }}
+      windows: ${{ steps.plan.outputs.windows }}
+      windows_gtk: ${{ steps.plan.outputs.windows-gtk }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0  # `changed` needs the merge base with develop / `changed` 需要與 develop 的合併基準
+        filter: blob:none
+    - name: Pick the apps and split them over jobs
+      id: plan
+      env:
+        APPS: ${{ inputs.apps }}
+        ONLY: ${{ inputs.only }}
+      run: python3 -I testapp/test_support/ci_plan.py --apps "$APPS" --only "$ONLY" --base origin/develop >> "$GITHUB_OUTPUT"
+
   macos:
-    if: ${{ inputs.only != 'android' }}
+    needs: plan
+    if: ${{ needs.plan.outputs.macos != '[]' }}
     # xcode-27 (macOS 27.2), not macos-26: Apple platforms need 27 or later since 2026-11-20, so the apps
     # this job builds would not launch on macOS 26. csv2, built for macOS 26, runs on 27 as well.
     # 用 xcode-27(macOS 27.2)而非 macos-26:自 2026-11-20 起 Apple 平台需要 27 以上，本工作建置的 app 在 macOS 26
     # 上無法啟動。為 macOS 26 建置的 csv2 在 27 上同樣能執行。
+    name: macos ${{ matrix.part }} (${{ matrix.title }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.macos) }}
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
+      PART_APPS: ${{ matrix.apps }}
     steps:
     - uses: actions/checkout@v4
 
@@ -102,6 +134,7 @@ jobs:
       run: brew install pkg-config gtk4 || true
 
     - name: Build and test (core, AppKitBackend)
+      if: ${{ needs.plan.outputs.core == 'true' && matrix.part == 1 }}
       run: SCUI_HOST_BACKENDS_ONLY=1 SCUI_SECURE_STORE_TESTS=1 swift test -Xcc -I"$(brew --prefix)/include"
 
     # compile.zsh records each executable in output/build-manifest.csv2 through csv2.
@@ -120,13 +153,6 @@ jobs:
         test -n "$bin"
         echo "${bin%/*}" >> "$GITHUB_PATH"
 
-    # P2 and P116 on every platform (2026-11-13), and on macOS the rest of SWEEP_APPS for the sweep below (2026-11-15).
-    # P2 與 P116 在每個平台(2026-11-13);macOS 另建置 SWEEP_APPS 的其餘 app,供下方的 sweep 使用(2026-11-15)。
-    - name: Build the macOS apps (AppKitBackend)
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then apps=$(ls testapp/actions/mac/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u); else apps=$SWEEP_APPS; fi
-        for app in $apps; do zsh testapp/compile.zsh "$app"; done
-
     # The screen desktop action-file runs assume, 1920x1080 at scale 1 (check_screen_macos).
     # The runner starts at 1024x768; displayplacer lists 1920x1080 as mode 10 and switches
     # to it (run 43580086002, 2026-11-14). The step fails if the switch does not take.
@@ -143,18 +169,79 @@ jobs:
         now=$(show | head -1); echo "$now"
         test "$now" = "screen 1920x1080 scale 1"
 
-    - name: Launch P2 and P116 (AppKitBackend)
-      run: |
-        zsh testapp/test_support/ci_launch_check.zsh 20 - testapp/output/P2
-        zsh testapp/test_support/ci_launch_check.zsh 20 appear-to-hop testapp/output/P116
+    # One step per ten apps; a skipped step is a group outside this job or not asked for (ci_plan.py).
+    # A failed group does not stop the next ones, but a failed setup does.
+    # 每十支 app 一個步驟；略過的步驟是不在這個工作、或這次沒有要求的組(ci_plan.py)。
+    # 某一組失敗不會擋住後面的組，但前置步驟失敗會。
+    - name: Ready for the groups
+      id: ready
+      run: echo "${{ matrix.apps }}"
 
-    # The same apps as the iOS and Android sweeps, replayed from actions/mac/ and photographed
-    # (2026-11-15). The launch check above only proves the apps start; this presses them.
-    # Locally 8 of 8 files passed (P2 P8 P12 P114 P116) and each capture showed its expected state.
-    # 與 iOS、Android sweep 相同的 app,從 actions/mac/ 重放並拍照(2026-11-15)。上面的啟動檢查只證明 app 能啟動，
-    # 這一步實際操作它們。本機 8 份檔案全數通過(P2 P8 P12 P114 P116),每張擷圖都顯示預期的狀態。
-    - name: macOS sweep (AppKitBackend)
-      run: if [ "$SWEEP_APPS" = all ]; then zsh testapp/sweep_apple.zsh --macos; else zsh testapp/sweep_apple.zsh --macos $SWEEP_APPS; fi
+    - name: P1-P10
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P1-P10,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P1-P10
+
+    - name: P11-P20
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P11-P20,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P11-P20
+
+    - name: P21-P30
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P21-P30,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P21-P30
+
+    - name: P31-P40
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P31-P40,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P31-P40
+
+    - name: P41-P50
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P41-P50,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P41-P50
+
+    - name: P51-P60
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P51-P60,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P51-P60
+
+    - name: P61-P70
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P61-P70,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P61-P70
+
+    - name: P71-P80
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P71-P80,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P71-P80
+
+    - name: P81-P90
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P81-P90,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P81-P90
+
+    - name: P91-P100
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P91-P100,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P91-P100
+
+    - name: P101-P110
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P101-P110,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P101-P110
+
+    - name: P111-P120
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P111-P120,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P111-P120
+
+    - name: P121-P130
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P121-P130,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P121-P130
+
+    - name: P131-P140
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P131-P140,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P131-P140
+
+    - name: P141-P150
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P141-P150
+
+    - name: Launch P2 and P116 (AppKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
+      run: |
+        case "$PART_APPS" in *" P2 "*) zsh testapp/test_support/ci_launch_check.zsh 20 - testapp/output/P2 ;; esac
+        case "$PART_APPS" in *" P116 "*) zsh testapp/test_support/ci_launch_check.zsh 20 appear-to-hop testapp/output/P116 ;; esac
 
     # P136 across a rebuild: store with one build, read with a re-signed copy (new cdhash, as every ad-hoc
     # rebuild gets). The ad-hoc build must get SecureStorageError.accessDenied at once -- no keychain prompt,
@@ -162,31 +249,25 @@ jobs:
     # 跨越重建的 P136:用一個建置存入，用重新簽章的複本(新的 cdhash,如同每次 ad-hoc 重建)讀取。ad-hoc 建置必須立刻得到
     # SecureStorageError.accessDenied——不跳 keychain 詢問、不卡住——且仍能存入、讀回、移除。
     - name: P136 across a rebuild (AppKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P136 ') }}
       run: zsh testapp/test_support/p136_rebuild_mac.zsh testapp/output/P136
-
-    # The sweep exits 0 whatever happened; every row of its table has to be a pass.
-    # sweep 無論結果都以 0 結束；結果表的每一列都必須是 pass。
-    - name: Every macOS action file passes
-      run: |
-        t=testapp/output/macos-sweep.csv2
-        csv2 -r -i "$t"
-        total=$(csv2 -r --json -i "$t" | grep -c '"record":' || true)
-        passed=$(csv2 -r --json -i "$t" | grep -c '"result":"pass"' || true)
-        echo "$passed of $total pass"
-        test "$total" -gt 0 && test "$passed" -eq "$total"
 
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
       shell: bash
       run: |
-        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
-        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+        case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        for app in 30 39; do
+          case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
+        done
 
     # The text size cache must give what a fresh measurement gives: SCUI_TEXT_CACHE_CHECK=1 measures
     # every hit again; a weakened key reported 30 differences in P22 (2026-12-02). / 文字尺寸快取必須與重新量測的結果相同：
     # SCUI_TEXT_CACHE_CHECK=1 讓每次命中都重量；弱化的鍵在 P22 中回報了 30 處不同(2026-12-02)。
     - name: Text size cache matches a fresh measurement (AppKit)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       run: |
         t=testapp/output/text-cache-macos.txt
         SCUI_TEXT_CACHE_CHECK=1 P132_BENCH=plain:8:busy:420x760 P132_BENCH_FONTS=1 testapp/output/P132 > "$t" 2>&1 &
@@ -198,7 +279,7 @@ jobs:
     # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
     # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
     - name: P132 bench (log only)
-      if: always()
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       continue-on-error: true
       run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-macos.log 60 testapp/output/P132
 
@@ -207,9 +288,9 @@ jobs:
     # Captures are in testapp/output/screenshots/, where test.zsh writes them; the per-file logs are in output/sweep-macos/.
       uses: ./.github/actions/upload-swift-tar
       with:
-        name: macos-sweep
+        name: macos-sweep-${{ matrix.part }}
         path: |
-          testapp/output/macos-sweep.csv2
+          testapp/output/macos-sweep-*.csv2
           testapp/output/screenshots/*-macos-*.png
           testapp/output/sweep-macos/*.log
         if-no-files-found: warn
@@ -218,15 +299,21 @@ jobs:
   # sweep_apple.zsh --macos-gtk4 (2026-11-25, the user: "Add CI for GTK-macOS as well like others").
   # macOS 上的 GtkBackend:與 macos 工作相同的 app 與 actions/mac 檔，經 compile.zsh -gtk4 與 sweep_apple.zsh --macos-gtk4(2026-11-25,使用者的要求)。
   macos-gtk:
-    if: ${{ inputs.only != 'android' }}
+    needs: plan
+    if: ${{ needs.plan.outputs.macos_gtk != '[]' }}
     # xcode-27 (macOS 27.2), not macos-26: Apple platforms need 27 or later since 2026-11-20, so the apps
     # this job builds would not launch on macOS 26. csv2, built for macOS 26, runs on 27 as well.
     # 用 xcode-27(macOS 27.2)而非 macos-26:自 2026-11-20 起 Apple 平台需要 27 以上，本工作建置的 app 在 macOS 26
     # 上無法啟動。為 macOS 26 建置的 csv2 在 27 上同樣能執行。
+    name: macos-gtk ${{ matrix.part }} (${{ matrix.title }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.macos_gtk) }}
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
+      PART_APPS: ${{ matrix.apps }}
     steps:
     - uses: actions/checkout@v4
 
@@ -286,13 +373,6 @@ jobs:
         test -n "$bin"
         echo "${bin%/*}" >> "$GITHUB_PATH"
 
-    # P2 and P116 on every platform (2026-11-13), and on macOS the rest of SWEEP_APPS for the sweep below (2026-11-15).
-    # P2 與 P116 在每個平台(2026-11-13);macOS 另建置 SWEEP_APPS 的其餘 app,供下方的 sweep 使用(2026-11-15)。
-    - name: Build the macOS apps (GtkBackend, -gtk4)
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then apps=$(ls testapp/actions/mac/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u); else apps=$SWEEP_APPS; fi
-        for app in $apps; do zsh testapp/compile.zsh -gtk4 "$app"; done
-
     # The screen desktop action-file runs assume, 1920x1080 at scale 1 (check_screen_macos).
     # The runner starts at 1024x768; displayplacer lists 1920x1080 as mode 10 and switches
     # to it (run 43580086002, 2026-11-14). The step fails if the switch does not take.
@@ -309,13 +389,73 @@ jobs:
         now=$(show | head -1); echo "$now"
         test "$now" = "screen 1920x1080 scale 1"
 
-    # The same apps as the iOS and Android sweeps, replayed from actions/mac/ and photographed
-    # (2026-11-15). The launch check above only proves the apps start; this presses them.
-    # Locally 8 of 8 files passed (P2 P8 P12 P114 P116) and each capture showed its expected state.
-    # 與 iOS、Android sweep 相同的 app,從 actions/mac/ 重放並拍照(2026-11-15)。上面的啟動檢查只證明 app 能啟動，
-    # 這一步實際操作它們。本機 8 份檔案全數通過(P2 P8 P12 P114 P116),每張擷圖都顯示預期的狀態。
-    - name: macOS sweep (GtkBackend)
-      run: if [ "$SWEEP_APPS" = all ]; then zsh testapp/sweep_apple.zsh --macos-gtk4; else zsh testapp/sweep_apple.zsh --macos-gtk4 $SWEEP_APPS; fi
+    # One step per ten apps; a skipped step is a group outside this job or not asked for (ci_plan.py).
+    # A failed group does not stop the next ones, but a failed setup does.
+    # 每十支 app 一個步驟；略過的步驟是不在這個工作、或這次沒有要求的組(ci_plan.py)。
+    # 某一組失敗不會擋住後面的組，但前置步驟失敗會。
+    - name: Ready for the groups
+      id: ready
+      run: echo "${{ matrix.apps }}"
+
+    - name: P1-P10
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P1-P10,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P1-P10
+
+    - name: P11-P20
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P11-P20,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P11-P20
+
+    - name: P21-P30
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P21-P30,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P21-P30
+
+    - name: P31-P40
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P31-P40,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P31-P40
+
+    - name: P41-P50
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P41-P50,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P41-P50
+
+    - name: P51-P60
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P51-P60,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P51-P60
+
+    - name: P61-P70
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P61-P70,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P61-P70
+
+    - name: P71-P80
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P71-P80,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P71-P80
+
+    - name: P81-P90
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P81-P90,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P81-P90
+
+    - name: P91-P100
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P91-P100,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P91-P100
+
+    - name: P101-P110
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P101-P110,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P101-P110
+
+    - name: P111-P120
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P111-P120,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P111-P120
+
+    - name: P121-P130
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P121-P130,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P121-P130
+
+    - name: P131-P140
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P131-P140,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P131-P140
+
+    - name: P141-P150
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P141-P150
 
     # P136 across a rebuild: store with one build, read with a re-signed copy (new cdhash, as every ad-hoc
     # rebuild gets). The ad-hoc build must get SecureStorageError.accessDenied at once -- no keychain prompt,
@@ -323,31 +463,24 @@ jobs:
     # 跨越重建的 P136:用一個建置存入，用重新簽章的複本(新的 cdhash,如同每次 ad-hoc 重建)讀取。ad-hoc 建置必須立刻得到
     # SecureStorageError.accessDenied——不跳 keychain 詢問、不卡住——且仍能存入、讀回、移除。
     - name: P136 across a rebuild (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P136 ') }}
       run: zsh testapp/test_support/p136_rebuild_mac.zsh testapp/output/P136-gtk4
-
-    # The sweep exits 0 whatever happened; every row of its table has to be a pass.
-    # sweep 無論結果都以 0 結束；結果表的每一列都必須是 pass。
-    - name: Every macOS GTK action file passes
-      run: |
-        t=testapp/output/macos-gtk4-sweep.csv2
-        csv2 -r -i "$t"
-        total=$(csv2 -r --json -i "$t" | grep -c '"record":' || true)
-        passed=$(csv2 -r --json -i "$t" | grep -c '"result":"pass"' || true)
-        echo "$passed of $total pass"
-        test "$total" -gt 0 && test "$passed" -eq "$total"
 
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
       shell: bash
       run: |
-        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
-        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+        case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        for app in 30 39; do
+          case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
+        done
 
     # Keep the default-renderer failure; capture Cairo separately to isolate the driver path.
     # 保留預設 renderer 的失敗；另拍 Cairo 畫面以隔離驅動路徑。
     - name: Diagnose macOS GTK blend failure with Cairo
-      if: failure()
+      if: ${{ failure() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       env:
         GSK_RENDERER: cairo
         TEST_BACKEND: gtk4
@@ -358,6 +491,7 @@ jobs:
     # reported 46592 differences (2026-12-02). / GtkBackend 依 label 保留文字鍵中的字型與屬性部分；各列字型每個 tick 交替時，
     # SCUI_TEXT_CACHE_CHECK=1 在每次沿用時重建。把相等比較強制為真時回報了 46592 處不同(2026-12-02)。
     - name: Text key style matches a fresh build (GtkBackend, macOS)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       run: |
         t=testapp/output/text-cache-macos-gtk4.txt
         SCUI_TEXT_CACHE_CHECK=1 P132_BENCH=plain:8:busy:420x760 P132_BENCH_FONTS=1 testapp/output/P132-gtk4 > "$t" 2>&1 &
@@ -369,7 +503,7 @@ jobs:
     # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
     # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
     - name: P132 bench (log only)
-      if: always()
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       continue-on-error: true
       run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-macos-gtk4.log 60 testapp/output/P132-gtk4
 
@@ -378,37 +512,27 @@ jobs:
     # Captures are in testapp/output/screenshots/, where test.zsh writes them; the per-file logs are in output/sweep-macos/.
       uses: ./.github/actions/upload-swift-tar
       with:
-        name: macos-gtk4-sweep
+        name: macos-gtk4-sweep-${{ matrix.part }}
         path: |
-          testapp/output/macos-gtk4-sweep.csv2
+          testapp/output/macos-gtk4-sweep-*.csv2
           testapp/output/screenshots/*-macos-gtk4-*.png
           testapp/output/sweep-macos-gtk4/*.log
         if-no-files-found: warn
 
   ios:
-    if: ${{ inputs.only != 'android' }}
+    needs: plan
+    if: ${{ needs.plan.outputs.ios != '[]' }}
     # Xcode 27 (Swift 6.4) is only on the xcode-27 image; macos-26 still has Xcode 26.
     # Xcode 27(Swift 6.4)只在 xcode-27 映像上；macos-26 仍是 Xcode 26。
-    # Two parts (2026-12-09), as the Android job: the build, the sweep and the P132 steps of one job took 89-112 minutes
-    # and ran past the 2-hour limit once (CI 48144650075). Part 1 ends at P116, about 36 of the sweep's 63 minutes, and runs
-    # P119; part 2 has P132 and its text-cache and bench steps (about 16 minutes), so both come to about an hour.
-    # 分成兩部分(2026-12-09),與 Android 工作相同：一個 job 的建置、sweep 與 P132 各步驟要 89-112 分鐘，並曾超過 2 小時上限
-    # (CI 48144650075)。第 1 部分到 P116 為止，約佔 sweep 63 分鐘中的 36 分鐘，並跑 P119;第 2 部分有 P132 及其文字快取與 bench
-    # 步驟(約 16 分鐘),所以兩邊都約一小時。
-    name: ios (${{ matrix.part }}/2)
+    name: ios ${{ matrix.part }} (${{ matrix.title }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-        - part: 1
-          apps: 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P139 P140 P141 P142 P143 P144'
-        - part: 2
-          apps: 'P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138'
+        include: ${{ fromJSON(needs.plan.outputs.ios) }}
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || matrix.apps }}
-      SWEEP_PART: ${{ matrix.part }}
+      PART_APPS: ${{ matrix.apps }}
     steps:
     - uses: actions/checkout@v4
 
@@ -416,18 +540,6 @@ jobs:
     # 下方所有封存檔都由 swift_tar 打開；見 .github/actions/setup-swift-tar。
     - name: Set up swift_tar
       uses: ./.github/actions/setup-swift-tar
-    - name: Apps for this part
-      shell: bash
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then
-          all=($(ls testapp/actions/ios/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u | sort -k1.2n))
-          h=$(( (${#all[@]} + 1) / 2 ))
-          if [ "$SWEEP_PART" = 1 ]; then apps="${all[*]:0:h}"; else apps="${all[*]:h}"; fi
-        else apps=$SWEEP_APPS; fi
-        test -n "$apps"
-        echo "this part: $apps"
-        echo "PART_APPS=$apps" >> "$GITHUB_ENV"
-
     - name: Check out Vendor/swift-winui
       run: git submodule update --init --depth 1 Vendor/swift-winui
 
@@ -453,16 +565,6 @@ jobs:
         xcrun simctl runtime list
         df -h /
 
-    # Built first, in a step of its own: the sweep's 600 s limit per action file then
-    # covers the replay alone. With the build inside it, P114's first file took 550 s
-    # in one run and timed out at 678 s in the next (2026-11-07).
-    # 先在獨立的步驟裡建置，sweep 每份動作檔 600 秒的上限就只涵蓋重放。建置算在裡面時,P114 的第一份檔案
-    # 一次花了 550 秒，下一次在 678 秒逾時(2026-11-07)。
-    - name: Build the iOS apps
-      run: |
-        echo "building: $PART_APPS"
-        for app in $PART_APPS; do zsh testapp/compile.zsh -ios "$app"; done  # one app per call
-
     # The cold simulator, on its own and timed, before the sweep: one replay with nothing to press.
     # It took 6 m 1 s of real time against 14 s user and 6 s sys (run 42889204591, 2026-11-10), so
     # the time is spent waiting on the simulator (its first boot and first launch), not compiling
@@ -472,35 +574,87 @@ jobs:
     # (run 42889204591,2026-11-10),所以時間花在等模擬器(第一次開機與第一次啟動),不是在這裡編譯(這份對照檔不建 XCUITest runner)。
     # 少了這一步，代價落在 sweep 的第一份檔案:P114-back-labels 要 550-699 秒並在 600 秒逾時；有了它是 245 秒。
     - name: Boot the simulator (timed)
-      run: time zsh testapp/test.zsh ${PART_APPS%% *} --ios --showtime 2 --actionfile testapp/actions/ios/_control-no-actions.actions
+      run: apps=($PART_APPS); time zsh testapp/test.zsh "${apps[0]}" --ios --showtime 2 --actionfile testapp/actions/ios/_control-no-actions.actions
 
-    # Builds each app with xcodebuild, installs it on the simulator and replays its
-    # action files through the XCUITest runner (testapp/sweep_apple.zsh).
-    # 以 xcodebuild 建置每支 app、裝到模擬器上，並經由 XCUITest runner 重放它的動作檔。
-    - name: iOS sweep
-      run: zsh testapp/sweep_apple.zsh --ios $PART_APPS
+    # One step per ten apps; a skipped step is a group outside this job or not asked for (ci_plan.py).
+    # A failed group does not stop the next ones, but a failed setup does.
+    # 每十支 app 一個步驟；略過的步驟是不在這個工作、或這次沒有要求的組(ci_plan.py)。
+    # 某一組失敗不會擋住後面的組，但前置步驟失敗會。
+    - name: Ready for the groups
+      id: ready
+      run: echo "${{ matrix.apps }}"
 
-    # The sweep exits 0 whatever happened; every row of its table has to be a pass.
-    # sweep 無論結果都以 0 結束；結果表的每一列都必須是 pass。
-    - name: Every action file passes
-      run: |
-        t=testapp/output/ios-sweep.csv2
-        csv2 -r -i "$t"
-        total=$(csv2 -r --json -i "$t" | grep -c '"record":' || true)
-        passed=$(csv2 -r --json -i "$t" | grep -c '"result":"pass"' || true)
-        echo "$passed of $total pass"
-        test "$total" -gt 0 && test "$passed" -eq "$total"
+    - name: P1-P10
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P1-P10,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P1-P10
+
+    - name: P11-P20
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P11-P20,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P11-P20
+
+    - name: P21-P30
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P21-P30,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P21-P30
+
+    - name: P31-P40
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P31-P40,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P31-P40
+
+    - name: P41-P50
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P41-P50,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P41-P50
+
+    - name: P51-P60
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P51-P60,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P51-P60
+
+    - name: P61-P70
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P61-P70,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P61-P70
+
+    - name: P71-P80
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P71-P80,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P71-P80
+
+    - name: P81-P90
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P81-P90,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P81-P90
+
+    - name: P91-P100
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P91-P100,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P91-P100
+
+    - name: P101-P110
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P101-P110,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P101-P110
+
+    - name: P111-P120
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P111-P120,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P111-P120
+
+    - name: P121-P130
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P121-P130,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P121-P130
+
+    - name: P131-P140
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P131-P140,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P131-P140
+
+    - name: P141-P150
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P141-P150
 
     # P138 push delivery: xcrun simctl push to P138 while it is in front must reach .onRemoteNotification (no APNs
     # token or paid account needed on the simulator); a wait with nothing sent comes first and must see none.
     # P138 推播送達:P138 在前景時以 xcrun simctl push 送出，必須到達 .onRemoteNotification(模擬器不需 APNs token 或付費帳號);先「不送」等待且必須收不到。
     - name: P138 push delivery (simctl push)
-      run: case " $PART_APPS " in *" P138 "*) zsh testapp/test_support/p138_push_ios.zsh ;; *) echo "P138 is not in this part" ;; esac
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P138 ') }}
+      run: zsh testapp/test_support/p138_push_ios.zsh
     # P119 runs its own steps here instead of replaying its action file: it must print SKIP, end by itself and not crash.
     # The Android job runs the same check inside its emulator step (2026-11-19).
     # P119 在這裡自己跑完步驟，不重放動作檔：必須印出 SKIP、自己結束且不當掉。Android 工作在 emulator 步驟裡做同樣的檢查(2026-11-19)。
     - name: P119 ends cleanly
-      if: matrix.part == 1
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P119 ') }}
       run: zsh testapp/test_support/ci_p119_mobile.zsh --ios
 
     # P78 opens URLs instead of replaying its action file: one cold, one while it runs. Under scenes these
@@ -508,23 +662,26 @@ jobs:
     # before 2026-12-17 (A2). / P78 不重放動作檔，而是開啟 URL:一個冷啟動、一個在執行中。在 scene 下它們經由連線選項
     # 與 scene(_:openURLContexts:) 進來，而 UIKitBackend 在 2026-12-17 之前沒有使用它們(A2)。
     - name: P78 receives URLs
-      if: matrix.part == 1
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P78 ') }}
       run: zsh testapp/test_support/p78_send_urls_ios.zsh
 
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
       shell: bash
       run: |
-        case " $PART_APPS " in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
-        case " $PART_APPS " in *" P30 "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png;; esac
+        case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        for app in 30 39; do
+          case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
+        done
 
     # The text size cache must give what a fresh measurement gives: SCUI_TEXT_CACHE_CHECK=1 measures
     # every hit again; a weakened key reported 30 differences in P22 (2026-12-02). / 文字尺寸快取必須與重新量測的結果相同：
     # SCUI_TEXT_CACHE_CHECK=1 讓每次命中都重量；弱化的鍵在 P22 中回報了 30 處不同(2026-12-02)。
     - name: Text size cache matches a fresh measurement (UIKit)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       run: |
-        case " $PART_APPS " in *" P132 "*) ;; *) echo "P132 is not in this part"; exit 0;; esac
         SIMCTL_CHILD_SCUI_TEXT_CACHE_CHECK=1 SIMCTL_CHILD_P132_BENCH_FONTS=1 zsh testapp/test_ios.zsh P132 --no-build --stdout --showtime 8 -- -bench plain:8:busy:420x760
         t=testapp/output/p132-ios-stdout.log
         grep -a "text-cache: DIFFERENT" "$t" | head -5 || true
@@ -534,9 +691,9 @@ jobs:
     # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
     # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
     - name: P132 bench (log only)
-      if: always()
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       continue-on-error: true
-      run: case " $PART_APPS " in *" P132 "*) zsh testapp/test_support/ci_p132_bench_mobile.zsh --ios testapp/output/p132-bench-ios.log 12;; esac
+      run: zsh testapp/test_support/ci_p132_bench_mobile.zsh --ios testapp/output/p132-bench-ios.log 12
 
     - name: Upload captures and logs
       if: always()
@@ -545,75 +702,28 @@ jobs:
       with:
         name: ios-sweep-${{ matrix.part }}
         path: |
-          testapp/output/ios-sweep.csv2
+          testapp/output/ios-sweep-*.csv2
           testapp/output/screenshots/*-ios-*.png
           testapp/output/*.log
         if-no-files-found: warn
 
   android:
+    needs: plan
+    if: ${{ needs.plan.outputs.android != '[]' }}
     # An x86_64 Linux runner: GitHub's Apple Silicon runners cannot nest an emulator,
     # and Linux runners have KVM. The apps are built for x86_64 here (ANDROID_TRIPLE),
     # so the emulator runs them natively; the local machines use arm64.
     # x86_64 Linux runner:GitHub 的 Apple Silicon runner 無法再套一層 emulator,Linux runner 則有 KVM。
     # 這裡的 app 以 x86_64 建置(ANDROID_TRIPLE),emulator 原生執行；本機用的是 arm64。
-    # Two parts (2026-12-08): one sweep of all 25 apps took 63 minutes on one runner and ran past the job's 2-hour limit on a slower one
-    # (CI 48019825780, 48027388625). Part 1 ends at P114, about half the time; P119's own check runs in part 1.
-    # 分成兩部分(2026-12-08):25 支 app 一次 sweep 在某台 runner 上要 63 分鐘，在較慢的 runner 上超過 job 的 2 小時上限
-    # (CI 48019825780、48027388625)。第 1 部分到 P114 為止，約為一半時間;P119 的專屬檢查在第 1 部分。
-    # P76 P77 P86 P95 in part 1 since 2026-12-17: the Mesh3DView apps (lines and points, 1M vertices, translucency, a view filling its window),
-    # so that moving Mesh3D off GLSurfaceView onto ANativeWindow + EGL (ajni-ndk-mesh3d) is checked here; P86 also by pixel expectations.
-    # P76 P77 P86 P95 自 2026-12-17 起在第 1 部分：Mesh3DView 的 app(線與點、百萬頂點、半透明、填滿視窗的 view),
-    # 讓 Mesh3D 由 GLSurfaceView 改為 ANativeWindow + EGL(ajni-ndk-mesh3d)在這裡受檢查;P86 另有像素預期。
-    # P11 P29 P31 P49 P50 P74 since 2026-12-17 (ajni-text-dialogs): sliders, a text editor, alerts, sheet, cover and popover,
-    # the four popover arrow edges, and every picker style -- the widgets whose logic moved from Kotlin into Swift.
-    # P11 P29 P31 P49 P50 P74 自 2026-12-17 起(ajni-text-dialogs):滑桿、文字編輯器、警示框、sheet、cover 與 popover、popover 的四個箭頭方向，
-    # 以及每一種 picker 樣式——也就是邏輯由 Kotlin 移到 Swift 的那些 widget。
-    # Four parts since 2026-12-17: part 1 of two reached 105 of its 120 minutes with 18 apps (CI 50011085964), at about
-    # 5 minutes an app, and the wave-2 branches add about 14 more. Each part now has 9-10 apps; P119's check stays in part 1.
-    # 自 2026-12-17 起分成四部分：兩部分時第 1 部分 18 支 app 用了 120 分鐘上限中的 105 分鐘(CI 50011085964),每支約 5 分鐘，
-    # 而 wave 2 的分支還會再加約 14 支。現在每部分 9-10 支;P119 的檢查仍在第 1 部分。
-    # P41 and P90 since 2026-12-17 (now parts 1 and 3): the DatePicker apps, so that moving the pickers off Kotlin views onto
-    # SwiftView / SwiftViewGroup / SwiftCallback / SwiftDialogFragment (ajni-datepickers) is checked here; P41 also by expect lines.
-    # P41 與 P90 自 2026-12-17 起(現在在第 1 與第 3 部分):DatePicker 的 app,讓選擇器由 Kotlin view 改為
-    # SwiftView / SwiftViewGroup / SwiftCallback / SwiftDialogFragment(ajni-datepickers)在這裡受檢查;P41 另有 expect 行。
-    # P23 P43 (part 1), P47 P53 (part 2), P112 (part 4) since 2026-12-17: the drawers moved from Kotlin into Swift (ajni-drawers), with pixel expects.
-    # P23 P43(第 1 部分)、P47 P53(第 2 部分)、P112(第 4 部分)自 2026-12-17 起：由 Kotlin 移到 Swift 的繪圖類別(ajni-drawers),附像素預期。
-    # P134 in part 4 since 2026-12-17 (ajni-containers-simple): an androidx Fragment through AndroidxFragmentRepresentable,
-    # whose container moved from Kotlin into Swift and had no app before. It is in every SWEEP_APPS list too.
-    # P134 自 2026-12-17 起在第 4 部分(ajni-containers-simple):經由 AndroidxFragmentRepresentable 承載的 androidx Fragment,
-    # 它的容器由 Kotlin 移到 Swift,之前沒有任何 app。它也在每一份 SWEEP_APPS 清單裡。
-    # P135 in part 4 since 2026-12-19 (ajni-webview-media): a page in WebView asks getUserMedia for the
-    # camera and microphone through WebChromeClient.onPermissionRequest; P135-grant and P135-deny.
-    # P135 自 2026-12-19 起在第 4 部分(ajni-webview-media):WebView 中的頁面經 WebChromeClient.onPermissionRequest
-    # 以 getUserMedia 索取相機與麥克風；有 P135-grant 與 P135-deny。
-    # P65 (part 1), P67 (part 2), P10 P72 (part 3), P108 (part 4) since 2026-12-17 (ajni-containers-gesture): the gesture containers (P65 drag, pinch, rotate; P72 scroll)
-    # and the CustomContainer touch paths they share with buttons (P10 elevation order, P41 overflow taps, P108 a touch through an animation matrix, P67 button names); P65 and P72 by expect lines.
-    # P65(第 1 部分)、P67(第 2 部分)、P10 P72(第 3 部分)、P108(第 4 部分)自 2026-12-17 起(ajni-containers-gesture):手勢容器(P65 拖曳、縮放、旋轉;P72 捲動),
-    # 以及它們與按鈕共用的 CustomContainer 觸控路徑(P10 elevation 順序、P41 溢出點擊、P108 經 animation matrix 的觸控、P67 按鈕名稱);P65 與 P72 另有 expect 行。
-    # P16 (part 1), P71 (part 2), P19 P55 (part 3) since 2026-12-17 (ajni-listeners): list selection, unhandled-key, menu item and
-    # button press listeners now run their logic in Swift through SwiftCallback; each file has a log-contains expect only that listener meets.
-    # P16(第 1 部分)、P71(第 2 部分)、P19 P55(第 3 部分)自 2026-12-17 起(ajni-listeners):清單選取、unhandled-key、選單項目與按鈕按壓的
-    # listener 現經由 SwiftCallback 在 Swift 中執行；每個檔案都有一行只有該 listener 能滿足的 log-contains 預期。
-    # P103 in part 4 since 2026-12-17 (ajni-listeners): the long-press listener, now in Swift; its action file is measured for pixel_6.
-    # P103 自 2026-12-17 起在第 4 部分(ajni-listeners):長按 listener 現在在 Swift 中；它的動作檔依 pixel_6 量測。
-    name: android (${{ matrix.part }}/4)
+    name: android ${{ matrix.part }} (${{ matrix.title }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-        - part: 1
-          apps: 'P2 P8 P11 P12 P16 P23 P30 P31 P39 P41 P43 P48 P65 P141 P142'
-        - part: 2
-          apps: 'P47 P49 P53 P67 P70 P71 P76 P77 P86 P91 P95 P101 P114 P139 P140 P143 P144'
-        - part: 3
-          apps: 'P10 P19 P29 P50 P55 P72 P74 P90 P116 P120 P121 P122 P123 P124'
-        - part: 4
-          apps: 'P103 P108 P112 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138'
+        include: ${{ fromJSON(needs.plan.outputs.android) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || matrix.apps }}
-      SWEEP_PART: ${{ matrix.part }}
+      PART_APPS: ${{ matrix.apps }}
       ANDROID_TRIPLE: x86_64-unknown-linux-android36
       ANDROID_NDK_VERSION: 30.0.16248370
       SCUI_ANDROID_SOFTWARE_GL: 1  # no GPU on this runner; see test_android.zsh / 這台 runner 沒有 GPU
@@ -723,21 +833,8 @@ jobs:
         working-directory: "~"  # quoted: a bare ~ is YAML's null, and the input arrived empty (run 50461845348)
 
     - name: Android staged-save JVM regression tests
+      if: ${{ needs.plan.outputs.core == 'true' && matrix.part == 1 }}
       run: testapp/androidContainer/gradleProject/gradlew --project-dir testapp/androidUnitTests --no-daemon test
-
-    # Which apps this part sweeps: the matrix list, or with full=true every Android action file's app, split in four by position.
-    # 這一部分要 sweep 的 app:matrix 的清單；full=true 時則是每個 Android 動作檔的 app,依順序分成四份。
-    - name: Apps for this part
-      shell: bash
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then
-          all=($(ls testapp/actions/android/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u | sort -k1.2n))
-          q=$(( (${#all[@]} + 3) / 4 ))
-          apps="${all[*]:$(( (SWEEP_PART - 1) * q )):q}"
-        else apps=$SWEEP_APPS; fi
-        test -n "$apps"
-        echo "this part: $apps"
-        echo "PART_APPS=$apps" >> "$GITHUB_ENV"
 
     # The emulator-runner action runs `sdkmanager --install` for these packages, and sdkmanager
     # unzips what it downloads. Installed here first through swift_tar, with the package.xml
@@ -760,10 +857,14 @@ jobs:
         fi
       shell: bash
 
+    - name: Ready for the group
+      id: ready
+      run: echo "${{ matrix.apps }}"
+
     # Builds, packages and installs each app, then replays its action files
     # (testapp/sweep_android.zsh), on an emulator this step starts.
     # 建置、打包並安裝每支 app,再重放它的動作檔(sweep_android.zsh),在這一步啟動的 emulator 上。
-    - name: Android sweep
+    - name: ${{ matrix.title }}
       uses: reactivecircus/android-emulator-runner@v2
       with:
         api-level: 36
@@ -773,18 +874,19 @@ jobs:
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
         script: |
-          mkdir -p testapp/output && zsh testapp/sweep_android.zsh $PART_APPS 2>&1 | tee testapp/output/android-sweep-stdout.txt
-          [ "$SWEEP_PART" != 1 ] || zsh testapp/test_support/ci_p119_mobile.zsh --android
-          case " $PART_APPS " in *" P132 "*) zsh testapp/test_support/ci_p132_bench_mobile.zsh --android testapp/output/p132-bench-android.log 12 || echo "P132 bench failed (log only)" ;; esac
-          case " $PART_APPS " in *" P138 "*) zsh testapp/test_support/p138_push_android.zsh ;; esac
-          case " $PART_APPS " in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
-          case " $PART_APPS " in *" P143 "*) adb shell dumpsys vibrator_manager > testapp/output/p143-vibrator.log ;; esac
+          zsh testapp/test_support/ci_group.zsh --android ${{ matrix.title }} || touch testapp/output/group-failed
+          case "$PART_APPS" in *" P119 "*) zsh testapp/test_support/ci_p119_mobile.zsh --android ;; esac
+          case "$PART_APPS" in *" P132 "*) zsh testapp/test_support/ci_p132_bench_mobile.zsh --android testapp/output/p132-bench-android.log 12 || echo "P132 bench failed (log only)" ;; esac
+          case "$PART_APPS" in *" P138 "*) zsh testapp/test_support/p138_push_android.zsh ;; esac
+          case "$PART_APPS" in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
+          case "$PART_APPS" in *" P143 "*) adb shell dumpsys vibrator_manager > testapp/output/p143-vibrator.log ;; esac
+          test ! -e testapp/output/group-failed  # last, so the checks above still ran / 放在最後，上面的檢查才都有執行
 
-    # Saved even when a row fails, but only once P2 was packaged: a cache from a failed download would
+    # Saved even when a row fails, but only once an app was packaged: a cache from a failed download would
     # be incomplete, and a later run would take it as an exact hit. Part 1 only: one artifact per name and run.
-    # 即使有列失敗也會存，但只在 P2 已打包時：下載失敗時存下的快取不完整，之後的執行卻會當成完全相符。只有第 1 部分存：每次執行同名 artifact 只能有一個。
+    # 即使有列失敗也會存，但只在已有 app 打包時：下載失敗時存下的快取不完整，之後的執行卻會當成完全相符。只有第 1 部分存：每次執行同名 artifact 只能有一個。
     - name: Save the Gradle downloads
-      if: always() && matrix.part == 1 && steps.gradle-cache.outputs.cache-hit != 'true' && hashFiles('testapp/.androidApk/P2.apk') != ''
+      if: always() && matrix.part == 1 && steps.gradle-cache.outputs.cache-hit != 'true' && hashFiles('testapp/.androidApk/*.apk') != ''
       continue-on-error: true
       uses: ./.github/actions/upload-swift-tar
       with:
@@ -796,23 +898,16 @@ jobs:
           .gradle/caches/modules-2
           .gradle/wrapper
 
-    # The sweep exits 0 whatever happened. Its last count line is the verdict: a row passes
-    # when test.zsh exited 0 and the app launched (sweep_android.zsh), and none may fail.
-    # sweep 無論結果都以 0 結束。最後那行計數就是結論：test.zsh 以 0 結束且 app 有啟動才算通過，不能有任何一列失敗。
-    - name: Every action file passes
-      run: |
-        csv2 -r -i testapp/output/android-sweep.csv2
-        line=$(grep -E '^[0-9]+ launched, [0-9]+ did not' testapp/output/android-sweep-stdout.txt)
-        echo "$line"
-        echo "$line" | grep -qE '^[1-9][0-9]* launched, 0 did not'
-
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
       shell: bash
       run: |
-        case " $PART_APPS " in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
-        case " $PART_APPS " in *" P30 "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png;; esac
+        case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        for app in 30 39; do
+          case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
+        done
 
     - name: Upload captures and logs
       if: always()
@@ -821,23 +916,30 @@ jobs:
       with:
         name: android-sweep-${{ matrix.part }}
         path: |
-          testapp/output/android-sweep.csv2
+          testapp/output/android-sweep-*.csv2
           testapp/output/android-sweep-stdout.txt
           testapp/output/screenshots/*-android-*.png
           testapp/output/*.log
         if-no-files-found: warn
 
   linux:
-    if: ${{ inputs.only != 'android' }}
+    needs: plan
+    if: ${{ needs.plan.outputs.linux != '[]' }}
     # Ubuntu 26.04 since 2026-11-17, the user's choice: the same release as this
     # machine's WSL, so GTK is 4.22 on both. On 24.04 (GTK 4.14.5) P8's closing
     # vertical scroll never reached the outer view, while WSL's 4.22.4 passed on bare
     # Xvfb and with openbox (todo.md). develop requires GTK 4.22 (gtk_helpers.c); 4.14 lives on Ubuntu-24-04-branch.
     # 自 2026-11-17 起用 Ubuntu 26.04,使用者的選擇：與本機 WSL 同一版，兩邊的 GTK 都是 4.22。在 24.04(GTK 4.14.5)上 P8 最後的
     # 垂直捲動到不了外層，而 WSL 的 4.22.4 在純 Xvfb 與加 openbox 時都通過(todo.md);develop 要求 GTK 4.22(gtk_helpers.c);4.14 由 Ubuntu-24-04-branch 支援。
+    name: linux ${{ matrix.part }} (${{ matrix.title }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.linux) }}
     runs-on: ubuntu-26.04
+    timeout-minutes: 180
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
+      PART_APPS: ${{ matrix.apps }}
     steps:
     - uses: actions/checkout@v4
 
@@ -893,9 +995,11 @@ jobs:
       run: zsh testapp/test_support/with_secret_service.zsh true
 
     - name: Build GtkBackend
+      if: ${{ needs.plan.outputs.core == 'true' && matrix.part == 1 }}
       run: SCUI_HOST_BACKENDS_ONLY=1 swift build --target GtkBackend
 
     - name: Test
+      if: ${{ needs.plan.outputs.core == 'true' && matrix.part == 1 }}
       run: SCUI_HOST_BACKENDS_ONLY=1 SCUI_SECURE_STORE_TESTS=1 zsh testapp/test_support/with_secret_service.zsh xvfb-run --auto-servernum swift test
 
     # compile.zsh records each executable in output/build-manifest.csv2 through csv2.
@@ -914,14 +1018,6 @@ jobs:
         "$bin" --version
         echo "${bin%/*}" >> "$GITHUB_PATH"
 
-    # P2 and P116 on every platform (2026-11-13); see the windows job. Since
-    # 2026-11-15 all of SWEEP_APPS, SCUI_DEBUG=1 so -actionfile is compiled in.
-    # P2 與 P116 在每個平台(2026-11-13);見 windows 工作。自 2026-11-15 起建置整個 SWEEP_APPS,以 SCUI_DEBUG=1 編入 -actionfile。
-    - name: Build SWEEP_APPS (GtkBackend, SCUI_DEBUG=1)
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then apps=$(ls testapp/actions/wsl/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u); else apps=$SWEEP_APPS; fi
-        for app in $apps; do SCUI_DEBUG=1 zsh testapp/compile.zsh "$app"; done
-
     # The X screen a replay would see (todo item 14): 1920x1080, as WSLg's here and
     # as test.zsh's check_screen_wsl expects. xvfb-run's own default is 640x480x8.
     # 重放會看到的 X 螢幕(todo 第 14 項):1920x1080,與這裡 WSLg 的相同，也是 test.zsh 的 check_screen_wsl 預期的值。
@@ -929,55 +1025,79 @@ jobs:
     - name: Screen (1920x1080, as the action files assume)
       run: xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" xrandr --current
 
+    # One step per ten apps; a skipped step is a group outside this job or not asked for (ci_plan.py).
+    # A failed group does not stop the next ones, but a failed setup does.
+    # 每十支 app 一個步驟；略過的步驟是不在這個工作、或這次沒有要求的組(ci_plan.py)。
+    # 某一組失敗不會擋住後面的組，但前置步驟失敗會。
+    - name: Ready for the groups
+      id: ready
+      run: echo "${{ matrix.apps }}"
+
+    - name: P1-P10
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P1-P10,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P1-P10
+
+    - name: P11-P20
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P11-P20,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P11-P20
+
+    - name: P21-P30
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P21-P30,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P21-P30
+
+    - name: P31-P40
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P31-P40,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P31-P40
+
+    - name: P41-P50
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P41-P50,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P41-P50
+
+    - name: P51-P60
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P51-P60,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P51-P60
+
+    - name: P61-P70
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P61-P70,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P61-P70
+
+    - name: P71-P80
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P71-P80,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P71-P80
+
+    - name: P81-P90
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P81-P90,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P81-P90
+
+    - name: P91-P100
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P91-P100,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P91-P100
+
+    - name: P101-P110
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P101-P110,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P101-P110
+
+    - name: P111-P120
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P111-P120,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P111-P120
+
+    - name: P121-P130
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P121-P130,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P121-P130
+
+    - name: P131-P140
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P131-P140,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P131-P140
+
+    - name: P141-P150
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P141-P150
+
     - name: Launch P2 and P116 (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
       run: |
-        xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh testapp/test_support/ci_launch_check.zsh 20 - testapp/output/P2
-        xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh testapp/test_support/ci_launch_check.zsh 20 appear-to-hop testapp/output/P116
-
-    # The same apps as the other sweeps, replayed from actions/wsl/ and photographed
-    # (2026-11-15, the user's request: every platform replays and photographs the CI
-    # app set). testapp/sweep_desktop.zsh launches each app itself with -actionfile,
-    # since test.zsh reaches Linux only through wsl.exe; xdotool does the clicks.
-    # A window manager (openbox) runs inside the Xvfb session since 2026-11-17, the
-    # user's decision: without one GTK drew no title bar, so P2's #401 check (the
-    # maximise button returns) could not be seen in the capture. It also tells apart
-    # the causes of P8-scroll-strip-sideways step 6 failing on bare Xvfb (todo.md);
-    # that file now fails its row through `# expect:` when the outer view stays put.
-    # 與其他 sweep 相同的 app,從 actions/wsl/ 重放並拍照(2026-11-15,使用者的要求：每個平台都重放並拍攝 CI 的 app 組)。
-    # testapp/sweep_desktop.zsh 自己以 -actionfile 啟動每支 app,因為 test.zsh 只能經 wsl.exe 抵達 Linux;點擊由 xdotool 完成。
-    # 自 2026-11-17 起 Xvfb 工作階段裡執行視窗管理員(openbox),使用者的決定：沒有它時 GTK 不畫標題列,P2 的 #401 檢查(最大化鈕
-    # 回來)在擷圖裡看不到。它也能分辨 P8-scroll-strip-sideways 第 6 步在純 Xvfb 上失敗的成因(todo.md);外層不動時，該檔現在
-    # 經由 `# expect:` 讓該列失敗。
-    # The sweep starts once openbox announces itself on the root window, and the step
-    # fails if it has not within 30 s: a fixed 2 s wait let P101, the first app, start
-    # with no window manager, and its window was never mapped (CI run 46517132332).
-    # openbox 在根視窗上宣告自己之後 sweep 才開始,30 秒內沒有宣告則此步驟失敗：固定等 2 秒曾讓第一支 app(P101)在沒有視窗管理員時
-    # 啟動，其視窗從未映射(CI run 46517132332)。
-    # dunst is the session bus's notification server, as a desktop session has one: P137 posts
-    # through it, and without one it reports notifications unavailable and fails (2026-12-19).
-    # dunst 是 session bus 上的通知伺服器，如同桌面 session:P137 經由它送出通知，沒有它就回報不可用並失敗(2026-12-19)。
-    - name: Linux sweep (GtkBackend, openbox on Xvfb)
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then set --; else set -- $SWEEP_APPS; fi
-        zsh testapp/test_support/with_secret_service.zsh xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" \
-          zsh -c 'openbox >/dev/null 2>&1 & dunst >/dev/null 2>&1 & for i in {1..60}; do
-              xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id" && break; sleep 0.5
-            done
-            if ! xprop -root _NET_SUPPORTING_WM_CHECK | grep "window id"; then
-              echo "openbox did not start within 30 s" >&2; exit 1
-            fi
-            zsh testapp/sweep_desktop.zsh --linux "$@"' sweep "$@"
-
-    # The sweep exits 0 whatever happened; every row of its table has to be a pass.
-    # sweep 無論結果都以 0 結束；結果表的每一列都必須是 pass。
-    - name: Every Linux action file passes
-      run: |
-        t=testapp/output/linux-sweep.csv2
-        csv2 -r -i "$t"
-        total=$(csv2 -r --json -i "$t" | grep -c '"record":' || true)
-        passed=$(csv2 -r --json -i "$t" | grep -c '"result":"pass"' || true)
-        echo "$passed of $total pass"
-        test "$total" -gt 0 && test "$passed" -eq "$total"
+        case "$PART_APPS" in *" P2 "*) xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh testapp/test_support/ci_launch_check.zsh 20 - testapp/output/P2 ;; esac
+        case "$PART_APPS" in *" P116 "*) xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh testapp/test_support/ci_launch_check.zsh 20 appear-to-hop testapp/output/P116 ;; esac
 
     # P138 push delivery: KUnifiedPush as the D-Bus distributor (ntfy.sh behind it) on a private session bus, a push
     # POSTed to the endpoint P138 got, which must reach .onRemoteNotification; a wait with nothing sent comes first and
@@ -985,6 +1105,7 @@ jobs:
     # P138 推播送達:私有 session bus 上以 KUnifiedPush 為 D-Bus distributor(後面是 ntfy.sh),POST 一則推播到 P138 取得的端點，
     # 必須到達 .onRemoteNotification;先「不送」等待且必須收不到。只在這裡安裝，所以上面的 sweep 沒有 distributor(P138 回答 .serviceUnavailable)。
     - name: P138 push delivery (GtkBackend, UnifiedPush over D-Bus)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P138 ') }}
       run: |
         sudo apt-get install -y kunifiedpush dbus-daemon
         xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" dbus-run-session -- zsh testapp/test_support/p138_push_linux.zsh testapp/output/P138
@@ -996,7 +1117,7 @@ jobs:
     # sweep 的機器沒有震動器，所以 P143 那一列只證明「unavailable」。這裡經由 /dev/uinput 建立一個，證明經由核心與 feedbackd 都能
     # 「played」,並證明 app 無權開啟的裝置會失敗。feedbackd 在 sweep 之後才於此安裝，所以 sweep 執行時沒有它。
     - name: P143 with a virtual vibrator (Linux)
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P143 ') }}
       run: |
         sudo apt-get install -y --no-install-recommends feedbackd
         zsh testapp/test_support/with_secret_service.zsh zsh testapp/test_support/ci_p143_vibrator.zsh \
@@ -1006,7 +1127,7 @@ jobs:
     # file on the clipboard, and a stand-in application is handed it. Nothing is sent.
     # Linux 上的分享表單是 GtkBackend 自己的，所以也測試它的目標:Copy 把檔案放上剪貼簿，替身 app 會收到它。不送出任何東西。
     - name: P144 targets (Linux)
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P144 ') }}
       run: |
         sudo apt-get install -y --no-install-recommends xclip desktop-file-utils
         zsh testapp/test_support/with_secret_service.zsh zsh testapp/test_support/ci_p144_targets.zsh \
@@ -1015,16 +1136,20 @@ jobs:
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
       shell: bash
       run: |
-        python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
-        python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+        case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        for app in 30 39; do
+          case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
+        done
 
     # GtkBackend keeps the font and attribute part of its text key per label; with the rows' fonts
     # flipping every tick, SCUI_TEXT_CACHE_CHECK=1 rebuilds it on each reuse. Equality forced true
     # reported 46592 differences (2026-12-02). / GtkBackend 依 label 保留文字鍵中的字型與屬性部分；各列字型每個 tick 交替時，
     # SCUI_TEXT_CACHE_CHECK=1 在每次沿用時重建。把相等比較強制為真時回報了 46592 處不同(2026-12-02)。
     - name: Text key style matches a fresh build (GtkBackend, Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       run: |
         t=testapp/output/text-cache-linux.txt
         xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh -c 'GDK_BACKEND=x11 SCUI_TEXT_CACHE_CHECK=1 P132_BENCH=plain:8:busy:420x760 P132_BENCH_FONTS=1 timeout 10 testapp/output/P132' > "$t" 2>&1 || true
@@ -1035,7 +1160,7 @@ jobs:
     # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
     # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
     - name: P132 bench (log only)
-      if: always()
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       continue-on-error: true
       run: xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh -c 'openbox >/dev/null 2>&1 & sleep 2; GDK_BACKEND=x11 zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-linux.log 60 testapp/output/P132'
 
@@ -1043,9 +1168,9 @@ jobs:
       if: always()
       uses: ./.github/actions/upload-swift-tar
       with:
-        name: linux-sweep
+        name: linux-sweep-${{ matrix.part }}
         path: |
-          testapp/output/linux-sweep.csv2
+          testapp/output/linux-sweep-*.csv2
           testapp/output/screenshots/*-linux-final-*.png
           testapp/output/sweep-linux/*.log
           testapp/output/sweep-linux/*-desktop.png
@@ -1057,10 +1182,17 @@ jobs:
         if-no-files-found: warn
 
   windows:
-    if: ${{ inputs.only != 'android' }}
+    needs: plan
+    if: ${{ needs.plan.outputs.windows != '[]' }}
+    name: windows ${{ matrix.part }} (${{ matrix.title }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.windows) }}
     runs-on: windows-latest
+    timeout-minutes: 180
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
+      PART_APPS: ${{ matrix.apps }}
       # P138: an Azure app id WNS does not know, so CreateChannelAsync is reached and WNS's own answer is logged
       # (a real one is the user's Entra app registration). / WNS 不認得的 Azure app id,讓 CreateChannelAsync 被呼叫並記下 WNS 的回答。
       SCUI_WNS_REMOTE_ID: 00000000-0000-4000-8000-000000000138
@@ -1147,6 +1279,7 @@ jobs:
         echo "SCUI_SWIFT_TOOLSET=$toolset" >> "$GITHUB_ENV"
 
     - name: Build WinUIBackend
+      if: ${{ needs.plan.outputs.core == 'true' && matrix.part == 1 }}
       # The exit code in hex: this step has ended with a bare "exit code 1" and no message just
       # after resolving packages (runs 50917127058, ajni-push twice), and pwsh reports a crash as 1 too.
       # 以十六進位印出結束碼：這一步曾在解析套件之後無訊息地以 1 結束,而 pwsh 對當掉也回報 1。
@@ -1189,17 +1322,6 @@ jobs:
         # 無法載入的 csv2 在這裡就失敗，而不是之後默默失敗(macOS,2026-11-15)。
         "$bin" --version
         cygpath -w "${bin%/*}" >> "$GITHUB_PATH"
-
-    # SWEEP_APPS through testapp/compile.zsh, the way W11 builds them, SCUI_DEBUG=1 so
-    # -actionfile is compiled in (2026-11-15; P114 alone from 2026-11-10, P2 and P116
-    # from 2026-11-13). Two jobs: four once cost the runner its memory (2026-11-10).
-    # 以 testapp/compile.zsh 建置 SWEEP_APPS(與 W11 相同),SCUI_DEBUG=1 以編入 -actionfile(2026-11-15;2026-11-10 起只有 P114,
-    # 2026-11-13 起加上 P2 與 P116)。兩個 job:四個曾耗盡 runner 記憶體(2026-11-10)。
-    - name: Build SWEEP_APPS (WinUIBackend, SCUI_DEBUG=1)
-      shell: bash
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then apps=$(ls testapp/actions/win/P*.actions | sed -E 's|.*/(P[0-9]+)-.*|\1|' | sort -u); else apps=$SWEEP_APPS; fi
-        for app in $apps; do SCUI_DEBUG=1 SCUI_BUILD_JOBS=2 zsh testapp/compile.zsh "$app"; done
 
     # The WinUI apps need the Windows App Runtime 2.6 (bindings built against Windows App
     # SDK 2.6.5), which this image does not have. Pinned to 2.6.5; the installer's
@@ -1253,11 +1375,95 @@ jobs:
         printf '%s\n' "$after"
         printf '%s\n' "$after" | grep -q 'effective dpi 120 '
 
+    # One step per ten apps; a skipped step is a group outside this job or not asked for (ci_plan.py).
+    # A failed group does not stop the next ones, but a failed setup does.
+    # 每十支 app 一個步驟；略過的步驟是不在這個工作、或這次沒有要求的組(ci_plan.py)。
+    # 某一組失敗不會擋住後面的組，但前置步驟失敗會。
+    - name: Ready for the groups
+      id: ready
+      run: echo "${{ matrix.apps }}"
+
+    - name: P1-P10
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P1-P10,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P1-P10
+
+    - name: P11-P20
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P11-P20,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P11-P20
+
+    - name: P21-P30
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P21-P30,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P21-P30
+
+    - name: P31-P40
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P31-P40,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P31-P40
+
+    - name: P41-P50
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P41-P50,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P41-P50
+
+    - name: P51-P60
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P51-P60,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P51-P60
+
+    - name: P61-P70
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P61-P70,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P61-P70
+
+    - name: P71-P80
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P71-P80,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P71-P80
+
+    - name: P81-P90
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P81-P90,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P81-P90
+
+    - name: P91-P100
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P91-P100,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P91-P100
+
+    - name: P101-P110
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P101-P110,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P101-P110
+
+    - name: P111-P120
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P111-P120,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P111-P120
+
+    - name: P121-P130
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P121-P130,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P121-P130
+
+    - name: P131-P140
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P131-P140,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P131-P140
+
+    - name: P141-P150
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P141-P150
+
     - name: Launch P2 and P116 (WinUIBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
       shell: bash
       run: |
-        zsh testapp/test_support/ci_launch_check.zsh 20 - testapp/output/P2-WinUI.exe
-        zsh testapp/test_support/ci_launch_check.zsh 20 appear-to-hop testapp/output/P116-WinUI.exe
+        case "$PART_APPS" in *" P2 "*) zsh testapp/test_support/ci_launch_check.zsh 20 - testapp/output/P2-WinUI.exe ;; esac
+        case "$PART_APPS" in *" P116 "*) zsh testapp/test_support/ci_launch_check.zsh 20 appear-to-hop testapp/output/P116-WinUI.exe ;; esac
 
     # Each app has to show its own window. Staying up is not enough on Windows: with no
     # Windows App Runtime the loader leaves a "This application could not be started"
@@ -1267,6 +1473,7 @@ jobs:
     # 留下「This application could not be started」對話框,run 43376857271 的 P2 就是這樣通過 20 秒檢查的。
     # 這是在 run 43381098541 經由 MainWindowTitle 看到的。
     - name: P2 and P116 show their own windows (WinUIBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
       run: |
         # A crash dump of anything that dies here, read with the SDK's cdb: P116 exited
         # 0xC0000409 in run 43389319635 (fail-fast: a Swift trap or a CRT invalid parameter).
@@ -1277,6 +1484,7 @@ jobs:
         $apps = [ordered]@{ "P2-WinUI.exe" = "P2 WinUI controls and styling"; "P116-WinUI.exe" = "P116 layout timing" }
         $failed = 0
         foreach ($exe in $apps.Keys) {
+          if ($env:PART_APPS -notlike "* $($exe.Split('-')[0]) *") { continue }
           $p = Start-Process -FilePath "testapp/output/$exe" -PassThru; $null = $p.Handle  # keeps the handle, so ExitCode is readable after it exits
           Start-Sleep -Seconds 15
           $p.Refresh()
@@ -1291,41 +1499,21 @@ jobs:
         }
         if ($failed) { throw "$failed app(s) did not show their own window" }
 
-    # The same apps as the other sweeps, replayed from actions/win/ through test.zsh
-    # (testapp/sweep_desktop.zsh) at 1920x1080 and 125%, and photographed (2026-11-15,
-    # the user's request: every platform replays and photographs the CI app set). Locally all 8 files passed and each capture was checked against its file's header.
-    # 與其他 sweep 相同的 app,經 test.zsh(testapp/sweep_desktop.zsh)在 1920x1080、125% 下從 actions/win/ 重放並拍照
-    # (2026-11-15,使用者的要求：每個平台都重放並拍攝 CI 的 app 組)。本機 8 份全部通過，每張擷圖都對照檔頭核對過。
-    - name: Windows sweep (WinUIBackend)
-      shell: bash
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then set --; else set -- $SWEEP_APPS; fi
-        zsh testapp/sweep_desktop.zsh --windows "$@"
-
-    # The sweep exits 0 whatever happened; every row of its table has to be a pass.
-    # sweep 無論結果都以 0 結束；結果表的每一列都必須是 pass。
-    - name: Every Windows action file passes
-      shell: bash
-      run: |
-        t=testapp/output/windows-sweep.csv2
-        csv2 -r -i "$t"
-        total=$(csv2 -r --json -i "$t" | grep -c '"record":' || true)
-        passed=$(csv2 -r --json -i "$t" | grep -c '"result":"pass"' || true)
-        echo "$passed of $total pass"
-        test "$total" -gt 0 && test "$passed" -eq "$total"
-
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
       shell: bash
       run: |
-        python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
-        python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+        case "$PART_APPS" in *" P132 "*) python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        for app in 30 39; do
+          case "$PART_APPS" in *" P$app "*) python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
+        done
 
     # A log, not a verdict: what blending over the window costs on this runner (2026-12-01).
     # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-01)。
     - name: P132 bench (log only)
-      if: always()
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       continue-on-error: true
       shell: bash
       run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-windows.log 60 testapp/output/P132-WinUI.exe
@@ -1343,9 +1531,9 @@ jobs:
       if: always()
       uses: ./.github/actions/upload-swift-tar
       with:
-        name: windows-sweep
+        name: windows-sweep-${{ matrix.part }}
         path: |
-          testapp/output/windows-sweep.csv2
+          testapp/output/windows-sweep-*.csv2
           testapp/output/screenshots/*-windows-final-*.png
           testapp/output/sweep-windows/*.log
           testapp/output/p132-bench-windows.log
@@ -1358,17 +1546,24 @@ jobs:
         Get-ChildItem testapp/output -ErrorAction SilentlyContinue | Format-Table Name,Length -AutoSize
         if (Test-Path testapp/.compile-work-winui) { "{0:N1} GB in .compile-work-winui" -f ((Get-ChildItem testapp/.compile-work-winui -Recurse -File -Force | Measure-Object Length -Sum).Sum / 1GB) }
 
-  # GtkBackend on Windows (-gtk4), with the same SWEEP_APPS as every other platform (2026-11-25, the
+  # GtkBackend on Windows (-gtk4), with the same apps as every other platform (2026-11-25, the
   # user: "add CI/CD like other platforms, same amount of Pn"). No job built or ran GTK on Windows
   # before, so P91 losing keys there passed unseen. A file with a `-gtk4` twin in actions/win uses
   # the twin; the rest use the WinUI file (sweep_desktop.zsh --windows-gtk4).
-  # Windows 上的 GtkBackend(-gtk4),SWEEP_APPS 與其他平台相同(2026-11-25,使用者:「像其他平台一樣加 CI/CD,Pn 數量相同」)。
+  # Windows 上的 GtkBackend(-gtk4),app 與其他平台相同(2026-11-25,使用者:「像其他平台一樣加 CI/CD,Pn 數量相同」)。
   # 之前沒有工作在 Windows 上建置或執行 GTK,所以 P91 在那裡漏掉按鍵也沒人看見。actions/win 有 `-gtk4` 對應檔的用它，其餘用 WinUI 的檔案。
   windows-gtk:
-    if: ${{ inputs.only != 'android' }}
+    needs: plan
+    if: ${{ needs.plan.outputs.windows_gtk != '[]' }}
+    name: windows-gtk ${{ matrix.part }} (${{ matrix.title }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.windows_gtk) }}
     runs-on: windows-latest
+    timeout-minutes: 180
     env:
-      SWEEP_APPS: ${{ inputs.full && 'all' || 'P2 P8 P12 P30 P39 P48 P70 P91 P101 P114 P116 P119 P120 P121 P122 P123 P124 P125 P126 P127 P128 P129 P130 P131 P132 P133 P134 P135 P136 P137 P138 P139 P140 P141 P142 P143 P144' }}
+      PART_APPS: ${{ matrix.apps }}
       # P138: an Azure app id WNS does not know, so CreateChannelAsync is reached and WNS's own answer is logged
       # (a real one is the user's Entra app registration). / WNS 不認得的 Azure app id,讓 CreateChannelAsync 被呼叫並記下 WNS 的回答。
       SCUI_WNS_REMOTE_ID: 00000000-0000-4000-8000-000000000138
@@ -1483,17 +1678,6 @@ jobs:
         "$bin" --version
         cygpath -w "${bin%/*}" >> "$GITHUB_PATH"
 
-    # SWEEP_APPS through testapp/compile.zsh, the way W11 builds them, SCUI_DEBUG=1 so
-    # -actionfile is compiled in (2026-11-15; P114 alone from 2026-11-10, P2 and P116
-    # from 2026-11-13). Two jobs: four once cost the runner its memory (2026-11-10).
-    # 以 testapp/compile.zsh 建置 SWEEP_APPS(與 W11 相同),SCUI_DEBUG=1 以編入 -actionfile(2026-11-15;2026-11-10 起只有 P114,
-    # 2026-11-13 起加上 P2 與 P116)。兩個 job:四個曾耗盡 runner 記憶體(2026-11-10)。
-    - name: Build SWEEP_APPS (GtkBackend, SCUI_DEBUG=1)
-      shell: bash
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then apps=$(ls testapp/actions/win/P*.actions | sed -E "s|.*/(P[0-9]+)-.*|\1|" | sort -u); else apps=$SWEEP_APPS; fi
-        for app in $apps; do SCUI_DEBUG=1 SCUI_BUILD_JOBS=2 zsh testapp/compile.zsh -gtk4 "$app"; done
-
     # The Windows App Runtime for P138 on GtkBackend: WNS (PushNotificationManager) lives in it, and compile.zsh
     # -gtk4 puts its bootstrapper beside each exe. The same installer as the windows job. / P138 在 GtkBackend 上需要
     # Windows App Runtime:WNS(PushNotificationManager)在其中,compile.zsh -gtk4 把它的 bootstrapper 放在每個 exe 旁。
@@ -1536,34 +1720,104 @@ jobs:
         printf '%s\n' "$after"
         printf '%s\n' "$after" | grep -q 'effective dpi 120 '
 
-    - name: Windows GTK sweep (GtkBackend)
-      shell: bash
-      run: |
-        if [ "$SWEEP_APPS" = all ]; then set --; else set -- $SWEEP_APPS; fi
-        zsh testapp/sweep_desktop.zsh --windows-gtk4 "$@"
+    # One step per ten apps; a skipped step is a group outside this job or not asked for (ci_plan.py).
+    # A failed group does not stop the next ones, but a failed setup does.
+    # 每十支 app 一個步驟；略過的步驟是不在這個工作、或這次沒有要求的組(ci_plan.py)。
+    # 某一組失敗不會擋住後面的組，但前置步驟失敗會。
+    - name: Ready for the groups
+      id: ready
+      run: echo "${{ matrix.apps }}"
 
-    - name: Every Windows GTK action file passes
+    - name: P1-P10
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P1-P10,') }}
       shell: bash
-      run: |
-        t=testapp/output/windows-gtk4-sweep.csv2
-        csv2 -r -i "$t"
-        total=$(csv2 -r --json -i "$t" | grep -c "\"record\":" || true)
-        passed=$(csv2 -r --json -i "$t" | grep -c "\"result\":\"pass\"" || true)
-        echo "$passed of $total pass"
-        test "$total" -gt 0 && test "$passed" -eq "$total"
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P1-P10
+
+    - name: P11-P20
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P11-P20,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P11-P20
+
+    - name: P21-P30
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P21-P30,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P21-P30
+
+    - name: P31-P40
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P31-P40,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P31-P40
+
+    - name: P41-P50
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P41-P50,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P41-P50
+
+    - name: P51-P60
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P51-P60,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P51-P60
+
+    - name: P61-P70
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P61-P70,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P61-P70
+
+    - name: P71-P80
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P71-P80,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P71-P80
+
+    - name: P81-P90
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P81-P90,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P81-P90
+
+    - name: P91-P100
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P91-P100,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P91-P100
+
+    - name: P101-P110
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P101-P110,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P101-P110
+
+    - name: P111-P120
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P111-P120,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P111-P120
+
+    - name: P121-P130
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P121-P130,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P121-P130
+
+    - name: P131-P140
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P131-P140,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P131-P140
+
+    - name: P141-P150
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P141-P150
 
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
       shell: bash
       run: |
-        python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png
-        python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p30-*-final-*.png testapp/output/screenshots/p39-*-final-*.png
+        case "$PART_APPS" in *" P132 "*) python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        for app in 30 39; do
+          case "$PART_APPS" in *" P$app "*) python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
+        done
 
     # A log, not a verdict: what blending over the window costs on this runner (2026-12-01).
     # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-01)。
     - name: P132 bench (log only)
-      if: always()
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
       continue-on-error: true
       shell: bash
       run: zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-windows-gtk4.log 60 testapp/output/P132-gtk4.exe
@@ -1581,9 +1835,9 @@ jobs:
       if: always()
       uses: ./.github/actions/upload-swift-tar
       with:
-        name: windows-gtk4-sweep
+        name: windows-gtk4-sweep-${{ matrix.part }}
         path: |
-          testapp/output/windows-gtk4-sweep.csv2
+          testapp/output/windows-gtk4-sweep-*.csv2
           testapp/output/screenshots/*-windows*-final-*.png
           testapp/output/sweep-windows-gtk4/*.log
           testapp/output/p132-bench-windows-gtk4.log
