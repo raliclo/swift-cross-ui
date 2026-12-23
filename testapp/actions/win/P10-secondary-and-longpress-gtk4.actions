@@ -1,0 +1,24 @@
+action,x,y,origin,button,key,micros,note,platform
+# P10 on Windows, GtkBackend: a right click and a long press reach their gestures.
+# The steps, and why they are these steps, are in P10-secondary-and-longpress.actions (WinUI).
+#
+# expect: log-contains secondary tap 1
+#
+# A twin because GTK lays the row out lower: the WinUI position (261, 193) fell between two rows of text, and CI run
+# 51322301417 logged no gesture. Read 2026-12-23 from that run's final capture (648x528, the whole frame, layout
+# scale 1, so capture pixels are frame positions): "Right-clicks: 0" centre (267, 218), "Long presses: 0" (376, 218).
+#
+# P10 於 Windows、GtkBackend:右鍵與長按都抵達各自的手勢。步驟與理由見 P10-secondary-and-longpress.actions(WinUI)。
+# 需要這份對應檔,是因為 GTK 把這一列排得較低:WinUI 的位置 (261, 193) 落在兩行文字之間,CI run 51322301417 沒有記到任何手勢。
+# 座標於 2026-12-23 讀自該次的最後擷圖(648x528,整個外框,layout scale 1,所以擷圖像素就是外框座標)。
+sleep,,,,,,1200000,let the window settle and take the topmost pin,windows
+move,267,218,frame,,,,onto the right-click target,windows
+sleep,,,,,,250000,let the pointer arrive,windows
+click,267,218,frame,right,,,secondary tap; writes secondary tap 1,windows
+sleep,,,,,,600000,let the handler run and the log flush,windows
+move,376,218,frame,,,,onto the long-press target,windows
+sleep,,,,,,250000,let the pointer arrive,windows
+mousedown,376,218,frame,left,,,press and hold,windows
+sleep,,,,,,800000,hold past GTK's long-press time,windows
+mouseup,376,218,frame,left,,,release,windows
+sleep,,,,,,1500000,let the log catch up,windows

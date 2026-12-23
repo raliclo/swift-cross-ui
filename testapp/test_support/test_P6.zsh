@@ -59,15 +59,15 @@ export TEST_MARKER="frame [0-9][0-9]:[0-9][0-9]\|first present ok"
 export TEST_APP_ARGS="-f -autoplay --debug"
 
 # A CI runner has no such file, and P6 with nothing to play never presents a frame, so
-# the marker above timed out (run 51322301417, 2026-12-23). A Windows run without the
+# the marker above timed out (run 51322301417, 2026-12-23). A Windows or macOS run without the
 # default video plays a generated clip: 60 s, longer than any P6 action file, so playback
 # does not end during a replay. WSL runs are left alone: their output directory is another one.
 # CI runner 上沒有那個檔案，而沒有東西可播的 P6 永遠不會呈現影格，因此上方的標記逾時
-# (run 51322301417,2026-12-23)。Windows 執行若沒有預設影片，就播放產生出來的片段:60 秒，比任何 P6 動作檔都長，
+# (run 51322301417,2026-12-23)。Windows 或 macOS 執行若沒有預設影片，就播放產生出來的片段:60 秒，比任何 P6 動作檔都長，
 # 重放期間不會播完。WSL 執行不受影響：它們的 output 是另一個目錄。
 output_dir="${support_dir:h}/output"
 default_videos=("$output_dir"/*耶利米*.(mp4|webm|y4m|zst|mkv|mov)(N))
-if [[ " $* " == *" -win "* || " $* " == *" --windows "* ]] && (( ! ${#default_videos} )); then
+if [[ " $* " == *" "(-win|--windows|-mac|--macos)" "* ]] && (( ! ${#default_videos} )); then
     clip="p6-test-clip.mp4"
     if [[ ! -s "$output_dir/$clip" ]]; then
         printf '==> No default video; generating %s\n' "$clip"
