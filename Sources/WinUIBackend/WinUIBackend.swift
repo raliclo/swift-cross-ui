@@ -2253,13 +2253,18 @@ extension WinUIBackend {
 
             let id = ObjectIdentifier(slider)
 
+            // A value set from code is not the user's, and is not reported. GtkBackend blocks the signal for the same
+            // reason. Reported, it came back rounded to `decimalPlaces`, differed from the binding, and was written to
+            // it: P6's position slider sought, and restarted playback, about once a second with nobody touching it.
+            // 由程式設定的數值不是使用者的，不回報；GtkBackend 也為此封鎖該訊號。若回報，它會先依 `decimalPlaces` 捨入，
+            // 因而與 binding 不同並被寫回：P6 的位置滑桿於是在無人觸碰時，約每秒跳轉並重啟播放一次。
+            guard !internalState.slidersBeingSetFromCode.contains(id) else { return }
+
             // An edit BEGINS at the first value a user interaction produces.
             // See the block below for why this is not `pointerPressed`.
             // 一次編輯**開始於**使用者互動所產生的第一個數值。此處不用 `pointerPressed`
             // 的原因見下方那段。
-            if !internalState.slidersBeingSetFromCode.contains(id),
-                !internalState.sliderIsEditing.contains(id)
-            {
+            if !internalState.sliderIsEditing.contains(id) {
                 internalState.sliderIsEditing.insert(id)
                 internalState.sliderEditingActions[id]?(true)
             }
@@ -2347,8 +2352,12 @@ extension WinUIBackend {
         onEditingChanged: @escaping (Bool) -> Void
     ) {
         let slider = slider as! WinUI.Slider
+        // A new range can move the value, which is not an edit either. 改變範圍可能移動數值，那同樣不是編輯。
+        let id = ObjectIdentifier(slider)
+        internalState.slidersBeingSetFromCode.insert(id)
         slider.minimum = minimum
         slider.maximum = maximum
+        internalState.slidersBeingSetFromCode.remove(id)
         environment.apply(to: slider)
         // The filled track and the thumb in the tint. 已填滿的軌道與滑塊用 tint。
         applyTint(environment.tint?.resolve(in: environment), to: slider, keys: Self.sliderTintKeys)
