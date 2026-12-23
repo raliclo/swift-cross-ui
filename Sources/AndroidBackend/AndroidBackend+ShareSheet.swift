@@ -237,7 +237,7 @@ extension AndroidBackend: BackendFeatures.ShareSheets {
 
     /// Brings `activity` back with everything above it in the task finished, the sheet included.
     /// 讓 `activity` 回到前面，並結束 task 中在它之上的一切，包括表單。
-    private static func closeActivities(above activity: AndroidKit.Activity) {
+    static func closeActivities(above activity: AndroidKit.Activity) {
         let intent = AndroidKit.Intent(environment: env)
         _ = intent.setClassName(activity.getPackageName(), activity.getClass().getName())
         // FLAG_ACTIVITY_CLEAR_TOP | FLAG_ACTIVITY_SINGLE_TOP: onNewIntent, not a new activity.

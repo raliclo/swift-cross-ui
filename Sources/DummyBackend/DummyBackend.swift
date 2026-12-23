@@ -365,6 +365,8 @@ public final class DummyBackend:
     @_spi(Backends) public var cancelledAuthentications = 0
     /// What the share sheet was opened with, in order. / 依序記錄分享表單開啟時帶的內容。
     @_spi(Backends) public var shareRequests: [(request: ShareRequest, hasAnchor: Bool)] = []
+    @_spi(Backends) public var photoPickers: [(request: PhotoPickerRequest, finish: @MainActor (Result<[PhotosPickerItem], SystemPickerError>) -> Void)] = []
+    @_spi(Backends) public var contactPickers: [(request: ContactPickerRequest, finish: @MainActor (Result<[Contact], SystemPickerError>) -> Void)] = []
     public var appPhase = AppPhase.active
     /// What notification calls recorded; see DummyBackend+Notifications.swift.
     /// 通知呼叫的紀錄;見 DummyBackend+Notifications.swift。

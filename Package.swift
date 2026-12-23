@@ -243,6 +243,8 @@ let package = Package(
             type: libraryType,
             targets: ["SwiftCrossUIAuthentication"]
         ),
+        .library(name: "SwiftCrossUIPhotos", type: libraryType, targets: ["SwiftCrossUIPhotos"]),
+        .library(name: "SwiftCrossUIContacts", type: libraryType, targets: ["SwiftCrossUIContacts"]),
         .library(name: "AppKitBackend", type: libraryType, targets: ["AppKitBackend"]),
         .library(name: "GtkBackend", type: libraryType, targets: ["GtkBackend"]),
         .library(name: "WinUIBackend", type: libraryType, targets: ["WinUIBackend"]),
@@ -446,6 +448,8 @@ let package = Package(
                 "SwiftCrossUI",
                 "SwiftCrossUILocation",
                 "SwiftCrossUIAuthentication",
+                "SwiftCrossUIPhotos",
+                "SwiftCrossUIContacts",
                 "DummyBackend",
                 "SwiftCrossUIMacrosPlugin",
                 .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
@@ -479,6 +483,13 @@ let package = Package(
             name: "SwiftCrossUIAuthentication",
             dependencies: ["SwiftCrossUI", .product(name: "Logging", package: "swift-log")]
         ),
+        // The photo and contact pickers likewise, for PhotosUI, Contacts and ContactsUI.
+        // 照片與聯絡人選擇器亦然，為的是 PhotosUI、Contacts 與 ContactsUI。
+        .target(
+            name: "SwiftCrossUIPhotos",
+            dependencies: ["SwiftCrossUI", .product(name: "Logging", package: "swift-log")]
+        ),
+        .target(name: "SwiftCrossUIContacts", dependencies: ["SwiftCrossUI"]),
         .target(name: "SwiftCrossUIMetadataSupport"),
         // Windows services called through the WinRT C ABI. Every file is empty elsewhere.
         // 經由 WinRT C ABI 呼叫的 Windows 服務。在其他平台上每個檔案都是空的。
@@ -489,6 +500,8 @@ let package = Package(
                 .linkedLibrary("ole32", .when(platforms: [.windows])),
                 .linkedLibrary("advapi32", .when(platforms: [.windows])),
                 .linkedLibrary("credui", .when(platforms: [.windows])),
+                .linkedLibrary("shell32", .when(platforms: [.windows])),
+                .linkedLibrary("uuid", .when(platforms: [.windows])),
             ]
         ),
         .target(

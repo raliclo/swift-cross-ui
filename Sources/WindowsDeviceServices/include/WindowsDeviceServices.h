@@ -139,6 +139,35 @@ scui_win_auth *scui_win_auth_start(void *window, const uint16_t *reason, int hel
 void scui_win_auth_cancel(scui_win_auth *auth);
 void scui_win_auth_release(scui_win_auth *auth);
 
+// The file dialog as a picker of photos and contact files. See file_picker.c.
+// 以檔案對話框選擇照片與聯絡人檔案。見 file_picker.c。
+enum {
+    SCUI_WIN_FILES_PICTURES = 0,
+    SCUI_WIN_FILES_CONTACTS = 1,
+    // No file dialog: a list of the names in `filterPattern`, one a line. `text` is then the numbers
+    // of the chosen lines, from 0. / 不是檔案對話框，而是 `filterPattern` 中各名稱的清單，一行一個。此時 `text` 是所選各行的編號，從 0 起。
+    SCUI_WIN_FILES_LIST = 2,
+};
+typedef struct scui_win_files scui_win_files;
+// `status`: 1 `text` is the paths, each ended by a newline; 0 cancelled; -1 `text` is an HRESULT.
+// `status`:1 表示 `text` 是各路徑，每個以換行結尾；0 為取消；-1 表示 `text` 是 HRESULT。
+typedef void (*scui_win_files_finished)(void *context, int status, const char *call,
+                                        const char *text);
+// Opens the dialog over `window` (an HWND, or NULL) on a thread of its own. Strings are UTF-16 and
+// copied; `maximum` 0 is no limit, and `tooMany` is said above it. `finished` is called once, on that
+// thread. NULL, and no call, when it could not start. Release the result after `finished`.
+// 在自己的執行緒上，於 `window`(HWND 或 NULL)之上開啟對話框。字串為 UTF-16,會複製一份；`maximum` 為 0 表示沒有上限，超過時顯示
+// `tooMany`。`finished` 在該執行緒上呼叫一次。無法啟動時回傳 NULL 且不呼叫。`finished` 之後釋放回傳值。
+scui_win_files *scui_win_files_present(void *window, int folder, const uint16_t *title,
+                                       const uint16_t *filterName, const uint16_t *filterPattern,
+                                       int maximum, const uint16_t *tooMany,
+                                       scui_win_files_finished finished, void *context);
+// 1, with how that is known, once the dialog's window is visible; else 0.
+// 對話框的視窗可見之後為 1,並附上如何得知；否則為 0。
+int scui_win_files_shown(scui_win_files *files, char *evidence, int size);
+void scui_win_files_dismiss(scui_win_files *files);
+void scui_win_files_release(scui_win_files *files);
+
 #ifdef __cplusplus
 }
 #endif
