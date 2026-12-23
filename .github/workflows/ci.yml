@@ -1,5 +1,5 @@
-# CI for this fork: runs on every push to develop, and by hand.
-# 本 fork 的 CI:每次推到 develop 時執行，也可以手動執行。
+# CI for this fork: started by hand; a push starts nothing (the user, 2026-12-23).
+# 本 fork 的 CI:只能手動啟動，推送不會觸發(使用者,2026-12-23)。
 #
 # Six jobs, each covering what the local machines cannot check on every push:
 # - macos: the core and AppKitBackend, built and tested (swift test), on the xcode-27 image (macOS 27).
@@ -28,9 +28,6 @@
 name: CI
 
 on:
-  push:
-    branches:
-      - 'develop'
   workflow_dispatch:
     inputs:
       full:
