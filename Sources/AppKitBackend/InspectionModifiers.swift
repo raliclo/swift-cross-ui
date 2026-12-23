@@ -185,6 +185,15 @@ extension List {
     }
 }
 
+extension SideBySideSplitView {
+    public func inspect(
+        _ inspectionPoints: InspectionPoints = .onCreate,
+        _ action: @escaping @MainActor @Sendable (NSSplitView) -> Void
+    ) -> some View {
+        scuiInspecting(self, inspectionPoints, NSSplitView.self, action)
+    }
+}
+
 extension NavigationSplitView {
     public func inspect(
         _ inspectionPoints: InspectionPoints = .onCreate,

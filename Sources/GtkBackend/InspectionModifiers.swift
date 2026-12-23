@@ -205,6 +205,15 @@ extension List {
     }
 }
 
+extension SideBySideSplitView {
+    public func inspect(
+        _ inspectionPoints: InspectionPoints = .onCreate,
+        _ action: @escaping @MainActor @Sendable (Gtk.Paned) -> Void
+    ) -> some View {
+        scuiInspectFirst(inspectionPoints, Gtk.Paned.self, action)
+    }
+}
+
 extension NavigationSplitView {
     /// Searched rather than `view.children[0] as! Gtk.Paned`, for the reason the
     /// `List` overload above records: the forced version of that cast trapped

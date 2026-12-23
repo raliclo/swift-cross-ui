@@ -13,6 +13,16 @@ import SwiftCrossUI
     import GtkBackend
 #endif
 
+#if canImport(AppKitBackend)
+    import AppKit
+    import AppKitBackend
+#endif
+
+#if canImport(UIKitBackend)
+    import UIKit
+    import UIKitBackend
+#endif
+
 // P4 Windows exploration app:
 // - #190 Store callbacks in subclasses instead of global hashmaps.
 // - #156 Needs for WinUI / WinUI-specific escape hatches.
@@ -71,7 +81,8 @@ struct P4WinUISpecificAndStressView: View {
     @State var listSelection: String? = nil
 
     static func report(_ message: String) {
-        FileHandle.standardError.write(Data("P4 inspect: \(message)\n".utf8))
+        // Standard output, which every sweep reads for `# expect:`. / 標準輸出，每個 sweep 都從這裡讀 `# expect:`。
+        FileHandle.standardOutput.write(Data("P4 inspect: \(message)\n".utf8))
     }
 
     var body: some View {
@@ -125,6 +136,16 @@ struct P4WinUISpecificAndStressView: View {
                     .frame(width: 320, height: 90)
                 #elseif canImport(GtkBackend)
                     .inspect(.afterUpdate) { (native: Gtk.Paned) in
+                        Self.report("SideBySideSplitView -> \(type(of: native))")
+                    }
+                    .frame(width: 320, height: 90)
+                #elseif canImport(UIKitBackend)
+                    .inspect(.afterUpdate) { (native: UISplitViewController) in
+                        Self.report("SideBySideSplitView -> \(type(of: native))")
+                    }
+                    .frame(width: 320, height: 90)
+                #elseif canImport(AppKitBackend)
+                    .inspect(.afterUpdate) { (native: NSSplitView) in
                         Self.report("SideBySideSplitView -> \(type(of: native))")
                     }
                     .frame(width: 320, height: 90)

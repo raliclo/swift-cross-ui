@@ -340,6 +340,16 @@ for f in "${files[@]}"; do
 
     result=fail
     [ "$rc" -eq 0 ] && [ "$replay" = ok ] && [ "$capture" = ok ] && result=pass
+    # `# expect: process-exits` (P10-ctrl-q): the file passes when the app ended itself during the replay, as
+    # ActionFileReplay reports from atexit; a crash or a kill writes no such line. There is no window left to photograph.
+    # `# expect: process-exits`(P10-ctrl-q):app 在重放期間自己結束才算通過，依據是 ActionFileReplay 由 atexit 寫出的那一行；
+    # 當掉或被結束都不會寫。此時已沒有視窗可拍。
+    if grep -qE '^# *expect: *process-exits' "$f"; then
+        result=fail note="the app did not end itself"
+        if grep -aqE -- '-actionfile: .*the app exited during action' "$replay_log" 2>/dev/null; then
+            result=pass note="the app ended itself, as the file expects"
+        fi
+    fi
     [ "$rc" -eq 124 ] && result=timeout
     csv2_append "$out_csv" "$today" "$platform" "$backend" "$app" "$name" "$result" "$rc" "$replay" "$capture" \
         "$elapsed" "${shot:t}" "$device" "$note"

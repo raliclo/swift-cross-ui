@@ -228,6 +228,15 @@ extension List {
     }
 }
 
+extension SideBySideSplitView {
+    public func inspect(
+        _ inspectionPoints: InspectionPoints = .onCreate,
+        _ action: @escaping @MainActor @Sendable (WinUI.SplitView) -> Void
+    ) -> some View {
+        scuiInspectFirst(inspectionPoints, WinUI.SplitView.self, action)
+    }
+}
+
 extension NavigationSplitView {
     public func inspect(
         _ inspectionPoints: InspectionPoints = .onCreate,

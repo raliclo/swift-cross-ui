@@ -1,0 +1,8 @@
+action,x,y,origin,button,key,micros,note,platform
+# P4 with --inspect-containers: `SideBySideSplitView.inspect` hands over the native split view. Nothing is pressed.
+# A pass is the line below, which the closure prints; the overload was missing and P4 did not compile with GTK (2026-12-23).
+# P4 加上 --inspect-containers:`SideBySideSplitView.inspect` 交出原生的 split view。不按任何東西。
+# 通過條件是下面這一行，由閉包印出；這個 overload 曾經不存在，P4 因此無法以 GTK 編譯(2026-12-23)。
+# launch-args: --inspect-containers
+# expect: log-contains P4 inspect: SideBySideSplitView ->
+sleep,,,,,,4000000,let the views update and the line print,ios
