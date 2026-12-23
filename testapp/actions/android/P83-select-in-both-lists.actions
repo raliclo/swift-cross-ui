@@ -1,10 +1,14 @@
 action,x,y,origin,button,key,micros,note,platform
 # P83 on Android: select a row in each list, so the capture shows both styles with a selection.
-# Positions from swift-cross-ui-tablet36 on 2026-10-20 (2560x1600 px at density 320, so dp = px / 2; window origin 36 dp below the screen's top): left Drafts at 57,223, right Sent at 247,257.
+# Rows are pressed by their place under each list's caption, 72 dp under "default" and 106 under ".sidebar" (CI run 51342861313's capture): the
+# fixed places measured on the tablet AVD in October chose Drafts on the right and nothing on the left on CI's phone.
 # Pass: the label reads "left: Drafts   right: Sent"; the right list keeps its sidebar look (tinted pane, rounded selection) and the left its plain rows with dividers.
-# P83 在 Android 上：兩個清單各選一列，讓截圖呈現兩種樣式的選取狀態。座標取自 swift-cross-ui-tablet36(dp = px / 2)。通過：標籤為「left: Drafts   right: Sent」,右側維持 sidebar 外觀。
+# P83 在 Android 上：兩個清單各選一列，讓截圖呈現兩種樣式的選取狀態。以各清單標題下方的位置按列:「default」下方 72 dp、「.sidebar」下方 106 dp
+# (量自 CI run 51342861313 的擷圖);十月在平板 AVD 上量的固定位置，在 CI 的手機上右邊選到 Drafts、左邊什麼都沒選到。通過：標籤為「left: Drafts   right: Sent」。
+# Judged by the app since 2026-12-23: "P83 FAIL (...)" names what was off. / 自 2026-12-23 起由 app 自己判定：「P83 FAIL (...)」會列出不符之處。
+# expect: log-contains P83 PASS
 sleep,,,,,,2000000,let P83 lay out,android
-click,57,223,,left,,,left (default) list: Drafts,android
-sleep,,,,,,600000,,android
-click,247,257,,left,,,right (.sidebar) list: Sent,android
+taplabel,10,72,,,default,,left (default) list: Drafts,android
+sleep,,,,,,800000,,android
+taplabel,10,106,,,.sidebar,,right (.sidebar) list: Sent,android
 sleep,,,,,,1500000,hold for the capture,android

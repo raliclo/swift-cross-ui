@@ -1,0 +1,16 @@
+action,x,y,origin,button,key,micros,note,platform
+# P82 on iOS: Button(role: .destructive) draws its label in the system red, dimmed when disabled, and an app's own colour wins.
+# Presses two destructive buttons, then the disabled one, which must not fire, then cancel, on which the app reads every button's
+# pixels and judges: "P82 FAIL (...)" names a label of the wrong colour or a press that should not have come.
+# P82 在 iOS 上:Button(role: .destructive) 的標籤是系統紅，停用時變淡，而 app 指定的顏色優先。依序按兩顆危險按鈕、
+# 停用的那顆(不可觸發)、再按 cancel,此時 app 讀取每顆按鈕的像素並判定:「P82 FAIL (...)」會指出顏色不對的標籤或不該出現的按壓。
+# expect: log-contains P82 PASS
+sleep,,,,,,2000000,let P82 lay out,ios
+taplabel,,,,,"destructive, bordered",,must fire,ios
+sleep,,,,,,700000,,ios
+taplabel,,,,,"destructive, borderless",,must fire,ios
+sleep,,,,,,700000,,ios
+taplabel,,,,,"destructive, disabled",,must not fire,ios
+sleep,,,,,,700000,,ios
+taplabel,,,,,cancel,,the app judges on this press,ios
+sleep,,,,,,3000000,let the verdict show,ios

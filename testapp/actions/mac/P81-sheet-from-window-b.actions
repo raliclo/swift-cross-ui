@@ -1,0 +1,13 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P81 on macOS, AppKit and GTK: a sheet asked for by the second window appears on the second window.
+# The app asks the platform which window the sheet is on (attachedSheet on AppKit, the transient parent on GTK) and logs it with the window
+# that asked. "P81 FAIL sheet from window B is on P81 window A" is the defect P81 exists for.
+# P81 在 macOS 上(AppKit 與 GTK)：第二個視窗要求的 sheet 出現在第二個視窗上。app 向平台詢問 sheet 在哪個視窗上(AppKit 讀 attachedSheet,
+# GTK 讀 transient parent),並連同要求它的視窗一起記下。「P81 FAIL sheet from window B is on P81 window A」就是 P81 要抓的缺陷。
+# expect: log-contains P81 PASS sheet from window B is on P81 window B
+sleep,,,,,,2500000,let window A lay out,macos,
+taplabel,,,,,open second window,,window B opens,macos,
+sleep,,,,,,2500000,let window B come to the front,macos,
+focus,,,,,,,send the rest to window B,macos,P81 window B
+taplabel,,,,,sheet,,ask for a sheet from window B,macos,
+sleep,,,,,,3500000,let the sheet present and the app ask where it is,macos,

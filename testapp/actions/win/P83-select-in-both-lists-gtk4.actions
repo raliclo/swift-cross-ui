@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# P83 on Windows GtkBackend: .listStyle(.sidebar) changes how a List is drawn, and both styles select; the steps of P83-select-in-both-lists.actions.
+# That file's WinUI positions chose Drafts in both lists here (CI run 51330176908). Drafts is pressed by its text (the left list is found
+# first), Sent in the right list 106 points under ".sidebar".
+# P83 在 Windows 的 GtkBackend 上:.listStyle(.sidebar) 會改變 List 的畫法，且兩種樣式都能選取；步驟同 P83-select-in-both-lists.actions。
+# 該檔的 WinUI 位置在這裡把兩個清單都選成 Drafts(CI run 51330176908)。Drafts 以文字按下(先找到的是左邊的清單),右邊的 Sent 在「.sidebar」下方 106 點。
+# expect: log-contains P83 PASS
+sleep,,,,,,3000000,let P83 lay out and compare the two lists,windows
+taplabel,,,,,Drafts,,left list,windows
+sleep,,,,,,900000,,windows
+taplabel,10,106,,,.sidebar,,right list: Sent,windows
+sleep,,,,,,2500000,let the verdict show,windows

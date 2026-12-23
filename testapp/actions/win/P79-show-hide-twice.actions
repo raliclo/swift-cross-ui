@@ -2,14 +2,17 @@ action,x,y,origin,button,key,micros,note,platform
 # P79 on Windows (WinUI): show, hide, show, hide, refresh -- WinUIElementRepresentable's make and dismantle (P79 exercised only Android until 2026-10-20). Positions measured 2026-10-20 with test_support/measure/measure_win.zsh (DIPs at 125%): show/hide (103,214), refresh (171,214).
 # Pass: made 2, dismantled 2.
 # P79(Windows,WinUI):顯示、隱藏、顯示、隱藏、refresh。通過:made 2, dismantled 2。
+# expect: log-contains P79 PASS made 2, dismantled 2
+# By their text since 2026-12-23: WinUI's positions fell beside the buttons on GTK, which runs this file too (CI run 51330176908), and nothing said so.
+# 自 2026-12-23 起以文字按按鈕:WinUI 的位置在同樣執行本檔的 GTK 上落在按鈕旁邊(CI run 51330176908),而沒有任何訊息。
 sleep,,,,,,1500000,let P79 lay out,windows
-click,103,214,frame,left,,,show,windows
-sleep,,,,,,600000,,windows
-click,103,214,frame,left,,,hide,windows
-sleep,,,,,,600000,,windows
-click,103,214,frame,left,,,show,windows
-sleep,,,,,,600000,,windows
-click,103,214,frame,left,,,hide,windows
-sleep,,,,,,800000,,windows
-click,171,214,frame,left,,,refresh -- must read made 2 and dismantled 2,windows
+taplabel,,,,,show,,made 1,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,hide,,dismantled 1 once released,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,show,,made 2,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,hide,,dismantled 2 once released,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,refresh,,re-read the counts and judge them,windows
 sleep,,,,,,1500000,hold for the capture,windows

@@ -1,0 +1,18 @@
+action,x,y,origin,button,key,micros,note,platform
+# P79 on iOS: UIViewRepresentable makes its native label when it appears and dismantles it when it leaves.
+# Buttons are pressed by their text. Pass: after show, hide, show, hide the last press finds made 2, dismantled 2; a dismantle that
+# never runs, or one that runs on every update, logs "P79 FAIL (made ..., dismantled ...)".
+# P79 在 iOS 上：UIViewRepresentable 在出現時建立原生標籤、離開時拆除。以文字按按鈕。通過:show、hide、show、hide 之後，最後一次按壓
+# 讀到 made 2, dismantled 2;從不執行、或每次更新都執行的 dismantle 會記下「P79 FAIL (made ..., dismantled ...)」。
+# expect: log-contains P79 PASS made 2, dismantled 2
+sleep,,,,,,2000000,let P79 lay out,ios
+taplabel,,,,,show,,made 1,ios
+sleep,,,,,,900000,,ios
+taplabel,,,,,hide,,dismantled 1 once released,ios
+sleep,,,,,,900000,,ios
+taplabel,,,,,show,,made 2,ios
+sleep,,,,,,900000,,ios
+taplabel,,,,,hide,,dismantled 2 once released,ios
+sleep,,,,,,1200000,,ios
+taplabel,,,,,refresh,,re-read the counts and judge them,ios
+sleep,,,,,,1500000,hold for the capture,ios

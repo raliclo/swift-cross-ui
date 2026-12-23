@@ -1,0 +1,22 @@
+action,x,y,origin,button,key,micros,note,platform
+# P81 on iPhone: a sheet, an alert and a popover each appear on the window that asked, and each goes away again.
+# An iPhone app has one window (supportsMultipleScenes is false, and openWindow says so), so "from either of two windows" is an iPad and
+# desktop case; what is true here is that window A's presentations reach the screen as controllers presented on window A. A presentation
+# that never came, or one still up when the next is asked for, fails its line or the tap after it.
+# P81 在 iPhone 上:sheet、alert 與 popover 各自出現在要求它的視窗上，並能再次消失。iPhone app 只有一個視窗(supportsMultipleScenes 為
+# false,openWindow 也會這麼說),所以「兩個視窗中任一個」是 iPad 與桌面的案例；這裡能檢查的是 window A 的呈現確實以 window A 上的
+# controller 出現在畫面上。沒有出現的呈現，或下一個要求時仍未消失的呈現，會讓它那一行或其後的點擊失敗。
+# expect: log-contains P81 PASS sheet from window A is on P81 window A
+# expect: log-contains P81 PASS alert from window A is on P81 window A
+# expect: log-contains P81 PASS popover from window A is on P81 window A
+sleep,,,,,,2000000,let window A lay out,ios
+taplabel,,,,,sheet,,ask for a sheet,ios
+sleep,,,,,,3000000,let it present and the app ask where it is,ios
+taplabel,,,,,close,,dismiss the sheet,ios
+sleep,,,,,,1500000,,ios
+taplabel,,,,,alert,,ask for an alert,ios
+sleep,,,,,,3000000,,ios
+taplabel,,,,,OK,,dismiss the alert,ios
+sleep,,,,,,1500000,,ios
+taplabel,,,,,popover,,ask for a popover; the capture shows it,ios
+sleep,,,,,,3000000,,ios

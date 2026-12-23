@@ -12,6 +12,12 @@ import SwiftCrossUI
 #elseif canImport(GtkBackend)
     import Gtk
     import GtkBackend
+#elseif canImport(UIKitBackend)
+    import UIKit
+    import UIKitBackend
+#elseif canImport(AppKitBackend)
+    import AppKit
+    import AppKitBackend
 #endif
 
 // P79: is an AndroidViewRepresentable dismantled when it leaves the view graph?
@@ -35,6 +41,32 @@ import SwiftCrossUI
 enum P79Counts {
     nonisolated(unsafe) static var made = 0
     nonisolated(unsafe) static var dismantled = 0
+
+    /// Appends a line to p79-debug-events.log (SCUI_DEBUG_EVENTS_DIR) and stdout. / 在 p79-debug-events.log 與 stdout 加一行。
+    static func write(_ message: String) {
+        FileHandle.standardOutput.write(Data(("[P79] \(message)\n").utf8))
+        let path = URL(
+            fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
+                ?? FileManager.default.currentDirectoryPath
+        ).appendingPathComponent("p79-debug-events.log")
+        let data = Data("\(Date()) \(message)\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: path) {
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+            try? handle.close()
+        } else {
+            try? data.write(to: path)
+        }
+    }
+
+    /// "refresh" is the action files' last press, after show, hide, show, hide. / 「refresh」是動作檔的最後一次按壓。
+    static func judge() {
+        write(
+            made == 2 && dismantled == 2
+                ? "P79 PASS made 2, dismantled 2"
+                : "P79 FAIL (made \(made), dismantled \(dismantled), want 2 and 2)"
+        )
+    }
 }
 
 @main
@@ -64,19 +96,19 @@ struct P79RootView: SwiftCrossUI.View {
             Text("made \(P79Counts.made), dismantled \(P79Counts.dismantled)  (\(tick))")
             HStack(spacing: 8) {
                 Button(shown ? "hide" : "show") { shown.toggle() }
-                Button("refresh") { tick += 1 }
-            }
-            #if canImport(AndroidBackend) || canImport(WinUIBackend) || canImport(GtkBackend)
-                if shown {
-                    P79NativeLabel()
+                Button("refresh") {
+                    tick += 1
+                    P79Counts.judge()
                 }
-            #else
-                Text("Not exercised on this backend: UIKit and AppKit have dismantleUIView / dismantleNSView.")
-            #endif
+            }
+            if shown {
+                P79NativeLabel()
+            }
             Text("Expected after show, hide, show, hide, refresh: made 2, dismantled 2.")
             Text("預期：顯示、隱藏、顯示、隱藏、refresh 之後:made 2, dismantled 2。")
         }
         .padding(16)
+        .onAppear { P79Counts.write("RENDER COMPLETE -- P79 ready") }
     }
 }
 
@@ -133,6 +165,38 @@ struct P79RootView: SwiftCrossUI.View {
         func updateGtkWidget(_ label: Gtk.Label, context: Self.Context) {}
 
         static func dismantleGtkWidget(_ label: Gtk.Label, coordinator: Void) {
+            P79Counts.dismantled += 1
+        }
+    }
+#endif
+
+// AppKit and UIKit since 2026-12-23: their hooks existed all along and nothing showed that they run.
+// 自 2026-12-23 起也有 AppKit 與 UIKit:它們的 hook 一直都在，但沒有任何東西證明它們會執行。
+#if canImport(UIKitBackend)
+    struct P79NativeLabel: UIViewRepresentable {
+        func makeUIView(context: Self.Context) -> UILabel {
+            P79Counts.made += 1
+            let label = UILabel()
+            label.text = "a native UILabel"
+            return label
+        }
+
+        func updateUIView(_ label: UILabel, context: Self.Context) {}
+
+        static func dismantleUIView(_ label: UILabel, coordinator: Void) {
+            P79Counts.dismantled += 1
+        }
+    }
+#elseif canImport(AppKitBackend) && !canImport(GtkBackend)
+    struct P79NativeLabel: NSViewRepresentable {
+        func makeNSView(context: Self.Context) -> NSTextField {
+            P79Counts.made += 1
+            return NSTextField(labelWithString: "a native NSTextField")
+        }
+
+        func updateNSView(_ label: NSTextField, context: Self.Context) {}
+
+        static func dismantleNSView(_ label: NSTextField, coordinator: Void) {
             P79Counts.dismantled += 1
         }
     }

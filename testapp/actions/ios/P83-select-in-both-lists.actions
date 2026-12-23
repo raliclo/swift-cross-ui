@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# P83 on iOS: .listStyle(.sidebar) changes how a List is drawn, and both styles select.
+# The app compares the two lists' pixels while their rows and selection are still the same: alike means the style did nothing. Then a
+# row is chosen in each -- Drafts by its text (the left list is found first), Sent in the right list by its place under ".sidebar".
+# P83 在 iOS 上:.listStyle(.sidebar) 會改變 List 的畫法，且兩種樣式都能選取。app 在兩個清單的列與選取仍相同時比較它們的
+# 像素：一樣就代表樣式沒有作用。接著各選一列：左邊以文字按 Drafts(先找到的是左邊的清單),右邊以「.sidebar」下方的位置按 Sent。
+# expect: log-contains P83 PASS
+sleep,,,,,,3000000,let P83 lay out and compare the two lists,ios
+taplabel,,,,,Drafts,,left list,ios
+sleep,,,,,,900000,,ios
+taplabel,40,106,,,.sidebar,,right list: Sent,ios
+sleep,,,,,,2500000,let the verdict show,ios

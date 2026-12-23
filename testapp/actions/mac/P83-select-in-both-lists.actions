@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# P83 on macOS, AppKit and GTK: .listStyle(.sidebar) changes how a List is drawn, and both styles select.
+# The app compares the two lists' pixels while their rows and selection are still the same: alike means the style did nothing. Then a
+# row is chosen in each, by its place under the list's caption: Drafts 60 points under "default", Sent 98 under ".sidebar".
+# P83 在 macOS 上(AppKit 與 GTK):.listStyle(.sidebar) 會改變 List 的畫法，且兩種樣式都能選取。app 在兩個清單的列與選取仍相同時比較它們的
+# 像素：一樣就代表樣式沒有作用。接著各選一列，以清單標題下方的位置:「default」下方 60 點是 Drafts,「.sidebar」下方 98 點是 Sent。
+# expect: log-contains P83 PASS
+sleep,,,,,,3000000,let P83 lay out and compare the two lists,macos
+taplabel,10,60,,,default,,left list: Drafts,macos
+sleep,,,,,,900000,,macos
+taplabel,10,98,,,.sidebar,,right list: Sent,macos
+sleep,,,,,,2500000,let the verdict show,macos

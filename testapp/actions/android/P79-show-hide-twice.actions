@@ -3,6 +3,7 @@ action,x,y,origin,button,key,micros,note,platform
 # Pass: the final capture reads "made 2, dismantled 2" -- show, hide, show, hide, then refresh, since dismantling runs when the node is released.
 # Written 2026-10-20 on swift-cross-ui-tablet36.
 # P79 在 Android 上:AndroidViewRepresentable 離開 view graph 時有沒有被 dismantle。以文字按按鈕。通過：最終截圖為「made 2, dismantled 2」。
+# expect: log-contains P79 PASS made 2, dismantled 2
 sleep,,,,,,2000000,let P79 lay out,android
 taplabel,,,,,show,,the native TextView appears: made 1,android
 sleep,,,,,,800000,,android

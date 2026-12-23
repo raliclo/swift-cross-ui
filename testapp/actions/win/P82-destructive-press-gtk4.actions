@@ -9,6 +9,8 @@ action,x,y,origin,button,key,micros,note,platform
 # two buttons. Centres: bordered (117, 240), borderless (103, 276), disabled (114, 312).
 # P82(Windows,GtkBackend):對危險按鈕滑過、按住、放開，紅字標籤不可消失;最後點停用的那顆不可觸發，
 # 截圖須顯示 "pressed: destructive, borderless"。座標取自 frame 截圖(2026-10-19)。
+# The app judges on the last press, cancel (2026-12-23): which presses came, and each label's colour from its own pixels. / app 在最後一次按壓(cancel)時判定:有哪些按壓，以及從像素讀出的每個標籤顏色。
+# expect: log-contains P82 PASS
 sleep,,,,,,1500000,let P82 lay out,windows
 hover,117,240,frame,,,,"destructive, bordered -- hovered; the label stays red",windows
 sleep,,,,,,500000,let the hover visual settle,windows
@@ -19,4 +21,6 @@ sleep,,,,,,500000,let the label update,windows
 click,103,276,frame,left,,,"press 'destructive, borderless'; the label must change to it",windows
 sleep,,,,,,500000,let the label update,windows
 click,114,312,frame,left,,,"press 'destructive, disabled'; must NOT fire -- the label stays 'destructive, borderless'",windows
+sleep,,,,,,700000,,windows
+taplabel,,,,,cancel,,the app judges on this press,windows
 sleep,,,,,,4000000,hold for the capture,windows

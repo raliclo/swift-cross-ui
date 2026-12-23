@@ -1,0 +1,11 @@
+action,x,y,origin,button,key,micros,note,platform
+# P93 on macOS, AppKit and GTK: with two window groups and a single window, File > New lists both groups and the Window menu lists Solo.
+# The app reads the real menu bar, checks that only Alpha is open at launch, then chooses New Beta Window and, twice, Solo from the menus
+# themselves: one Beta window and one Solo window must result. "P93 FAIL (...)" gives the number of the header's pass line that broke.
+# The capture shows the windows it opened.
+# P93 在 macOS 上(AppKit 與 GTK)：有兩個 window group 與一個單一視窗時,File > New 列出兩個 group,Window 選單列出 Solo。app 讀取真正的
+# 選單列，確認啟動時只開 Alpha,再從選單本身選 New Beta Window 與兩次 Solo:結果必須是一個 Beta 視窗與一個 Solo 視窗。「P93 FAIL (...)」
+# 會給出檔頭中不成立的通過條件編號。擷圖顯示它開出的視窗。
+# launch-args: --p93-menu
+# expect: log-contains P93 PASS
+sleep,,,,,,9000000,let P93 read and choose from the menus,macos

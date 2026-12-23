@@ -1,0 +1,10 @@
+action,x,y,origin,button,key,micros,note,platform
+# P90 on macOS, AppKit and GTK: the wheel date pickers follow the region -- in zh_TW the date reads year, month, day and 上午 or 下午 comes before the hours.
+# The region button is pressed by its text; two seconds later the app reads the chosen row of each column from the platform's own
+# controls. "P90 FAIL" means the columns are in another region's order or language; the line before it lists them.
+# P90 在 macOS 上(AppKit 與 GTK)：滾輪日期選擇器跟隨地區——zh_TW 的日期依序為年、月、日，上午或下午在小時之前。以文字按地區按鈕；兩秒後 app
+# 從平台自己的控制項讀出每一欄選中的列。「P90 FAIL」代表欄位是別的地區的順序或語言；前一行列出讀到的欄位。
+# expect: log-contains P90 PASS
+sleep,,,,,,2500000,let P90 lay out,macos
+taplabel,,,,,zh_TW,,switch the three wheels to zh_TW,macos
+sleep,,,,,,4000000,let the wheels rebuild and the verdict show,macos

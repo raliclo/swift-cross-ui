@@ -2,6 +2,7 @@ action,x,y,origin,button,key,micros,note,platform
 # P90 on Windows (WinUI): choose zh_TW. Since 2026-10-20 the WinUI wheel style is LocaleDateWheel (three always-visible columns, see WinUIBackend+LocaleWheels.swift) rather than a DatePicker flyout, so no second click opens anything. Position measured 2026-10-20 with test_support/measure/measure_win.zsh after that change: zh_TW (313,278) DIPs. (The flyout-era file clicked (313,412); the taller wheels moved the buttons up.)
 # Pass: the heading says zh_TW; both date wheels read 2025 / 8月 / 24 in that column order, and the time rows read 上午 09 : 46 -- the text GtkBackend shows.
 # P90(Windows,WinUI):選 zh_TW。通過：標題為 zh_TW;兩組日期滾輪依序為 2025、8月、24,時間列為上午 09:46——與 GtkBackend 顯示的文字相同。
+# By its text since 2026-12-23: the fixed place was over hi_IN on CI (run 51338903185). / 自 2026-12-23 起以文字按下：固定位置在 CI 上按到 hi_IN。
 sleep,,,,,,1500000,let P90 lay out,windows
-click,313,278,frame,left,,,zh_TW,windows
+taplabel,,,,,zh_TW,,switch the three wheels to zh_TW,windows
 sleep,,,,,,2000000,hold for the capture,windows

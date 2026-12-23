@@ -3,4 +3,15 @@ action,x,y,origin,button,key,micros,note,platform
 # Pass: the three "destructive" buttons are in the theme's error colour and the disabled one is dimmed; "save" and "cancel" are not; "destructive, blue set" is blue.
 # Written 2026-10-20 on swift-cross-ui-tablet36; no coordinates, so it runs on any device.
 # P82 在 Android 上:destructive 按鈕使用主題的 colorError。不需按任何東西，看截圖：三顆 destructive 是錯誤色、停用的變淡;save、cancel 不是;blue set 是藍色。
-sleep,,,,,,4000000,hold for the capture,android
+# Since 2026-12-23 it presses too -- two destructive buttons, the disabled one, which must not fire, then cancel, on which the app reads every
+# button's pixels and judges. / 自 2026-12-23 起也按按鈕：兩顆危險按鈕、停用的那顆(不可觸發)、再按 cancel,此時 app 讀取每顆按鈕的像素並判定。
+# expect: log-contains P82 PASS
+sleep,,,,,,2000000,let P82 lay out,android
+taplabel,,,,,"destructive, bordered",,must fire,android
+sleep,,,,,,800000,,android
+taplabel,,,,,"destructive, borderless",,must fire,android
+sleep,,,,,,800000,,android
+taplabel,,,,,"destructive, disabled",,must not fire,android
+sleep,,,,,,800000,,android
+taplabel,,,,,cancel,,the app judges on this press,android
+sleep,,,,,,3000000,let the verdict show,android

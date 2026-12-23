@@ -1,7 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
-# P90 on WSL GtkBackend: zh_TW; GTK draws the wheels inline. Positions from the AT-SPI dump under WSLg (x11) of 2026-10-20, client coordinates, origin empty: zh_TW (368,301).
-# Pass: the heading says zh_TW, and the date wheels read year, month, day.
-# P90(WSL):選 zh_TW。通過：標題為 zh_TW,日期滾輪為年、月、日。
-sleep,,,,,,1500000,let P90 lay out,gtk
-click,368,301,,left,,,zh_TW,gtk
-sleep,,,,,,2000000,hold for the capture,gtk
+# P90 on Linux GTK: the wheel date pickers follow the region -- in zh_TW the date reads year, month, day and 上午 or 下午 comes before the hours.
+# The region button is pressed by its text: at the fixed place this file used until 2026-12-23, (368,301), CI's fonts had put hi_IN (run
+# 51330176908), and with nothing checked it still passed. Two seconds later the app reads each column off the GTK widgets.
+# P90 在 Linux GTK 上：滾輪日期選擇器跟隨地區——zh_TW 的日期依序為年、月、日，上午或下午在小時之前。地區按鈕以文字按下：本檔在 2026-12-23
+# 之前用固定位置 (368,301),而 CI 的字型把 hi_IN 排在那裡(run 51330176908),又因為沒有任何檢查而照樣通過。兩秒後 app 從 GTK widget 讀出每一欄。
+# expect: log-contains P90 PASS
+sleep,,,,,,2500000,let P90 lay out,gtk
+taplabel,,,,,zh_TW,,switch the three wheels to zh_TW,gtk
+sleep,,,,,,4000000,let the wheels rebuild and the verdict show,gtk

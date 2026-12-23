@@ -13,6 +13,8 @@ action,x,y,origin,button,key,micros,note,platform
 # (背景實測 45 靜止、47 滑過、39 按住、50 放開),標籤的紅色不可因此消失;四種狀態實測皆為 (255,153,164)。
 # 最後一下點在「停用」的那顆：不可觸發，所以最後停留時的截圖必須顯示 "pressed: destructive, borderless"。
 # 座標是 UIA 邊界矩形的中心減去視窗 GetWindowRect 原點 (182,182),origin=frame,100% 縮放,496x499。
+# The app judges on the last press, cancel (2026-12-23): which presses came, and each label's colour from its own pixels. / app 在最後一次按壓(cancel)時判定:有哪些按壓，以及從像素讀出的每個標籤顏色。
+# expect: log-contains P82 PASS
 sleep,,,,,,1500000,let P82 lay out,windows
 hover,106,225,frame,,,,"destructive, bordered -- hovered; the label stays red",windows
 sleep,,,,,,500000,let the hover visual settle,windows
@@ -23,4 +25,6 @@ sleep,,,,,,500000,let the label update,windows
 click,97,258,frame,left,,,"press 'destructive, borderless'; the label must change to it",windows
 sleep,,,,,,500000,let the label update,windows
 click,104,290,frame,left,,,"press 'destructive, disabled'; must NOT fire -- the label stays 'destructive, borderless'",windows
-sleep,,,,,,20000000,"hold 20s; the app exits when the replay ends, so the hold has to outlast the capture",windows
+sleep,,,,,,700000,,windows
+taplabel,,,,,cancel,,the app judges on this press,windows
+sleep,,,,,,4000000,hold for the capture,windows

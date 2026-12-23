@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# P93 on iPhone: the menus behind the button .enableMenu() adds, for an app with two window groups and a single window.
+# An iPhone app has one window, so what must be true is the opposite of the desktop: only Alpha is shown, and the menus offer neither the New
+# submenu nor Solo, whose items could not open anything. The app reads the button's UIMenu and logs the verdict. The menu is then opened, so
+# the capture shows it. / iPhone 上的 P93:.enableMenu() 所加按鈕後面的選單，app 有兩個 window group 與一個單一視窗。iPhone app 只有
+# 一個視窗，所以必須成立的與桌面相反：只顯示 Alpha,且選單不提供 New 子選單與 Solo——它們的項目打不開任何東西。app 讀取按鈕的 UIMenu 並
+# 記下判定；之後打開選單，讓擷圖看得到。
+# launch-args: --p93-menu
+# expect: log-contains P93 PASS
+sleep,,,,,,3500000,let P93 lay out and read its menus,ios
+taplabel,,,,,Menu,,open the menu for the capture,ios
+sleep,,,,,,1500000,,ios

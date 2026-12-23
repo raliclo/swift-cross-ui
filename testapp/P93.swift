@@ -28,7 +28,130 @@ import SwiftCrossUI
 
 #if canImport(AppKit)
     import AppKit
+#elseif canImport(UIKitBackend)
+    import UIKit
 #endif
+
+enum P93Log {
+    /// Appends a line to p93-debug-events.log (SCUI_DEBUG_EVENTS_DIR) and stdout. / 在 p93-debug-events.log 與 stdout 加一行。
+    static func write(_ message: String) {
+        FileHandle.standardOutput.write(Data(("[P93] \(message)\n").utf8))
+        let path = URL(
+            fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
+                ?? FileManager.default.currentDirectoryPath
+        ).appendingPathComponent("p93-debug-events.log")
+        let data = Data("\(Date()) \(message)\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: path) {
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+            try? handle.close()
+        } else {
+            try? data.write(to: path)
+        }
+    }
+
+    static func finish(_ failures: [String]) {
+        write(failures.isEmpty ? "P93 PASS" : "P93 FAIL (\(failures.joined(separator: "; ")))")
+    }
+}
+
+/// The header's four pass lines, checked by the app: it reads the menus the platform holds and chooses their items, as
+/// a pointer in the menu bar would. / 檔頭的四項通過條件，由 app 自己檢查：讀取平台持有的選單並選取其中項目，如同指標在
+/// 選單列上所做的。
+@MainActor
+enum P93Check {
+    #if canImport(AppKit)
+        static func submenu(_ title: String, of menu: NSMenu?) -> NSMenu? {
+            menu?.items.first { $0.title == title }?.submenu
+        }
+
+        /// Visible windows with a title of this app's scenes. / 標題屬於本 app 場景的可見視窗。
+        static func windows(_ title: String) -> Int {
+            NSApplication.shared.windows.filter { $0.isVisible && $0.title == title }.count
+        }
+
+        static func choose(_ title: String, in menu: NSMenu?) -> Bool {
+            guard let menu, let index = menu.items.firstIndex(where: { $0.title == title }) else { return false }
+            menu.performActionForItem(at: index)
+            return true
+        }
+
+        static func macMenus() {
+            var failures: [String] = []
+            func after(_ seconds: Double, _ step: @escaping @MainActor () -> Void) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { step() } }
+            }
+            let bar = NSApplication.shared.mainMenu
+            let file = submenu("File", of: bar)
+            let new = submenu("New", of: file)
+            let window = submenu("Window", of: bar)
+            let news = new?.items.map(\.title) ?? []
+            if news != ["New Alpha Window", "New Beta Window"] { failures.append("1 File > New holds \(news)") }
+            if new?.items.first?.keyEquivalent != "n" { failures.append("1 New Alpha Window has no Command-N") }
+            if file?.items.contains(where: { $0.title == "New Window" }) == true { failures.append("1 a plain New Window") }
+            let titles = window?.items.map(\.title) ?? []
+            if let solo = titles.firstIndex(of: "Solo") {
+                let zoom = titles.firstIndex(of: "Zoom") ?? titles.firstIndex(of: "Minimize") ?? Int.max
+                let front = titles.firstIndex(of: "Bring All to Front") ?? -1
+                if !(zoom < solo && solo < front) { failures.append("3 Solo is out of place in \(titles)") }
+            } else {
+                failures.append("3 no Solo in \(titles)")
+            }
+            let open = ["Alpha", "Beta", "Solo"].map { windows($0) }
+            if open != [1, 0, 0] { failures.append("4 at launch Alpha, Beta and Solo had \(open) windows, want 1, 0, 0") }
+            P93Log.write("New: \(news); Window: \(titles); windows at launch \(open)")
+
+            if !choose("New Beta Window", in: new) { failures.append("2 New Beta Window could not be chosen") }
+            after(1.5) {
+                if windows("Beta") != 1 { failures.append("2 \(windows("Beta")) Beta windows after New Beta Window") }
+                // The menus are rebuilt when a window opens, so they are looked up again. / 開窗時選單會重建，所以重新查找。
+                _ = choose("Solo", in: submenu("Window", of: NSApplication.shared.mainMenu))
+                after(1.5) {
+                    if windows("Solo") != 1 { failures.append("3 \(windows("Solo")) Solo windows after choosing it") }
+                    _ = choose("Solo", in: submenu("Window", of: NSApplication.shared.mainMenu))
+                    after(1.5) {
+                        if windows("Solo") != 1 { failures.append("3 \(windows("Solo")) Solo windows after a second choice") }
+                        P93Log.finish(failures)
+                    }
+                }
+            }
+        }
+    #elseif canImport(UIKitBackend)
+        /// An iPhone has one window, so the menus `.enableMenu` puts behind its button must be there and must offer no
+        /// window that could not open: no New submenu, no Solo. The same menus on an iPad have both.
+        /// iPhone 只有一個視窗，所以 `.enableMenu` 放在按鈕後面的選單必須存在，且不可以提供打不開的視窗：沒有 New 子選單，
+        /// 也沒有 Solo。同樣的選單在 iPad 上兩者都有。
+        static func phoneMenus() {
+            var failures: [String] = []
+            let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            var menus: [UIMenu] = []
+            func walk(_ view: UIView) {
+                if let menu = (view as? UIButton)?.menu { menus.append(menu) }
+                view.subviews.forEach(walk)
+            }
+            windows.forEach(walk)
+            func titles(_ menu: UIMenu) -> [String] {
+                menu.children.flatMap { child in
+                    [child.title] + ((child as? UIMenu).map(titles) ?? [])
+                }.filter { !$0.isEmpty }
+            }
+            let all = menus.flatMap(titles)
+            P93Log.write("menus: \(all)")
+            for name in ["Edit", "Copy"] where !all.contains(name) {
+                failures.append("no \(name) behind the menu button")
+            }
+            let several = UIApplication.shared.supportsMultipleScenes
+            for name in ["New", "New Alpha Window", "New Beta Window", "Solo"] where all.contains(name) != several {
+                failures.append("\(name) is \(several ? "missing" : "offered on a one-window device")")
+            }
+            let shown = windows.compactMap(\.rootViewController?.title)
+            if shown.filter({ $0 == "Alpha" }).count != 1 || shown.contains("Beta") || shown.contains("Solo") {
+                failures.append("windows at launch \(shown), want Alpha alone")
+            }
+            P93Log.finish(failures)
+        }
+    #endif
+}
 
 @main
 struct P93App: App {
@@ -68,9 +191,17 @@ struct P93View: View {
         }
         .padding(16)
         .onAppear {
+            P93Log.write("RENDER COMPLETE -- P93 ready")
             #if canImport(AppKit)
                 if CommandLine.arguments.contains("--debug") {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { P93View.dumpMenuBar() }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    MainActor.assumeIsolated { P93Check.macMenus() }
+                }
+            #elseif canImport(UIKitBackend)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    MainActor.assumeIsolated { P93Check.phoneMenus() }
                 }
             #endif
         }
