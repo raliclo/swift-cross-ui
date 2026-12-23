@@ -15,6 +15,110 @@
 import DefaultBackend
 import Foundation
 @_spi(Backends) import SwiftCrossUI
+#if canImport(CGtk)
+    import GtkBackend
+#elseif os(Android)
+    import AndroidBackend
+#elseif canImport(UIKitBackend)
+    import UIKit
+    import UIKitBackend
+#elseif canImport(AppKitBackend)
+    import AppKitBackend
+#elseif canImport(WinUIBackend)
+    import WinUIBackend
+#endif
+
+enum P89Log {
+    /// Appends a line to p89-debug-events.log (SCUI_DEBUG_EVENTS_DIR) and stdout. / 在 p89-debug-events.log 與 stdout 加一行。
+    static func write(_ message: String) {
+        FileHandle.standardOutput.write(Data(("[P89] \(message)\n").utf8))
+        let path = URL(
+            fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
+                ?? FileManager.default.currentDirectoryPath
+        ).appendingPathComponent("p89-debug-events.log")
+        let data = Data("\(Date()) \(message)\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: path) {
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+            try? handle.close()
+        } else {
+            try? data.write(to: path)
+        }
+    }
+
+    static func finish(_ failures: [String]) {
+        write(failures.isEmpty ? "P89 PASS" : "P89 FAIL (\(failures.joined(separator: "; ")))")
+    }
+}
+
+/// Reads back what a view drew, through the backend's own BackendFeatures.WidgetSnapshots, so the verdict is
+/// about pixels and is the same on every backend. / 經由 backend 自己的 WidgetSnapshots 讀回 view 畫出的像素，
+/// 所以判定看的是像素，在每個 backend 上都相同。
+@MainActor
+enum P89Probe {
+    static var takes: [String: @MainActor () -> WidgetSnapshot?] = [:]
+
+    /// A snapshot addressed in the view's own points. / 以 view 自己的點為座標的快照。
+    struct Shot {
+        let pixels: WidgetSnapshot
+        let scale: Double
+
+        /// Red, green and blue at a point, 0-255; white where nothing was drawn. / 某一點的紅綠藍；沒有畫的地方為白。
+        func colour(_ x: Double, _ y: Double) -> [Int] {
+            let column = min(max(Int(x * scale), 0), pixels.width - 1)
+            let row = min(max(Int(y * scale), 0), pixels.height - 1)
+            let start = (row * pixels.width + column) * 4
+            let alpha = Int(pixels.rgbaData[start + 3])
+            return (0..<3).map { min(255, Int(pixels.rgbaData[start + $0]) + 255 - alpha) }
+        }
+
+        /// The points of a region whose colour passes, one a pixel. / 某區域中顏色符合的點，每像素一個。
+        func points(
+            x: ClosedRange<Double>, y: ClosedRange<Double>, where passes: ([Int]) -> Bool
+        ) -> [SIMD2<Double>] {
+            var found: [SIMD2<Double>] = []
+            for py in stride(from: y.lowerBound, through: y.upperBound, by: 1 / scale) {
+                for px in stride(from: x.lowerBound, through: x.upperBound, by: 1 / scale)
+                where passes(colour(px, py)) {
+                    found.append(SIMD2(px, py))
+                }
+            }
+            return found
+        }
+    }
+
+    /// The view's pixels, or nil when the backend gave none. / view 的像素；backend 給不出時為 nil。
+    static func shot(_ name: String, width: Double) -> Shot? {
+        guard let pixels = takes[name]?(), pixels.width > 0, pixels.height > 0 else { return nil }
+        return Shot(pixels: pixels, scale: Double(pixels.width) / width)
+    }
+
+    static func close(_ got: [Int], _ want: [Int], within tolerance: Int = 30) -> Bool {
+        zip(got, want).allSatisfy { abs($0 - $1) <= tolerance }
+    }
+}
+
+/// Registers its content's widget with P89Probe under a name. / 以名稱向 P89Probe 登記內容的 widget。
+struct P89Probed<Content: SwiftCrossUI.View>: SwiftCrossUI.View {
+    @SwiftCrossUI.Environment(\.backend) var backend
+    let name: String
+    let content: Content
+
+    var body: some SwiftCrossUI.View {
+        #if !canImport(CGtk) && canImport(UIKitBackend)
+            content.inspect(.afterUpdate) { (native: UIView) in
+                guard let backend = backend as? DefaultBackend, let widget = native as? DefaultBackend.Widget
+                else { return }
+                P89Probe.takes[name] = { backend.snapshotWidget(widget) }
+            }
+        #else
+            content.inspect(.afterUpdate) { (widget: DefaultBackend.Widget) in
+                guard let backend = backend as? DefaultBackend else { return }
+                P89Probe.takes[name] = { backend.snapshotWidget(widget) }
+            }
+        #endif
+    }
+}
 
 final class P89Model: SwiftCrossUI.ObservableObject {
     static let shared = P89Model()
@@ -49,10 +153,35 @@ struct P89App: App {
 struct P89View: View {
     @ObservedObject var model = P89Model.shared
 
+    /// Where each of the five starts, read from the drawn panel four seconds after launch: the first ink right of the
+    /// panel's edge must be at x = 100, and none may be left of the red line. / 啟動四秒後從畫出的面板讀取五樣各自的起點：
+    /// 墨跡必須從 x = 100 開始，紅線左邊不可以有任何墨跡。
+    static func judge() -> [String] {
+        guard let shot = P89Probe.shot("panel", width: 360) else { return ["no pixels"] }
+        let ground = shot.colour(5, 5)
+        // Not the grey, and not the red line. / 不是灰底，也不是紅線。
+        func ink(_ c: [Int]) -> Bool { !P89Probe.close(c, ground, within: 45) && !(c[0] > 180 && c[1] < 100) }
+        var failures: [String] = []
+        for (name, top, bottom) in [
+            ("ring", 19.0, 35.0), ("A", 50, 70), ("B", 80, 106), ("C", 120, 140), ("D", 160, 180),
+        ] {
+            let xs = shot.points(x: 2...300, y: top...bottom, where: ink).map(\.x)
+            guard let first = xs.min() else {
+                failures.append("\(name) is not drawn")
+                continue
+            }
+            if !(first >= 98 && first <= 104) {
+                let colour = shot.colour(first, (top + bottom) / 2)
+                failures.append("\(name) starts at \(first), want 100 (\(colour) there, the panel \(ground))")
+            }
+        }
+        return failures
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("P89: .offset on text inside an overlay")
-            Color.gray
+            P89Probed(name: "panel", content: Color.gray
                 .frame(width: 360, height: 240)
                 .overlay(alignment: .topLeading) {
                     ZStack(alignment: .topLeading) {
@@ -73,11 +202,28 @@ struct P89View: View {
                             Text("D appears later").foregroundColor(.white).offset(x: 100, y: 160)
                         }
                     }
-                }
+                })
             Text(model.state)
             Text("all five start on the red line after two seconds")
         }
         .padding(16)
-        .onAppear { P89Model.shared.arm() }
+        .onAppear {
+            P89Model.shared.arm()
+            P89Log.write("RENDER COMPLETE -- P89 ready")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                MainActor.assumeIsolated {
+                    #if os(Android)
+                        // Android's snapshotWidget draws into a software canvas, which leaves out the animation matrix
+                        // that carries .offset: the pixels it gives back have all five at the left edge while the
+                        // screen shows them right. The action file judges the screen with pixel lines instead.
+                        // Android 的 snapshotWidget 畫進軟體 canvas,而它不套用承載 .offset 的 animation matrix:讀回的像素中五樣都在
+                        // 左緣，畫面上卻是正確的。所以由動作檔以 pixel 行判定畫面。
+                        P89Log.write("not judged by the app on Android")
+                    #else
+                        P89Log.finish(Self.judge())
+                    #endif
+                }
+            }
+        }
     }
 }

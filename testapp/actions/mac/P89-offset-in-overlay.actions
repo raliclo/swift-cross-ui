@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P89 on macOS, AppKit and GTK: .offset on text in an overlay, static, changed after 2 s and appearing after 2 s -- all five start on the red line at x = 100.
+# Nothing is pressed: the app draws its case at launch, reads its own pixels back and logs the verdict; "P89 FAIL (...)" names what
+# was off. The capture shows the same picture; what each part must look like is in testapp/P89.swift's header.
+# P89 在 macOS 上(AppKit 與 GTK)：overlay 中文字的 .offset,固定的、兩秒後改變的、兩秒後出現的——五樣都從 x = 100 的紅線開始。
+# 本檔什麼都不按:app 啟動時就畫出整個案例，讀回自己的像素並記下判定；「P89 FAIL (...)」會列出不符之處。擷圖是同一張畫面，
+# 各部分應有的樣子見 testapp/P89.swift 檔頭。
+# expect: log-contains P89 PASS
+sleep,,,,,,7000000,let P89 draw and log the verdict,macos

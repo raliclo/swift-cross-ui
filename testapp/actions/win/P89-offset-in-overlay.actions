@@ -1,4 +1,6 @@
 action,x,y,origin,button,key,micros,note,platform
 # P89 on Windows (TEST_BACKEND=WinUI or gtk4): .offset on text in an overlay, static, changed after 2 s and appearing after 2 s; nothing to press. The capture (after 2 s) is the result: all five start on the red line.
 # P89(Windows):不需按任何東西；兩秒後的截圖中五樣都要從紅線開始。
+# Judged by the app since 2026-12-23: "P89 FAIL (...)" names what was off. / 自 2026-12-23 起由 app 自己判定：「P89 FAIL (...)」會列出不符之處。
+# expect: log-contains P89 PASS
 sleep,,,,,,6000000,hold past the 2 s change for the capture,windows

@@ -22,7 +22,112 @@
 // 沒畫出來並被列出。
 
 import DefaultBackend
+import Foundation
 @_spi(Backends) import SwiftCrossUI
+#if canImport(CGtk)
+    import GtkBackend
+#elseif os(Android)
+    import AndroidBackend
+#elseif canImport(UIKitBackend)
+    import UIKit
+    import UIKitBackend
+#elseif canImport(AppKitBackend)
+    import AppKitBackend
+#elseif canImport(WinUIBackend)
+    import WinUIBackend
+#endif
+
+enum P87Log {
+    /// Appends a line to p87-debug-events.log (SCUI_DEBUG_EVENTS_DIR) and stdout. / 在 p87-debug-events.log 與 stdout 加一行。
+    static func write(_ message: String) {
+        FileHandle.standardOutput.write(Data(("[P87] \(message)\n").utf8))
+        let path = URL(
+            fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
+                ?? FileManager.default.currentDirectoryPath
+        ).appendingPathComponent("p87-debug-events.log")
+        let data = Data("\(Date()) \(message)\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: path) {
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+            try? handle.close()
+        } else {
+            try? data.write(to: path)
+        }
+    }
+
+    static func finish(_ failures: [String]) {
+        write(failures.isEmpty ? "P87 PASS" : "P87 FAIL (\(failures.joined(separator: "; ")))")
+    }
+}
+
+/// Reads back what a view drew, through the backend's own BackendFeatures.WidgetSnapshots, so the verdict is
+/// about pixels and is the same on every backend. / 經由 backend 自己的 WidgetSnapshots 讀回 view 畫出的像素，
+/// 所以判定看的是像素，在每個 backend 上都相同。
+@MainActor
+enum P87Probe {
+    static var takes: [String: @MainActor () -> WidgetSnapshot?] = [:]
+
+    /// A snapshot addressed in the view's own points. / 以 view 自己的點為座標的快照。
+    struct Shot {
+        let pixels: WidgetSnapshot
+        let scale: Double
+
+        /// Red, green and blue at a point, 0-255; white where nothing was drawn. / 某一點的紅綠藍；沒有畫的地方為白。
+        func colour(_ x: Double, _ y: Double) -> [Int] {
+            let column = min(max(Int(x * scale), 0), pixels.width - 1)
+            let row = min(max(Int(y * scale), 0), pixels.height - 1)
+            let start = (row * pixels.width + column) * 4
+            let alpha = Int(pixels.rgbaData[start + 3])
+            return (0..<3).map { min(255, Int(pixels.rgbaData[start + $0]) + 255 - alpha) }
+        }
+
+        /// The points of a region whose colour passes, one a pixel. / 某區域中顏色符合的點，每像素一個。
+        func points(
+            x: ClosedRange<Double>, y: ClosedRange<Double>, where passes: ([Int]) -> Bool
+        ) -> [SIMD2<Double>] {
+            var found: [SIMD2<Double>] = []
+            for py in stride(from: y.lowerBound, through: y.upperBound, by: 1 / scale) {
+                for px in stride(from: x.lowerBound, through: x.upperBound, by: 1 / scale)
+                where passes(colour(px, py)) {
+                    found.append(SIMD2(px, py))
+                }
+            }
+            return found
+        }
+    }
+
+    /// The view's pixels, or nil when the backend gave none. / view 的像素；backend 給不出時為 nil。
+    static func shot(_ name: String, width: Double) -> Shot? {
+        guard let pixels = takes[name]?(), pixels.width > 0, pixels.height > 0 else { return nil }
+        return Shot(pixels: pixels, scale: Double(pixels.width) / width)
+    }
+
+    static func close(_ got: [Int], _ want: [Int], within tolerance: Int = 30) -> Bool {
+        zip(got, want).allSatisfy { abs($0 - $1) <= tolerance }
+    }
+}
+
+/// Registers its content's widget with P87Probe under a name. / 以名稱向 P87Probe 登記內容的 widget。
+struct P87Probed<Content: SwiftCrossUI.View>: SwiftCrossUI.View {
+    @SwiftCrossUI.Environment(\.backend) var backend
+    let name: String
+    let content: Content
+
+    var body: some SwiftCrossUI.View {
+        #if !canImport(CGtk) && canImport(UIKitBackend)
+            content.inspect(.afterUpdate) { (native: UIView) in
+                guard let backend = backend as? DefaultBackend, let widget = native as? DefaultBackend.Widget
+                else { return }
+                P87Probe.takes[name] = { backend.snapshotWidget(widget) }
+            }
+        #else
+            content.inspect(.afterUpdate) { (widget: DefaultBackend.Widget) in
+                guard let backend = backend as? DefaultBackend else { return }
+                P87Probe.takes[name] = { backend.snapshotWidget(widget) }
+            }
+        #endif
+    }
+}
 
 enum P87Fixture {
     static let picture =
@@ -75,12 +180,38 @@ struct P87SVGEffectsApp: App {
 }
 
 struct P87View: View {
+    /// One or two places in each numbered cell, read from the drawn picture. / 從畫出的圖讀取每一格的一到兩處。
+    static func judge() -> [String] {
+        var failures: [String] = []
+        let count = P87Fixture.document.diagnostics.count
+        if count != 0 { failures.append("\(count) diagnostics") }
+        guard let shot = P87Probe.shot("picture", width: 360) else { return failures + ["no pixels"] }
+        let paper = [255, 251, 230]
+        for (cell, x, y, want) in [
+            ("1 gradient, left", 13.0, 60.0, [247, 0, 8]), ("1 gradient, right", 107, 60, [8, 0, 247]),
+            ("2 radial, centre", 180, 60, [250, 252, 254]), ("2 radial, edge", 207, 60, [26, 104, 221]),
+            ("3 mask, left", 253, 60, [196, 8, 8]), ("3 mask, right", 337, 60, paper),
+            ("4 clip, kept", 40, 180, [0, 87, 217]), ("4 clip, removed", 80, 180, paper),
+            ("5 pattern, dark", 145, 165, [51, 51, 51]), ("5 pattern, light", 155, 165, paper),
+            ("6 marker, start", 250, 210, [192, 0, 0]), ("6 marker, middle", 295, 150, [0, 122, 61]),
+            ("7 image, left", 20, 300, [255, 0, 0]), ("7 image, right", 100, 300, [0, 0, 255]),
+            ("8 blur, centre", 180, 300, [0, 87, 217]), ("8 blur, edge", 180, 270, [128, 170, 224]),
+            ("9 square", 300, 300, [192, 0, 0]),
+        ] {
+            let got = shot.colour(x, y)
+            if !P87Probe.close(got, want, within: 36) { failures.append("\(cell) is \(got), want \(want)") }
+        }
+        let shadow = shot.colour(327.5, 310)
+        if !shadow.allSatisfy({ $0 < 190 }) { failures.append("9 shadow is \(shadow), want it dark") }
+        return failures
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("P87: SVG gradients, clip, mask, pattern, markers, image, filters")
             Text("diagnostics: \(P87Fixture.document.diagnostics.count) (pass: 0)")
-            Image(P87Fixture.document)
-                .frame(width: 360, height: 360)
+            P87Probed(name: "picture", content: SwiftCrossUI.Image(P87Fixture.document)
+                .frame(width: 360, height: 360))
             Text("1 red-to-blue gradient  2 radial, white centre")
             Text("3 red bar fading to the right (mask)  4 left half of a disc (clip)")
             Text("5 checkerboard  6 dots at the ends, green arrow mid")
@@ -88,5 +219,11 @@ struct P87View: View {
             Text("9 red square with a soft black shadow")
         }
         .padding(12)
+        .onAppear {
+            P87Log.write("RENDER COMPLETE -- P87 ready")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                MainActor.assumeIsolated { P87Log.finish(Self.judge()) }
+            }
+        }
     }
 }

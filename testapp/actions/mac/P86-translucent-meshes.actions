@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P86 on macOS, AppKit and GTK: translucent meshes -- a veil behind a red square leaves it red, one in front of a blue square lightens it, and a yellow strip shows through.
+# Nothing is pressed: the app draws its case at launch, reads its own pixels back and logs the verdict; "P86 FAIL (...)" names what
+# was off. The capture shows the same picture; what each part must look like is in testapp/P86.swift's header.
+# P86 在 macOS 上(AppKit 與 GTK)：半透明 mesh——紅色方塊後方的面紗不影響它，藍色方塊前方的面紗使它變淺，黃色帶透過面紗可見。
+# 本檔什麼都不按:app 啟動時就畫出整個案例，讀回自己的像素並記下判定；「P86 FAIL (...)」會列出不符之處。擷圖是同一張畫面，
+# 各部分應有的樣子見 testapp/P86.swift 檔頭。
+# expect: log-contains P86 PASS
+sleep,,,,,,8000000,let P86 draw and log the verdict,macos

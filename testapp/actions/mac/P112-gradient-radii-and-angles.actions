@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P112 on macOS, AppKit and GTK: RadialGradient radii are points whatever the shape's size, and an AngularGradient fill has each stop at its angle.
+# Nothing is pressed: the app draws its case at launch, reads its own pixels back and logs the verdict; "P112 FAIL (...)" names what
+# was off. The capture shows the same picture; what each part must look like is in testapp/P112.swift's header.
+# P112 在 macOS 上(AppKit 與 GTK)：RadialGradient 的半徑以點為單位，與形狀大小無關；AngularGradient 填色的每個 stop 都在自己的角度上。
+# 本檔什麼都不按:app 啟動時就畫出整個案例，讀回自己的像素並記下判定；「P112 FAIL (...)」會列出不符之處。擷圖是同一張畫面，
+# 各部分應有的樣子見 testapp/P112.swift 檔頭。
+# expect: log-contains P112 PASS
+sleep,,,,,,5000000,let P112 draw and log the verdict,macos

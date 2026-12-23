@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P77 on macOS, AppKit and GTK: a mesh of 1,002,001 vertices with 32-bit indices fills its square with one gradient. 441 places of the grid are checked, so a hole or a sliver fails it.
+# Nothing is pressed: the app draws its case at launch, reads its own pixels back and logs the verdict; "P77 FAIL (...)" names what
+# was off. The capture shows the same picture; what each part must look like is in testapp/P77.swift's header.
+# P77 在 macOS 上(AppKit 與 GTK)：1,002,001 個頂點、32 位元索引的 mesh 以一片漸層填滿正方形。檢查網格上 441 處，破洞或細片都會判失敗。
+# 本檔什麼都不按:app 啟動時就畫出整個案例，讀回自己的像素並記下判定；「P77 FAIL (...)」會列出不符之處。擷圖是同一張畫面，
+# 各部分應有的樣子見 testapp/P77.swift 檔頭。
+# expect: log-contains P77 PASS
+sleep,,,,,,15000000,let P77 draw and log the verdict,macos

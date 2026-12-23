@@ -41,6 +41,70 @@ import DefaultBackend
 import Foundation
 @_spi(Backends) import SwiftCrossUI
 
+enum P77Log {
+    /// Appends a line to p77-debug-events.log (SCUI_DEBUG_EVENTS_DIR) and stdout. / 在 p77-debug-events.log 與 stdout 加一行。
+    static func write(_ message: String) {
+        FileHandle.standardOutput.write(Data(("[P77] \(message)\n").utf8))
+        let path = URL(
+            fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
+                ?? FileManager.default.currentDirectoryPath
+        ).appendingPathComponent("p77-debug-events.log")
+        let data = Data("\(Date()) \(message)\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: path) {
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+            try? handle.close()
+        } else {
+            try? data.write(to: path)
+        }
+    }
+
+    nonisolated(unsafe) private static var framed = false
+
+    /// Judges the first frame a second after it was drawn. A backend that refuses the scene draws none, and
+    /// that is a FAIL after 30 s. / 第一幀畫出一秒後判定。拒絕該場景的 backend 一幀都不畫,30 秒後判為 FAIL。
+    @MainActor
+    static func frame(_ info: Mesh3DFrameInfo, judge: @escaping @MainActor () -> [String]) {
+        guard !framed else { return }
+        framed = true
+        write("frame \(info.drawableSize.x)x\(info.drawableSize.y) by \(info.renderer)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            MainActor.assumeIsolated { finish(judge()) }
+        }
+    }
+
+    @MainActor
+    static func appeared() {
+        write("RENDER COMPLETE -- P77 ready")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
+            MainActor.assumeIsolated {
+                if !framed { finish(["no frame was drawn in 30 s"]) }
+            }
+        }
+    }
+
+    static func finish(_ failures: [String]) {
+        write(failures.isEmpty ? "P77 PASS" : "P77 FAIL (\(failures.joined(separator: "; ")))")
+    }
+}
+
+/// The mesh view's own pixels, read back through Mesh3DSnapshotter, so the verdict is about what was drawn and is
+/// the same on every backend. / 經由 Mesh3DSnapshotter 讀回的 mesh view 像素，判定看的是畫出的東西，每個 backend 相同。
+enum P77Probe {
+    /// Red, green and blue at a point of the 340 pt view, 0-255. / 340 點 view 中某一點的紅綠藍。
+    static func colour(_ pixels: WidgetSnapshot, _ x: Double, _ y: Double) -> [Int] {
+        let scale = Double(pixels.width) / 340
+        let column = min(max(Int(x * scale), 0), pixels.width - 1)
+        let row = min(max(Int(y * scale), 0), pixels.height - 1)
+        let start = (row * pixels.width + column) * 4
+        return (0..<3).map { Int(pixels.rgbaData[start + $0]) }
+    }
+
+    static func close(_ got: [Int], _ want: [Int], within tolerance: Int) -> Bool {
+        zip(got, want).allSatisfy { abs($0 - $1) <= tolerance }
+    }
+}
+
 enum P77Scene {
     static let side = 1001
 
@@ -135,6 +199,30 @@ struct P77App: App {
 struct P77RootView: View {
     @Environment(\.backend) var backend
     @ObservedObject var renderTime = P77RenderTime.shared
+    static let snapshotter = Mesh3DSnapshotter()
+
+    /// The gradient at 21 x 21 places of the grid, read from the drawn pixels. A hole shows the black background, and
+    /// an index narrowed to 16 bits draws slivers of another row's colour across the square.
+    /// 從畫出的像素讀取網格上 21 x 21 處的漸層。破洞會露出黑色背景，被收窄成 16 位元的索引會畫出別列顏色的細片。
+    static func judge() -> [String] {
+        guard let pixels = snapshotter.snapshot() else { return ["no pixels"] }
+        var wrong = 0
+        var first = ""
+        for row in 0...20 {
+            for column in 0...20 {
+                let (u, v) = (0.01 + 0.049 * Double(column), 0.01 + 0.049 * Double(row))
+                // The orthographic camera shows 2.2 units in 340 points; the grid is 2 units wide.
+                // 正交相機以 340 點顯示 2.2 單位；網格寬 2 單位。
+                let got = P77Probe.colour(pixels, 170 + (u * 2 - 1) * 340 / 2.2, 170 - (v * 2 - 1) * 340 / 2.2)
+                let want = [Int(255 * (0.25 + 0.75 * u)), Int(255 * (0.25 + 0.75 * v)), 77]
+                if !P77Probe.close(got, want, within: 20) {
+                    wrong += 1
+                    if first.isEmpty { first = "first at \(u), \(v): \(got), want \(want)" }
+                }
+            }
+        }
+        return wrong == 0 ? [] : ["\(wrong) of 441 places off the gradient, \(first)"]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -155,7 +243,11 @@ struct P77RootView: View {
                     scene.measuresRenderTime = renderTime.on
                     return scene
                 }(),
-                onFrame: { info in P77RenderTime.shared.record(info) }
+                onFrame: { info in
+                    P77Log.frame(info, judge: P77RootView.judge)
+                    P77RenderTime.shared.record(info)
+                },
+                snapshotter: Self.snapshotter
             )
                 .frame(width: 340, height: 340)
             Text("pass: one smooth red-green gradient, no black hole, no streak")
@@ -164,5 +256,6 @@ struct P77RootView: View {
                 .frame(width: 130, alignment: .leading)
         }
         .padding(16)
+        .onAppear { P77Log.appeared() }
     }
 }

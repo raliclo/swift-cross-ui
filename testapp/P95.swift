@@ -29,11 +29,14 @@ enum P95Log {
     static var lastSize: SIMD2<Int>?
     /// SCUI_P95_GROW=1: the content changes width every 3 s and the window follows.
     /// SCUI_P95_GROW=1:內容每 3 秒改變寬度，視窗跟著改變。
-    static let grow = ProcessInfo.processInfo.environment["SCUI_P95_GROW"] == "1"
+    /// Or `--p95-grow`, for a launch that carries no environment. / 或用 `--p95-grow`,供帶不了環境變數的啟動使用。
+    static let grow =
+        ProcessInfo.processInfo.environment["SCUI_P95_GROW"] == "1"
+        || CommandLine.arguments.contains("--p95-grow")
 
     /// Appends a line to p95-mesh.log. / 在 p95-mesh.log 加一行。
     static func log(_ line: String) {
-        print("[P95] \(line)")
+        FileHandle.standardOutput.write(Data("[P95] \(line)\n".utf8))
         let directory =
             ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
                 ?? FileManager.default.currentDirectoryPath
@@ -51,7 +54,56 @@ enum P95Log {
     static func frame(_ info: Mesh3DFrameInfo) {
         guard info.drawableSize != lastSize else { return }
         lastSize = info.drawableSize
-        log("drawable \(info.drawableSize.x)x\(info.drawableSize.y)")
+        let size = info.drawableSize
+        log("drawable \(size.x)x\(size.y)")
+        // Half a second later, when this size is what the view holds. / 半秒後，這個尺寸就是 view 目前的尺寸。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            MainActor.assumeIsolated { measure(size) }
+        }
+    }
+
+    static let snapshotter = Mesh3DSnapshotter()
+    /// The drawable sizes the circle was measured at, and what was wrong at any. / 量過圓的 drawable 尺寸，以及各處的不符。
+    static var measured: [SIMD2<Int>] = []
+    static var failures: [String] = []
+    static var judged = false
+
+    /// The circle's bounding box and the swatch's colour, from the pixels just drawn. The verdict comes at the second
+    /// width: grow mode, or a window dragged by hand. / 從剛畫出的像素讀出圓的外框與色塊的顏色。第二種寬度出現時才判定:
+    /// 成長模式，或用手拖曳的視窗。
+    static func measure(_ size: SIMD2<Int>) {
+        guard !judged, size == lastSize, size.x > 0, size.y > 0 else { return }
+        guard let pixels = snapshotter.snapshot() else {
+            log("no pixels at \(size.x)x\(size.y)")
+            failures.append("no pixels at \(size.x)x\(size.y)")
+            return
+        }
+        func colour(_ x: Int, _ y: Int) -> [Int] {
+            let start = (y * pixels.width + x) * 4
+            return pixels.rgbaData[start..<start + 3].map(Int.init)
+        }
+        var (left, right, top, bottom) = (Int.max, Int.min, Int.max, Int.min)
+        for y in 0..<pixels.height {
+            for x in 0..<pixels.width {
+                let c = colour(x, y)
+                // The circle's (102, 230, 255), antialiased or not. / 圓的 (102, 230, 255),不論有無反鋸齒。
+                guard c[2] > 120, c[2] - c[0] > 60 else { continue }
+                (left, right, top, bottom) = (min(left, x), max(right, x), min(top, y), max(bottom, y))
+            }
+        }
+        let (width, height) = (right >= left ? right - left + 1 : 0, bottom >= top ? bottom - top + 1 : 0)
+        let swatch = colour(pixels.width / 2, pixels.height / 2)
+        log("circle \(width)x\(height) in \(pixels.width)x\(pixels.height), swatch \(swatch)")
+        if width == 0 || abs(width - height) > max(3, height / 50) {
+            failures.append("the circle is \(width)x\(height) in \(pixels.width)x\(pixels.height)")
+        }
+        if !zip(swatch, [204, 77, 64]).allSatisfy({ abs($0 - $1) <= 24 }) {
+            failures.append("the swatch is \(swatch), want [204, 77, 64]")
+        }
+        measured.append(size)
+        guard Set(measured.map(\.x)).count >= 2 else { return }
+        judged = true
+        log(failures.isEmpty ? "P95 PASS" : "P95 FAIL (\(failures.joined(separator: "; ")))")
     }
 }
 
@@ -154,7 +206,7 @@ struct P95View: View {
                 // program rather than by a hand on the corner.
                 // 成長模式：視窗跟著內容走(`.contentSize`),因此由核心經 setSize(ofWindow:) 改變它的大小——
                 // 由程式而不是由手拖曳角落造成的縮放。
-                Mesh3DView(P95Scene.scene, onFrame: { P95Log.frame($0) })
+                Mesh3DView(P95Scene.scene, onFrame: { P95Log.frame($0) }, snapshotter: P95Log.snapshotter)
                     .frame(width: wide ? 720 : 360, height: 300)
                     .task {
                         while !Task.isCancelled {
@@ -164,8 +216,18 @@ struct P95View: View {
                         }
                     }
             } else {
-                Mesh3DView(P95Scene.scene, onFrame: { P95Log.frame($0) })
+                Mesh3DView(P95Scene.scene, onFrame: { P95Log.frame($0) }, snapshotter: P95Log.snapshotter)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onAppear {
+            P95Log.log("RENDER COMPLETE -- P95 ready")
+            guard P95Log.grow else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                MainActor.assumeIsolated {
+                    guard !P95Log.judged else { return }
+                    P95Log.log("P95 FAIL (measured at \(P95Log.measured) in 20 s, want two widths)")
+                }
             }
         }
     }

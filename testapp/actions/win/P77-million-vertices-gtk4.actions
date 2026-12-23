@@ -1,0 +1,8 @@
+action,x,y,origin,button,key,micros,note,platform
+# P77 on Windows GtkBackend: the case of P77-million-vertices.actions, on a machine with OpenGL.
+# No expect line, on purpose: GitHub's Windows runner has no GL, so GtkGLArea shows "No GL implementation is available" in place of the mesh
+# (CI run 51330176908's capture) and the app draws no frame. On a machine with GL read the app's own verdict: "P77 PASS" in the log.
+# P77 在 Windows 的 GtkBackend 上：與 P77-million-vertices.actions 相同的案例，用於有 OpenGL 的機器。刻意沒有 expect 行:GitHub 的 Windows runner
+# 沒有 GL,GtkGLArea 在 mesh 的位置顯示「No GL implementation is available」(CI run 51330176908 的擷圖),app 一幀都不會畫。在有 GL 的機器上
+# 讀 app 自己的判定:log 中的「P77 PASS」。
+sleep,,,,,,12000000,hold for the capture and the verdict,windows

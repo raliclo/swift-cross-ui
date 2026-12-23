@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P85 on iOS: SVG <text> by the platform's own text engine -- all nine lines are where the picture puts them and in their colours.
+# Nothing is pressed: the app draws its case at launch, reads its own pixels back and logs the verdict; "P85 FAIL (...)" names what
+# was off. The capture shows the same picture; what each part must look like is in testapp/P85.swift's header.
+# P85 在 iOS 上：SVG <text> 由平台自己的文字引擎繪製——九行都在圖中指定的位置，且顏色正確。
+# 本檔什麼都不按:app 啟動時就畫出整個案例，讀回自己的像素並記下判定；「P85 FAIL (...)」會列出不符之處。擷圖是同一張畫面，
+# 各部分應有的樣子見 testapp/P85.swift 檔頭。
+# expect: log-contains P85 PASS
+sleep,,,,,,8000000,let P85 draw and log the verdict,ios

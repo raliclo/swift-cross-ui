@@ -4,4 +4,6 @@ action,x,y,origin,button,key,micros,note,platform
 # Pass: the criteria in testapp/P85.swift's header, read from logcat (the [P85] lines) and the final capture. Written 2026-10-20 on the
 # api36b AVD (phone); no coordinates, so it runs on any device.
 # P85 在 Android 上:以平台文字引擎繪製的 SVG 文字。app 自己執行步驟(或啟動時就呈現全部內容)並記錄;本檔什麼都不按，只讓 app 保持開啟。通過條件見 testapp/P85.swift 的檔頭，從 logcat 與最終截圖讀取。
+# Judged by the app since 2026-12-23: "P85 FAIL (...)" names what was off. / 自 2026-12-23 起由 app 自己判定：「P85 FAIL (...)」會列出不符之處。
+# expect: log-contains P85 PASS
 sleep,,,,,,6000000,let P85 run,android

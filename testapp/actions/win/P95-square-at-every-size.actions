@@ -1,4 +1,8 @@
 action,x,y,origin,button,key,micros,note,platform
 # P95 on Windows: run with SCUI_P95_GROW=1 -- the content changes width every 3 s and the window follows. Pass: "drawable WxH" logged for each size, and the circle round (bounding box width/height 1) in the capture.
 # P95(Windows):以 SCUI_P95_GROW=1 執行；每個尺寸都記錄 drawable,截圖中的圓必須是圓的。
+# Until 2026-12-23 nothing set SCUI_P95_GROW in a sweep, so the window never changed size here; the launch argument does, and the app measures the circle at each width.
+# 2026-12-23 之前的 sweep 沒有任何東西設定 SCUI_P95_GROW,所以視窗在這裡從未改變大小；現在由啟動參數設定,app 在每種寬度下量測圓。
+# launch-args: --p95-grow
+# expect: log-contains P95 PASS
 sleep,,,,,,11000000,hold for the capture,windows

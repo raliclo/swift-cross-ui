@@ -7,4 +7,7 @@ action,x,y,origin,button,key,micros,note,platform
 # onFrame reached Swift with a drawable size (2026-12-17, for the move of Mesh3D to ANativeWindow + EGL, ajni-ndk-mesh3d).
 # onFrame 帶著 drawable 尺寸回到 Swift(2026-12-17,為 Mesh3D 改走 ANativeWindow + EGL 而加，ajni-ndk-mesh3d)。
 # expect: log-contains [P95] drawable
-sleep,,,,,,6000000,let P95 run,android
+# Since 2026-12-23 the view also changes width, and the app measures the circle at each. / 自 2026-12-23 起 view 也會改變寬度,app 在每種寬度下量測圓。
+# launch-args: --p95-grow
+# expect: log-contains P95 PASS
+sleep,,,,,,12000000,let the view change width and the verdict show,android

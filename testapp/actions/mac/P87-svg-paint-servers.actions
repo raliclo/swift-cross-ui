@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P87 on macOS, AppKit and GTK: SVG gradients, mask, clip, pattern, markers, an image and filters -- one or two places in each of the nine cells.
+# Nothing is pressed: the app draws its case at launch, reads its own pixels back and logs the verdict; "P87 FAIL (...)" names what
+# was off. The capture shows the same picture; what each part must look like is in testapp/P87.swift's header.
+# P87 在 macOS 上(AppKit 與 GTK)：SVG 漸層、mask、clip、pattern、標記、影像與濾鏡——九格各檢查一到兩處。
+# 本檔什麼都不按:app 啟動時就畫出整個案例，讀回自己的像素並記下判定；「P87 FAIL (...)」會列出不符之處。擷圖是同一張畫面，
+# 各部分應有的樣子見 testapp/P87.swift 檔頭。
+# expect: log-contains P87 PASS
+sleep,,,,,,6000000,let P87 draw and log the verdict,macos

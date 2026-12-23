@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P95 on macOS, AppKit and GTK: a circle in a mesh view stays round when the view changes size.
+# With --p95-grow the content switches between 360 and 720 points wide every three seconds. At each width the app reads the view's
+# pixels back and measures the circle's box and the swatch's colour: a projection kept from the old size draws an ellipse and fails.
+# P95 在 macOS 上(AppKit 與 GTK):view 改變大小時,mesh view 中的圓仍是圓的。加上 --p95-grow 後，內容每三秒在 360 與 720 點寬之間切換。每種寬度下
+# app 都讀回 view 的像素，量出圓的外框與色塊的顏色：沿用舊尺寸的投影會畫成橢圓而判失敗。
+# launch-args: --p95-grow
+# expect: log-contains P95 PASS
+sleep,,,,,,12000000,let the view change width and the verdict show,macos

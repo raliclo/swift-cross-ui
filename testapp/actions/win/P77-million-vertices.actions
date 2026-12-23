@@ -1,4 +1,6 @@
 action,x,y,origin,button,key,micros,note,platform
 # P77 on Windows: one triangle mesh past 1,000,000 vertices with 32-bit indices; nothing to press. Pass: the mesh is drawn (no empty view, no render warning in the log).
 # P77(Windows):不需按任何東西；網格必須畫出來。
+# Judged by the app since 2026-12-23: "P77 FAIL (...)" names what was off. / 自 2026-12-23 起由 app 自己判定：「P77 FAIL (...)」會列出不符之處。
+# expect: log-contains P77 PASS
 sleep,,,,,,6000000,hold for the capture,windows

@@ -13,4 +13,6 @@ action,x,y,origin,button,key,micros,note,platform
 # expect: pixel 740,850 127,127,255 12 P86 BLUE THROUGH THE VEIL
 # expect: pixel 780,570 197,197,72 12 P86 YELLOW BEHIND THE VEIL
 # expect: pixel 300,1100 140,140,143 12 P86 VEIL OVER THE BACKGROUND
+# Judged by the app since 2026-12-23: "P86 FAIL (...)" names what was off. / 自 2026-12-23 起由 app 自己判定：「P86 FAIL (...)」會列出不符之處。
+# expect: log-contains P86 PASS
 sleep,,,,,,6000000,let P86 run,android

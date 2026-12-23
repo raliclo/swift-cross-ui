@@ -40,6 +40,70 @@ import DefaultBackend
 import Foundation
 @_spi(Backends) import SwiftCrossUI
 
+enum P86Log {
+    /// Appends a line to p86-debug-events.log (SCUI_DEBUG_EVENTS_DIR) and stdout. / 在 p86-debug-events.log 與 stdout 加一行。
+    static func write(_ message: String) {
+        FileHandle.standardOutput.write(Data(("[P86] \(message)\n").utf8))
+        let path = URL(
+            fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
+                ?? FileManager.default.currentDirectoryPath
+        ).appendingPathComponent("p86-debug-events.log")
+        let data = Data("\(Date()) \(message)\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: path) {
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+            try? handle.close()
+        } else {
+            try? data.write(to: path)
+        }
+    }
+
+    nonisolated(unsafe) private static var framed = false
+
+    /// Judges the first frame a second after it was drawn. A backend that refuses the scene draws none, and
+    /// that is a FAIL after 30 s. / 第一幀畫出一秒後判定。拒絕該場景的 backend 一幀都不畫,30 秒後判為 FAIL。
+    @MainActor
+    static func frame(_ info: Mesh3DFrameInfo, judge: @escaping @MainActor () -> [String]) {
+        guard !framed else { return }
+        framed = true
+        write("frame \(info.drawableSize.x)x\(info.drawableSize.y) by \(info.renderer)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            MainActor.assumeIsolated { finish(judge()) }
+        }
+    }
+
+    @MainActor
+    static func appeared() {
+        write("RENDER COMPLETE -- P86 ready")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
+            MainActor.assumeIsolated {
+                if !framed { finish(["no frame was drawn in 30 s"]) }
+            }
+        }
+    }
+
+    static func finish(_ failures: [String]) {
+        write(failures.isEmpty ? "P86 PASS" : "P86 FAIL (\(failures.joined(separator: "; ")))")
+    }
+}
+
+/// The mesh view's own pixels, read back through Mesh3DSnapshotter, so the verdict is about what was drawn and is
+/// the same on every backend. / 經由 Mesh3DSnapshotter 讀回的 mesh view 像素，判定看的是畫出的東西，每個 backend 相同。
+enum P86Probe {
+    /// Red, green and blue at a point of the 340 pt view, 0-255. / 340 點 view 中某一點的紅綠藍。
+    static func colour(_ pixels: WidgetSnapshot, _ x: Double, _ y: Double) -> [Int] {
+        let scale = Double(pixels.width) / 340
+        let column = min(max(Int(x * scale), 0), pixels.width - 1)
+        let row = min(max(Int(y * scale), 0), pixels.height - 1)
+        let start = (row * pixels.width + column) * 4
+        return (0..<3).map { Int(pixels.rgbaData[start + $0]) }
+    }
+
+    static func close(_ got: [Int], _ want: [Int], within tolerance: Int) -> Bool {
+        zip(got, want).allSatisfy { abs($0 - $1) <= tolerance }
+    }
+}
+
 enum P86Scene {
     /// One flat rectangle facing the camera. / 一個面向相機的平面矩形。
     static func quad(
@@ -95,6 +159,25 @@ struct P86App: App {
 
 struct P86RootView: View {
     @Environment(\.backend) var backend
+    static let snapshotter = Mesh3DSnapshotter()
+
+    /// The header's three claims, and the veil over the background, at scene positions (-1...1 is 2 of the 2.2 units
+    /// the camera shows in 340 points). / 檔頭的三項主張，加上背景上的面紗，以場景座標讀取(相機以 340 點顯示 2.2 單位)。
+    static func judge() -> [String] {
+        guard let pixels = snapshotter.snapshot() else { return ["no pixels"] }
+        var failures: [String] = []
+        for (name, x, y, want) in [
+            ("red before the veil", -0.5, 0.0, [255, 0, 0]),
+            ("veil round the red square", -0.5, 0.65, [140, 140, 143]),
+            ("blue through the veil", 0.5, 0, [128, 128, 255]),
+            ("yellow behind the veil", 0.6, 0.7, [197, 197, 72]),
+            ("veil over the background", 0.5, -0.65, [140, 140, 143]),
+        ] {
+            let got = P86Probe.colour(pixels, 170 + x * 340 / 2.2, 170 - y * 340 / 2.2)
+            if !P86Probe.close(got, want, within: 16) { failures.append("\(name) is \(got), want \(want)") }
+        }
+        return failures
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -104,7 +187,11 @@ struct P86RootView: View {
                 "mesh view supported: "
                     + "\(backend is any BackendFeatures.Mesh3DViews ? "yes" : "NO")"
             )
-            Mesh3DView(P86Scene.scene)
+            Mesh3DView(
+                P86Scene.scene,
+                onFrame: { P86Log.frame($0, judge: Self.judge) },
+                snapshotter: Self.snapshotter
+            )
                 .frame(width: 340, height: 340)
             Text("1 left: pure red square, grey veil around it")
             Text("2 right: light blue through a white veil")
@@ -112,5 +199,6 @@ struct P86RootView: View {
             Text("fail: pure blue, white square, or no yellow band")
         }
         .padding(16)
+        .onAppear { P86Log.appeared() }
     }
 }
