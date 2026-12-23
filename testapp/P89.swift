@@ -212,16 +212,18 @@ struct P89View: View {
             P89Log.write("RENDER COMPLETE -- P89 ready")
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
                 MainActor.assumeIsolated {
-                    #if os(Android)
-                        // Android's snapshotWidget draws into a software canvas, which leaves out the animation matrix
-                        // that carries .offset: the pixels it gives back have all five at the left edge while the
-                        // screen shows them right. The action file judges the screen with pixel lines instead.
-                        // Android 的 snapshotWidget 畫進軟體 canvas,而它不套用承載 .offset 的 animation matrix:讀回的像素中五樣都在
-                        // 左緣，畫面上卻是正確的。所以由動作檔以 pixel 行判定畫面。
-                        P89Log.write("not judged by the app on Android")
-                    #else
-                        P89Log.finish(Self.judge())
-                    #endif
+                    // Every platform judges its own pixels. Until 2026-12-24 Android did not: its snapshotWidget draws into a
+                    // software canvas, which leaves out the animation matrix that carries .offset, so all five came back at the
+                    // left edge while the screen showed them right. AndroidBackend's GeometricEffectHooks.dispatchDraw now
+                    // applies the matrix on such a canvas.
+                    // 每個平台都由 app 判定自己的像素。2026-12-24 之前 Android 不是：它的 snapshotWidget 畫進軟體 canvas,而那不套用
+                    // 承載 .offset 的 animation matrix,所以讀回的五樣都在左緣，畫面上卻是正確的。現在 AndroidBackend 的
+                    // GeometricEffectHooks.dispatchDraw 會在這種 canvas 上套用矩陣。
+                    let failures = Self.judge()
+                    if failures.contains("no pixels") {
+                        P89Log.write("the backend gave no snapshot of \(P89Probe.takes.keys.sorted())")
+                    }
+                    P89Log.finish(failures)
                 }
             }
         }
