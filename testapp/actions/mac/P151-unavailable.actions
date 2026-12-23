@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P151 on mac: a Mac without motion sensors (CI virtual machines and every desktop Mac). Each of the four throws .unavailable and names the devices the sensor processor does have. A MacBook with Apple silicon has them and fails this file.
+# P151 在 mac 上:沒有動作感測器的 Mac(CI 的虛擬機與所有桌上型 Mac)。四者各自丟出 .unavailable,並列出感測處理器有哪些裝置。Apple silicon 的 MacBook 有感測器，會讓本檔失敗。
+# launch-args: -p151 unavailable
+# expect: log-contains P151 PASS
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,macos

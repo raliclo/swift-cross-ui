@@ -22,7 +22,7 @@ if (( $# == 0 )) || [[ "$1" == "--help" || "$1" == "-h" ]]; then
     sed -n '2,16p' "${0:A}" | sed 's/^# \{0,1\}//'
     exit $(( $# == 0 ? 64 : 0 ))
 fi
-classes=(CLLocationManager CLLocation LAContext)
+classes=(CLLocationManager CLLocation LAContext CMMotionManager)
 failures=0 checked=0
 
 executable() { # BINARY or APP -> the file nm can read
@@ -62,7 +62,7 @@ while (( $# > 0 )); do
                 failures=$((failures + 1))
             fi
         elif (( ${#found} > 0 )); then
-            print "::error::$file ($arch) uses neither location nor authentication, but references: $found"
+            print "::error::$file ($arch) uses none of these services, but references: $found"
             failures=$((failures + 1))
         else
             print "ok: $file ($arch) references none of: $classes"

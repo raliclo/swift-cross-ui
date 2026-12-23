@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P151 on android: test_support/p151_inject.zsh feeds the emulator's sensors three poses while this runs (CI starts it). Every number of a pose differs in size and sign, so a swapped axis or a wrong unit cannot match. The accelerometer's view goes away and gets nothing more. Fails without the injector.
+# P151 在 android 上:執行期間由 test_support/p151_inject.zsh 餵給模擬器的感測器三個姿勢(由 CI 啟動)。每個姿勢的每個數字大小與正負都不同，所以軸對調或單位錯誤都不可能相符。加速度計的 view 消失後不再收到任何東西。沒有注入程式就會失敗。
+# launch-args: -p151 inject
+# expect: log-contains P151 PASS
+sleep,,,,,,55000000,nothing is pressed; wait for the verdict,android

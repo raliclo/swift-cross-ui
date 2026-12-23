@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P151 on ios: the simulator has no motion sensors, and simctl cannot inject any. Each of the four throws .unavailable and names the CMMotionManager property that said no. A real iPhone has them and fails this file.
+# P151 在 ios 上:模擬器沒有動作感測器,simctl 也無法注入。四者各自丟出 .unavailable,並指名回答「否」的 CMMotionManager 屬性。真正的 iPhone 有感測器，會讓本檔失敗。
+# launch-args: -p151 unavailable
+# expect: log-contains P151 PASS
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,ios

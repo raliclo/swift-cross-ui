@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P151 on wsl: a machine without IIO motion sensors (CI, WSL). Each of the four throws .unavailable and names what the kernel and iio-sensor-proxy said. test_support/ci_p151_linux.zsh runs P151 with a virtual sensor hub.
+# P151 在 wsl 上:沒有 IIO 動作感測器的機器(CI、WSL)。四者各自丟出 .unavailable,並說出核心與 iio-sensor-proxy 的回答。test_support/ci_p151_linux.zsh 以虛擬 sensor hub 執行 P151。
+# launch-args: -p151 unavailable
+# expect: log-contains P151 PASS
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,gtk

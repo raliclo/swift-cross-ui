@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P151 on win: a machine without motion sensors. Each of the four throws .unavailable and names the GetDefault() that returned null. test_support/p151_windows.ps1 runs P151 with a virtual sensor driver.
+# P151 在 win 上:沒有動作感測器的機器。四者各自丟出 .unavailable,並指名回傳 null 的 GetDefault()。test_support/p151_windows.ps1 以虛擬感測器 driver 執行 P151。
+# launch-args: -p151 unavailable
+# expect: log-contains P151 PASS
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,windows

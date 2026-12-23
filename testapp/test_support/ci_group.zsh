@@ -103,6 +103,14 @@ if (( ${apps[(Ie)P147]} )); then
     esac
 fi
 
+# P151 needs sensors that move; see p151_inject.zsh. The emulator is the one machine that has them in a sweep.
+# P151 需要會變動的感測器；見 p151_inject.zsh。sweep 中只有模擬器有感測器。
+if [[ "$platform" == android ]] && (( ${apps[(Ie)P151]} )); then
+    zsh "$testapp/test_support/p151_inject.zsh" > "$output/p151-inject.log" 2>&1 < /dev/null &
+    injector=$!
+    trap 'kill $injector ${route:-} 2>/dev/null' EXIT
+fi
+
 case "$platform" in
     macos|macos-gtk4|ios) zsh "$testapp/sweep_apple.zsh" "--$platform" $apps ;;
     windows|windows-gtk4) zsh "$testapp/sweep_desktop.zsh" "--$platform" $apps ;;

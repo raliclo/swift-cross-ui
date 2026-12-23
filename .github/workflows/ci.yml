@@ -243,6 +243,10 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
       run: zsh testapp/test_support/ci_group.zsh --macos P141-P150
 
+    - name: P151-P160
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P151-P160
+
     - name: Launch P2 and P116 (AppKitBackend)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
       run: |
@@ -481,6 +485,10 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
       run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P141-P150
 
+    - name: P151-P160
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P151-P160
+
     # P136 across a rebuild: store with one build, read with a re-signed copy (new cdhash, as every ad-hoc
     # rebuild gets). The ad-hoc build must get SecureStorageError.accessDenied at once -- no keychain prompt,
     # no hang -- and still store, read back and remove (test_support/p136_rebuild_mac.zsh; 2026-12-19).
@@ -686,6 +694,17 @@ jobs:
     - name: P141-P150
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
       run: zsh testapp/test_support/ci_group.zsh --ios P141-P150
+
+    - name: P151-P160
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P151-P160
+
+    # P2 must not reference Core Motion; P151 is the control. / P2 不可引用 Core Motion;P151 是對照組。
+    - name: Core Motion is linked only where it is used (UIKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P151 ') }}
+      run: |
+        [ -e testapp/output/P2-ios.app ] || zsh testapp/compile.zsh -ios P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-ios.app --uses CMMotionManager testapp/output/P151-ios.app
 
     # P138 push delivery: xcrun simctl push to P138 while it is in front must reach .onRemoteNotification (no APNs
     # token or paid account needed on the simulator); a wait with nothing sent comes first and must see none.
@@ -939,6 +958,7 @@ jobs:
           case "$PART_APPS" in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
           case "$PART_APPS" in *" P143 "*) adb shell dumpsys vibrator_manager > testapp/output/p143-vibrator.log ;; esac
           case "$PART_APPS" in *" P148 "*) zsh testapp/test_support/p148_android.zsh ;; esac  # Android's own permission dialog (P147); a PIN and fingers (P148) / Android 自己的權限對話框(P147);PIN 與指紋(P148)
+          case "$PART_APPS" in *" P151 "*) zsh testapp/test_support/p151_android.zsh || touch testapp/output/group-failed ;; esac  # nothing is read in the background / 背景中不讀取任何東西
           test ! -e testapp/output/group-failed  # last, so the checks above still ran / 放在最後，上面的檢查才都有執行
 
     # Saved even when a row fails, but only once an app was packaged: a cache from a failed download would
@@ -1152,6 +1172,10 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
       run: zsh testapp/test_support/ci_group.zsh --linux P141-P150
 
+    - name: P151-P160
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P151-P160
+
     - name: Launch P2 and P116 (GtkBackend)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
       run: |
@@ -1202,6 +1226,17 @@ jobs:
       run: |
         sudo apt-get install -y --no-install-recommends geoclue-2.0 geoclue-2-demo python3-gi gir1.2-glib-2.0
         dbus-run-session -- zsh testapp/test_support/ci_p147_linux.zsh testapp/output/P147 testapp/output/p147-geoclue
+
+    # The sweep machine has no motion sensors. This makes a sensor hub through /dev/uhid, which the kernel's own drivers
+    # turn into IIO devices, and feeds it P151's three poses; a hub that lies still, one with the other sign and one the app
+    # may not read come too. See test_support/ci_p151_linux.zsh.
+    # sweep 的機器沒有動作感測器。這裡經由 /dev/uhid 建立一個 sensor hub(由核心自己的 driver 轉成 IIO 裝置),餵給它 P151 的三個姿勢；另有靜止的、正負號
+    # 相反的，以及 app 不可讀取的 hub。
+    - name: P151 with a virtual sensor hub (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P151 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)" iio-sensor-proxy
+        zsh testapp/test_support/ci_p151_linux.zsh testapp/output/P151 testapp/output/p151-hub
 
     # The runner's user has no password and no fingerprint reader, which is what P148's row in the sweep proves.
     # This gives it a password, checked by the real PAM, and a stand-in fprintd. See test_support/ci_p148_linux.zsh.
@@ -1260,6 +1295,7 @@ jobs:
           testapp/output/p144-targets/*.txt
           testapp/output/p144-targets/*.png
           testapp/output/p147-geoclue/*.log
+          testapp/output/p151-hub/*.log
           testapp/output/p148-auth/*.log
           testapp/output/p148-auth/*.png
         if-no-files-found: warn
@@ -1547,6 +1583,18 @@ jobs:
       shell: bash
       run: zsh testapp/test_support/ci_group.zsh --windows P141-P150
 
+    - name: P151-P160
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P151-P160
+
+    # The runner has no motion sensors, which is what P151's row proves. This builds Microsoft's sample of a virtual
+    # sensor driver, with P151's three poses in it, installs it and runs P151 again (p151_windows.ps1).
+    # runner 沒有動作感測器,P151 那一列所證明的就是這個。這裡建置 Microsoft 的虛擬感測器 driver 範例(內含 P151 的三個姿勢)、安裝並再次執行 P151。
+    - name: P151 with a virtual sensor driver (WinUIBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P151 ') }}
+      run: ./testapp/test_support/p151_windows.ps1 -App testapp/output/P151-WinUI.exe
+
     - name: Launch P2 and P116 (WinUIBackend)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
       shell: bash
@@ -1643,6 +1691,7 @@ jobs:
           testapp/output/p132-bench-windows.log
           testapp/output/p147-route-windows.log
           testapp/output/p147-p148/*
+          testapp/output/p151-windows/*
         if-no-files-found: warn
 
     - name: Disk space after the app
@@ -1921,6 +1970,17 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P78 ') }}
       shell: bash
       run: zsh testapp/test_support/p78_send_urls.zsh gtk4
+    - name: P151-P160
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P151-P160
+
+    # The runner has no motion sensors, which is what P151's row proves. This builds Microsoft's sample of a virtual
+    # sensor driver, with P151's three poses in it, installs it and runs P151 again (p151_windows.ps1).
+    # runner 沒有動作感測器,P151 那一列所證明的就是這個。這裡建置 Microsoft 的虛擬感測器 driver 範例(內含 P151 的三個姿勢)、安裝並再次執行 P151。
+    - name: P151 with a virtual sensor driver (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P151 ') }}
+      run: ./testapp/test_support/p151_windows.ps1 -App testapp/output/P151-gtk4.exe
 
     # P147 refused; P148 with an account's password (ci_p147_p148_windows.ps1).
     # P147 被拒絕;P148 以帳號密碼測試(ci_p147_p148_windows.ps1)。
@@ -1970,6 +2030,7 @@ jobs:
           testapp/output/p132-bench-windows-gtk4.log
           testapp/output/p147-route-windows-gtk4.log
           testapp/output/p147-p148/*
+          testapp/output/p151-windows/*
         if-no-files-found: warn
 
   lint:
