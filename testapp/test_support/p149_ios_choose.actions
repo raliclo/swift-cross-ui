@@ -1,0 +1,5 @@
+action,x,y,origin,button,key,micros,note,platform
+# Used by p149_p150_ios.zsh, not by the sweep. The photos were added orange, teal, large, after the simulator's own.
+# 由 p149_p150_ios.zsh 使用，不在 sweep 中。照片依 orange、teal、large 的順序加入，在模擬器自己的照片之後。
+sleep,,,,,,6000000,the first picker,ios
+dumptree,,,,,,,,ios

@@ -278,6 +278,16 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') && contains(matrix.apps, ' P148 ') }}
       run: zsh testapp/test_support/ci_p147_p148_mac.zsh testapp/output/P147 testapp/output/P148 testapp/output/p147-p148
 
+    # P149 and P150 with a choice made in the system's pickers, from photos and contacts the script makes
+    # (test_support/ci_p149_p150_mac.zsh); and an app without them references neither framework.
+    # 在系統選擇器中真的做出選擇的 P149 與 P150,照片與聯絡人都由腳本產生；而沒有用到它們的 app 不會引用這兩個框架。
+    - name: P149 and P150 beyond the sweep (AppKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
+      run: |
+        [ -e testapp/output/P2 ] || zsh testapp/compile.zsh P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2 --uses PHPickerViewController testapp/output/P149 --uses CNContactPicker testapp/output/P150
+        zsh testapp/test_support/ci_p149_p150_mac.zsh testapp/output/P149 testapp/output/P150 testapp/output/p149-p150
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -321,6 +331,8 @@ jobs:
           testapp/output/sweep-macos/*.log
           testapp/output/p147-p148/*.log
           testapp/output/p147-p148/*.png
+          testapp/output/p149-p150/*.log
+          testapp/output/p149-p150/*.png
         if-no-files-found: warn
 
   # GtkBackend on macOS: the macos job's apps and actions/mac files through compile.zsh -gtk4 and
@@ -514,6 +526,16 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') && contains(matrix.apps, ' P148 ') }}
       run: zsh testapp/test_support/ci_p147_p148_mac.zsh testapp/output/P147-gtk4 testapp/output/P148-gtk4 testapp/output/p147-p148
 
+    # P149 and P150 with a choice made in the system's pickers, from photos and contacts the script makes
+    # (test_support/ci_p149_p150_mac.zsh); and an app without them references neither framework.
+    # 在系統選擇器中真的做出選擇的 P149 與 P150,照片與聯絡人都由腳本產生；而沒有用到它們的 app 不會引用這兩個框架。
+    - name: P149 and P150 beyond the sweep (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
+      run: |
+        [ -e testapp/output/P2-gtk4 ] || zsh testapp/compile.zsh -gtk4 P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-gtk4 --uses PHPickerViewController testapp/output/P149-gtk4 --uses CNContactPicker testapp/output/P150-gtk4
+        zsh testapp/test_support/ci_p149_p150_mac.zsh testapp/output/P149-gtk4 testapp/output/P150-gtk4 testapp/output/p149-p150
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -568,6 +590,8 @@ jobs:
           testapp/output/sweep-macos-gtk4/*.log
           testapp/output/p147-p148/*.log
           testapp/output/p147-p148/*.png
+          testapp/output/p149-p150/*.log
+          testapp/output/p149-p150/*.png
         if-no-files-found: warn
 
   ios:
@@ -741,6 +765,16 @@ jobs:
     - name: P148 with Face ID (simulated)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P148 ') }}
       run: zsh testapp/test_support/p148_ios.zsh
+
+    # P149 and P150 with a choice made in the system's pickers, from photos and contacts the script makes
+    # (test_support/p149_p150_ios.zsh); and an app without them references neither framework.
+    # 在系統選擇器中真的做出選擇的 P149 與 P150,照片與聯絡人都由腳本產生；而沒有用到它們的 app 不會引用這兩個框架。
+    - name: P149 and P150 beyond the sweep (UIKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
+      run: |
+        [ -e testapp/output/P2-ios.app ] || zsh testapp/compile.zsh -ios P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-ios.app --uses PHPickerViewController testapp/output/P149-ios.app --uses CNContactPickerViewController testapp/output/P150-ios.app
+        zsh testapp/test_support/p149_p150_ios.zsh
 
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
@@ -958,6 +992,7 @@ jobs:
           case "$PART_APPS" in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
           case "$PART_APPS" in *" P143 "*) adb shell dumpsys vibrator_manager > testapp/output/p143-vibrator.log ;; esac
           case "$PART_APPS" in *" P148 "*) zsh testapp/test_support/p148_android.zsh ;; esac  # Android's own permission dialog (P147); a PIN and fingers (P148) / Android 自己的權限對話框(P147);PIN 與指紋(P148)
+          case "$PART_APPS" in *" P149 P150 "*) zsh testapp/test_support/p149_p150_android.zsh || touch testapp/output/group-failed ;; esac  # a choice made in the photo and contact pickers / 在照片與聯絡人選擇器中真的做出選擇
           case "$PART_APPS" in *" P151 "*) zsh testapp/test_support/p151_android.zsh || touch testapp/output/group-failed ;; esac  # nothing is read in the background / 背景中不讀取任何東西
           test ! -e testapp/output/group-failed  # last, so the checks above still ran / 放在最後，上面的檢查才都有執行
 
@@ -1248,6 +1283,31 @@ jobs:
         zsh testapp/test_support/with_secret_service.zsh zsh testapp/test_support/ci_p148_linux.zsh \
           testapp/output/P148 testapp/output/p148-auth
 
+    # P149 and P150 with a choice made in the system's pickers, from photos and contacts the script makes
+    # (test_support/ci_p149_p150_linux.zsh). The portal and the address book server are installed in between.
+    # 在選擇器中真的做出選擇的 P149 與 P150,照片與聯絡人都由腳本產生。portal 與通訊錄 server 在各步驟之間安裝。
+    - name: P149 with GTK's dialog (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
+      run: |
+        zsh testapp/test_support/ci_p149_p150_linux.zsh testapp/output/p149-p150 photos
+
+    - name: P150 without an address book service (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
+      run: |
+        zsh testapp/test_support/ci_p149_p150_linux.zsh testapp/output/p149-p150 vcard
+
+    - name: P149 with the desktop portal (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends xdg-desktop-portal xdg-desktop-portal-gtk
+        zsh testapp/test_support/ci_p149_p150_linux.zsh testapp/output/p149-p150 portal
+
+    - name: P150 with Evolution Data Server (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends evolution-data-server gir1.2-ebook-1.2 gir1.2-ebookcontacts-1.2 python3-gi
+        zsh testapp/test_support/ci_p149_p150_linux.zsh testapp/output/p149-p150 contacts
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1298,6 +1358,8 @@ jobs:
           testapp/output/p151-hub/*.log
           testapp/output/p148-auth/*.log
           testapp/output/p148-auth/*.png
+          testapp/output/p149-p150/*.log
+          testapp/output/p149-p150/*.png
         if-no-files-found: warn
 
   windows:
@@ -1651,6 +1713,13 @@ jobs:
         Get-Content testapp/output/p147-route-windows.log -Tail 5
         ./testapp/test_support/ci_p147_p148_windows.ps1 -App147 testapp/output/P147-WinUI.exe -App148 testapp/output/P148-WinUI.exe
 
+    # P149 and P150 with a choice made in the system's pickers, from photos and contacts the script makes
+    # (test_support/ci_p149_p150_windows.ps1).
+    # 在檔案對話框中真的做出選擇的 P149 與 P150,照片與聯絡人都由腳本產生。
+    - name: P149 and P150 beyond the sweep (WinUIBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
+      run: ./testapp/test_support/ci_p149_p150_windows.ps1 -App149 testapp/output/P149-WinUI.exe -App150 testapp/output/P150-WinUI.exe
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1691,6 +1760,9 @@ jobs:
           testapp/output/p132-bench-windows.log
           testapp/output/p147-route-windows.log
           testapp/output/p147-p148/*
+          testapp/output/p149-p150/*.log
+          testapp/output/p149-p150/*.err
+          testapp/output/p149-p150/*.png
           testapp/output/p151-windows/*
         if-no-files-found: warn
 
@@ -1991,6 +2063,13 @@ jobs:
         Get-Content testapp/output/p147-route-windows-gtk4.log -Tail 5
         ./testapp/test_support/ci_p147_p148_windows.ps1 -App147 testapp/output/P147-gtk4.exe -App148 testapp/output/P148-gtk4.exe
 
+    # P149 and P150 with a choice made in the system's pickers, from photos and contacts the script makes
+    # (test_support/ci_p149_p150_windows.ps1).
+    # 在檔案對話框中真的做出選擇的 P149 與 P150,照片與聯絡人都由腳本產生。
+    - name: P149 and P150 beyond the sweep (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
+      run: ./testapp/test_support/ci_p149_p150_windows.ps1 -App149 testapp/output/P149-gtk4.exe -App150 testapp/output/P150-gtk4.exe
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -2031,6 +2110,9 @@ jobs:
           testapp/output/p132-bench-windows-gtk4.log
           testapp/output/p147-route-windows-gtk4.log
           testapp/output/p147-p148/*
+          testapp/output/p149-p150/*.log
+          testapp/output/p149-p150/*.err
+          testapp/output/p149-p150/*.png
           testapp/output/p151-windows/*
         if-no-files-found: warn
 

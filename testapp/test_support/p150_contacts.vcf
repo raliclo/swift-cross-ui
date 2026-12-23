@@ -1,0 +1,20 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Aurelia Testperson
+N:Testperson;Aurelia;;;
+TEL;TYPE=HOME:+1 555 0100
+EMAIL;TYPE=WORK:aurelia@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Bartolo Testperson
+N:Testperson;Bartolo;;;
+TEL;TYPE=CELL:+1 555 0101
+EMAIL;TYPE=HOME:bartolo@example.com
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Cosima Testperson
+N:Testperson;Cosima;;;
+EMAIL;TYPE=HOME:cosima@example.com
+END:VCARD
