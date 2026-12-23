@@ -1343,7 +1343,7 @@ for app_name in $manifest_app_names; do
     # 依 app 個別加入，而不放在 testAppDependencies:宣告了的 product 就會被連結，而沒有用到 Core Location 的 app 含有它，正是
     # check_unused_services.zsh 要抓的事。
     app_modules=""
-    for module in SwiftCrossUILocation SwiftCrossUIAuthentication SwiftCrossUIMotion; do
+    for module in SwiftCrossUILocation SwiftCrossUIAuthentication SwiftCrossUIMotion SwiftCrossUIPhotos SwiftCrossUIContacts; do
         if grep -qE "^(@[A-Za-z_()]+ )*import $module\$" "$sources_root/$app_name/main.swift" 2>/dev/null; then
             app_modules="$app_modules
                 + [.product(name: \"$module\", package: \"swift-cross-ui\")]"

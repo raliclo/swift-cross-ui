@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# Used by p149_p150_ios.zsh, not by the sweep. / 由 p149_p150_ios.zsh 使用，不在 sweep 中。
+sleep,,,,,,6000000,the picker for one contact,ios
+dumptree,,,,,,,,ios
+taplabel,,,,,Aurelia Testperson,,choose her,ios
+sleep,,,,,,6000000,the picker for several,ios
+taplabel,,,,,Aurelia Testperson,,the first,ios
+taplabel,,,,,Bartolo Testperson,,the second,ios
+taplabel,,,,,Done,,both,ios
+sleep,,,,,,6000000,the third picker,ios
+taplabel,,,,,Cancel,,no choice,ios
+sleep,,,,,,5000000,the app's verdict,ios

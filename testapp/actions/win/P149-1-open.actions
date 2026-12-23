@@ -1,0 +1,7 @@
+action,x,y,origin,button,key,micros,note,platform
+# P149 on win: tap "Choose a photo"; the app closes the picker once it is up, then opens and closes two more from code.
+# Nothing is chosen. / P149 在 win 上：點按「Choose a photo」,選擇器出現後 app 將它關閉，接著從程式碼再開關兩個。不選擇任何東西。
+# expect: log-contains P149 PASS
+sleep,,,,,,2500000,let the window settle,windows
+taplabel,,,,,Choose a photo,,open the picker from the button,windows
+sleep,,,,,,26000000,let the three pickers open and close,windows
