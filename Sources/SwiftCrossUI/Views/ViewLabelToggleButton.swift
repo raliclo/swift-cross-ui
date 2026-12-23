@@ -106,11 +106,12 @@ struct ViewLabelToggleButton<Label: View>: TypeSafeView, View {
                 }
             }
 
-            let size = SIMD2(
-                Int(childResult.size.width) + padding.x,
-                Int(childResult.size.height) + padding.y
+            // In `Double` for the reason `Button` has. / 以 `Double` 計算，理由與 `Button` 相同。
+            let size = ViewSize(
+                childResult.size.width.rounded(.towardZero) + Double(padding.x),
+                childResult.size.height.rounded(.towardZero) + Double(padding.y)
             )
-            return ViewLayoutResult.leafView(size: ViewSize(size))
+            return ViewLayoutResult.leafView(size: size)
         }
         return layout(toggleBackend)
     }

@@ -461,12 +461,14 @@ extension Button: TypeSafeView {
 
         // Buttons should always be set to label size + padding.
         // The backend representation of a button is expected not to have a minSize.
-        let size = SIMD2(
-            Int(childResult.size.width) + buttonPadding.x,
-            Int(childResult.size.height) + buttonPadding.y
+        // In `Double`, not `Int`: a stack asks at an infinite width, and a label that takes it answers with infinity.
+        // 以 `Double` 而非 `Int` 計算：stack 會以無限寬度詢問，而佔滿寬度的標籤會回答無限大。
+        let size = ViewSize(
+            childResult.size.width.rounded(.towardZero) + Double(buttonPadding.x),
+            childResult.size.height.rounded(.towardZero) + Double(buttonPadding.y)
         )
 
-        return ViewLayoutResult.leafView(size: ViewSize(size))
+        return ViewLayoutResult.leafView(size: size)
     }
 
     func commit<Backend: BaseAppBackend>(
