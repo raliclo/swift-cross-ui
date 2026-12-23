@@ -1,0 +1,14 @@
+action,x,y,origin,button,key,micros,note,platform
+# P118 on Windows, WinUI and GTK: Scene.windowIcon(_:) sets the icon, changes it, removes it and sets it again.
+# Icon a is set at launch; the buttons then step b, none, a. After each step the app reads the icon back from the platform -- WM_GETICON on the window
+# -- and compares it. Pass: all four matched; "P118 FAIL (...)" names the step and what the platform still held.
+# P118 在 Windows 上(WinUI 與 GTK):Scene.windowIcon(_:) 設定、更換、移除並再次設定圖示。啟動時設定圖示 a,再以按鈕依序切到 b、無、a。每一步之後
+# app 從平台讀回圖示——視窗的 WM_GETICON——並比對。通過：四次都相符；「P118 FAIL (...)」會指出哪一步、平台仍持有什麼。
+# expect: log-contains P118 PASS
+sleep,,,,,,5000000,"icon a, set at launch, read back",windows
+taplabel,,,,,Icon B,,green with a white centre,windows
+sleep,,,,,,2500000,let the platform take it and be asked,windows
+taplabel,,,,,No icon,,the app's own icon returns,windows
+sleep,,,,,,2500000,,windows
+taplabel,,,,,Icon A,,blue with an orange centre; the fourth match gives the verdict,windows
+sleep,,,,,,2500000,,windows

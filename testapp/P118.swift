@@ -137,14 +137,20 @@ enum P118 {
             if expectedName != nil && !gtk.found {
                 problems.append("theme cannot find it")
             }
-            let leadsWithIcon = gtk.layout?.hasPrefix("icon") ?? false
-            if leadsWithIcon != (expectedName != nil) {
-                problems.append("layout \(gtk.layout ?? "none")")
+            // Under a window manager that draws the title bar (openbox on CI) GTK has no header bar to read.
+            // 由視窗管理員畫標題列時(CI 上的 openbox),GTK 沒有 header bar 可讀。
+            if let layout = gtk.layout, layout.hasPrefix("icon") != (expectedName != nil) {
+                problems.append("layout \(layout)")
             }
-            // -1 off X11. On X11 the window manager must hold the icon too.
-            // X11 以外為 -1。X11 上視窗管理員也必須拿到圖示。
-            if gtk.x11 >= 0 && (gtk.x11 > 0) != (expectedName != nil) {
-                problems.append("_NET_WM_ICON length \(gtk.x11)")
+            // -1 off X11. On X11 the window manager must hold the icon too. Without one the length must differ from
+            // the icon's: openbox puts its own 48x48 icon (2306) on a window that has none.
+            // X11 以外為 -1。X11 上視窗管理員也必須拿到圖示。沒有圖示時，長度必須與先前圖示的不同:openbox 會在沒有圖示的視窗
+            // 放上自己的 48x48 圖示(2306)。
+            if expectedName != nil {
+                if gtk.x11 == 0 { problems.append("_NET_WM_ICON is empty") }
+                x11IconLength = gtk.x11
+            } else if gtk.x11 > 0 && gtk.x11 == x11IconLength {
+                problems.append("_NET_WM_ICON length \(gtk.x11), as with the icon")
             }
         #endif
         #if os(Windows)
@@ -196,8 +202,21 @@ enum P118 {
         #endif
         let verdict = problems.isEmpty ? "match" : "MISMATCH (\(problems.joined(separator: "; ")))"
         log("P118 icon \(expected == nil ? "none" : choice): \(verdict)")
+        checked.append((expected == nil ? "none" : choice, verdict))
+        if checked.map(\.choice).suffix(4) == ["a", "b", "none", "a"] {
+            let wrong = checked.suffix(4).filter { $0.verdict != "match" }
+            log(
+                wrong.isEmpty
+                    ? "P118 PASS"
+                    : "P118 FAIL (\(wrong.map { "\($0.choice) \($0.verdict)" }.joined(separator: "; ")))"
+            )
+        }
         return problems.isEmpty
     }
+
+    /// Every readback so far. The action files step a (at launch), b, none, a, and those four make the verdict.
+    /// 到目前為止的每次讀回。動作檔依序是 a(啟動時)、b、none、a,這四次構成判定。
+    nonisolated(unsafe) static var checked: [(choice: String, verdict: String)] = []
 
     static func close(_ a: (UInt8, UInt8, UInt8), _ b: (UInt8, UInt8, UInt8)) -> Bool {
         abs(Int(a.0) - Int(b.0)) <= 8 && abs(Int(a.1) - Int(b.1)) <= 8 && abs(Int(a.2) - Int(b.2)) <= 8
@@ -235,6 +254,9 @@ enum P118 {
     #endif
 
     #if canImport(CGtk)
+        /// _NET_WM_ICON's length at the last step that set an icon. / 上一個有設定圖示的步驟中 _NET_WM_ICON 的長度。
+        nonisolated(unsafe) static var x11IconLength = 0
+
         /// How many sizes the icon theme declares for `name`. GTK builds the
         /// icon it hands the platform (WM_SETICON, _NET_WM_ICON) from these,
         /// so zero means the taskbar gets no icon even when the titlebar has one.
@@ -441,6 +463,8 @@ struct P118View: View {
         .padding(16)
         .onAppear {
             guard !started else { return }
+            P118.log("RENDER COMPLETE -- P118 ready")
+            P118.log("RENDER COMPLETE -- P118 ready")
             started = true
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 1_500_000_000)

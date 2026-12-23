@@ -1,6 +1,9 @@
 import DefaultBackend
 import Foundation
 import SwiftCrossUI
+#if canImport(CGtk)
+    import CGtk
+#endif
 
 // P117 TextEditor sizing on GtkBackend: reproduces todo item 16, GTK's
 // "Widget reports min width of 4 for height of 18, but overall min width of
@@ -34,6 +37,110 @@ import SwiftCrossUI
 //
 // Build this file as a standalone app target.
 
+enum P117Log {
+    /// Appends a line to p117-debug-events.log (SCUI_DEBUG_EVENTS_DIR) and stdout. / 在 p117-debug-events.log 與 stdout 加一行。
+    static func write(_ message: String) {
+        FileHandle.standardOutput.write(Data(("[P117] \(message)\n").utf8))
+        let path = URL(
+            fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
+                ?? FileManager.default.currentDirectoryPath
+        ).appendingPathComponent("p117-debug-events.log")
+        let data = Data("\(Date()) \(message)\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: path) {
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+            try? handle.close()
+        } else {
+            try? data.write(to: path)
+        }
+    }
+
+    nonisolated(unsafe) static var sizes: [String: SIMD2<Int>] = [:]
+    nonisolated(unsafe) static var judged = false
+
+    /// What each editor was laid out at, that the typed text arrived, and on GTK the contract behind the warning.
+    /// 每個 editor 的排版尺寸、輸入的文字有沒有送到，以及 GTK 上那個警告背後的約定。
+    @MainActor
+    static func judge(typed: String) {
+        guard !judged else { return }
+        judged = true
+        var failures: [String] = []
+        for (name, size) in sizes.sorted(by: { $0.key < $1.key }) { write("editor \(name) is \(size.x)x\(size.y)") }
+        for name in ["a", "b", "c"] {
+            guard let size = sizes[name] else {
+                failures.append("editor \(name) was not laid out")
+                continue
+            }
+            // No width given: the editor takes what the stack offers, the same for all three. / 沒有給寬度:editor 取得
+            // stack 提供的寬度，三者相同。
+            if size.y != 80 || size.x < 100 || size.x != sizes["a"]?.x {
+                failures.append("editor \(name) is \(size.x)x\(size.y), want editor a's width by 80")
+            }
+        }
+        if sizes["d"] != SIMD2(560, 80) { failures.append("editor d is \(String(describing: sizes["d"])), want 560x80") }
+        if typed.lowercased() != "ab" { failures.append("editor a holds \"\(typed)\", want ab") }
+        #if canImport(CGtk)
+            failures += narrowerForAHeight()
+        #endif
+        write(failures.isEmpty ? "P117 PASS" : "P117 FAIL (\(failures.joined(separator: "; ")))")
+    }
+
+    #if canImport(CGtk)
+        /// GTK's warning, asked of every widget instead of waited for: only a G_ENABLE_DEBUG build prints it, but any
+        /// build answers gtk_widget_measure. A widget's least width for its height may not be below its least width
+        /// for any height. / 向每個 widget 詢問 GTK 的那個警告，而不是等它印出來：只有 G_ENABLE_DEBUG 建置會印，但任何建置都
+        /// 回答 gtk_widget_measure。widget 在某高度下的最小寬度，不可以小於不限高度時的最小寬度。
+        @MainActor
+        private static func narrowerForAHeight() -> [String] {
+            var wrong: [String] = []
+            var asked = 0
+            func least(_ widget: UnsafeMutablePointer<GtkWidget>, _ height: gint) -> gint {
+                var minimum: gint = 0
+                var natural: gint = 0
+                gtk_widget_measure(widget, GTK_ORIENTATION_HORIZONTAL, height, &minimum, &natural, nil, nil)
+                return minimum
+            }
+            func walk(_ widget: UnsafeMutablePointer<GtkWidget>) {
+                let height = gtk_widget_get_height(widget)
+                if gtk_widget_get_mapped(widget) != 0, height > 0 {
+                    asked += 1
+                    let (any, given) = (least(widget, -1), least(widget, height))
+                    if given < any {
+                        let type = String(cString: g_type_name_from_instance(UnsafeMutablePointer(OpaquePointer(widget))))
+                        wrong.append("\(type) reports min width \(given) for height \(height), but \(any) overall")
+                    }
+                }
+                var child = gtk_widget_get_first_child(widget)
+                while let current = child {
+                    walk(current)
+                    child = gtk_widget_get_next_sibling(current)
+                }
+            }
+            let toplevels = gtk_window_list_toplevels()
+            defer { g_list_free(toplevels) }
+            var node = toplevels
+            while let current = node {
+                if let raw = current.pointee.data { walk(raw.assumingMemoryBound(to: GtkWidget.self)) }
+                node = current.pointee.next
+            }
+            write("measured \(asked) widgets, \(wrong.count) narrower for their height")
+            return Array(wrong.prefix(5))
+        }
+    #endif
+}
+
+/// Reports the size its editor was given. / 回報它的 editor 取得的尺寸。
+struct P117Size: View {
+    let name: String
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = SIMD2(Int(geometry.size.width.rounded()), Int(geometry.size.height.rounded()))
+            Color.clear.onChange(of: size, initial: true) { P117Log.sizes[name] = size }
+        }
+    }
+}
+
 @main
 struct P117App: App {
     var body: some Scene {
@@ -62,6 +169,7 @@ struct P117View: View {
                     section("a: empty, height 80, background, corner radius") {
                         TextEditor(text: $emptyA)
                             .frame(height: 80)
+                            .background(P117Size(name: "a"))
                             .background(Color.gray)
                             .cornerRadius(6)
                     }
@@ -70,12 +178,14 @@ struct P117View: View {
                     section("b: empty, height 80") {
                         TextEditor(text: $emptyB)
                             .frame(height: 80)
+                            .background(P117Size(name: "b"))
                     }
                 }
                 if Self.shows("c") {
                     section("c: text, height 80, background, corner radius") {
                         TextEditor(text: $filledC)
                             .frame(height: 80)
+                            .background(P117Size(name: "c"))
                             .background(Color.gray)
                             .cornerRadius(6)
                     }
@@ -84,6 +194,7 @@ struct P117View: View {
                     section("d: empty, 560 x 80, background, corner radius (control)") {
                         TextEditor(text: $emptyD)
                             .frame(width: 560, height: 80)
+                            .background(P117Size(name: "d"))
                             .background(Color.gray)
                             .cornerRadius(6)
                     }
@@ -107,7 +218,20 @@ struct P117View: View {
             .padding(12)
         }
         .onAppear {
-            print("P117 ready variant=\(Self.variant)")
+            P117Log.write("P117 ready variant=\(Self.variant)")
+            P117Log.write("RENDER COMPLETE -- P117 ready")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
+                MainActor.assumeIsolated {
+                    if !P117Log.judged { P117Log.judge(typed: emptyA) }
+                }
+            }
+        }
+        .onChange(of: emptyA) {
+            // The action files type "ab" into editor a. iOS may capitalise. / 動作檔在 editor a 輸入「ab」;iOS 可能轉成大寫。
+            guard emptyA.lowercased() == "ab" else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                MainActor.assumeIsolated { P117Log.judge(typed: emptyA) }
+            }
         }
     }
 

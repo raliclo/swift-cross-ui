@@ -1,0 +1,16 @@
+action,x,y,origin,button,key,micros,note,platform
+# P117 on macOS, AppKit and GTK: four TextEditors keep the sizes they are given, and typing reaches one.
+# P117 was written for a GTK warning, "Widget reports min width of 4 for height of 18, but overall min width of 10", which only a
+# G_ENABLE_DEBUG GTK prints. On GTK the app asks every widget the same question itself; everywhere it checks that editors a, b and c share
+# the stack's width at 80 points high, that d is 560 x 80, and that the letters typed below arrive in a. "P117 FAIL (...)" names what was off.
+# P117 在 macOS 上(AppKit 與 GTK)：四個 TextEditor 保持指定的尺寸，且輸入能送達其中一個。P117 原是為 GTK 的警告而寫，那個警告只有 G_ENABLE_DEBUG 的
+# GTK 會印。在 GTK 上 app 自己向每個 widget 問同一個問題；在每個平台上都檢查 editor a、b、c 高 80 點且同為 stack 的寬度、d 為 560 x 80,
+# 以及下面輸入的字母送達 a。「P117 FAIL (...)」會列出不符之處。
+# expect: log-contains P117 PASS
+sleep,,,,,,2500000,let P117 lay out,macos
+click,200,110,client,left,,,into editor a,macos
+sleep,,,,,,1200000,,macos
+key,,,,,a,,,macos
+sleep,,,,,,600000,,macos
+key,,,,,b,,the app judges a second after ab,macos
+sleep,,,,,,3500000,let the verdict be logged,macos

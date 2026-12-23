@@ -1,0 +1,38 @@
+action,x,y,origin,button,key,micros,note,platform
+# P118 on iOS: Scene.windowIcon(_:) changes the app's icon to one of its alternate icons and back.
+# iOS confirms every change with an alert of its own, which belongs to SpringBoard, and alternateIconName does not answer until it is gone; so each
+# change is confirmed first and read back second. Pass: a (set at launch), b, none and a all matched.
+# P118 在 iOS 上:Scene.windowIcon(_:) 把 app 圖示換成它的替代圖示之一，再換回來。iOS 每次變更都會跳出自己的提示(屬於 SpringBoard),
+# 提示消失之前 alternateIconName 不會回答；所以每次變更先確認、再讀回。通過:a(啟動時設定)、b、無、a 四次都相符。
+# expect: log-contains P118 PASS
+sleep,,,,,,4000000,icon a is set at launch,ios
+activate,,,,,com.apple.springboard,,the alert is SpringBoard's,ios
+taplabel,,,,,OK,,confirm icon a,ios
+sleep,,,,,,1500000,,ios
+activate,,,,,,,back to P118,ios
+taplabel,,,,,Read back,,a,ios
+sleep,,,,,,1000000,,ios
+taplabel,,,,,Icon B,,,ios
+sleep,,,,,,2000000,,ios
+activate,,,,,com.apple.springboard,,,ios
+taplabel,,,,,OK,,confirm icon b,ios
+sleep,,,,,,1500000,,ios
+activate,,,,,,,,ios
+taplabel,,,,,Read back,,b,ios
+sleep,,,,,,1000000,,ios
+taplabel,,,,,No icon,,,ios
+sleep,,,,,,2000000,,ios
+activate,,,,,com.apple.springboard,,,ios
+taplabel,,,,,OK,,confirm the primary icon,ios
+sleep,,,,,,1500000,,ios
+activate,,,,,,,,ios
+taplabel,,,,,Read back,,none,ios
+sleep,,,,,,1000000,,ios
+taplabel,,,,,Icon A,,,ios
+sleep,,,,,,2000000,,ios
+activate,,,,,com.apple.springboard,,,ios
+taplabel,,,,,OK,,confirm icon a again,ios
+sleep,,,,,,1500000,,ios
+activate,,,,,,,,ios
+taplabel,,,,,Read back,,a -- the verdict,ios
+sleep,,,,,,2000000,,ios

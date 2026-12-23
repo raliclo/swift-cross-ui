@@ -1,0 +1,14 @@
+action,x,y,origin,button,key,micros,note,platform
+# P118 on Linux GTK: Scene.windowIcon(_:) sets the icon, changes it, removes it and sets it again.
+# Icon a is set at launch; the buttons then step b, none, a. After each step the app reads the icon back from the platform -- the window's icon-name, the icon theme and _NET_WM_ICON
+# -- and compares it. Pass: all four matched; "P118 FAIL (...)" names the step and what the platform still held.
+# P118 在 Linux GTK 上:Scene.windowIcon(_:) 設定、更換、移除並再次設定圖示。啟動時設定圖示 a,再以按鈕依序切到 b、無、a。每一步之後
+# app 從平台讀回圖示——視窗的 icon-name、圖示主題與 _NET_WM_ICON——並比對。通過：四次都相符；「P118 FAIL (...)」會指出哪一步、平台仍持有什麼。
+# expect: log-contains P118 PASS
+sleep,,,,,,5000000,"icon a, set at launch, read back",gtk
+taplabel,,,,,Icon B,,green with a white centre,gtk
+sleep,,,,,,2500000,let the platform take it and be asked,gtk
+taplabel,,,,,No icon,,the app's own icon returns,gtk
+sleep,,,,,,2500000,,gtk
+taplabel,,,,,Icon A,,blue with an orange centre; the fourth match gives the verdict,gtk
+sleep,,,,,,2500000,,gtk
