@@ -469,6 +469,7 @@ jobs:
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
+      id: pixels
       if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
       shell: bash
       run: |
@@ -480,7 +481,7 @@ jobs:
     # Keep the default-renderer failure; capture Cairo separately to isolate the driver path.
     # 保留預設 renderer 的失敗；另拍 Cairo 畫面以隔離驅動路徑。
     - name: Diagnose macOS GTK blend failure with Cairo
-      if: ${{ failure() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
+      if: ${{ failure() && steps.pixels.outcome == 'failure' && contains(matrix.apps, ' P132 ') }}
       env:
         GSK_RENDERER: cairo
         TEST_BACKEND: gtk4
