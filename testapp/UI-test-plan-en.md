@@ -1528,9 +1528,9 @@ Test steps:
 2. Press Space and Return on each focused control and record which ones
    activate. A control that is reachable but not operable from the keyboard
    looks correct in a screenshot.
-3. Press Ctrl+Q. Under GtkBackend the app must exit. Under WinUIBackend nothing
-   should happen, because no equivalent binding is installed; that asymmetry is
-   the finding, not a bug in either backend.
+3. Press Ctrl+Q. The app must exit under both backends. (Until 2026-12-23 WinUIBackend
+   had no such binding and this step called the asymmetry a finding, not a bug. It was a
+   missing feature: WinUIBackend+QuitShortcut.swift; P10-ctrl-q.actions checks it.)
 4. Open an alert, press Escape, and confirm the dialog stays open. Then press
    one of its buttons and confirm the response arrives. Escape doing nothing and
    Escape dismissing while reporting no response are different failures, and

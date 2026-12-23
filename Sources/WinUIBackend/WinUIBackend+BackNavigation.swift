@@ -224,6 +224,19 @@ private let backNavigationMessageHook: HOOKPROC = {
         if message.pointee.message == UINT(WM_XBUTTONUP), WinUIBackNavigation.dropNextXButtonUp {
             WinUIBackNavigation.dropNextXButtonUp = false
             message.pointee.message = UINT(WM_NULL)
+        } else if WinUIQuitShortcut.matches(message.pointee),
+                  let hwnd = message.pointee.hwnd,
+                  let root = GetAncestor(hwnd, UINT(GA_ROOT))
+        {
+            // Ctrl+Q, on the hook this file installs (WinUIBackend+QuitShortcut.swift). Ctrl+Q 共用本檔安裝的 hook。
+            let rootAddress = Int(bitPattern: root)
+            let quits = MainActor.assumeIsolated { () -> Bool in
+                guard let root = HWND(bitPattern: rootAddress),
+                    let window = CustomWindow.window(forHWND: root)
+                else { return false }
+                return WinUIQuitShortcut.quit(from: window)
+            }
+            if quits { message.pointee.message = UINT(WM_NULL) }
         } else if let source = WinUIBackNavigation.backSource(of: message.pointee),
                   let hwnd = message.pointee.hwnd,
                   let root = GetAncestor(hwnd, UINT(GA_ROOT))

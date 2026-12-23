@@ -1,5 +1,17 @@
 # todo
 
+## WinUI failures from the all-Pn CI sweep / 全 Pn CI 掃描的 WinUI 失敗（2026-12-23, Windows）
+
+Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1-P10.
+分支 pn-win-fixes，源自 ci-pn-groups。來源：run 51322301417 的 windows 工作，P1-P10。
+
+- [ ] P10-ctrl-q: Ctrl+Q reached the window (foreground, all 5 actions sent) but WinUIBackend had no quit shortcut; GtkBackend binds <Control>q itself.
+  P10-ctrl-q：Ctrl+Q 有送到視窗（在前景，5 個動作都送出），但 WinUIBackend 沒有結束快捷鍵；GtkBackend 自己綁了 <Control>q。
+- [ ] P5-stacked-alerts: the only file held GtkBackend coordinates; needs a -gtk4 twin and a WinUI file.
+  P5-stacked-alerts：唯一的檔案是 GtkBackend 的座標；需要 -gtk4 對應檔與 WinUI 檔。
+- [ ] P6-transport-toggles: the runner has no video, so no frame is ever presented; generate one with ffmpeg. The wsl.exe text in its log is the cleanup step, not the cause.
+  P6-transport-toggles：runner 上沒有影片，所以永遠不會呈現影格；改用 ffmpeg 產生。log 中的 wsl.exe 文字來自清理步驟，不是原因。
+
 ## Screenshot follow-up / 截圖修正後續（2026-12-05）
 
 The visual review of CI run 47126943664 found defects despite passing geometry/log checks. The current target-platform validation status follows.

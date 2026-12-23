@@ -173,7 +173,7 @@ text was read from. Paths are relative to the repo root.
 | 35 | P46-increment-model-winui.actions | P46 | `model.count=1 constructions=1` | `testapp/output/p46-debug-events.log` | — |
 | 36 | P46-increment-model.actions | P46 | `model.count=1 constructions=1` | `testapp/output/p46-debug-events.log` (WinUI run — the weakest marker here; see below) | — |
 | 37 | P46-scroll-to-lazy.actions | P46 | — | — | its own header: "this is a case where the log CANNOT help. Nothing in P46 writes on scroll" |
-| 38 | P5-stacked-alerts.actions | P5 | `requesting A, B and C together` | `testapp/output/p5-debug-events.log` | — |
+| 38 | P5-stacked-alerts-gtk4.actions | P5 | `requesting A, B and C together` | `testapp/output/p5-debug-events.log` | renamed 2026-12-23; the WinUI file P5-stacked-alerts.actions expects `Main: Alert C dismissed` |
 | 39 | P7-list-selection.actions | P7 | — | — | 910 lines, five shapes, all pane measurements emitted on every render; selection writes nothing |
 | 40 | P8-scroll-outer.actions | P8 | — | — | `p8-debug-events.log` holds four probe sizes and `RENDER COMPLETE`, all at startup; the wheel writes nothing |
 | 41 | P9-force-update-and-width.actions | P9 | — | — | `p9-debug-events.log` holds one line, `RENDER COMPLETE`, per launch |
