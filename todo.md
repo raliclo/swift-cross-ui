@@ -13,8 +13,8 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   P6-transport-toggles：runner 上沒有影片，改用 ffmpeg 產生。之後播放會卡住，因為停止工作時只結束了 Chocolatey 的 ffmpeg 啟動器，留下真正的 ffmpeg；P6 現在會結束整個行程樹，動作檔也要求最後一次變更後確實播放。WinUI run 51370082285 與 51370090676 通過，每個工作都有開始播放。
 - [x] WinUIBackend reported a slider value set from code as the user's, so P6 sought and restarted about once a second (same two runs). It is no longer reported: in run 51378114156 P6 restarted only for the three clicks that ask for it, and P61 still passes.
   WinUIBackend 會把程式設定的滑桿數值當成使用者的回報，P6 因此約每秒跳轉並重啟一次（同樣那兩次 run）。現在不再回報：run 51378114156 中 P6 只因三次操作而重啟，P61 仍通過。
-- [ ] P21-slider-step and P21-buttons-and-disabled held GtkBackend positions; the second missed every control on WinUI and still passed, as it had no expect: line. Both now have a -gtk4 twin, a WinUI file and a pass condition. To confirm in CI on both backends.
-  P21-slider-step 與 P21-buttons-and-disabled 是 GtkBackend 的位置；後者在 WinUI 上每個控制項都沒點到，卻因沒有 expect: 行而仍算通過。兩者現在都有 -gtk4 對應檔、WinUI 檔與通過條件。待 CI 在兩個 backend 上確認。
+- [x] P21-slider-step and P21-buttons-and-disabled held GtkBackend positions; the second missed every control on WinUI and still passed, as it had no expect: line. Both now have a -gtk4 twin, a WinUI file and a pass condition. Passed: WinUI run 51386339017, Windows GTK run 51386346511.
+  P21-slider-step 與 P21-buttons-and-disabled 是 GtkBackend 的位置；後者在 WinUI 上每個控制項都沒點到，卻因沒有 expect: 行而仍算通過。兩者現在都有 -gtk4 對應檔、WinUI 檔與通過條件。通過：WinUI run 51386339017、Windows GTK run 51386346511。
 - [x] P10-secondary-and-longpress on Windows GTK: the only file held WinUI positions, 25 px above the row; a -gtk4 twin is added. Passed in run 51343315652, long press included.
   Windows GTK 的 P10-secondary-and-longpress：唯一的檔案是 WinUI 的位置，比該列高 25 px；已補 -gtk4 對應檔。run 51343315652 通過，含長按。
 - [ ] P6-transport-toggles on macOS CI: same missing video; test_P6.zsh generates it there too, and the macos job needs ffmpeg installed.
