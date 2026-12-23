@@ -351,6 +351,10 @@ struct P21RootView: View {
         // screen, not the .defaultSize below (test_support/root_scroll_warning.py asks for this).
         // 根捲動視圖佔滿視窗給的高度:在手機上那是螢幕，而不是下方的 .defaultSize(test_support/root_scroll_warning.py 要求寫明)。
         .frame(maxHeight: .infinity)
+        // For the action files: one line that a missed click cannot produce. 供動作檔檢查：點擊落空就寫不出的一行。
+        .onChange(of: "clicks \(clicks) checkbox \(checkboxState) switch \(switchState)") {
+            P21Diagnostics.write("controls: clicks \(clicks) checkbox \(checkboxState) switch \(switchState)")
+        }
         .onAppear {
             P21Diagnostics.write("backend \(String(describing: DefaultBackend.self))")
             P21Diagnostics.renderComplete()
