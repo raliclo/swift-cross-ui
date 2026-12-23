@@ -3,14 +3,6 @@
 name: GTK blend diagnostics
 on:
   workflow_dispatch:
-  push:
-    branches: [develop]
-    paths:
-      - '.github/workflows/gtk-blend-diagnostics.yml'
-      - 'testapp/test_support/gtk_blend_probe.c'
-      - 'Sources/GtkCHelpers/gtk_passthrough_fixed.c'
-      - 'Sources/GtkCHelpers/gtk_renderer_selection.c'
-      - 'testapp/test_support/check_p132_gtk_pixels.c'
 concurrency:
   group: gtk-blend-diagnostics-${{ github.ref }}
   cancel-in-progress: true
