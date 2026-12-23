@@ -105,6 +105,30 @@ scui_win_location *scui_win_location_start(double accuracy, scui_win_location_ev
                                            void *context);
 void scui_win_location_stop(scui_win_location *location);
 
+// Motion: Windows.Devices.Sensors. See motion.c. / 動作感測器:Windows.Devices.Sensors。見 motion.c。
+enum {
+    SCUI_WIN_MOTION_ACCELEROMETER = 0, // g, pointing down at rest / g,靜止時指向下方
+    SCUI_WIN_MOTION_GYROMETER = 1,     // degrees per second / 度每秒
+    SCUI_WIN_MOTION_MAGNETOMETER = 2,  // microtesla
+    SCUI_WIN_MOTION_ORIENTATION = 3,   // a quaternion, x y z w / 四元數,x y z w
+};
+enum {
+    SCUI_WIN_MOTION_READING = 1,
+    SCUI_WIN_MOTION_UNAVAILABLE = -1,
+    SCUI_WIN_MOTION_DENIED = -2,
+    SCUI_WIN_MOTION_FAILED = -3,
+};
+// `values`: four numbers with SCUI_WIN_MOTION_READING, else NULL. `time` in seconds since 1601.
+// SCUI_WIN_MOTION_READING 時 `values` 是四個數，否則為 NULL。`time` 是自 1601 年起的秒數。
+typedef void (*scui_win_motion_event)(void *context, int status, const double *values, double time,
+                                      const char *call, const char *answer);
+typedef struct scui_win_motion scui_win_motion;
+// `interval` in milliseconds. `event` is called on any thread; one already on its way may still arrive
+// after scui_win_motion_stop. / `interval` 以毫秒為單位。`event` 在任一執行緒上呼叫；已在途中的一個仍可能在 scui_win_motion_stop 之後抵達。
+scui_win_motion *scui_win_motion_start(int kind, uint32_t interval, scui_win_motion_event event,
+                                       void *context);
+void scui_win_motion_stop(scui_win_motion *motion);
+
 // Authentication: Windows Hello, and the account's password. See authentication.c.
 // 驗證:Windows Hello 與帳號密碼。見 authentication.c。
 typedef struct {
