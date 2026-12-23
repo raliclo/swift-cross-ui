@@ -1,23 +1,16 @@
 import Foundation
 
-// Badges are drawn by SwiftCrossUI itself, not by each backend's native badge
-// API, because neither container that shows one is native in this fork:
-// ``TabView`` builds its tab strip out of ``Button``s, and a ``List`` row is a
-// SwiftCrossUI view hosted inside the native list's cell. A native badge needs a
-// native item to attach to -- `UITabBarItem.badgeValue`, a WinUI `InfoBadge`
-// inside a `NavigationViewItem`, Android's `BadgeDrawable` on a bottom
-// navigation item -- and none of those items exist here. The pill below is made
-// of a `Text`, a `Color` and a `cornerRadius`, which every backend already draws
-// (AppKit, UIKit, GTK, WinUI and Android alike), so the badge looks the same on
-// all five and needs no per-backend code to stay correct.
+// A tab's badge is drawn by the backend, on its native tab bar, since 2026-12-23
+// (``BackendFeatures/TabViews``). A ``List`` row's badge is drawn here, by
+// SwiftCrossUI itself: the row is a SwiftCrossUI view hosted inside the native
+// list's cell, so there is no native item for a native badge to attach to. The
+// pill below is made of a `Text`, a `Color` and a `cornerRadius`, which every
+// backend already draws, so it looks the same on all five. ``ComposedTabView``
+// uses it too, for a backend without a native tab bar.
 //
-// 徽章由 SwiftCrossUI 自行繪製，而不是交給各 backend 的原生徽章 API,因為在這個 fork 中，會顯示徽章的
-// 兩種容器都不是原生的:``TabView`` 的分頁列由 ``Button`` 組成，而 ``List`` 的每一列是放在原生清單
-// cell 裡的 SwiftCrossUI view。原生徽章需要一個可附著的原生項目——`UITabBarItem.badgeValue`、
-// WinUI `NavigationViewItem` 裡的 `InfoBadge`、Android bottom navigation 項目上的
-// `BadgeDrawable`——而這些項目在此都不存在。下方的膠囊由 `Text`、`Color` 與 `cornerRadius` 組成，
-// 五個 backend(AppKit、UIKit、GTK、WinUI、Android)都已能繪製，因此徽章在五者上外觀一致，也不需要
-// 任何 per-backend 程式碼來維持正確。
+// 分頁的徽章自 2026-12-23 起由 backend 畫在其原生分頁列上(``BackendFeatures/TabViews``)。``List`` 列的徽章則由 SwiftCrossUI 在此自行
+// 繪製：列是放在原生清單 cell 裡的 SwiftCrossUI view,沒有可讓原生徽章附著的原生項目。下方的膠囊由 `Text`、`Color` 與 `cornerRadius`
+// 組成，每個 backend 都已能繪製，因此在五者上外觀一致。沒有原生分頁列的 backend 所用的 ``ComposedTabView`` 也使用它。
 
 /// How badge values become the text a badge shows.
 /// 徽章的值如何轉為徽章上顯示的文字。
