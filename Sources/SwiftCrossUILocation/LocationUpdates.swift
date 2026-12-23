@@ -1,8 +1,11 @@
 import Foundation
+@_spi(Backends) import SwiftCrossUI
 
 /// The device's location as it changes: an `AsyncSequence`.
 ///
 /// ```swift
+/// import SwiftCrossUILocation
+///
 /// guard await DevicePermission.location(.whenInUse).request() == .authorized else { return }
 /// for try await location in LocationUpdates(accuracy: .best, distanceFilter: 25) {
 ///     show(location)
@@ -90,7 +93,7 @@ public struct LocationUpdates: AsyncSequence, Sendable {
             try Task.checkCancellation()
             throw LocationError.timedOut(
                 DeviceServiceReport(
-                    service: await LocationServices.serviceName,
+                    service: await LocationServices.currentName,
                     call: "start updates, accuracy \(accuracy)",
                     answer: "nothing in \(timeout) s; last answer: \(await LocationServices.lastAnswer)"))
         }
@@ -114,7 +117,7 @@ private final class LocationSession {
     func start(_ request: LocationRequest) {
         // Cancelled before it started. / 在開始之前就已取消。
         guard !isStopped else { return }
-        guard let backend = LocationServices.backend else {
+        guard let backend = LocationServices.current else {
             continuation.finish(
                 throwing: LocationError.unsupported(backend: LocationServices.backendName))
             return
@@ -139,7 +142,7 @@ private final class LocationSession {
                     self.continuation.yield(location)
                 case .waiting(let answer):
                     LocationServices.lastAnswer = answer
-                    logger.debug("location", metadata: ["waiting": "\(answer)"])
+                    locationLogger.debug("location", metadata: ["waiting": "\(answer)"])
                 case .failed(let error):
                     self.continuation.finish(throwing: error)
                     self.stop()
@@ -161,107 +164,4 @@ private final class LocationSession {
         stopUpdates()
         LocationServices.activity.stopped += 1
     }
-}
-
-/// The backend's location service, for ``LocationUpdates`` and
-/// ``DevicePermission``, which have no environment.
-/// backend 的定位服務，供沒有 environment 的 ``LocationUpdates`` 與 ``DevicePermission`` 使用。
-@MainActor
-@_spi(Backends) public enum LocationServices {
-    static var backend: (any BackendFeatures.DeviceLocations)?
-    static var backendName = "no backend"
-    static var lastAnswer = "none"
-
-    /// Called by the app at start. app 啟動時呼叫。
-    @_spi(Backends)
-    public static func install(_ backend: some BaseAppBackend) {
-        backendName = "\(type(of: backend))"
-        self.backend = backend as? any BackendFeatures.DeviceLocations
-    }
-
-    static var serviceName: String { backend?.locationServiceName ?? backendName }
-
-    static func permission(
-        _ ask: (
-            any BackendFeatures.DeviceLocations,
-            @escaping @MainActor (DevicePermissionStatus) -> Void
-        ) -> Void
-    ) async -> DevicePermissionStatus {
-        guard let backend else {
-            return .unavailable(
-                DeviceServiceReport(
-                    service: backendName, call: "BackendFeatures.DeviceLocations",
-                    answer: "not implemented"))
-        }
-        return await withCheckedContinuation { continuation in
-            ask(backend) { continuation.resume(returning: $0) }
-        }
-    }
-
-    /// What the backend was asked to run, for tests of "stops when cancelled".
-    /// 要求 backend 執行了什麼，供「取消即停止」的測試使用。
-    public struct Activity: Equatable, Sendable {
-        /// Updates started and stopped in the operating system.
-        /// 在作業系統中啟動與停止的更新次數。
-        public internal(set) var started = 0
-        public internal(set) var stopped = 0
-        /// Locations or errors the system sent to updates already stopped.
-        /// Stays 0 when stopping works.
-        /// 系統送給已停止之更新的位置或錯誤。停止有效時保持為 0。
-        public internal(set) var eventsAfterStop = 0
-    }
-
-    public internal(set) static var activity = Activity()
-}
-
-extension BackendFeatures {
-    /// The location service, used by ``LocationUpdates`` and
-    /// ``DevicePermission/location(_:)``.
-    ///
-    /// It follows the operating system, not the UI toolkit:
-    /// `AppleLocationProvider` serves AppKit, GTK on macOS and UIKit,
-    /// `WindowsLocationProvider` WinUI and GTK on Windows. All five shipped
-    /// backends implement it (CLAUDE.md).
-    ///
-    /// 定位服務，由 ``LocationUpdates`` 與 ``DevicePermission/location(_:)`` 使用。服務跟著作業系統，不跟 UI toolkit:
-    /// `AppleLocationProvider` 供 AppKit、macOS 上的 GTK 與 UIKit 使用，`WindowsLocationProvider` 供 WinUI 與 Windows 上的
-    /// GTK 使用。已發布的五個 backend 全部實作(CLAUDE.md)。
-    @MainActor
-    public protocol DeviceLocations: Core {
-        /// For messages, e.g. "CLLocationManager". 供訊息使用。
-        var locationServiceName: String { get }
-
-        func locationPermissionStatus(
-            _ access: LocationAccess,
-            completion: @escaping @MainActor (DevicePermissionStatus) -> Void
-        )
-
-        /// Asks the user where that is possible, and completes once with the
-        /// answer. 在可行時詢問使用者，並以答案完成一次。
-        func requestLocationPermission(
-            _ access: LocationAccess,
-            completion: @escaping @MainActor (DevicePermissionStatus) -> Void
-        )
-
-        /// Starts the service and returns what stops it. `handler` is called on
-        /// the main actor; after ``LocationEvent/failed(_:)`` nothing more is
-        /// sent. Must not ask for permission where the system can say
-        /// "not determined" without asking.
-        /// 啟動服務，回傳用來停止它的 closure。`handler` 在 main actor 上呼叫；``LocationEvent/failed(_:)`` 之後不再送出任何東西。
-        /// 在系統能不詢問就回答「未決定」的地方，不可以要求權限。
-        func startLocationUpdates(
-            _ request: LocationRequest,
-            handler: @escaping @MainActor (LocationEvent) -> Void
-        ) -> @MainActor () -> Void
-    }
-}
-
-/// What a backend sends a running ``LocationUpdates``.
-/// backend 送給執行中之 ``LocationUpdates`` 的內容。
-/// Only backends need it. 只有 backend 需要它。
-public enum LocationEvent: Equatable, Sendable {
-    case location(Location)
-    /// No location yet, and why; the service goes on. 尚無位置及其原因；服務繼續執行。
-    case waiting(String)
-    case failed(LocationError)
 }

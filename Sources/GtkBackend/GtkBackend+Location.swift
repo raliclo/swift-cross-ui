@@ -1,17 +1,16 @@
+#if !os(macOS)
 import Foundation
 import GtkCHelpers
 @_spi(Backends) import SwiftCrossUI
 
-// Location follows the OS, not GTK (plan-android-jni.md section 6): CLLocationManager on macOS
-// (shared with AppKitBackend), Geolocator on Windows (shared with WinUIBackend), and GeoClue or the
+// Location follows the OS, not GTK (plan-android-jni.md section 6). On macOS the module
+// SwiftCrossUILocation calls Core Location itself, so this file is empty there. Otherwise Geolocator on Windows (shared with WinUIBackend), and GeoClue or the
 // desktop portal on Linux and WSL (gtk_location.c).
-// 位置跟著作業系統，而不是 GTK(plan-android-jni.md 第 6 節):macOS 上是 CLLocationManager(與 AppKitBackend 共用),Windows 上是
+// 位置跟著作業系統，而不是 GTK(plan-android-jni.md 第 6 節):macOS 上由 SwiftCrossUILocation 模組自己呼叫 Core Location,所以本檔在那裡是空的。其他系統:Windows 上是
 // Geolocator(與 WinUIBackend 共用),Linux 與 WSL 上是 GeoClue 或桌面 portal(gtk_location.c)。
 extension GtkBackend: BackendFeatures.DeviceLocations {
     public var locationServiceName: String {
-        #if os(macOS)
-            AppleLocationProvider.service
-        #elseif os(Windows)
+        #if os(Windows)
             WindowsLocationProvider.service
         #else
             String(cString: scui_location_service())
@@ -22,9 +21,7 @@ extension GtkBackend: BackendFeatures.DeviceLocations {
         _ access: LocationAccess,
         completion: @escaping @MainActor (DevicePermissionStatus) -> Void
     ) {
-        #if os(macOS)
-            AppleLocationProvider.status(access, completion: completion)
-        #elseif os(Windows)
+        #if os(Windows)
             WindowsLocationProvider.status(completion: completion)
         #else
             completion(LinuxLocationProvider.lastAnswer)
@@ -35,9 +32,7 @@ extension GtkBackend: BackendFeatures.DeviceLocations {
         _ access: LocationAccess,
         completion: @escaping @MainActor (DevicePermissionStatus) -> Void
     ) {
-        #if os(macOS)
-            AppleLocationProvider.request(access, completion: completion)
-        #elseif os(Windows)
+        #if os(Windows)
             WindowsLocationProvider.request(completion: completion)
         #else
             LinuxLocationProvider.request(completion: completion)
@@ -48,9 +43,7 @@ extension GtkBackend: BackendFeatures.DeviceLocations {
         _ request: LocationRequest,
         handler: @escaping @MainActor (LocationEvent) -> Void
     ) -> @MainActor () -> Void {
-        #if os(macOS)
-            AppleLocationProvider.start(request, handler: handler)
-        #elseif os(Windows)
+        #if os(Windows)
             WindowsLocationProvider.start(request, handler: handler)
         #else
             LinuxLocationProvider.start(request, handler: handler)
@@ -58,7 +51,7 @@ extension GtkBackend: BackendFeatures.DeviceLocations {
     }
 }
 
-#if !os(Windows) && !os(macOS)
+#if !os(Windows)
     /// GeoClue, or the portal in a sandbox. Neither tells what the user decided
     /// before it is started, so the status is the last answer this process got.
     /// GeoClue,或 sandbox 中的 portal。兩者在啟動之前都不會說出使用者的決定，所以狀態是此行程得到的最後一個回答。
@@ -176,4 +169,5 @@ extension GtkBackend: BackendFeatures.DeviceLocations {
             )
         }
     }
+#endif
 #endif

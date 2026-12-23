@@ -237,6 +237,12 @@ let package = Package(
     platforms: [.macOS("27.0"), .iOS("27.0"), .tvOS("27.0"), .macCatalyst("27.0"), .visionOS("27.0")],
     products: [
         .library(name: "SwiftCrossUI", type: libraryType, targets: ["SwiftCrossUI"]),
+        .library(name: "SwiftCrossUILocation", type: libraryType, targets: ["SwiftCrossUILocation"]),
+        .library(
+            name: "SwiftCrossUIAuthentication",
+            type: libraryType,
+            targets: ["SwiftCrossUIAuthentication"]
+        ),
         .library(name: "AppKitBackend", type: libraryType, targets: ["AppKitBackend"]),
         .library(name: "GtkBackend", type: libraryType, targets: ["GtkBackend"]),
         .library(name: "WinUIBackend", type: libraryType, targets: ["WinUIBackend"]),
@@ -438,6 +444,8 @@ let package = Package(
             name: "SwiftCrossUITests",
             dependencies: [
                 "SwiftCrossUI",
+                "SwiftCrossUILocation",
+                "SwiftCrossUIAuthentication",
                 "DummyBackend",
                 "SwiftCrossUIMacrosPlugin",
                 .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
@@ -455,6 +463,21 @@ let package = Package(
             // SVG sources and reference PNGs, read by path from SVGTests.
             // SVG 原始檔與參考 PNG,由 SVGTests 依路徑讀取。
             exclude: ["SVGFixtures"]
+        ),
+        // Location and authentication are modules of their own because linking Core Location or
+        // LocalAuthentication costs an app a purpose string (Apple QA1937). In the core, or behind a
+        // backend's conformance, they were in every app, used or not: ld keeps Objective-C classes and
+        // witness tables. test_support/check_unused_services.zsh checks it.
+        // 位置與驗證各自成為模組，因為連結 Core Location 或 LocalAuthentication 會讓 app 必須提供用途說明(Apple QA1937)。
+        // 放在核心或 backend 的 conformance 之後時，不論有沒有用到，每個 app 都含有它們:ld 會保留 Objective-C 類別與
+        // witness table。由 test_support/check_unused_services.zsh 檢查。
+        .target(
+            name: "SwiftCrossUILocation",
+            dependencies: ["SwiftCrossUI", .product(name: "Logging", package: "swift-log")]
+        ),
+        .target(
+            name: "SwiftCrossUIAuthentication",
+            dependencies: ["SwiftCrossUI", .product(name: "Logging", package: "swift-log")]
         ),
         .target(name: "SwiftCrossUIMetadataSupport"),
         // Windows services called through the WinRT C ABI. Every file is empty elsewhere.

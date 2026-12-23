@@ -196,7 +196,7 @@ Open decisions for the user / 待使用者決定:
 
 | Feature | Public API (proposed) | iOS | Android | macOS (AppKit + GTK) | Windows (WinUI + GTK) | Linux (GTK) |
 |---|---|---|---|---|---|---|
-| Location (P147) | `LocationUpdates(accuracy:distanceFilter:)`: `AsyncSequence` of `Location`; `.currentLocation(timeout:)`; `DevicePermission.location(.whenInUse / .always)` | `CLLocationManager` (`liveUpdates` takes neither an accuracy nor a distance) | platform `LocationManager` (FUSED_PROVIDER; no Play Services) | `CLLocationManager` | `Geolocator`, permission from `AppCapability` | GeoClue; in a sandbox the portal `Location` |
+| Location (P147) | module `SwiftCrossUILocation`: `LocationUpdates(accuracy:distanceFilter:)`: `AsyncSequence` of `Location`; `.currentLocation(timeout:)`; `DevicePermission.location(.whenInUse / .always)` | `CLLocationManager` (`liveUpdates` takes neither an accuracy nor a distance) | platform `LocationManager` (FUSED_PROVIDER; no Play Services) | `CLLocationManager` | `Geolocator`, permission from `AppCapability` | GeoClue; in a sandbox the portal `Location` |
 | Sensors | `MotionUpdates(.accelerometer / .gyroscope / .magnetometer / .deviceMotion, interval:)`; SI units, one axis convention | CoreMotion (g → m/s², sign aligned) | NDK `ASensorManager` | no motion hardware → `.unavailable` | `Windows.Devices.Sensors` | iio-sensor-proxy |
 | Camera capture | `@Environment(\.captureMedia)` → file URL + type | `UIImagePickerController(.camera)` | `ACTION_IMAGE_CAPTURE` via SwiftActivityResults + FileProvider, explicit grant | AVCapture sheet | `CameraCaptureUI` | portal `Camera` + PipeWire |
 | Camera preview | `CameraPreview(session:)` | AVFoundation | NDK `ACameraManager` | AVFoundation | MediaCapture | PipeWire |
@@ -204,9 +204,25 @@ Open decisions for the user / 待使用者決定:
 | Contact picker | `@Environment(\.chooseContacts)` → `[Contact]` | `CNContactPickerViewController` | API 37 `ACTION_PICK_CONTACTS`; API 36 `ACTION_PICK` | `CNContactPicker` | `ContactPicker` | Evolution Data Server — to verify |
 | Notifications | `Notifications.schedule(_:)`, `.ongoingProgress(...)` | `UNUserNotificationCenter`, ActivityKit | `NotificationManager`; API 37 `ProgressStyle` | `UNUserNotificationCenter` | Toast | portal `Notification` |
 | Haptics (P143) | `.sensoryFeedback(_:trigger:)`, `@Environment(\.playSensoryFeedback)` | `UIFeedbackGenerator` | `performHapticFeedback`, `Vibrator.hasVibrator` | `NSHapticFeedbackManager` | `InputHapticsManager`, then `VibrationDevice`; `.unavailable` without either device | feedbackd, then evdev `FF_HAPTIC` / `FF_RUMBLE`; `.unavailable` without either device |
-| Biometrics (P148) | `@Environment(\.authenticate)`: `authenticate(reason, policy:)`, `.availability(of:)`, `.biometryType` | `LAContext` | `BiometricPrompt` (class 3) via SwiftCallback and one subclass, `SwiftBiometricCallback` | `LAContext` | `UserConsentVerifier`, else the account password (`CredUI`, `LogonUser`) | fprintd for a finger, PAM for the password; polkit needs a root-installed action, so it is not used |
+| Biometrics (P148) | module `SwiftCrossUIAuthentication`: `@Environment(\.authenticate)`: `authenticate(reason, policy:)`, `.availability(of:)`, `.biometryType` | `LAContext` | `BiometricPrompt` (class 3) via SwiftCallback and one subclass, `SwiftBiometricCallback` | `LAContext` | `UserConsentVerifier`, else the account password (`CredUI`, `LogonUser`) | fprintd for a finger, PAM for the password; polkit needs a root-installed action, so it is not used |
 | Share (P144) | `ShareLink(item:)` + `@Environment(\.share)` | `UIActivityViewController` | `createChooser(ACTION_SEND)`, `FileProvider` with an explicit grant | `NSSharingServicePicker` | `DataTransferManager` | no share portal exists (xdg-desktop-portal #12 open, 2026-12-22); GtkBackend's own sheet: copy, mail, apps that open the item |
 | Handoff | `.userActivity`, `.onContinueUserActivity` | `NSUserActivity` | API 37 `setHandoffEnabled` (36: `.unavailable`) | `NSUserActivity` | to verify | to verify |
+
+**Location and authentication are modules of their own (2026-12-23).** An app that uses one adds the product
+and the import; `DevicePermission` itself is in the core and each service adds its permission. Linked into the
+core or behind a backend's conformance, `CLLocationManager` and `LAContext` were in every app (P2 measured with
+`nm -u`), and QA1937 asks an app that holds them for a purpose string. `check_unused_services.zsh` guards it.
+A later feature with a purpose string belongs in a module too.
+
+位置與驗證各自是獨立的模組(2026-12-23)。使用的 app 加入對應的 product 與 import;`DevicePermission` 本身在核心，各服務再加上自己的權限。
+放在核心或 backend 的 conformance 之後時,`CLLocationManager` 與 `LAContext` 出現在每個 app 裡(以 `nm -u` 量測 P2),而 QA1937 要求含有它們的
+app 提供用途說明。由 `check_unused_services.zsh` 把關。之後凡是需要用途說明的功能，也應放在模組裡。
+
+| App uses | Product and import | iOS Info.plist | macOS | Android manifest |
+|---|---|---|---|---|
+| location | `SwiftCrossUILocation` | `NSLocationWhenInUseUsageDescription`; `.always` also `NSLocationAlwaysAndWhenInUseUsageDescription` | `NSLocationUsageDescription`; sandbox or hardened runtime: `com.apple.security.personal-information.location` | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`; `.always` also `ACCESS_BACKGROUND_LOCATION` |
+| authentication | `SwiftCrossUIAuthentication` | `NSFaceIDUsageDescription` | none | `USE_BIOMETRIC` |
+| neither | none | none for these | none | none |
 
 "To verify" cells are claims to demonstrate (CLAUDE.md) before any `.unavailable`.
 Each feature lands with a P-app, action files for five platforms and a SWEEP_APPS

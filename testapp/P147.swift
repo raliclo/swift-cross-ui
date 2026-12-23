@@ -1,6 +1,7 @@
 import DefaultBackend
 import Foundation
 @_spi(Backends) import SwiftCrossUI
+import SwiftCrossUILocation
 
 // P147: the device's location -- the permission, one location, a stream with a distance filter, and a
 // stream that stops when its task is cancelled.

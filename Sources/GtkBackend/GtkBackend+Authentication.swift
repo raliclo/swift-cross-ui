@@ -1,22 +1,21 @@
+#if !os(macOS)
 import CGtk
 import Foundation
 import Gtk
 import GtkCHelpers
 @_spi(Backends) import SwiftCrossUI
 
-// Authentication follows the OS, not GTK (plan-android-jni.md section 6): LAContext on macOS (shared
-// with AppKitBackend), Windows Hello and the account password on Windows (shared with WinUIBackend),
+// Authentication follows the OS, not GTK (plan-android-jni.md section 6). On macOS the module
+// SwiftCrossUIAuthentication calls LocalAuthentication itself, so this file is empty there. Otherwise Windows Hello and the account password on Windows (shared with WinUIBackend),
 // and fprintd and PAM on Linux and WSL, in a dialog of this backend (gtk_authentication.c).
-// 驗證跟著作業系統，而不是 GTK(plan-android-jni.md 第 6 節):macOS 上是 LAContext(與 AppKitBackend 共用),Windows 上是 Windows
+// 驗證跟著作業系統，而不是 GTK(plan-android-jni.md 第 6 節):macOS 上由 SwiftCrossUIAuthentication 模組自己呼叫 LocalAuthentication,所以本檔在那裡是空的。其他系統:Windows 上是 Windows
 // Hello 與帳號密碼(與 WinUIBackend 共用),Linux 與 WSL 上是 fprintd 與 PAM,以這個 backend 自己的對話框呈現(gtk_authentication.c)。
 extension GtkBackend: BackendFeatures.DeviceAuthentication {
     public func authenticationAvailability(
         of policy: AuthenticationPolicy,
         completion: @escaping @MainActor (AuthenticationAvailability) -> Void
     ) {
-        #if os(macOS)
-            completion(AppleAuthenticationProvider.availability(of: policy))
-        #elseif os(Windows)
+        #if os(Windows)
             WindowsAuthenticationProvider.availability(of: policy, completion: completion)
         #else
             LinuxAuthentication.query { completion($0.availability(of: policy)) }
@@ -29,10 +28,7 @@ extension GtkBackend: BackendFeatures.DeviceAuthentication {
         window: Window?,
         completion: @escaping @MainActor (Result<Authentication, AuthenticationError>) -> Void
     ) -> @MainActor () -> Void {
-        #if os(macOS)
-            return AppleAuthenticationProvider.authenticate(
-                reason: reason, policy: policy, completion: completion)
-        #elseif os(Windows)
+        #if os(Windows)
             return WindowsAuthenticationProvider.authenticate(
                 reason: reason, policy: policy,
                 window: window.flatMap { scui_window_hwnd($0.widgetPointer) },
@@ -46,7 +42,7 @@ extension GtkBackend: BackendFeatures.DeviceAuthentication {
     }
 }
 
-#if !os(Windows) && !os(macOS)
+#if !os(Windows)
     /// One dialog of gtk_authentication.c. 一個 gtk_authentication.c 的對話框。
     @MainActor
     private final class LinuxAuthentication {
@@ -191,4 +187,5 @@ extension GtkBackend: BackendFeatures.DeviceAuthentication {
             finish?(result)
         }
     }
+#endif
 #endif

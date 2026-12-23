@@ -121,7 +121,7 @@ public enum LocationError: Error, Equatable, CustomStringConvertible {
     }
 }
 
-/// What a ``LocationUpdates`` asks a backend for. ``LocationUpdates`` 向 backend 提出的要求。
+/// What a `LocationUpdates` asks a backend for. `LocationUpdates` 向 backend 提出的要求。
 /// Only backends need it. 只有 backend 需要它。
 public struct LocationRequest: Equatable, Sendable {
     public var accuracy: LocationAccuracy

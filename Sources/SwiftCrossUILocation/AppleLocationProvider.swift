@@ -1,9 +1,10 @@
 #if canImport(CoreLocation)
     import CoreLocation
     import Foundation
+    @_spi(Backends) import SwiftCrossUI
 
-    /// Location on iOS and macOS: `CLLocationManager`, shared by UIKitBackend,
-    /// AppKitBackend and GtkBackend on macOS.
+    /// Location on iOS and macOS: `CLLocationManager`, whatever the
+    /// backend: AppKitBackend, UIKitBackend, GtkBackend on macOS.
     ///
     /// Not `CLLocationUpdate.liveUpdates`, which the plan named first: it takes
     /// a kind of activity, and neither an accuracy nor a distance filter.
@@ -12,15 +13,14 @@
     /// `startUpdatingLocation` itself shows the permission prompt, and a
     /// sequence must not ask; so "not determined" is an error here.
     ///
-    /// iOS 與 macOS 的位置:`CLLocationManager`,由 UIKitBackend、AppKitBackend 與 macOS 上的 GtkBackend 共用。沒有使用計畫中
+    /// iOS 與 macOS 的位置:`CLLocationManager`,不論 backend 是 UIKitBackend、AppKitBackend 或 macOS 上的 GtkBackend。沒有使用計畫中
     /// 先提到的 `CLLocationUpdate.liveUpdates`:它接受的是活動種類，既沒有精確度也沒有距離篩選。啟動任何東西之前先讀取狀態：在 macOS
     /// 上 `startUpdatingLocation` 本身就會顯示權限詢問，而序列不可以詢問；因此「未決定」在這裡是錯誤。
     @MainActor
-    @_spi(Backends)
-    public enum AppleLocationProvider {
-        public nonisolated static let service = "CLLocationManager"
+    enum AppleLocationProvider {
+        nonisolated static let service = "CLLocationManager"
 
-        public static func status(
+        static func status(
             _ access: LocationAccess,
             completion: @escaping @MainActor (DevicePermissionStatus) -> Void
         ) {
@@ -42,7 +42,7 @@
             }
         }
 
-        public static func request(
+        static func request(
             _ access: LocationAccess,
             completion: @escaping @MainActor (DevicePermissionStatus) -> Void
         ) {
@@ -63,7 +63,7 @@
             // 沒有用途說明字串時，系統會忽略要求且永遠不回答。
             let keys = usageKeys(access)
             guard keys.contains(where: { Bundle.main.object(forInfoDictionaryKey: $0) != nil }) else {
-                logger.error(
+                locationLogger.error(
                     "location permission not asked: Info.plist has none of \(keys.joined(separator: ", "))")
                 completion(.notDetermined)
                 return
@@ -83,7 +83,7 @@
             #endif
         }
 
-        public static func start(
+        static func start(
             _ request: LocationRequest,
             handler: @escaping @MainActor (LocationEvent) -> Void
         ) -> @MainActor () -> Void {

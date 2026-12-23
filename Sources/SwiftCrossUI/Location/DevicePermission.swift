@@ -1,35 +1,39 @@
 /// A permission the user gives an app for a part of the device, asked for the
 /// same way on every operating system.
 ///
+/// The type is here and each permission is where its service is, so that an app
+/// links, and declares, only what it uses: `DevicePermission.location(_:)` is in
+/// the module SwiftCrossUILocation.
+///
 /// ```swift
-/// let permission = DevicePermission.location(.whenInUse)
-/// if await permission.request() == .authorized { ... }
+/// import SwiftCrossUILocation
+///
+/// if await DevicePermission.location(.whenInUse).request() == .authorized { ... }
 /// ```
 ///
-/// What an app has to declare: iOS `NSLocationWhenInUseUsageDescription` (and
-/// `NSLocationAlwaysAndWhenInUseUsageDescription` for `.always`); macOS
-/// `NSLocationUsageDescription`, and in a sandbox or a hardened runtime the
-/// entitlement `com.apple.security.personal-information.location`; Android
-/// `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` (and
-/// `ACCESS_BACKGROUND_LOCATION` for `.always`).
-///
-/// 使用者給 app 的裝置權限，在每個作業系統上以同一種方式要求。app 需要宣告的內容:iOS 的
-/// `NSLocationWhenInUseUsageDescription`(`.always` 另需 `NSLocationAlwaysAndWhenInUseUsageDescription`);macOS 的
-/// `NSLocationUsageDescription`,在 sandbox 或 hardened runtime 下另需 entitlement
-/// `com.apple.security.personal-information.location`;Android 的 `ACCESS_COARSE_LOCATION` 與 `ACCESS_FINE_LOCATION`
-/// (`.always` 另需 `ACCESS_BACKGROUND_LOCATION`)。
-public enum DevicePermission: Equatable, Sendable {
-    case location(LocationAccess)
+/// 使用者給 app 的裝置權限，在每個作業系統上以同一種方式要求。型別在這裡，各個權限則與它的服務放在一起，所以 app 只會連結、也只需宣告它用到
+/// 的部分:`DevicePermission.location(_:)` 在 SwiftCrossUILocation 模組。
+public struct DevicePermission: Equatable, Sendable, CustomStringConvertible {
+    public typealias Ask = @MainActor @Sendable () async -> DevicePermissionStatus
+
+    /// Which permission, e.g. "location(whenInUse)"; two with one name are equal.
+    /// 是哪個權限，例如「location(whenInUse)」;名稱相同即相等。
+    public let description: String
+    private let currentStatus: Ask
+    private let ask: Ask
+
+    /// For the module of a service. 供服務的模組使用。
+    @_spi(Backends)
+    public init(_ description: String, status: @escaping Ask, request: @escaping Ask) {
+        self.description = description
+        currentStatus = status
+        ask = request
+    }
 
     /// The permission now, without asking the user. 目前的權限，不詢問使用者。
     @MainActor
     public func status() async -> DevicePermissionStatus {
-        switch self {
-            case .location(let access):
-                await LocationServices.permission { backend, completion in
-                    backend.locationPermissionStatus(access, completion: completion)
-                }
-        }
+        await currentStatus()
     }
 
     /// Asks the user, where the system has not been told yet, and returns the
@@ -38,12 +42,11 @@ public enum DevicePermission: Equatable, Sendable {
     /// 在系統尚未得知答案時詢問使用者，並回傳答案。先前拒絕過的權限不會再問：由使用者在系統設定中更改。
     @MainActor
     public func request() async -> DevicePermissionStatus {
-        switch self {
-            case .location(let access):
-                await LocationServices.permission { backend, completion in
-                    backend.requestLocationPermission(access, completion: completion)
-                }
-        }
+        await ask()
+    }
+
+    public static func == (left: DevicePermission, right: DevicePermission) -> Bool {
+        left.description == right.description
     }
 }
 

@@ -1,6 +1,7 @@
 import DefaultBackend
 import Foundation
 import SwiftCrossUI
+import SwiftCrossUIAuthentication
 
 // P148: authenticating the device's owner -- a success, a rejection and a cancellation give different
 // answers, and a device without a sensor, a finger or a passcode says which.

@@ -1,6 +1,8 @@
 @_spi(Backends) import DummyBackend
 import Foundation
 @testable @_spi(Backends) import SwiftCrossUI
+@testable import SwiftCrossUIAuthentication
+@testable import SwiftCrossUILocation
 import Testing
 
 #if canImport(CoreLocation)

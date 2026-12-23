@@ -1,13 +1,13 @@
 #if os(macOS) || os(iOS) || os(visionOS)
     import Foundation
     import LocalAuthentication
+    @_spi(Backends) import SwiftCrossUI
 
-    /// Authentication on iOS and macOS: `LAContext`, shared by UIKitBackend,
-    /// AppKitBackend and GtkBackend on macOS.
-    /// iOS 與 macOS 的驗證:`LAContext`,由 UIKitBackend、AppKitBackend 與 macOS 上的 GtkBackend 共用。
+    /// Authentication on iOS and macOS: `LAContext`, whatever the backend:
+    /// UIKitBackend, AppKitBackend, GtkBackend on macOS.
+    /// iOS 與 macOS 的驗證:`LAContext`,不論 backend 是 UIKitBackend、AppKitBackend 或 macOS 上的 GtkBackend。
     @MainActor
-    @_spi(Backends)
-    public enum AppleAuthenticationProvider {
+    enum AppleAuthenticationProvider {
         nonisolated static let service = "LAContext"
 
         nonisolated static func policy(_ policy: AuthenticationPolicy) -> (LAPolicy, String) {
@@ -29,7 +29,7 @@
         }
 
         /// `canEvaluatePolicy`, which shows nothing. `canEvaluatePolicy`,不顯示任何東西。
-        public static func availability(
+        static func availability(
             of policy: AuthenticationPolicy
         ) -> AuthenticationAvailability {
             let context = LAContext()
@@ -50,7 +50,7 @@
                 report: report)
         }
 
-        public static func authenticate(
+        static func authenticate(
             reason: String,
             policy: AuthenticationPolicy,
             completion: @escaping @MainActor (Result<Authentication, AuthenticationError>) -> Void
