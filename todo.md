@@ -5,8 +5,8 @@
 Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1-P10.
 分支 pn-win-fixes，源自 ci-pn-groups。來源：run 51322301417 的 windows 工作，P1-P10。
 
-- [ ] P10-ctrl-q: Ctrl+Q reached the window (foreground, all 5 actions sent) but WinUIBackend had no quit shortcut; GtkBackend binds <Control>q itself.
-  P10-ctrl-q：Ctrl+Q 有送到視窗（在前景，5 個動作都送出），但 WinUIBackend 沒有結束快捷鍵；GtkBackend 自己綁了 <Control>q。
+- [x] P10-ctrl-q: Ctrl+Q reached the window (foreground, all 5 actions sent) but WinUIBackend had no quit shortcut; GtkBackend binds <Control>q itself. Added; passed in run 51339351112: the app ended itself, exit code 0, and P10's other three files still pass.
+  P10-ctrl-q：Ctrl+Q 有送到視窗（在前景，5 個動作都送出），但 WinUIBackend 沒有結束快捷鍵；GtkBackend 自己綁了 <Control>q。已補上，run 51339351112 通過：app 自己結束、結束碼 0，P10 其他三份檔案仍通過。
 - [ ] P5-stacked-alerts: the only file held GtkBackend coordinates; needs a -gtk4 twin and a WinUI file.
   P5-stacked-alerts：唯一的檔案是 GtkBackend 的座標；需要 -gtk4 對應檔與 WinUI 檔。
 - [ ] P6-transport-toggles: the runner has no video, so no frame is ever presented; generate one with ffmpeg. The wsl.exe text in its log is the cleanup step, not the cause.

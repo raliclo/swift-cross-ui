@@ -2,10 +2,10 @@ action,x,y,origin,button,key,micros,note,platform
 # P5 on Windows, WinUI: stack three alerts on one window and dismiss them one at a time (#675).
 # The GtkBackend steps, and why they are these steps, are in P5-stacked-alerts-gtk4.actions.
 #
-# expect: log-contains Main: Alert C dismissed
+# expect: log-contains Main: Alert A dismissed
 #
-# C is queued behind A and B, so that line exists only when every earlier alert was dismissed and the next one came
-# back. The log must read: requesting A, B and C together / Alert A dismissed / Alert B dismissed / Alert C dismissed.
+# WinUI shows the latest alert on top, so they close in the order C, B, A (GtkBackend: A, B, C). A is at the bottom:
+# that line exists only when C and B were dismissed and A came back. The final capture must show no alert.
 #
 # POSITIONS: a WinUI alert is a ContentDialog drawn inside P5's own window, not a window of its own, so all four
 # clicks are in P5's frame (682x522 px, 1920x1080 at 125%), in DIPs. Read 2026-12-23 from the final capture of CI
@@ -16,15 +16,15 @@ action,x,y,origin,button,key,micros,note,platform
 # The three titles have the same length, so the three dialogs have the same size and one OK position serves all.
 #
 # P5 於 Windows、WinUI:在同一個視窗上疊三個 alert,逐一關閉(#675)。GtkBackend 的步驟與理由見 P5-stacked-alerts-gtk4.actions。
-# 通過條件:C 排在 A 與 B 之後,所以上述那一行只有在前面每個 alert 都被關閉、下一個都回來時才會出現。
+# 通過條件:WinUI 把最後開的 alert 疊在最上面,所以關閉順序是 C、B、A(GtkBackend 是 A、B、C)。A 在最底下,上述那一行只有在 C 與 B 都被關閉、A 回來時才會出現。
 # 座標:WinUI 的 alert 是畫在 P5 自己視窗內的 ContentDialog,不是獨立視窗,因此四次點擊都以 P5 的外框為準(DIP)。
 # 2026-12-23 讀自 CI run 51322301417 的最後擷圖,換算方式見上方英文。三個標題等長,對話框大小相同,OK 位置共用。
 sleep,,,,,,1500000,let the window settle -- a click before layout misses silently,windows
 click,273,274,frame,left,,,"""Show A+B+C at once"" -- sets all three isPresented in one update",windows
-sleep,,,,,,2000000,let Alert A open,windows
-click,342,272,frame,left,,,OK on Alert A,windows
-sleep,,,,,,1800000,let Alert B come up,windows
+sleep,,,,,,2000000,let the alerts open -- C on top,windows
+click,342,272,frame,left,,,OK on Alert C,windows
+sleep,,,,,,1800000,let Alert B come back,windows
 click,342,272,frame,left,,,OK on Alert B,windows
-sleep,,,,,,1800000,let Alert C come up,windows
-click,342,272,frame,left,,,OK on Alert C -- no alert should remain,windows
+sleep,,,,,,1800000,let Alert A come back,windows
+click,342,272,frame,left,,,OK on Alert A -- no alert should remain,windows
 sleep,,,,,,1500000,let the last dismissal settle before the capture,windows
