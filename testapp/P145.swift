@@ -66,7 +66,9 @@ enum P145 {
     @MainActor static var nativeIndexAfterCode: Int?
 
     static func log(_ message: String) {
-        FileHandle.standardOutput.write(Data((message + "\n").utf8))
+        // `write(_:)` stops the app when there is no stdout to write to.
+        // 沒有 stdout 可寫時,`write(_:)` 會讓 app 中止。
+        try? FileHandle.standardOutput.write(contentsOf: Data((message + "\n").utf8))
         let path = URL(
             fileURLWithPath: ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
                 ?? FileManager.default.currentDirectoryPath
