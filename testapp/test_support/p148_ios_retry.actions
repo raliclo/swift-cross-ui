@@ -1,14 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
-# Used by p148_ios.zsh, not by the sweep: presses "Try Face ID Again" in the middle of an iPhone 17 Pro Max (440 x 956 pt),
-# where Face ID's own alert has it, while p148_ios.zsh keeps showing the wrong face.
-# 由 p148_ios.zsh 使用，不在 sweep 中：在 iPhone 17 Pro Max(440 x 956 pt)畫面中央按下 Face ID 自己的警示裡的「Try Face ID Again」,
-# 同時 p148_ios.zsh 持續提供不相符的臉。
-sleep,,,,,,6000000,the first wrong face,ios
+# Used by p148_ios.zsh, not by the sweep, while it keeps showing the wrong face: on an iPhone 17 Pro Max (440 x 956 pt)
+# Face ID's own alert has "Try Face ID Again" in the middle of the screen and "Cancel" below it.
+# 由 p148_ios.zsh 使用，不在 sweep 中，其間它持續提供不相符的臉：在 iPhone 17 Pro Max(440 x 956 pt)上,Face ID 自己的警示在畫面中央有
+# 「Try Face ID Again」,其下是「Cancel」。
+sleep,,,,,,9000000,the first wrong face,ios
 click,220,500,screen,left,,,Try Face ID Again,ios
-sleep,,,,,,6000000,the next wrong face,ios
-click,220,500,screen,left,,,Try Face ID Again,ios
-sleep,,,,,,6000000,the next wrong face,ios
-click,220,500,screen,left,,,Try Face ID Again,ios
-sleep,,,,,,6000000,the next wrong face,ios
-click,220,500,screen,left,,,Try Face ID Again,ios
-sleep,,,,,,8000000,the last wrong face,ios
+sleep,,,,,,9000000,the next wrong face,ios
+click,220,556,screen,left,,,Cancel,ios
+sleep,,,,,,6000000,the app's verdict,ios

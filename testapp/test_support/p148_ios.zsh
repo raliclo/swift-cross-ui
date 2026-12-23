@@ -48,22 +48,27 @@ expect() { # name, pattern
 zsh "$testapp/test_ios.zsh" P148 -n --no-showtime
 xcrun simctl privacy "$device" grant all "$bundle" 2>/dev/null || true
 enrol 1
-# The first dialog is slow to come, and a face shown before it is lost: show it until it is answered.
-# 第一個對話框出現得慢，在它之前給的臉會遺失：持續提供直到得到回答。
-until_answered() { local i; for i in {1..15}; do $1; sleep 2; grep -qa "P148 ANSWER" "$log" && break; done; }
+# The first dialog after a boot is slow to come, and a face shown before it is lost or ends the evaluation
+# with LAErrorInternal, -1000 (CI runs 51151639270, 51224488043). So the dialog is opened and closed once
+# first, and the face waits for it.
+# 開機後的第一個對話框出現得慢，在它之前給的臉會遺失，或讓驗證以 LAErrorInternal(-1000)結束(CI run 51151639270、51224488043)。所以先開關一次
+# 對話框，並讓臉等它出現。
+until_answered() { local i; sleep 3; for i in {1..5}; do $1; sleep 4; grep -qa "P148 ANSWER" "$log" && break; done; }
+run_app app-cancels "biometrics=appCancels,biometrics=appCancels"
+expect app-cancels "P148 PASS"
 run_app match "type=face,biometrics=biometricsMatched" "until_answered match"
 expect match "P148 PASS"
-run_app app-cancels "biometrics=appCancels"
-expect app-cancels "P148 PASS"
 run_app both "both=matched" "until_answered match"
 expect both "P148 PASS"
 
-# The wrong face, again and again, with "Try Face ID Again" pressed by the XCUITest runner in between.
-# 一次又一次不相符的臉，其間由 XCUITest runner 按下「Try Face ID Again」。
+# The wrong face, again and again. The simulator then offers "Try Face ID Again" for ever, without the lockout
+# of a device, so the XCUITest runner presses that once and Cancel the next time: never a match.
+# 一次又一次不相符的臉。模擬器會一直提供「Try Face ID Again」,沒有實機的鎖定，所以由 XCUITest runner 先按一次它，下一次按 Cancel:
+# 絕不會是相符。
 print "== nomatch"
 ( while sleep 3; do nomatch; done ) >/dev/null 2>&1 &
 wrong=$!
-TEST_APP_ARGS="--debug -p148 biometrics=rejected/lockedOut" zsh "$testapp/test.zsh" P148 --ios -n --showtime 2 \
+TEST_APP_ARGS="--debug -p148 biometrics=cancelled" zsh "$testapp/test.zsh" P148 --ios -n --showtime 2 \
     --actionfile "$testapp/test_support/p148_ios_retry.actions" > "$out/p148-ios-nomatch-run.log" 2>&1
 print "test.zsh: exit $?"
 kill $wrong
