@@ -1,0 +1,5 @@
+action,x,y,origin,button,key,micros,note,platform
+# Used by p149_p150_ios.zsh: the other contact is chosen, and P150 must fail. / 由 p149_p150_ios.zsh 使用：選擇另一個聯絡人,P150 必須失敗。
+sleep,,,,,,6000000,the picker,ios
+taplabel,,,,,Bartolo Testperson,,not the one asked for,ios
+sleep,,,,,,5000000,the app's verdict,ios

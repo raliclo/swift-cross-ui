@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P150 on mac: the picker opens and stays up, for the screenshot; the app closes it after two minutes.
+# P150 在 mac 上：選擇器開啟並停留，供擷圖;兩分鐘後由 app 關閉。
+# expect: log-contains P150 PASS (held)
+# launch-args: -p150 hold
+sleep,,,,,,9000000,let the picker open; it is still up in the capture,macos

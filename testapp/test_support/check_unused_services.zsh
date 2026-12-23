@@ -1,8 +1,8 @@
 #!/usr/bin/env zsh
-# An app that uses neither location nor authentication must not reference their Apple classes. Apple's
+# An app that uses none of location, authentication, photos and contacts must not reference their Apple classes. Apple's
 # QA1937 asks for a purpose string where an app holds CLLocationManager's authorization calls, "including
 # in all of your third party libraries", so a reference here costs every SwiftCrossUI app one. That is
-# why the two features are the modules SwiftCrossUILocation and SwiftCrossUIAuthentication.
+# why the features are the modules SwiftCrossUILocation, -Authentication, -Photos and -Contacts.
 #
 #   zsh testapp/test_support/check_unused_services.zsh BINARY|APP... [--uses CLASS BINARY|APP]...
 #
@@ -13,16 +13,16 @@
 #   zsh testapp/test_support/check_unused_services.zsh testapp/output/P2 testapp/output/P2-ios.app \
 #       --uses CLLocationManager testapp/output/P147 --uses LAContext testapp/output/P148
 #
-# 沒有用到位置與驗證的 app 不可以引用它們的 Apple 類別。Apple 的 QA1937 要求含有 CLLocationManager 授權呼叫的 app 提供用途說明，「包括所有
-# 第三方函式庫」,所以這裡的一個引用會讓每個 SwiftCrossUI app 多付一份代價。這就是兩項功能各自成為 SwiftCrossUILocation 與
-# SwiftCrossUIAuthentication 模組的原因。對每個 BINARY(或 APP 裡的執行檔)的每種架構以 `nm -u` 讀取；下列類別只要有一個是未定義符號就失敗，
+# 沒有用到位置、驗證、照片與聯絡人的 app 不可以引用它們的 Apple 類別。Apple 的 QA1937 要求含有 CLLocationManager 授權呼叫的 app 提供用途說明，「包括所有
+# 第三方函式庫」,所以這裡的一個引用會讓每個 SwiftCrossUI app 多付一份代價。這就是這些功能各自成為 SwiftCrossUILocation、-Authentication、
+# -Photos 與 -Contacts 模組的原因。對每個 BINARY(或 APP 裡的執行檔)的每種架構以 `nm -u` 讀取；下列類別只要有一個是未定義符號就失敗，
 # 對框架類別的引用就是這個樣子。`--uses CLASS` 是對照組：那個 app 確實使用 CLASS,檢查看不到它就失敗，例如檔案已被剝除符號或拿錯了檔案。
 set -u
 if (( $# == 0 )) || [[ "$1" == "--help" || "$1" == "-h" ]]; then
     sed -n '2,16p' "${0:A}" | sed 's/^# \{0,1\}//'
     exit $(( $# == 0 ? 64 : 0 ))
 fi
-classes=(CLLocationManager CLLocation LAContext)
+classes=(CLLocationManager CLLocation LAContext PHPickerViewController PHPickerConfiguration CNContactStore CNContact CNContactPicker CNContactPickerViewController)
 failures=0 checked=0
 
 executable() { # BINARY or APP -> the file nm can read
@@ -62,7 +62,7 @@ while (( $# > 0 )); do
                 failures=$((failures + 1))
             fi
         elif (( ${#found} > 0 )); then
-            print "::error::$file ($arch) uses neither location nor authentication, but references: $found"
+            print "::error::$file ($arch) uses none of these services, but references: $found"
             failures=$((failures + 1))
         else
             print "ok: $file ($arch) references none of: $classes"
