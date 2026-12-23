@@ -53,12 +53,12 @@ enum P145 {
     static let title = "P145 Native tab bar"
     static let isComposed = CommandLine.arguments.contains("-composed")
     #if os(iOS)
-        /// Clear of the test build's mode button, which otherwise pushes the whole
-        /// layout down and the tab bar off the bottom of the screen.
-        /// 避開測試建置的模式按鈕，否則它會把整個版面往下推，使分頁列超出螢幕底部。
-        static let topPadding = 52.0
+        /// The test build's mode button pushes the whole layout down by its 36
+        /// points; without this the tab bar's lower half went off the screen.
+        /// 測試建置的模式按鈕會把整個版面往下推 36 點；沒有這個，分頁列的下半部會超出螢幕。
+        static let bottomPadding = 36.0
     #else
-        static let topPadding = 8.0
+        static let bottomPadding = 0.0
     #endif
 
     @MainActor static var selections: [P145Page] = []
@@ -172,7 +172,8 @@ struct P145View: View {
             .tint(.purple)
             .environment(\.composesTabViews, P145.isComposed)
         }
-        .padding(.top, P145.topPadding)
+        .padding(.top, 8)
+        .padding(.bottom, P145.bottomPadding)
         .onChange(of: page) {
             P145.log("P145 selection \(page.rawValue)")
             P145.selections.append(page)

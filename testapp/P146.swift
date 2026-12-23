@@ -62,12 +62,12 @@ enum P146Field: String, Hashable {
 enum P146 {
     static let title = "P146 Keyboard"
     #if os(iOS)
-        /// Clear of the test build's mode button, which otherwise pushes the whole
-        /// layout down and the bottom field off the screen.
-        /// 避開測試建置的模式按鈕，否則它會把整個版面往下推，使底部的欄位超出螢幕。
-        static let topPadding = 44.0
+        /// The test build's mode button pushes the whole layout down by its 36
+        /// points; without this the bottom field went off the screen.
+        /// 測試建置的模式按鈕會把整個版面往下推 36 點；沒有這個，底部的欄位會超出螢幕。
+        static let bottomPadding = 36.0
     #else
-        static let topPadding = 0.0
+        static let bottomPadding = 0.0
     #endif
     static let ignoresKeyboard = CommandLine.arguments.contains("-ignore-keyboard")
     @MainActor static var failures: [String] = []
@@ -266,7 +266,7 @@ struct P146View: View {
                 .submitLabel(.search)
         }
         .padding(12)
-        .padding(.top, P146.topPadding)
+        .padding(.bottom, P146.bottomPadding)
     }
 
     var ignoringPage: some View {
@@ -277,7 +277,7 @@ struct P146View: View {
                 .focused($focus, equals: .ignoring)
         }
         .padding(12)
-        .padding(.top, P146.topPadding)
+        .padding(.bottom, P146.bottomPadding)
         .ignoresSafeArea(.keyboard)
     }
 

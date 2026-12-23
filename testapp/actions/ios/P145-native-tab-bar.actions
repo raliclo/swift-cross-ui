@@ -7,7 +7,7 @@ action,x,y,origin,button,key,micros,note,platform
 # The runner does not keep the app's log for a file that presses something, so the verdict is also read
 # from the strip above the title: green for PASS, red for FAIL (iPhone 17 Pro Max, 1320x2868).
 # runner 不會為有按壓動作的檔案保留 app 的 log,所以也從標題上方的色條讀取結論:PASS 為綠色,FAIL 為紅色。
-# expect: pixel 660,384 0,153,0 45 P145 VERDICT
+# expect: pixel 660,360 0,153,0 45 P145 VERDICT
 #
 # P145:以標題按下原生分頁列(UITabBarController)的分頁，以及其中兩頁的按鈕。Locked 已停用，不可改變任何東西。啟動行加上 `-composed` 會改以按鈕
 # 畫出分頁，這行 expect 便會失敗(P145 FAIL,沒有原生分頁列)。
