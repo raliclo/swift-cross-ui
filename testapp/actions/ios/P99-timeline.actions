@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P99 on iOS: AnimationTimeline and TimelinePlayer play, seek, reverse and run at double speed.
+# The app runs its own steps at launch, judges them against the pass values in testapp/P99.swift's header and logs the verdict;
+# nothing is pressed, so the file runs without the XCUITest runner, whose first snapshot stalls the main thread for most of a second.
+# "P99 FAIL (...)" names every value that was off.
+# P99 在 iOS 上：AnimationTimeline 與 TimelinePlayer 的播放、跳轉、倒轉與兩倍速。app 啟動後自己執行步驟，對照 testapp/P99.swift 檔頭的通過值並記下判定；本檔什麼都不按，所以不經 XCUITest runner
+# ——它的第一次快照會佔住主執行緒將近一秒。「P99 FAIL (...)」會列出每個不符的值。
+# expect: log-contains P99 PASS
+sleep,,,,,,12000000,let P99 run its steps and log the verdict,ios

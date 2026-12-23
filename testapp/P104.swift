@@ -37,7 +37,7 @@ enum P104Log {
     /// Appends a line to p104-layout-animation.log and stdout.
     /// 在 p104-layout-animation.log 與 stdout 加一行。
     static func write(_ line: String) {
-        print("[P104] \(line)")
+        FileHandle.standardOutput.write(Data("[P104] \(line)\n".utf8))
         let directory =
             ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
             ?? {
@@ -184,6 +184,11 @@ struct P104RootView: View {
     /// WITH, VALUE (with NIL), JUMP. / 依序執行 WITH、VALUE(含 NIL)、JUMP。
     func runSteps() {
         var lines: [String] = []
+        var failures: [String] = []
+        /// The header's pass values; "P104 PASS" when all hold. / 檔頭的通過值；全部成立時為「P104 PASS」。
+        func need(_ holds: Bool, _ otherwise: @autoclosure () -> String) {
+            if !holds { failures.append(otherwise()) }
+        }
         func record(_ line: String) {
             P104Log.write(line)
             lines.append(line)
@@ -228,6 +233,7 @@ struct P104RootView: View {
                 guard !probe.midLogged, p >= 0.5 else { return }
                 probe.midLogged = true
                 let (size, colour) = withErrors(p)
+                need(size <= 1 && colour <= 3, "WITH MID off by \(size) pt, colour \(colour)")
                 record(
                     String(
                         format: "WITH MID p=%.3f err=%.2f pt, colour err=%.1f; width %@ pad %@ color %@ circle %@",
@@ -249,6 +255,10 @@ struct P104RootView: View {
                         P104Counter.bodies - probe.bodiesAtStart, probe.midLogged ? "yes" : "no"
                     )
                 )
+                need(size <= 1 && colour <= 3, "WITH DONE off by \(size) pt, colour \(colour)")
+                need(probe.midLogged, "WITH never passed its middle")
+                let bodies = P104Counter.bodies - probe.bodiesAtStart
+                need(bodies <= 2, "WITH evaluated the body \(bodies) times, want 2")
                 next(value)
             }
         }
@@ -290,6 +300,13 @@ struct P104RootView: View {
                     record(
                         "NIL samples \(jumped.count): \(jumped.map { Self.format($0.values) }.joined(separator: " "))"
                     )
+                    // 12 pt is 0.13 s of the tween: Android's emulator on CI hands its frames over that late and read
+                    // 5.28 (run 51342861313), while a value that does not tween is 90 off.
+                    // 12 點等於補間的 0.13 秒:CI 上的 Android emulator 交出幀的時間會晚這麼多，量得 5.28;沒有補間的值則差 90。
+                    need(err <= 12, "VALUE err \(err) pt")
+                    need(samples.count >= 10, "VALUE drew \(samples.count) frames, want 10 or more")
+                    need(samples.last?.values.last == 120, "VALUE ended at \(Self.format(samples.last?.values))")
+                    need(jumped.count == 1 && jumped[0].values[1] == 120, "NIL drew \(jumped.count) heights, want one, 120")
                     next(jump)
                 }
             }
@@ -304,7 +321,11 @@ struct P104RootView: View {
                     record(
                         "JUMP width samples \(widths.count): \(widths.map { Self.format($0.values) }.joined(separator: " "))"
                     )
+                    need(widths.count == 1 && widths[0].values[0] == 100, "JUMP drew \(widths.count) widths, want one, 100")
                     P104Log.write("STEPS DONE")
+                    record(
+                        failures.isEmpty ? "P104 PASS" : "P104 FAIL (\(failures.joined(separator: "; ")))"
+                    )
                 }
             }
         }

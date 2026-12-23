@@ -48,7 +48,7 @@ import Foundation
 enum P96Log {
     /// Appends a line to p96-curves.log and stdout. / 在 p96-curves.log 與 stdout 加一行。
     static func write(_ line: String) {
-        print("[P96] \(line)")
+        FileHandle.standardOutput.write(Data("[P96] \(line)\n".utf8))
         let directory =
             ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
             ?? {
@@ -82,6 +82,7 @@ enum P96Meter {
     /// 由 phase 動畫的 onUpdate 呼叫，每幀一次。
     @MainActor
     static func tick(_ progress: Double) {
+        if progress < phase { wraps += 1 }
         phase = progress
         ticks.append(now)
         if ticks.count == 1 {
@@ -111,11 +112,46 @@ enum P96Meter {
                     draws3 = EffectAnimationDiagnostics.draws["x power1.in"] ?? 0
                     draws0 = draws5
                     report(from: 5, label: "FRAMES-ALONE")
+                    verdict()
                 }
             }
         }
     }
 
+    /// The driven tweens' peak and distinct values, the ERROR lines and the times the phase wrapped, for the verdict.
+    /// driven 補間的峰值與相異值數、ERROR 各行，以及 phase 繞回的次數，供判定使用。
+    nonisolated(unsafe) static var driven: [String: (peak: Double, distinct: Int)] = [:]
+    nonisolated(unsafe) static var errors: [(y: Double, x: Double, missing: Int)] = []
+    nonisolated(unsafe) static var wraps = 0
+    /// Puts the verdict on screen, for the capture. / 把判定放到畫面上，供擷圖使用。
+    @MainActor static var show: ((String) -> Void)?
+
+    /// "P96 PASS" when the header's pass values hold, "P96 FAIL (...)" naming what did not. The header's x and y
+    /// limits are read as 0.5 pt; the final values of the driven tweens are not judged, since the sampling
+    /// window can end before a tween whose first frame came late (actions/win/P96-timing-curves.actions).
+    /// 檔頭的通過值都成立時為「P96 PASS」,否則「P96 FAIL (...)」並列出不符之處。driven 補間的最終值不判定：第一幀來得晚時，
+    /// 取樣可能在補間結束前就停止。
+    @MainActor
+    static func verdict() {
+        var failures: [String] = []
+        func peak(_ name: String, _ range: ClosedRange<Double>) {
+            let value = driven[name]?.peak ?? .nan
+            if !range.contains(value) { failures.append("\(name) peak \(value), want \(range)") }
+        }
+        peak("back.out", 1.05...1.1)
+        peak("bounce.out", 0.99...1.0001)
+        peak("bouncy", 1.03...1.2)
+        let steps = driven["steps(4)"]?.distinct ?? 0
+        if !(4...5).contains(steps) { failures.append("steps(4) gave \(steps) distinct values, want 5 at most") }
+        if errors.count != 4 { failures.append("\(errors.count) error readings, want 4") }
+        for error in errors where !(error.y <= 0.5 && error.x <= 0.5) || error.missing > 0 {
+            failures.append("dot off its curve by \(error.y) pt, off the clock by \(error.x) pt, \(error.missing) missing")
+        }
+        if wraps < 2 { failures.append("repeatForever wrapped \(wraps) times in 8 s, want 2") }
+        let line = failures.isEmpty ? "P96 PASS" : "P96 FAIL (\(failures.joined(separator: "; ")))"
+        P96Log.write(line)
+        show?(line)
+    }
     nonisolated(unsafe) static var draws0 = 0
     nonisolated(unsafe) static var draws3 = 0
     nonisolated(unsafe) static var draws5 = 0
@@ -146,6 +182,7 @@ enum P96Meter {
             }
             worstX = max(worstX, abs(x - (phase * side - 3.5)))
         }
+        errors.append((worstY, worstX, missing))
         P96Log.write(
             "ERROR at \(String(format: "%.1f", time)) s phase \(String(format: "%.3f", phase)): curve y max \(String(format: "%.3f", worstY)) pt (\(worstName)), x vs clock max \(String(format: "%.3f", worstX)) pt, missing \(missing)"
         )
@@ -381,11 +418,16 @@ struct P96DrivenPanel: View {
         }
         .frame(width: 400, alignment: .leading)
         .onAppear {
+            P96Meter.show = { summary = $0 }
             runDriven(Self.drivenCases, results: [])
         }
     }
 
     static let drivenCases: [(String, Animation)] = [
+        // Not judged: it takes the first frames, which a machine can drop -- Android's emulator drew back.out in five
+        // and missed its peak (CI run 51352059592). / 不判定：它承受最初幾幀的掉幀——Android emulator 只用五幀畫完 back.out,
+        // 錯過了它的峰值(CI run 51352059592)。
+        ("warm-up", .linear(duration: 0.5)),
         ("back.out", .timingCurve(.back(.out), duration: 0.8)),
         ("bounce.out", .timingCurve(.bounce(.out), duration: 0.8)),
         ("steps(4)", .timingCurve(.steps(4), duration: 0.8)),
@@ -406,12 +448,19 @@ struct P96DrivenPanel: View {
             driven = 1
         }
         let started = ProcessInfo.processInfo.systemUptime
+        var moved: Double?
         var values: [Double] = []
         func sample() {
             if values.last != driven {
                 values.append(driven)
             }
-            if ProcessInfo.processInfo.systemUptime - started < animation.duration + 0.3 {
+            // Timed from the first movement: on iOS the first frame can come 0.7 s after onAppear, and a window counted
+            // from the call closed on back.out at 0.56 (CI run 51330176908). Five seconds if nothing ever moves.
+            // 從第一次移動起算:iOS 上第一幀可能在 onAppear 之後 0.7 秒才到，從呼叫起算的取樣在 back.out 到 0.56 時就結束了。
+            // 完全沒有移動時最多等五秒。
+            let now = ProcessInfo.processInfo.systemUptime
+            if moved == nil, driven > 0 { moved = now }
+            if moved.map({ now - $0 < animation.duration + 0.3 }) ?? (now - started < 5) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.008) {
                     MainActor.assumeIsolated { sample() }
                 }
@@ -420,6 +469,7 @@ struct P96DrivenPanel: View {
                 let line =
                     "\(name) peak \(String(format: "%.4f", peak)) distinct \(Set(values).count) final \(String(format: "%.4f", driven))"
                 P96Log.write("DRIVEN \(line)")
+                P96Meter.driven[name] = (peak, Set(values).count)
                 runDriven(Array(cases.dropFirst()), results: results + [line])
             }
         }

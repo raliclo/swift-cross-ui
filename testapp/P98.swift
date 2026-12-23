@@ -29,7 +29,7 @@ enum P98Log {
 
     /// Appends a line to p98-callbacks.log and stdout. / 在 p98-callbacks.log 與 stdout 加一行。
     static func write(_ line: String) {
-        print("[P98] \(line)")
+        FileHandle.standardOutput.write(Data("[P98] \(line)\n".utf8))
         let directory =
             ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
             ?? {
@@ -53,7 +53,57 @@ enum P98Log {
     /// Logs an event with its time since the cases started.
     /// 記錄一個事件，帶上距離案例開始的時間。
     static func mark(_ event: String) {
-        write("\(event) at \(String(format: "%.2f", ProcessInfo.processInfo.systemUptime - origin))")
+        let at = ProcessInfo.processInfo.systemUptime - origin
+        events.append((event, at))
+        write("\(event) at \(String(format: "%.2f", at))")
+    }
+
+    nonisolated(unsafe) static var events: [(name: String, at: Double)] = []
+    nonisolated(unsafe) static var arrivals: [Double?] = Array(repeating: nil, count: 8)
+
+    /// "P98 PASS" when the header's four cases hold, "P98 FAIL (...)" naming what did not. Only intervals are
+    /// judged, with 0.2 s of tolerance. The first frames can come late by 0.5 s (Android's emulator, CI run
+    /// 51342861313) and all the stagger blocks then seem to start together, so the start is taken from the end: the
+    /// first block arrives 0.5 s after its tween began, and the blocks are compared by when they arrive.
+    /// 檔頭的四個案例都成立時為「P98 PASS」,否則「P98 FAIL (...)」並列出不符之處。只判定間隔，容許 0.2 秒。最初幾幀可能晚
+    /// 0.5 秒才到(CI 的 Android emulator),那時所有 stagger 方塊看起來同時開始，所以起點由終點推回：第一個方塊在補間開始 0.5 秒後
+    /// 抵達，各方塊則以抵達的時間比較。
+    static func verdict() {
+        var failures: [String] = []
+        func only(_ name: String) -> Double {
+            let times = events.filter { $0.name == name }.map(\.at)
+            if times.count != 1 { failures.append("\(name) came \(times.count) times, want once") }
+            return times.first ?? .nan
+        }
+        func gap(_ name: String, _ from: Double, _ to: Double, _ want: Double, late: Double = 0.2) {
+            if !(to - from >= want - 0.2 && to - from <= want + late) {
+                failures.append("\(name) took \(String(format: "%.2f", to - from)) s, want \(want)")
+            }
+        }
+        let first = arrivals.compactMap { $0 }.min() ?? .nan
+        let began = first - 0.5
+        let start = only("START")
+        let repeat1 = only("REPEAT 1")
+        let repeat2 = only("REPEAT 2")
+        gap("delay before START", began, start, 0.3, late: 0.5)
+        gap("first play", began + 0.3, repeat1, 0.8)
+        gap("second repeat", repeat1, repeat2, 0.8)
+        gap("last play", repeat2, only("DONE"), 0.8)
+        if updates <= 20 { failures.append("\(updates) updates, want over 20") }
+        gap("two states", began, only("TWO DONE"), 0.6)
+        // The replacement is made 0.5 s after the call, not after the first tick. / 取代發生在呼叫後 0.5 秒，不是第一個 tick 之後。
+        let replaced = only("FIRST DONE")
+        gap("replaced tween ending", 0, replaced, 0.5, late: 0.5)
+        gap("replacing tween", replaced, only("SECOND DONE"), 0.5)
+        for (step, pair) in [[3, 4], [2, 5], [1, 6], [0, 7]].enumerated() {
+            for block in pair {
+                let arrived = arrivals[block] ?? .nan
+                if !(abs(arrived - first - 0.1 * Double(step)) <= 0.08) {
+                    failures.append("stagger block \(block) arrived \(String(format: "%.2f", arrived - first)) s after the first, want \(0.1 * Double(step))")
+                }
+            }
+        }
+        write(failures.isEmpty ? "P98 PASS" : "P98 FAIL (\(failures.joined(separator: "; ")))")
     }
 }
 
@@ -155,6 +205,9 @@ struct P98RootView: View {
 
     func run() {
         P98Log.origin = ProcessInfo.processInfo.systemUptime
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.2) {
+            MainActor.assumeIsolated { P98Log.verdict() }
+        }
 
         withAnimation(
             .linear(duration: 0.8).delay(0.3).repeatCount(3)
@@ -198,6 +251,19 @@ struct P98RootView: View {
             }
         }
         watchStagger(firstMove: Array(repeating: nil, count: Self.staggerCount))
+        watchArrivals()
+    }
+
+    /// Polls the stagger blocks for the moment each arrives at 1, for the verdict. / 輪詢每個 stagger 方塊抵達 1 的時刻，供判定使用。
+    func watchArrivals() {
+        let now = ProcessInfo.processInfo.systemUptime - P98Log.origin
+        for index in 0..<Self.staggerCount where P98Log.arrivals[index] == nil && staggerValue(index) >= 0.999 {
+            P98Log.arrivals[index] = now
+        }
+        guard P98Log.arrivals.contains(where: { $0 == nil }) && now < 3.5 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.008) {
+            MainActor.assumeIsolated { watchArrivals() }
+        }
     }
 
     /// Polls the stagger blocks every 8 ms and logs when each first moved.

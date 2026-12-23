@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P96 on iOS: timing curves on the direct path -- dots stay on their curves, and back, bounce, steps and bouncy tweens peak where GSAP's do.
+# The app runs its own steps at launch, judges them against the pass values in testapp/P96.swift's header and logs the verdict;
+# nothing is pressed, so the file runs without the XCUITest runner, whose first snapshot stalls the main thread for most of a second.
+# "P96 FAIL (...)" names every value that was off.
+# P96 在 iOS 上：直接路徑上的時間曲線——紅點不離開曲線，back、bounce、steps 與 bouncy 補間的峰值與 GSAP 相同。app 啟動後自己執行步驟，對照 testapp/P96.swift 檔頭的通過值並記下判定；本檔什麼都不按，所以不經 XCUITest runner
+# ——它的第一次快照會佔住主執行緒將近一秒。「P96 FAIL (...)」會列出每個不符的值。
+# expect: log-contains P96 PASS
+sleep,,,,,,14000000,let P96 run its steps and log the verdict,ios

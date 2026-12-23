@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P104 on iOS: frame, padding, Color and Shape fill tween under an animation without evaluating the body, and jump without one.
+# The app runs its own steps at launch, judges them against the pass values in testapp/P104.swift's header and logs the verdict;
+# nothing is pressed, so the file runs without the XCUITest runner, whose first snapshot stalls the main thread for most of a second.
+# "P104 FAIL (...)" names every value that was off.
+# P104 在 iOS 上：frame、padding、Color 與 Shape 填色在動畫中補間且不重算 body,沒有動畫時直接跳到終值。app 啟動後自己執行步驟，對照 testapp/P104.swift 檔頭的通過值並記下判定；本檔什麼都不按，所以不經 XCUITest runner
+# ——它的第一次快照會佔住主執行緒將近一秒。「P104 FAIL (...)」會列出每個不符的值。
+# expect: log-contains P104 PASS
+sleep,,,,,,10000000,let P104 run its steps and log the verdict,ios

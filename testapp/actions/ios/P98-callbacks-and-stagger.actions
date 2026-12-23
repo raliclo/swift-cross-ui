@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P98 on iOS: onStart, onRepeat, onUpdate, completion and stagger arrive once each and at the right intervals.
+# The app runs its own steps at launch, judges them against the pass values in testapp/P98.swift's header and logs the verdict;
+# nothing is pressed, so the file runs without the XCUITest runner, whose first snapshot stalls the main thread for most of a second.
+# "P98 FAIL (...)" names every value that was off.
+# P98 在 iOS 上：onStart、onRepeat、onUpdate、completion 與 stagger 各在正確的間隔發生一次。app 啟動後自己執行步驟，對照 testapp/P98.swift 檔頭的通過值並記下判定；本檔什麼都不按，所以不經 XCUITest runner
+# ——它的第一次快照會佔住主執行緒將近一秒。「P98 FAIL (...)」會列出每個不符的值。
+# expect: log-contains P98 PASS
+sleep,,,,,,9000000,let P98 run its steps and log the verdict,ios

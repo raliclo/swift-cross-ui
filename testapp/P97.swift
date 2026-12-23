@@ -34,7 +34,7 @@ import SwiftCrossUI
 enum P97Log {
     /// Appends a line to p97-timing.log and stdout. / 在 p97-timing.log 與 stdout 加一行。
     static func write(_ line: String) {
-        print("[P97] \(line)")
+        FileHandle.standardOutput.write(Data("[P97] \(line)\n".utf8))
         let directory =
             ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
             ?? {
@@ -182,6 +182,40 @@ struct P97RootView: View {
         }
     }
 
+    /// The header's table, judged. Times count from a second before the first row arrives, which is when its 1 s tween
+    /// began: the first frames can come late (0.4 s on Android's emulator, CI run 51342861313), the last one does not.
+    /// A row may therefore be seen to move up to 0.5 s after it should, never before; arrivals have 0.2 s.
+    /// 對照檔頭表格的判定。時間從第一列抵達前一秒起算，也就是它那 1 秒補間開始的時刻：最初幾幀可能來得晚(CI 的 Android emulator
+    /// 上晚 0.4 秒),最後一幀不會。因此某一列可能比應有的時間晚至多 0.5 秒才看到移動，但絕不會更早；抵達時間容許 0.2 秒。
+    static func verdict(_ rows: [P97Summary]) -> String {
+        var failures: [String] = []
+        let origin = (rows[0].reach ?? .nan) - 1
+        func want(
+            _ row: Int, start: Double, reach: Double?, turns: ClosedRange<Int>, jumps: ClosedRange<Int>,
+            final: Double?
+        ) {
+            let got = rows[row]
+            let ok =
+                (start - 0.1...start + 0.5).contains((got.start ?? .nan) - origin)
+                && (reach.map { abs((got.reach ?? .nan) - origin - $0) <= 0.2 } ?? true)
+                && turns.contains(got.turns) && jumps.contains(got.jumps)
+                && (final.map { abs(got.final - $0) < 0.001 } ?? true)
+            if !ok { failures.append("\(Self.rows[row].0): \(got.text)") }
+        }
+        // One play, so no jump is a restart: a machine that drops the first frames steps over half the track once
+        // (Android's emulator, CI run 51330176908). / 只播放一次，跳躍不會是重新開始：掉了最初幾幀的機器會一步跨過半條軌道。
+        want(0, start: 0, reach: 1, turns: 0...0, jumps: 0...1, final: 1)
+        want(1, start: 0.5, reach: 1.5, turns: 0...0, jumps: 0...1, final: 1)
+        want(2, start: 0, reach: 0.5, turns: 0...0, jumps: 0...1, final: 1)
+        want(3, start: 0.5, reach: 1, turns: 0...0, jumps: 0...1, final: 1)
+        // The turning points lie between two frames, so a repeating row is not asked when it first reached 1.
+        // 折返點落在兩幀之間，所以重複的列不檢查第一次抵達 1 的時間。
+        want(4, start: 0, reach: nil, turns: 2...2, jumps: 0...0, final: 1)
+        want(5, start: 0, reach: nil, turns: 1...1, jumps: 1...1, final: 1)
+        want(6, start: 0, reach: nil, turns: 0...0, jumps: 1...1, final: 1)
+        want(7, start: 0, reach: nil, turns: 3...4, jumps: 0...0, final: nil)
+        return failures.isEmpty ? "P97 PASS" : "P97 FAIL (\(failures.joined(separator: "; ")))"
+    }
     func run() {
         for row in Self.rows.indices {
             withAnimation(Self.rows[row].1) {
@@ -211,6 +245,7 @@ struct P97RootView: View {
                 }
                 results = lines
                 P97Log.write("ROWS DONE")
+                P97Log.write(Self.verdict(samples.map { P97Summary($0) }))
             }
         }
         sample()

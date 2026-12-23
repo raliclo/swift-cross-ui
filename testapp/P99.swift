@@ -26,7 +26,7 @@ import SwiftCrossUI
 enum P99Log {
     /// Appends a line to p99-timeline.log and stdout. / 在 p99-timeline.log 與 stdout 加一行。
     static func write(_ line: String) {
-        print("[P99] \(line)")
+        FileHandle.standardOutput.write(Data("[P99] \(line)\n".utf8))
         let directory =
             ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
             ?? {
@@ -138,6 +138,17 @@ struct P99RootView: View {
     /// 依序執行 PLAY、SEEK、REVERSE、FAST,每一步等前一步停下來。
     func runSteps(_ player: TimelinePlayer) {
         var lines: [String] = []
+        var failures: [String] = []
+        /// The header's values, exact; its times, from 0.1 s early to 0.6 s late, since the first frame comes late
+        /// by 0.1-0.5 s depending on the backend. / 檔頭的值必須精確;時間容許早 0.1 秒、晚 0.6 秒，因為第一幀會晚到。
+        func judge(_ step: String, _ elapsed: Double?, _ seconds: Double, _ wanted: (Double, Double, Double)) {
+            if let elapsed, !(elapsed - seconds >= -0.1 && elapsed - seconds <= 0.6) {
+                failures.append("\(step) took \(String(format: "%.2f", elapsed)) s, want \(seconds)")
+            }
+            if abs(a - wanted.0) > 0.001 || abs(b - wanted.1) > 0.001 || abs(c - wanted.2) > 0.001 {
+                failures.append("\(step) left \(values()), want \(wanted)")
+            }
+        }
         func record(_ line: String) {
             P99Log.write(line)
             lines.append(line)
@@ -157,19 +168,25 @@ struct P99RootView: View {
         player.play()
         whenStopped(playStart) { elapsed in
             record("PLAY ENDED at \(String(format: "%.2f", elapsed)); \(values()); SLIDER \(String(format: "%.3f", scrub))")
+            judge("PLAY", elapsed, 1.45, (1, 1, 1))
+            if !(scrub > 0.99) { failures.append("SLIDER at \(scrub) after PLAY") }
             player.seek(progress: 0.5)
             record("SEEK 0.5 -> time \(String(format: "%.3f", player.time)); \(values())")
+            judge("SEEK", nil, 0, (0.725, 0.95, 0))
             let reverseStart = ProcessInfo.processInfo.systemUptime
             player.reverse()
             whenStopped(reverseStart) { elapsed in
                 record("REVERSE AT START at \(String(format: "%.2f", elapsed)); \(values())")
+                judge("REVERSE", elapsed, 0.725, (0, 0, 0))
                 player.timeScale = 2
                 let fastStart = ProcessInfo.processInfo.systemUptime
                 player.play()
                 whenStopped(fastStart) { elapsed in
                     record("FAST ENDED at \(String(format: "%.2f", elapsed)); \(values())")
                     player.timeScale = 1
+                    judge("FAST", elapsed, 0.725, (1, 1, 1))
                     P99Log.write("STEPS DONE")
+                    record(failures.isEmpty ? "P99 PASS" : "P99 FAIL (\(failures.joined(separator: "; ")))")
                 }
             }
         }

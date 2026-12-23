@@ -1,0 +1,9 @@
+action,x,y,origin,button,key,micros,note,platform
+# P97 on iOS: delay, speed, repeatCount and repeatForever start, arrive and turn when they should.
+# The app runs its own steps at launch, judges them against the pass values in testapp/P97.swift's header and logs the verdict;
+# nothing is pressed, so the file runs without the XCUITest runner, whose first snapshot stalls the main thread for most of a second.
+# "P97 FAIL (...)" names every value that was off.
+# P97 在 iOS 上：delay、speed、repeatCount 與 repeatForever 在該開始、抵達、折返的時刻發生。app 啟動後自己執行步驟，對照 testapp/P97.swift 檔頭的通過值並記下判定；本檔什麼都不按，所以不經 XCUITest runner
+# ——它的第一次快照會佔住主執行緒將近一秒。「P97 FAIL (...)」會列出每個不符的值。
+# expect: log-contains P97 PASS
+sleep,,,,,,9000000,let P97 run its steps and log the verdict,ios
