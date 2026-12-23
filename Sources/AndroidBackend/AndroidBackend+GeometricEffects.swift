@@ -84,8 +84,25 @@ final class GeometricEffectHooks: SwiftViewGroupHooks {
         updateHooks(view)
     }
 
+    // The animation matrix lives in the RenderNode, which only a hardware canvas draws through. On a software canvas --
+    // `snapshotWidget`, or a parent with a software layer -- the content was drawn where it would be without the effect
+    // (P89, CI run 51342861313), so the matrix is applied here. A display list is recorded once and reused while the
+    // matrix changes, so this hook does not cross JNI for each frame of an animation.
+    // animation matrix 存在 RenderNode 裡，只有硬體 canvas 會經由它繪製。在軟體 canvas 上(`snapshotWidget`,或父容器用軟體圖層)
+    // 內容會畫在沒有效果時的位置(P89,CI run 51342861313),所以在這裡套用矩陣。display list 只錄一次，矩陣改變時沿用，
+    // 所以動畫的每一幀不會因這個 hook 跨 JNI。
+    func dispatchDraw(_ view: SwiftViewGroup, canvas: AndroidGraphics.Canvas) {
+        guard hasMatrix, !canvas.isHardwareAccelerated() else { return view.superDispatchDraw(canvas) }
+        let save = canvas.save()
+        canvas.concat(matrix)
+        view.superDispatchDraw(canvas)
+        canvas.restoreToCount(save)
+    }
+
+    /// Sets the hooks this container needs now, and no others. / 只設定此容器現在需要的 hook。
     private func updateHooks(_ view: SwiftViewGroup) {
-        let newHooks: SwiftHooks = hasMatrix && parentIsCustomContainer ? [.attach, .dispatchTouch] : [.attach]
+        var newHooks: SwiftHooks = hasMatrix ? [.attach, .dispatchDraw] : [.attach]
+        if hasMatrix && parentIsCustomContainer { newHooks.insert(.dispatchTouch) }
         if newHooks != hooks {
             hooks = newHooks
             view.setHooks(newHooks.rawValue)

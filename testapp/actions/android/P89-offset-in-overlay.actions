@@ -4,10 +4,11 @@ action,x,y,origin,button,key,micros,note,platform
 # Pass: the criteria in testapp/P89.swift's header, read from logcat (the [P89] lines) and the final capture. Written 2026-10-20 on the
 # api36b AVD (phone); no coordinates, so it runs on any device.
 # P89 在 Android 上:overlay 中文字的 offset,含稍後出現的 view。app 自己執行步驟(或啟動時就呈現全部內容)並記錄;本檔什麼都不按，只讓 app 保持開啟。通過條件見 testapp/P89.swift 的檔頭，從 logcat 與最終截圖讀取。
-# Judged from the screen since 2026-12-23, at the left end of each of the five (CI run 51342861313, pixel_6): AndroidBackend's snapshotWidget
-# leaves .offset out, so the app cannot judge its own pixels here as it does elsewhere. Anything left at the panel's edge fails its line.
-# 自 2026-12-23 起從畫面判定，取五樣各自的左端(CI run 51342861313,pixel_6):AndroidBackend 的 snapshotWidget 不含 .offset,所以 app 在這裡無法
-# 像其他平台那樣判定自己的像素。留在面板左緣的那一樣會讓它那一行失敗。
+# Judged twice: by the app from its own pixels, as on every platform (since 2026-12-24, when snapshotWidget began to include .offset), and
+# from the screen, at the left end of each of the five (CI run 51342861313, pixel_6). Anything left at the panel's edge fails its line.
+# 判定兩次：由 app 讀自己的像素，與各平台相同(自 2026-12-24 起,snapshotWidget 才包含 .offset);並從畫面判定，取五樣各自的左端
+# (CI run 51342861313,pixel_6)。留在面板左緣的那一樣會讓它那一行失敗。
+# expect: log-contains P89 PASS
 # expect: pixel 330,400 251,251,251 40 P89 RING
 # expect: pixel 339,490 230,230,231 50 P89 A STATIC
 # expect: pixel 337,575 0,0,0 12 P89 B BACKGROUND
