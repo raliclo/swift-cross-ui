@@ -83,6 +83,26 @@ if [ "$platform" != android ]; then
 fi
 built=$(( SECONDS - started ))
 
+# P147 needs a device that moves: the route runs beside the sweep and ends with this script. On macOS it
+# must first say that the machine has location off, as a runner comes; that step then turns it on.
+# P147 需要會移動的裝置：路線與 sweep 同時執行，並隨本腳本結束。在 macOS 上它必須先說出這台機器關閉了定位(runner 原本的狀態),
+# 該步驟接著開啟定位。
+before_status=0
+if (( ${apps[(Ie)P147]} )); then
+    case "$platform" in
+        ios|android|windows*)
+            zsh "$testapp/test_support/p147_route.zsh" "${platform%-gtk4}" > "$output/p147-route-$platform.log" 2>&1 < /dev/null &
+            route=$!
+            trap 'kill $route 2>/dev/null' EXIT
+            ;;
+        macos*)
+            suffix="${platform#macos}"
+            zsh "$testapp/test_support/ci_p147_p148_mac.zsh" "$output/P147$suffix" "$output/P148$suffix" \
+                "$output/p147-p148" --before || before_status=$?
+            ;;
+    esac
+fi
+
 case "$platform" in
     macos|macos-gtk4|ios) zsh "$testapp/sweep_apple.zsh" "--$platform" $apps ;;
     windows|windows-gtk4) zsh "$testapp/sweep_desktop.zsh" "--$platform" $apps ;;
@@ -131,10 +151,11 @@ if [ -f "$table" ]; then
     rm -f "$table"  # so a sweep that stops early cannot be read as the previous group's / 避免提早中止的 sweep 被讀成上一組的結果
 fi
 verdict=pass
-(( total > 0 && passed == total && ! $#unbuilt && sweep_status == 0 )) || verdict=FAIL
+(( total > 0 && passed == total && ! $#unbuilt && sweep_status == 0 && before_status == 0 )) || verdict=FAIL
 line="$name on $platform: $verdict -- $passed of $total action files pass"
 (( $#unbuilt )) && line+="; did not build: $unbuilt"
 (( sweep_status )) && line+="; the sweep exited $sweep_status"
+(( before_status )) && line+="; P147 with location off exited $before_status"
 line+=" (build $built s, all $(( SECONDS - started )) s)"
 print "==> $line"
 [ -z "${GITHUB_STEP_SUMMARY:-}" ] || print -r -- "- $line" >> "$GITHUB_STEP_SUMMARY"

@@ -258,6 +258,22 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P136 ') }}
       run: zsh testapp/test_support/p136_rebuild_mac.zsh testapp/output/P136
 
+    # An app without location and authentication must not reference their Apple classes, or it needs purpose
+    # strings for them (QA1937); P147 and P148 are the control. See test_support/check_unused_services.zsh.
+    # 沒有用到位置與驗證的 app 不可引用它們的 Apple 類別，否則就需要對應的用途說明(QA1937);P147、P148 是對照組。
+    - name: Unused services are not linked (AppKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') && contains(matrix.apps, ' P148 ') }}
+      run: |
+        [ -e testapp/output/P2 ] || zsh testapp/compile.zsh P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2 --uses CLLocationManager testapp/output/P147 --uses LAContext testapp/output/P148
+
+    # The system's own dialogs, which the sweep must not raise: Core Location's, refused and allowed (P147), and
+    # LocalAuthentication's with the account's password (P148). See test_support/ci_p147_p148_mac.zsh.
+    # sweep 不可引發的系統對話框:Core Location 的，拒絕與允許(P147);LocalAuthentication 的，以帳號密碼測試(P148)。
+    - name: P147 and P148 beyond the sweep (AppKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') && contains(matrix.apps, ' P148 ') }}
+      run: zsh testapp/test_support/ci_p147_p148_mac.zsh testapp/output/P147 testapp/output/P148 testapp/output/p147-p148
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -299,6 +315,8 @@ jobs:
           testapp/output/macos-sweep-*.csv2
           testapp/output/screenshots/*-macos-*.png
           testapp/output/sweep-macos/*.log
+          testapp/output/p147-p148/*.log
+          testapp/output/p147-p148/*.png
         if-no-files-found: warn
 
   # GtkBackend on macOS: the macos job's apps and actions/mac files through compile.zsh -gtk4 and
@@ -472,6 +490,22 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P136 ') }}
       run: zsh testapp/test_support/p136_rebuild_mac.zsh testapp/output/P136-gtk4
 
+    # An app without location and authentication must not reference their Apple classes, or it needs purpose
+    # strings for them (QA1937); P147 and P148 are the control. See test_support/check_unused_services.zsh.
+    # 沒有用到位置與驗證的 app 不可引用它們的 Apple 類別，否則就需要對應的用途說明(QA1937);P147、P148 是對照組。
+    - name: Unused services are not linked (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') && contains(matrix.apps, ' P148 ') }}
+      run: |
+        [ -e testapp/output/P2-gtk4 ] || zsh testapp/compile.zsh -gtk4 P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-gtk4 --uses CLLocationManager testapp/output/P147-gtk4 --uses LAContext testapp/output/P148-gtk4
+
+    # The system's own dialogs, which the sweep must not raise: Core Location's, refused and allowed (P147), and
+    # LocalAuthentication's with the account's password (P148). See test_support/ci_p147_p148_mac.zsh.
+    # sweep 不可引發的系統對話框:Core Location 的，拒絕與允許(P147);LocalAuthentication 的，以帳號密碼測試(P148)。
+    - name: P147 and P148 beyond the sweep (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') && contains(matrix.apps, ' P148 ') }}
+      run: zsh testapp/test_support/ci_p147_p148_mac.zsh testapp/output/P147-gtk4 testapp/output/P148-gtk4 testapp/output/p147-p148
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -524,6 +558,8 @@ jobs:
           testapp/output/macos-gtk4-sweep-*.csv2
           testapp/output/screenshots/*-macos-gtk4-*.png
           testapp/output/sweep-macos-gtk4/*.log
+          testapp/output/p147-p148/*.log
+          testapp/output/p147-p148/*.png
         if-no-files-found: warn
 
   ios:
@@ -671,6 +707,21 @@ jobs:
     - name: P78 receives URLs
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P78 ') }}
       run: zsh testapp/test_support/p78_send_urls_ios.zsh
+
+    # An app without location and authentication must not reference their Apple classes, or it needs purpose
+    # strings for them (QA1937); P147 and P148 are the control. See test_support/check_unused_services.zsh.
+    # 沒有用到位置與驗證的 app 不可引用它們的 Apple 類別，否則就需要對應的用途說明(QA1937);P147、P148 是對照組。
+    - name: Unused services are not linked (UIKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') && contains(matrix.apps, ' P148 ') }}
+      run: |
+        [ -e testapp/output/P2-ios.app ] || zsh testapp/compile.zsh -ios P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-ios.app --uses CLLocationManager testapp/output/P147-ios.app --uses LAContext testapp/output/P148-ios.app
+
+    # P148 with a face: enrolled, matched, not matched, and closed by the app (test_support/p148_ios.zsh). The
+    # sweep's row has no face enrolled. / 有臉部的 P148:登錄、相符、不相符、由 app 關閉。sweep 的那一列沒有登錄臉部。
+    - name: P148 with Face ID (simulated)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P148 ') }}
+      run: zsh testapp/test_support/p148_ios.zsh
 
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
@@ -887,6 +938,7 @@ jobs:
           case "$PART_APPS" in *" P138 "*) zsh testapp/test_support/p138_push_android.zsh ;; esac
           case "$PART_APPS" in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
           case "$PART_APPS" in *" P143 "*) adb shell dumpsys vibrator_manager > testapp/output/p143-vibrator.log ;; esac
+          case "$PART_APPS" in *" P148 "*) zsh testapp/test_support/p148_android.zsh ;; esac  # Android's own permission dialog (P147); a PIN and fingers (P148) / Android 自己的權限對話框(P147);PIN 與指紋(P148)
           test ! -e testapp/output/group-failed  # last, so the checks above still ran / 放在最後，上面的檢查才都有執行
 
     # Saved even when a row fails, but only once an app was packaged: a cache from a failed download would
@@ -1140,6 +1192,27 @@ jobs:
         zsh testapp/test_support/with_secret_service.zsh zsh testapp/test_support/ci_p144_targets.zsh \
           testapp/output/P144 testapp/output/p144-targets
 
+    # The sweep machine has no GeoClue, so its P147 row proves "unavailable". This installs the real one, whose
+    # static source reads /etc/geolocation, and moves it round P147's route; a refusal, a machine that does not move
+    # and a stand-in portal come too. See test_support/ci_p147_linux.zsh.
+    # sweep 的機器沒有 GeoClue,所以 P147 那一列證明「unavailable」。這裡安裝真正的 GeoClue(其 static source 讀取 /etc/geolocation)並沿 P147
+    # 的路線移動；另有拒絕、不移動的機器與 portal 替身。
+    - name: P147 with GeoClue and a portal (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends geoclue-2.0 geoclue-2-demo python3-gi gir1.2-glib-2.0
+        dbus-run-session -- zsh testapp/test_support/ci_p147_linux.zsh testapp/output/P147 testapp/output/p147-geoclue
+
+    # The runner's user has no password and no fingerprint reader, which is what P148's row in the sweep proves.
+    # This gives it a password, checked by the real PAM, and a stand-in fprintd. See test_support/ci_p148_linux.zsh.
+    # runner 的使用者沒有密碼、機器也沒有指紋辨識器，這就是 sweep 中 P148 那一列所證明的。這裡給它一個密碼(由真正的 PAM 檢查)與一個 fprintd 替身。
+    - name: P148 with a password and a fingerprint reader (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P148 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends python3-gi gir1.2-glib-2.0 dbus-daemon
+        zsh testapp/test_support/with_secret_service.zsh zsh testapp/test_support/ci_p148_linux.zsh \
+          testapp/output/P148 testapp/output/p148-auth
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1186,6 +1259,9 @@ jobs:
           testapp/output/p144-targets/*.log
           testapp/output/p144-targets/*.txt
           testapp/output/p144-targets/*.png
+          testapp/output/p147-geoclue/*.log
+          testapp/output/p148-auth/*.log
+          testapp/output/p148-auth/*.png
         if-no-files-found: warn
 
   windows:
@@ -1382,6 +1458,12 @@ jobs:
         printf '%s\n' "$after"
         printf '%s\n' "$after" | grep -q 'effective dpi 120 '
 
+    # P147: location on, desktop apps let in; ci_group.zsh then moves Windows' default location round P147's route.
+    # P147:開啟定位、允許桌面 app;接著 ci_group.zsh 讓 Windows 的預設位置沿 P147 的路線移動。
+    - name: Location on (P147)
+      if: ${{ contains(matrix.apps, ' P147 ') }}
+      run: ./testapp/test_support/ci_p147_p148_windows.ps1 -Prepare
+
     # One step per ten apps; a skipped step is a group outside this job or not asked for (ci_plan.py).
     # A failed group does not stop the next ones, but a failed setup does.
     # 每十支 app 一個步驟；略過的步驟是不在這個工作、或這次沒有要求的組(ci_plan.py)。
@@ -1506,6 +1588,14 @@ jobs:
         }
         if ($failed) { throw "$failed app(s) did not show their own window" }
 
+    # P147 refused; P148 with an account's password (ci_p147_p148_windows.ps1).
+    # P147 被拒絕;P148 以帳號密碼測試(ci_p147_p148_windows.ps1)。
+    - name: P147 and P148 beyond the sweep (WinUIBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') && contains(matrix.apps, ' P148 ') }}
+      run: |
+        Get-Content testapp/output/p147-route-windows.log -Tail 5
+        ./testapp/test_support/ci_p147_p148_windows.ps1 -App147 testapp/output/P147-WinUI.exe -App148 testapp/output/P148-WinUI.exe
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1544,6 +1634,8 @@ jobs:
           testapp/output/screenshots/*-windows-final-*.png
           testapp/output/sweep-windows/*.log
           testapp/output/p132-bench-windows.log
+          testapp/output/p147-route-windows.log
+          testapp/output/p147-p148/*
         if-no-files-found: warn
 
     - name: Disk space after the app
@@ -1727,6 +1819,12 @@ jobs:
         printf '%s\n' "$after"
         printf '%s\n' "$after" | grep -q 'effective dpi 120 '
 
+    # P147: location on, desktop apps let in; ci_group.zsh then moves Windows' default location round P147's route.
+    # P147:開啟定位、允許桌面 app;接著 ci_group.zsh 讓 Windows 的預設位置沿 P147 的路線移動。
+    - name: Location on (P147)
+      if: ${{ contains(matrix.apps, ' P147 ') }}
+      run: ./testapp/test_support/ci_p147_p148_windows.ps1 -Prepare
+
     # One step per ten apps; a skipped step is a group outside this job or not asked for (ci_plan.py).
     # A failed group does not stop the next ones, but a failed setup does.
     # 每十支 app 一個步驟；略過的步驟是不在這個工作、或這次沒有要求的組(ci_plan.py)。
@@ -1810,6 +1908,14 @@ jobs:
       shell: bash
       run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P141-P150
 
+    # P147 refused; P148 with an account's password (ci_p147_p148_windows.ps1).
+    # P147 被拒絕;P148 以帳號密碼測試(ci_p147_p148_windows.ps1)。
+    - name: P147 and P148 beyond the sweep (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P147 ') && contains(matrix.apps, ' P148 ') }}
+      run: |
+        Get-Content testapp/output/p147-route-windows-gtk4.log -Tail 5
+        ./testapp/test_support/ci_p147_p148_windows.ps1 -App147 testapp/output/P147-gtk4.exe -App148 testapp/output/P148-gtk4.exe
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1848,6 +1954,8 @@ jobs:
           testapp/output/screenshots/*-windows*-final-*.png
           testapp/output/sweep-windows-gtk4/*.log
           testapp/output/p132-bench-windows-gtk4.log
+          testapp/output/p147-route-windows-gtk4.log
+          testapp/output/p147-p148/*
         if-no-files-found: warn
 
   lint:
