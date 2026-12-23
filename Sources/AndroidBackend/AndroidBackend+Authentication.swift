@@ -167,11 +167,11 @@ extension AndroidBackend: BackendFeatures.DeviceAuthentication {
                     let code = number(0)
                     let text = args.count > 1 ? args[1]?.toString() ?? "" : ""
                     if misses >= 4 && (code == 5 || code == 10) {
-                        // The fifth wrong finger usually ends in LOCKOUT (7), but twice on an API 36 emulator the
+                        // The fifth wrong finger can end in LOCKOUT (7), but twice on an API 36 emulator the
                         // screen went off instead and the prompt ended as "canceled" (CI runs 51151639270,
                         // 51162092794). A device that is locked now was locked by those fingers; one that is
                         // not, and the user pressed Cancel.
-                        // 第五次錯誤指紋通常以 LOCKOUT(7)結束，但在 API 36 模擬器上有兩次改為關閉螢幕，提示以「canceled」結束(CI run
+                        // 第五次錯誤指紋可能以 LOCKOUT(7)結束，但在 API 36 模擬器上有兩次改為關閉螢幕，提示以「canceled」結束(CI run
                         // 51151639270、51162092794)。此時裝置若已鎖定，就是被那些指紋鎖住的；沒有鎖定則是使用者按了取消。
                         let ended = "onAuthenticationError \(code) \(text), \(misses) misses"
                         Task { @MainActor in

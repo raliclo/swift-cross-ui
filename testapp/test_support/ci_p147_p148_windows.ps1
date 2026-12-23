@@ -46,6 +46,13 @@ using System.Text;
 public static class ScuiNative {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(IntPtr window, StringBuilder name, int size);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, IntPtr extra);
+    [DllImport("ntdll.dll")] static extern int RtlAdjustPrivilege(int privilege, bool enable, bool thread, out bool was);
+    public static void Click(int x, int y) {
+        SetCursorPos(x, y); System.Threading.Thread.Sleep(200);
+        mouse_event(2, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(80); mouse_event(4, 0, 0, 0, IntPtr.Zero);
+    }
     [DllImport("user32.dll")] static extern IntPtr GetProcessWindowStation();
     [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint thread);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -62,6 +69,9 @@ public static class ScuiNative {
     [StructLayout(LayoutKind.Sequential)] struct ProcessInfo { public IntPtr process, thread; public int processId, threadId; }
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateProcessAsUserW(IntPtr token, string application, StringBuilder command, IntPtr processAttributes, IntPtr threadAttributes, bool inherit, uint flags, IntPtr environment, string directory, ref StartupInfo startup, out ProcessInfo info);
     public static int Start(string user, string password, string command, string directory, IntPtr output) {
+        // SYSTEM holds these, turned off: AssignPrimaryToken 3, IncreaseQuota 5, Tcb 7.
+        bool was;
+        foreach (var privilege in new[] { 3, 5, 7 }) RtlAdjustPrivilege(privilege, true, false, out was);
         // DACL_SECURITY_INFORMATION with no DACL: everybody. A throwaway machine.
         SetSecurityInfo(GetProcessWindowStation(), 7, 4, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
         SetSecurityInfo(GetThreadDesktop(GetCurrentThreadId()), 7, 4, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
@@ -79,6 +89,7 @@ public static class ScuiNative {
 }
 '@
 $script:failures = 0
+whoami
 # GtkBackend's DLLs, as gtk_runtime.zsh finds them. / GtkBackend 的 DLL,與 gtk_runtime.zsh 尋找的位置相同。
 $env:PATH = "C:\gtk4-accesskit\bin;C:\gtk4\bin;$env:PATH"
 
@@ -126,7 +137,12 @@ function Test-App([string]$name, [string]$exe, [string]$arguments, [string[]]$ty
         if (-not (Wait-Log $log 'P148 ASKING 1 |P147 status before' 40)) { 'the app never asked' }
         Start-Sleep -Seconds 4
         Show-Front; Save-Screen $name
-        foreach ($text in $typed) { [Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Seconds 5 }
+        foreach ($text in $typed) {
+            # "@x,y" is a click there. / 「@x,y」是在該處點擊。
+            if ($text -match '^@(\d+),(\d+)$') { [ScuiNative]::Click([int]$Matches[1], [int]$Matches[2]) }
+            else { [Windows.Forms.SendKeys]::SendWait($text) }
+            Start-Sleep -Seconds 5
+        }
         Show-Front; Save-Screen "$name-after"
     }
     if (-not (Wait-Log $log 'P14[78] (PASS|FAIL)' 40)) { Save-Screen "$name-no-verdict" }
@@ -138,12 +154,13 @@ function Test-App([string]$name, [string]$exe, [string]$arguments, [string[]]$ty
 }
 
 if ($App147) {
-    # With location off for apps, asking raises Windows' own question, whose default button is No; Yes is
-    # the one before it. / 對 app 關閉定位時，詢問會引發 Windows 自己的問題，預設按鈕是 No,前一個是 Yes。
+    # With location off for apps, asking raises Windows' own question in the middle of the screen. It takes
+    # no keys from here, so its buttons are clicked: No, then Yes (1920x1080 at 125%).
+    # 對 app 關閉定位時，詢問會在畫面中央引發 Windows 自己的問題。它不接受從這裡送出的按鍵，所以點擊它的按鈕：先 No,再 Yes(1920x1080、125%)。
     Set-Consent Deny Allow
-    Test-App 'p147-refused' $App147 '-p147 refused' @('{ENTER}') 'P147 PASS \(refused\)'
+    Test-App 'p147-refused' $App147 '-p147 refused' @('@1142,627') 'P147 PASS \(refused\)'
     Set-Consent Deny Allow
-    Test-App 'p147-allowed' $App147 '-p147 allowed' @('+{TAB}{ENTER}') 'P147 PASS \(allowed\)'
+    Test-App 'p147-allowed' $App147 '-p147 allowed' @('@775,627') 'P147 PASS \(allowed\)'
     Set-Consent Allow Allow
 }
 if ($App148) {
