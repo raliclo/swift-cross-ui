@@ -108,9 +108,9 @@ enum P113Log {
 
     #if canImport(UIKitBackend)
         /// What the window scene holds. It has been nil wherever this ran -- an iPhone, and an iPad with full-screen apps
-        /// (CI runs 51330176908 and 51368264227) -- so actions/ios has no file for P113: there is no gesture to try and
-        /// nothing to read back. / window scene 持有的值。到目前為止執行過的地方都是 nil(iPhone,以及 app 全螢幕的 iPad),
-        /// 所以 actions/ios 沒有 P113 的檔案：沒有手勢可以嘗試，也沒有東西可以讀回。
+        /// (CI runs 51330176908 and 51368264227) -- so actions/ios only checks that this stays so: there is no gesture to
+        /// try and nothing to read back. / window scene 持有的值。到目前為止執行過的地方都是 nil(iPhone,以及 app 全螢幕的 iPad),
+        /// 所以 actions/ios 的檔案只檢查這一點沒有改變：沒有手勢可以嘗試，也沒有東西可以讀回。
         @MainActor
         static func readBack(_ name: String, closable: Bool, minimizable: Bool) {
             let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first

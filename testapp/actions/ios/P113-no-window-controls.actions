@@ -1,0 +1,17 @@
+action,x,y,origin,button,key,micros,note,platform
+# P113 on iOS: an iPhone gives the user no way to close, minimise or resize a window, so there is no gesture to try. What
+# is checked: the three switches reach the backend, and the window scene has no windowing behaviours to set. A device that
+# does have them logs "P113 PASS scene ..." or "P113 FAIL scene ..." instead, and this file then fails: that is the sign to
+# write a real test there. Nil on an iPhone and on an iPad with full-screen apps (CI runs 51330176908 and 51368264227).
+# P113 在 iOS 上:iPhone 沒有讓使用者關閉、縮到最小或縮放視窗的方式，所以沒有手勢可以嘗試。這裡檢查的是：三個開關都送達 backend,
+# 且 window scene 沒有可設定的 windowing behaviors。若某個裝置有，會改記「P113 PASS scene ...」或「P113 FAIL scene ...」,
+# 本檔便會失敗，表示該在那裡寫真正的測試。iPhone 與 app 全螢幕的 iPad 都是 nil。
+# expect: log-contains main closable=true resizable=true minimizable=false
+# expect: log-contains P113 scene has no windowing behaviors
+sleep,,,,,,2000000,let P113 lay out,ios
+taplabel,,,,,closable,,turn closable on,ios
+sleep,,,,,,1000000,,ios
+taplabel,,,,,resizable,,turn resizable on,ios
+sleep,,,,,,1000000,,ios
+taplabel,,,,,minimizable,,turn minimizable off,ios
+sleep,,,,,,2000000,the scene is read 0.6 s after each change,ios
