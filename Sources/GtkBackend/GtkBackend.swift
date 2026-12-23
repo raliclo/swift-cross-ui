@@ -2249,6 +2249,8 @@ extension GtkBackend {
     }
 
     public func close(window: Window) {
+        // The app may close a window the user may not; see setCloseHandler. / 使用者不能關的視窗,app 可以關；見 setCloseHandler。
+        window.deletable = true
         window.close()
     }
 
@@ -2256,7 +2258,13 @@ extension GtkBackend {
         ofWindow window: Window,
         to action: @escaping () -> Void
     ) {
-        window.onCloseRequest = { _ in
+        window.onCloseRequest = { window in
+            // `deletable` takes the close button away and asks the window manager not to offer closing, but Alt-F4
+            // on Windows, and on X11 through openbox, still asks the window to close. A window that is not closable
+            // refuses the request; `close(window:)` puts it aside for a close the app makes itself. Found by P113.
+            // `deletable` 會拿掉關閉鈕並請視窗管理員不要提供關閉，但 Windows 上、以及 X11 的 openbox 上，Alt-F4 仍會要求視窗關閉。
+            // 不可關閉的視窗拒絕這個要求;app 自己的關閉由 `close(window:)` 先放行。由 P113 發現。
+            guard window.deletable else { return true }
             action()
             window.destroy()
             // Already destroyed: tell GTK the close is handled. / 已經摧毀:告訴 GTK 這次關閉已處理。
