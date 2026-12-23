@@ -83,6 +83,7 @@ final class RootViewController: UIViewController {
     /// (UIKitBackend+Keyboard.swift). 鍵盤從下方遮住 safe area 的高度(UIKitBackend+Keyboard.swift)。
     private(set) var keyboardInset: CGFloat = 0
     var keyboardFrame = CGRect.null
+    var hasPendingKeyboardChange = false
     var keyboardHandler: (@MainActor () -> Void)?
     weak var sheetWithKeyboard: UIViewController?
 

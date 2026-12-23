@@ -184,8 +184,29 @@ extension RootViewController {
         }
     #endif
 
+    /// Takes the frame now and acts on it in the next turn of the run loop.
+    ///
+    /// UIKit posts these notifications synchronously, also while SwiftCrossUI is
+    /// in the middle of an update: moving the focus, or removing the field that
+    /// has it, changes the keyboard there and then. Laying out from here started
+    /// an update inside that update, and P146 crashed (CI run 51248549772).
+    ///
+    /// 先記下框架，到下一輪 run loop 才處理。UIKit 會同步發出這些通知，即使 SwiftCrossUI 正在更新途中：移動焦點、或移除擁有焦點的欄位，都會當場
+    /// 改變鍵盤。在此直接排版等於在更新之中又開始一次更新,P146 因此當掉(CI run 51248549772)。
     private func setKeyboardFrame(_ frame: CGRect) {
         keyboardFrame = frame
+        guard !hasPendingKeyboardChange else { return }
+        hasPendingKeyboardChange = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                self?.hasPendingKeyboardChange = false
+                self?.keyboardFrameDidChange()
+            }
+        }
+    }
+
+    private func keyboardFrameDidChange() {
+        let frame = keyboardFrame
         // A floating or split keyboard on an iPad does not reach the bottom edge
         // and takes no space. iPad 上浮動或分離的鍵盤不觸及下緣，也不佔用空間。
         let isDocked = !frame.isNull && frame.height > 0 && frame.maxY >= view.bounds.maxY - 1
