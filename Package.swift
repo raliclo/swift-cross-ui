@@ -238,6 +238,7 @@ let package = Package(
     products: [
         .library(name: "SwiftCrossUI", type: libraryType, targets: ["SwiftCrossUI"]),
         .library(name: "SwiftCrossUILocation", type: libraryType, targets: ["SwiftCrossUILocation"]),
+        .library(name: "SwiftCrossUIMotion", type: libraryType, targets: ["SwiftCrossUIMotion"]),
         .library(
             name: "SwiftCrossUIAuthentication",
             type: libraryType,
@@ -446,6 +447,7 @@ let package = Package(
                 "SwiftCrossUI",
                 "SwiftCrossUILocation",
                 "SwiftCrossUIAuthentication",
+                "SwiftCrossUIMotion",
                 "DummyBackend",
                 "SwiftCrossUIMacrosPlugin",
                 .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
@@ -477,6 +479,12 @@ let package = Package(
         ),
         .target(
             name: "SwiftCrossUIAuthentication",
+            dependencies: ["SwiftCrossUI", .product(name: "Logging", package: "swift-log")]
+        ),
+        // Its own module, so that Core Motion is linked into an app that reads the sensors and no other.
+        // 自成一個模組，讓 Core Motion 只連結進會讀取感測器的 app。
+        .target(
+            name: "SwiftCrossUIMotion",
             dependencies: ["SwiftCrossUI", .product(name: "Logging", package: "swift-log")]
         ),
         .target(name: "SwiftCrossUIMetadataSupport"),

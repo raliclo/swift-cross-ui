@@ -40,6 +40,22 @@ extension DummyBackend: BackendFeatures.DeviceLocations {
     }
 }
 
+extension DummyBackend: BackendFeatures.DeviceMotionSensors {
+    public func startMotionUpdates(
+        _ request: MotionRequest,
+        handler: @escaping @MainActor (MotionEvent) -> Void
+    ) -> @MainActor () -> Void {
+        if let motionError {
+            handler(.failed(motionError))
+            return {}
+        }
+        let id = startedMotionUpdates
+        startedMotionUpdates += 1
+        runningMotionUpdates[id] = (request, handler)
+        return { [self] in runningMotionUpdates[id] = nil }
+    }
+}
+
 extension DummyBackend: BackendFeatures.DeviceAuthentication {
     public func authenticationAvailability(
         of policy: AuthenticationPolicy,
