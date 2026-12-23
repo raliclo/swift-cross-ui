@@ -645,6 +645,13 @@ struct P57RootView: View {
             //
             // 走過四百列再讀這一行。會回報釋放的 backend 會穩定在可見視窗大小附近;不會回報的則會
             // 朝 `lazyLifetimeBackstopLimit`(4000)爬上去,而在那之前唯一的症狀是記憶體。
+            // On AppKit "built" can jump to about 500 while "held" stays at the rows shown: another process read
+            // the accessibility tree, and NSTableView makes a view for each row it reports. Seen once as 500 / 10
+            // on 2026-12-22 and reproduced on 2026-12-23 by walking the tree: 459 / 10 of 500 rows and 521 / 10 of
+            // 10,000, 15-18 MB, nothing more on a second walk. "Held" is the number that says the list is lazy.
+            // 在 AppKit 上，「built」可能跳到約 500 而「held」仍是畫面上的列數：有另一個行程讀了無障礙樹，而 NSTableView 會為它回報的
+            // 每一列建立 view。2026-12-22 出現過一次 500 / 10;2026-12-23 以走訪無障礙樹重現:500 列時 459 / 10、一萬列時 521 / 10，
+            // 多 15-18 MB,第二次走訪不再增加。說明清單是 lazy 的是「held」那個數字。
             Text(
                 "rows built / held by the framework: "
                     + "\(DebugFeatures.builtLazyListRows) / \(DebugFeatures.liveLazyListRows)"
