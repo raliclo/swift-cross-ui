@@ -74,7 +74,6 @@ final class Mesh3DD3DView: WinUI.Canvas {
         super.init()
         do {
             let panel = try RawSwapChainPanel()
-            try panel.passPointerThrough()
             try panel.attach(to: self)
             let renderer = try D3D11MeshRenderer()
             self.panel = panel

@@ -121,19 +121,6 @@ public final class RawSwapChainPanel {
         }
     }
 
-    /// Lets the pointer through to the elements behind the panel. The panel has no cursor of its own and is not
-    /// reached by `applyCursor`, so as the topmost element it showed the arrow over P72's mesh view.
-    /// 讓指標穿過面板，到達後方的元素。面板沒有自己的游標，`applyCursor` 也走不到它，因此它在最上層時，
-    /// P72 的 mesh view 上顯示的是箭頭。
-    public func passPointerThrough() throws {
-        try uiElement.perform(as: __x_ABI_CMicrosoft_CUI_CXaml_CIUIElement.self) { pThis in
-            try D3D11_CHECK(
-                "IUIElement::put_IsHitTestVisible",
-                pThis.pointee.lpVtbl.pointee.put_IsHitTestVisible(pThis, 0)
-            )
-        }
-    }
-
     /// The laid-out size in DIPs, or zero before the first layout pass.
     public func actualSize() throws -> SIMD2<Double> {
         try frameworkElement.perform(
