@@ -1,0 +1,15 @@
+action,x,y,origin,button,key,micros,note,platform
+# P26 on macOS with GtkBackend: switch to the SwiftCrossUI tab, press its counter twice while the image loads,
+# and let AsyncImage finish. The second press names "Clicks during load: 1", so it fails unless the first counted.
+# The tab is pressed by its title: the AppKit file presses a point measured on the AppKit control, which on
+# GtkNotebook is no tab, so nothing was fetched and all seven cache checks failed (run 51537774355, 2026-12-24).
+# P26 在 macOS 上使用 GtkBackend:切換到 SwiftCrossUI 分頁，在圖片載入時按兩次計數器，再等 AsyncImage 完成。第二次按的是
+# 「Clicks during load: 1」,所以第一次沒有被計入就會失敗。分頁以標題按下:AppKit 那份按的是在 AppKit 控制項上量得的位置，在 GtkNotebook 上
+# 那裡不是分頁，於是什麼都沒抓取，七項快取檢查全部失敗(run 51537774355,2026-12-24)。
+sleep,,,,,,2500000,let the window settle,macos
+taplabel,,,,,SwiftCrossUI,,the SwiftCrossUI tab,macos
+sleep,,,,,,300000,,macos
+taplabel,,,,,Clicks during load: 0,,press the counter while the image is still loading,macos
+sleep,,,,,,200000,,macos
+taplabel,,,,,Clicks during load: 1,,and again,macos
+sleep,,,,,,3000000,let the fetch finish,macos

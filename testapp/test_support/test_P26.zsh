@@ -130,13 +130,15 @@ if [ "$host_kind" = mac ]; then
     # GTK 沒有 x11 display,因此這裡的 display_env 是空的。
     display_env=""
     build_flag=""
+    file_tag=""
     if [ "${TEST_BACKEND:-}" = gtk4 ]; then
         exe=P26-gtk4
         build_flag=" -gtk4"
+        file_tag="-gtk4"
     fi
     cache_dir="$HOME/Library/Caches/$exe/appCache"
     app_dir="$script_dir/output"
-    actions="$script_dir/actions/mac/P26-swiftcrossui-tab.actions"
+    actions="$script_dir/actions/mac/P26-swiftcrossui-tab$file_tag.actions"
     repo_root="${script_dir:h}"
     render_env=""
     build_step="cd $repo_root && SCUI_DEBUG=1 zsh testapp/compile.zsh$build_flag P26 2>&1 | grep -E 'error:|complete!'"
@@ -265,6 +267,8 @@ if [ "$run_window" -eq 0 ]; then
 fi
 
 if [ "$failures" -ne 0 ]; then
+    printf '\n==> the last cache launch (/tmp/p26-test.log):\n'
+    wsl "tail -40 /tmp/p26-test.log 2>/dev/null" | cut -c1-240 | sed 's/^/    /'
     printf '\n==> skipping the GUI run; the cache checks failed\n'
     exit 1
 fi
