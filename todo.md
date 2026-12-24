@@ -49,6 +49,8 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   P26 在 CI 的 Windows runner 上從未開啟視窗：test_P26.zsh 經由 WSL 執行快取檢查。`-win` 執行現在會略過並說明。Windows 上的 appCache 本身仍未檢查。
 - [ ] P75-close-the-window failed on Windows GTK (exit 7, run 51494855384) because the window had closed before the first screenshot. test_common.zsh accepts that only when the file says `# expect: process-exits` and the app ended itself; a window that stays open fails with 8.
   P75-close-the-window 在 Windows GTK 上失敗(exit 7,run 51494855384)，因為視窗在第一張截圖前就關了。test_common.zsh 只在檔案寫了 `# expect: process-exits` 且 app 確實自己結束時才接受；視窗沒關則以 8 失敗。
+- [x] WinUI apps die at launch with 0xC0000409, about 6 launches in 100 (P2 on the runner, 15 of 200 alone in run 51480116442). Cause, run 51496568603: `attachToParentConsole` ran twice; `FreeConsole` closes the five handles the process started with every time it is called, and the second call closed whatever had reused their values, in all 15 deaths a registry key COM held. Now it runs once: 15 deaths in 250 launches run twice, 0 in 250 run once, 0 in 250 not run. Shipped code: 750 launches, none died (run 51512077371).
+  WinUI app 啟動時以 0xC0000409 結束，約每 100 次 6 次（runner 上的 P2，run 51480116442 單獨啟動 200 次中 15 次）。原因見 run 51496568603：`attachToParentConsole` 執行了兩次；`FreeConsole` 每次被呼叫都會關掉行程啟動時的那五個 handle，第二次關掉的是重用了那些數值的東西，15 次當機中每次都包含 COM 持有的登錄機碼。現在只執行一次：執行兩次 250 次啟動當 15 次，一次為 0，不執行為 0。正式程式碼：啟動 750 次，沒有一次當掉(run 51512077371)。
 
 ## Screenshot follow-up / 截圖修正後續（2026-12-05）
 
