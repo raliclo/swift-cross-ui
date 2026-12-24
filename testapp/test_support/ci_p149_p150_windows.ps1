@@ -52,9 +52,9 @@ function Test-App([string]$name, [string]$app, [string]$exe, [string]$steps, [ob
         $number++
         Wait-Log $log "$app (ASKING $number |PASS|FAIL)" 40
         Start-Sleep -Seconds 2
-        Save-Screen "$name-$number"
-        foreach ($text in $keys) { [Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Milliseconds 1500 }
-        Save-Screen "$name-$number-after"
+        Save-Screen "$name-$number"; $step = 0
+        foreach ($text in $keys) { [Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Milliseconds 1500; $step++; Save-Screen "$name-$number-step$step" }
+        # Every key is photographed: the message that refuses a third photo is up for one of them. / 每個按鍵後都拍照：拒絕第三張照片的訊息只在其中一個之後出現。
     }
     Wait-Log $log "$app (PASS|FAIL)" 60
     Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
