@@ -2,6 +2,7 @@
 
 #if canImport(CoreMotion) && !os(macOS) && !os(tvOS)
     import CoreMotion
+    import Foundation
 #endif
 
 extension DevicePermission {
@@ -29,8 +30,14 @@ extension DevicePermission {
 
     static func motionStatus() -> (DevicePermissionStatus, DeviceServiceReport?) {
         #if canImport(CoreMotion) && !os(macOS) && !os(tvOS)
-            if #available(iOS 27.2, macCatalyst 27.2, visionOS 27.2, *) {
-                let status = CMMotionManager.authorizationStatus
+            // By name: the SDK of Xcode 27.0 and 27.1 has no such property, and an app must build with those.
+            // 以名稱取得:Xcode 27.0 與 27.1 的 SDK 沒有這個屬性，而 app 必須能用它們建置。
+            let key = "authorizationStatus"
+            if #available(iOS 27.2, macCatalyst 27.2, visionOS 27.2, *),
+                CMMotionManager.responds(to: NSSelectorFromString(key)),
+                let number = (CMMotionManager.self as AnyObject).value(forKey: key) as? Int,
+                let status = CMAuthorizationStatus(rawValue: number)
+            {
                 let report = DeviceServiceReport(
                     service: "CMMotionManager", call: "authorizationStatus",
                     answer: "\(name(status))")

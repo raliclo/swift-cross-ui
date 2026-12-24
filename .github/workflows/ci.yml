@@ -1970,6 +1970,7 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P78 ') }}
       shell: bash
       run: zsh testapp/test_support/p78_send_urls.zsh gtk4
+
     - name: P151-P160
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
       shell: bash
