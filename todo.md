@@ -19,6 +19,14 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   Windows GTK 的 P10-secondary-and-longpress：唯一的檔案是 WinUI 的位置，比該列高 25 px；已補 -gtk4 對應檔。run 51343315652 通過，含長按。
 - [ ] P6-transport-toggles on macOS CI: same missing video; test_P6.zsh generates it there too, and the macos job needs ffmpeg installed.
   macOS CI 的 P6-transport-toggles：同樣缺影片；test_P6.zsh 在那裡也會產生，macos 工作需要安裝 ffmpeg。
+- [ ] Action files that missed their controls and still passed (WinUI sweep, run 51490190840; branch win-action-files): 17 files in actions/win now name controls by label and carry a pass condition: P1, P3, P4, P13, P15, P17, P20, P23 (4), P41 (3), P45, P53, P92. To confirm in CI on both Windows backends.
+  點擊落空卻仍算通過的動作檔(WinUI 掃描,run 51490190840;分支 win-action-files):actions/win 的 17 份檔案改以標籤指名控制項，並有通過條件：P1、P3、P4、P13、P15、P17、P20、P23(4 份)、P41(3 份)、P45、P53、P92。待 CI 在兩個 Windows backend 上確認。
+- [ ] P57 and P69 did not compile on WinUI: calls that can throw had no `try` (same run). Fixed; to confirm in CI.
+  P57 與 P69 在 WinUI 上無法編譯：會拋錯的呼叫沒有 `try`(同一次 run)。已修正，待 CI 確認。
+- [ ] P26 never opened its window on a CI Windows runner: test_P26.zsh ran its cache checks through WSL. A `-win` run leaves them out and says so. The appCache itself is still unchecked on Windows.
+  P26 在 CI 的 Windows runner 上從未開啟視窗：test_P26.zsh 經由 WSL 執行快取檢查。`-win` 執行現在會略過並說明。Windows 上的 appCache 本身仍未檢查。
+- [ ] P75-close-the-window failed on Windows GTK (exit 7, run 51494855384) because the window had closed before the first screenshot. test_common.zsh accepts that only when the file says `# expect: process-exits` and the app ended itself; a window that stays open fails with 8.
+  P75-close-the-window 在 Windows GTK 上失敗(exit 7,run 51494855384)，因為視窗在第一張截圖前就關了。test_common.zsh 只在檔案寫了 `# expect: process-exits` 且 app 確實自己結束時才接受；視窗沒關則以 8 失敗。
 
 ## Screenshot follow-up / 截圖修正後續（2026-12-05）
 

@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were read off GtkBackend and
+# missed on WinUI, and the file still passed (CI run 51490190840). A label that is not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是從 GtkBackend 讀來的，在 WinUI 上全都沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains taplabel "Content is taller: the window minimum should grow to match." is at
 # P15 on Windows, GtkBackend: press each colour-scheme button and watch the
 # "Requested:" line.
 #
@@ -94,11 +100,16 @@ action,x,y,origin,button,key,micros,note,platform
 # 上方的按鈕邊界是從各點擊位置往外走到深色邊框所求得，而非以肉眼判讀。四個舊座標**確實**都落在
 # 各自的按鈕內，但其中三個距離下緣只有 1 到 4 px。它們被移到量測出的中心，好讓接下來幾個像素的
 # 版面漂移不再構成代價。
-click,352,198,frame,left,,,"Light" -- Requested must become light,windows
+sleep,,,,,,1500000,let the window settle,windows
+taplabel,,,,,Light,,,windows
 sleep,,,,,,900000,,windows
-click,422,198,frame,left,,,"Dark" -- Requested must become dark,windows
+taplabel,,,,,Requested: light   Resolved: light,,check: the readout,windows
+taplabel,,,,,Dark,,,windows
 sleep,,,,,,900000,,windows
-click,373,326,frame,left,,,the "Toggle" button in the sample row,windows
+taplabel,,,,,Requested: dark   Resolved: dark,,check: the readout,windows
+taplabel,,,,,Toggle,,in the sample row,windows
 sleep,,,,,,600000,,windows
-click,271,470,frame,left,,,"Use tall content" -- changes the window's minimum height (#289),windows
+taplabel,,,,,Use tall content,,changes the window's minimum height (#289),windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,Content is taller: the window minimum should grow to match.,,check: the readout,windows
 sleep,,,,,,1500000,hold for the capture,windows

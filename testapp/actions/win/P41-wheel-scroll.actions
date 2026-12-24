@@ -1,4 +1,12 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were read off GtkBackend and
+# missed on WinUI, and the file still passed (CI run 51490190840). A label that is not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是從 GtkBackend 讀來的，在 WinUI 上全都沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains .wheel -> 20
+# The date changes only if the column scrolled: the first press chooses 2025, which is chosen already.
+# 只有欄位真的捲動，日期才會改變：第一次點擊選的 2025 本來就已選取。
 # P41 on Windows, GtkBackend: turn the wheel over the year column and check the
 # rows stay aligned.
 #
@@ -34,7 +42,10 @@ action,x,y,origin,button,key,micros,note,platform
 #
 # Measured on a 960x660 window capture at 100% display scale.
 # 量測自一張 960x660 的視窗截圖，顯示縮放 100%。
-move,545,510,frame,,,,over the year column of the .wheel cell,windows
+sleep,,,,,,2000000,let the window settle,windows
+taplabel,205,93,,,.wheel,,"the middle row of the year column: 2025, already chosen; the pointer stays there",windows
 sleep,,,,,,500000,,windows
-scroll,0,3,,,,,three notches down; judge alignment not distance,windows
+scroll,0,3,,,,,three notches down,windows
+sleep,,,,,,1500000,,windows
+taplabel,205,93,,,.wheel,,"the same place: another year now, so the date changes",windows
 sleep,,,,,,1500000,hold for the capture,windows

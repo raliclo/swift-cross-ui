@@ -1090,6 +1090,25 @@ check_expectation() {
     return 0
 }
 
+# `# expect: process-exits`: the file passes only if the app ended itself during the replay. The proof is the
+# line ActionFileReplay writes from atexit; a crash, a kill or a window that stayed open writes none.
+# sweep_desktop.zsh reads the same line. Sets app_ended_as_expected, read by the screenshot check at the end.
+# `# expect: process-exits`:app 在重放期間自己結束才算通過。依據是 ActionFileReplay 由 atexit 寫出的那一行；
+# 當掉、被結束、或視窗沒有關閉都不會寫。sweep_desktop.zsh 讀的是同一行。設定 app_ended_as_expected,供最後的截圖檢查讀取。
+app_ended_as_expected=0
+check_process_exit() {
+    [ -n "$action_file" ] || return 0
+    grep -qE '^# *expect: *process-exits' "$action_file" 2>/dev/null || return 0
+    if grep -aqE -- '-actionfile: .*the app exited during action' "$script_dir/output/$actionfile_log" 2>/dev/null; then
+        app_ended_as_expected=1
+        printf '==> expect: MET -- the app ended itself\n'
+    else
+        printf '!! expect: UNMET -- the app did not end itself\n' >&2
+        expect_failures=$((expect_failures + 1))
+    fi
+    return 0
+}
+
 # `# expect: pixel` lines, judged against the final screenshot by
 # test_support/png_pixel.py --expect, which holds the forms: `X,Y R,G,B TOL NAME` (each
 # channel within TOL), and `X,Y alpha<=T NAME` (see-through: these captures are of the
@@ -1690,6 +1709,7 @@ run_windows() {
 
     print_summary_windows
     check_expectation
+    check_process_exit
     check_pixel_expectations
     check_screen_windows
 }
@@ -2477,7 +2497,12 @@ fi
 # 每一張截圖都失敗，就是一次失敗的執行，而不是一次安靜的執行——與下方的重放檢查同一個形狀。2026-10-14
 # 實測：WSLg 落入「[WARN:COPY MODE]」時，P76 在 WSLg 下四次都以 0 結束，而每張截圖都是 0.0% 非黑；那些
 # 執行讀起來像通過，實際上什麼都沒驗證到。只有部分截圖失敗時照舊結束：拍出來的那些仍然可以讀。
-if [ "$screenshot_attempts" -gt 0 ] && [ "$screenshot_failures" -eq "$screenshot_attempts" ]; then
+# Except when the file says `# expect: process-exits` and the app did end itself: a window that closes
+# quickly is gone before the first screenshot. P75-close-the-window failed here on Windows GTK (run
+# 51494855384) although its close handler had run. If the window stays, check_process_exit is UNMET.
+# 例外：檔案寫了 `# expect: process-exits`,而 app 確實自己結束：很快就關閉的視窗在第一張截圖之前就不在了。
+# P75-close-the-window 在 Windows GTK 上因此失敗(run 51494855384),儘管它的關閉處理已經執行。視窗若留著,check_process_exit 會是 UNMET。
+if [ "$app_ended_as_expected" -eq 0 ] && [ "$screenshot_attempts" -gt 0 ] && [ "$screenshot_failures" -eq "$screenshot_attempts" ]; then
     printf '!! every screenshot of this run failed (%d of %d); nothing was verified.\n' \
         "$screenshot_failures" "$screenshot_attempts" >&2
     printf '!! 本次執行的每一張截圖都失敗(%d / %d);沒有驗證到任何東西。\n' \

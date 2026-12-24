@@ -351,7 +351,9 @@ for f in "${files[@]}"; do
     # 當掉或被結束都不會寫。此時已沒有視窗可拍。
     if grep -qE '^# *expect: *process-exits' "$f"; then
         result=fail note="the app did not end itself"
-        if grep -aqE -- '-actionfile: .*the app exited during action' "$replay_log" 2>/dev/null; then
+        if [ "$rc" -eq 8 ]; then  # another expect: line of the file is UNMET / 該檔案另一行 expect: 未達成
+            note="an expect: line is UNMET; see the log"
+        elif grep -aqE -- '-actionfile: .*the app exited during action' "$replay_log" 2>/dev/null; then
             result=pass note="the app ended itself, as the file expects"
         fi
     fi

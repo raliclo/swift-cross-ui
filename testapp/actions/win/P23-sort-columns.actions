@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were measured on WinUI in
+# September, went stale and missed, and the file still passed (CI run 51490190840). A label not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是九月在 WinUI 上量的，已經過時而沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains taplabel "first/last id: 1/8" is at
 # P23 on Windows, WinUIBackend: does clicking a column HEADER sort the table? (#125)
 #
 # Two different things are driven here and they fail separately, which is why
@@ -59,11 +65,18 @@ action,x,y,origin,button,key,micros,note,platform
 #
 # 座標量自 `p23-sort-layout-20260916-190930.png`(822x652),採 frame origin,因為該擷圖含標題列。
 sleep,,,,,,2500000,let the window settle and take the foreground,windows
-click,76,308,frame,left,,,"Sort by Number -- expect column 3 ascending, ids 1/8",windows
-sleep,,,,,,900000,observe the first sort,windows
-click,76,308,frame,left,,,again -- expect column 3 DESCENDING and ids 8/1,windows
-sleep,,,,,,900000,observe the flip,windows
-click,632,400,frame,left,,,"the Number HEADER itself -- the backend must report column 3",windows
-sleep,,,,,,900000,observe ascending again via the backend path,windows
-click,182,308,frame,left,,,Clear sort -- expect none and ids 1/8,windows
+taplabel,,,,,Sort by Number,,,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,sort: column 3 ascending,,check: the readout,windows
+taplabel,,,,,Sort by Number,,again: the direction flips,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,sort: column 3 descending,,check: the readout,windows
+taplabel,,,,,first/last id: 8/1,,check: the readout,windows
+taplabel,,,,,Number ▼,,"the HEADER itself, with its arrow -- the backend must report column 3",windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,sort: column 3 ascending,,check: the readout,windows
+taplabel,,,,,Clear sort,,,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,sort: none,,check: the readout,windows
+taplabel,,,,,first/last id: 1/8,,check: the readout,windows
 sleep,,,,,,1200000,hold for the final capture,windows

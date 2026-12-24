@@ -55,7 +55,7 @@ import SwiftCrossUI
         @MainActor
         static func readBack(from element: WinUI.FrameworkElement) {
             var root: WinUI.DependencyObject = element
-            while let parent = VisualTreeHelper.getParent(root) {
+            while let parent = try? VisualTreeHelper.getParent(root) {
                 root = parent
             }
             var collected: [String] = []
@@ -76,10 +76,10 @@ import SwiftCrossUI
         /// 存在的理由(那四行)給埋掉。一個什麼都沒設定的元素,不構成任何證據。
         @MainActor
         static func walk(_ node: WinUI.DependencyObject, into collected: inout [String]) {
-            let name = AutomationProperties.getName(node)
-            let hint = AutomationProperties.getHelpText(node)
-            let value = AutomationProperties.getItemStatus(node)
-            let view = AutomationProperties.getAccessibilityView(node)
+            let name = (try? AutomationProperties.getName(node)) ?? ""
+            let hint = (try? AutomationProperties.getHelpText(node)) ?? ""
+            let value = (try? AutomationProperties.getItemStatus(node)) ?? ""
+            let view = try? AutomationProperties.getAccessibilityView(node)
             if !name.isEmpty || !hint.isEmpty || !value.isEmpty || view == .raw {
                 collected.append(
                     "AX \(type(of: node)) label=\(name.isEmpty ? "-" : name)"
@@ -88,9 +88,9 @@ import SwiftCrossUI
                         + " hidden=\(view == .raw)"
                 )
             }
-            let count = VisualTreeHelper.getChildrenCount(node)
+            let count = (try? VisualTreeHelper.getChildrenCount(node)) ?? 0
             for index in 0..<count {
-                guard let child = VisualTreeHelper.getChild(node, index) else { continue }
+                guard let child = try? VisualTreeHelper.getChild(node, index) else { continue }
                 walk(child, into: &collected)
             }
         }

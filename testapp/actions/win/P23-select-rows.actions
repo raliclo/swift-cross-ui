@@ -1,4 +1,12 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were measured on WinUI in
+# September, went stale and missed, and the file still passed (CI run 51490190840). A label not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是九月在 WinUI 上量的，已經過時而沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains taplabel "selected row: 0" is at
+# launch-args: -visible-rows 8
+# Eight visible rows: the table shows five otherwise, and r6 has no cell on screen. / 顯示八列：否則表格只顯示五列,r6 不在畫面上。
 # P23 on Windows, WinUIBackend: does CLICKING a row select it? (#125)
 #
 # This is the half a probe cannot answer. `--select-probe` writes the binding on
@@ -50,9 +58,13 @@ action,x,y,origin,button,key,micros,note,platform
 # 「Select row 2」按鈕上**。它照樣回報每一個動作都已重放、app 也照樣有反應,因此沒有任何東西
 # 說得出「這個檔案已經過期」。
 sleep,,,,,,2500000,let the window settle and take the foreground,windows
-click,250,465,frame,left,,,the sixth row -- expect selected row: 5,windows
-sleep,,,,,,900000,observe the readout and the band,windows
-click,250,303,frame,left,,,the HEADER -- expect no change at all,windows
-sleep,,,,,,900000,observe that nothing moved,windows
-click,250,325,frame,left,,,the first row -- expect selected row: 0,windows
+taplabel,,,,,r6,,"the sixth row, index 5",windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,selected row: 5,,check: the readout,windows
+taplabel,,,,,ID,,the HEADER -- the selection must not change,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,selected row: 5,,check: the readout,windows
+taplabel,,,,,r1,,the first row,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,selected row: 0,,check: the readout,windows
 sleep,,,,,,1200000,hold for the final capture,windows

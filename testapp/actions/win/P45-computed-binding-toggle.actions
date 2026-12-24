@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were read off GtkBackend and
+# missed on WinUI, and the file still passed (CI run 51490190840). A label that is not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是從 GtkBackend 讀來的，在 WinUI 上全都沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains REPORT selection=2 typed=seeded honest=true
 # P45 on Windows, GtkBackend: seed the two pieces of sibling state, press the
 # computed-binding toggle, then press report -- the exact sequence P45 was
 # written to run, and which nothing had ever run on this platform.
@@ -234,12 +240,12 @@ action,x,y,origin,button,key,micros,note,platform
 # 執行檔裡，而失敗是靜默的：app 正常啟動、正常繪製，卻一個動作也不執行。本次量測所用的執行檔是在
 # 那個預設值出現之前、以明寫的 `SCUI_DEBUG=1` 建置的。BUILD_CONFIG 是另一個獨立的軸，**不**控制
 # 這件事——`BUILD_CONFIG=debug` 從來就沒有定義過 SCUI_DEBUG，因此「改用 debug 重建」從來都不是解法。
-sleep,,,,,,900000,let the window settle and take focus,windows
-click,83,548,frame,left,,,"selection = 2 -- seeds the first piece of sibling state; the status line must read selection: 2",windows
-sleep,,,,,,400000,let the status line update before the next press,windows
-click,208,548,frame,left,,,"typed = seeded -- seeds the second; the status line must stop reading (empty) and name the string seeded",windows
-sleep,,,,,,400000,let the status line update before the toggle,windows
-click,74,332,frame,left,,,"control 2, the Binding(get:set:) toggle that keeps the invariant -- honest must go true and NEITHER seeded value may change",windows
-sleep,,,,,,600000,let the model publish and the whole view re-render before asking it to report,windows
-click,313,548,frame,left,,,"report -- writes one REPORT line naming all six values; unrecoverable here, see the header",windows
+sleep,,,,,,1500000,let the window settle and take focus,windows
+taplabel,,,,,selection = 2,,,windows
+sleep,,,,,,400000,,windows
+taplabel,,,,,typed = seeded,,,windows
+sleep,,,,,,400000,,windows
+taplabel,,,,,honest ✗,,control 2: honest must go true and neither seeded value may change,windows
+sleep,,,,,,600000,,windows
+taplabel,,,,,report,,one REPORT line naming all six values,windows
 sleep,,,,,,1500000,hold for the capture,windows

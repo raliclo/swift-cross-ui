@@ -1,4 +1,9 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains taplabel "last command: AFTER-undoRedo" is at
+# launch-args: --p92-menu
+# 2026-12-24: the standard menus come from that argument. SCUI_P92_MENU=1 was never set in the CI sweep, so the positions
+# below hit other items and the file still passed (run 51490190840).
+# 2026-12-24:標準選單由該參數開啟。CI 掃描從未設定 SCUI_P92_MENU=1,下方的位置因此點到別的項目，檔案卻仍算通過(run 51490190840)。
 # P92 on Windows GtkBackend (TEST_BACKEND=gtk4), run with SCUI_P92_MENU=1: the steps of actions/win/P92-edit-menu.actions -- Select All, Copy, Paste, Undo, Redo through the Edit menu, then the app's own AFTER-undoRedo item.
 # Positions read 2026-10-20 from a desktop capture with the Edit menu open (its popover exposes nothing to UIA), frame pixels (GTK is not scaled): Edit (151,64); items at x 178: Undo 96, Redo 126, AFTER-undoRedo 156, Copy 229, Paste 259, Select All 319. Field (323,216), its text end (425,216).
 # Expected: field hellohello after Paste, hello after Undo, hellohello after Redo, then last command: AFTER-undoRedo.
@@ -69,3 +74,6 @@ sleep,,,,,,120000,,windows
 mouseup,178,156,frame,left,,,release,windows
 sleep,,,,,,700000,,windows
 sleep,,,,,,1500000,let the capture land,windows
+taplabel,,,,,field: hellohello,,check: the readout,windows
+taplabel,,,,,last command: AFTER-undoRedo,,check: the readout,windows
+sleep,,,,,,1000000,hold for the capture,windows

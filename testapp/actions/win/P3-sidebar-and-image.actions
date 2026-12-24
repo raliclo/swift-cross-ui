@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were read off GtkBackend and
+# missed on WinUI, and the file still passed (CI run 51490190840). A label that is not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是從 GtkBackend 讀來的，在 WinUI 上全都沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains taplabel "Tick: on" is at
 # P3 on Windows, GtkBackend: change the image size, then move through the
 # three-column sidebar.
 #
@@ -34,13 +40,19 @@ action,x,y,origin,button,key,micros,note,platform
 # P3.swift 自那時起有零筆 commit，因此視窗從未改變。P7 與 P9 帶有同樣的 +9 誤差。
 # 下方座標未更動。
 # 量測自一張 988x638 的視窗截圖，顯示縮放 100%。
-click,632,341,frame,left,,,"Small" -- the image must shrink inside the same frame,windows
+sleep,,,,,,1500000,let the window settle,windows
+taplabel,,,,,Small,,the image must shrink inside the same frame,windows
 sleep,,,,,,900000,,windows
-click,796,341,frame,left,,,"Large" again -- the frame must re-clip (#389),windows
+taplabel,,,,,"Image size: Small, scale: 1.0x",,check: the readout,windows
+taplabel,,,,,Large,,the frame must re-clip (#389),windows
 sleep,,,,,,900000,,windows
-click,277,334,frame,left,,,"Detail B" in the middle column,windows
+taplabel,,,,,"Image size: Large, scale: 2.4x",,check: the readout,windows
+taplabel,,,,,Detail B,,in the middle column,windows
 sleep,,,,,,800000,,windows
-click,66,327,frame,left,,,"Split layout" in the sidebar,windows
+taplabel,,,,,Selected detail: B,,check: the readout,windows
+taplabel,,,,,Split layout,,in the sidebar,windows
 sleep,,,,,,900000,,windows
-click,124,400,frame,left,,,"Force state update" -- the snap #160 is about,windows
+taplabel,,,,,Force state update,,the snap #160 is about,windows
+sleep,,,,,,1500000,,windows
+taplabel,,,,,Tick: on,,check: the readout,windows
 sleep,,,,,,1500000,hold for the capture,windows

@@ -45,6 +45,16 @@ for argument in "$@"; do
     esac
 done
 
+# The cache checks run the Linux or macOS build. A run of the Windows build (`-win`) used to run them through
+# `wsl.exe -d Ubuntu` all the same: a CI runner has no such distribution, so five checks failed and the Windows
+# window was never opened (runs 51490190840 and 51494855384). They are left out there, and said to be.
+# 快取檢查跑的是 Linux 或 macOS 的建置。執行 Windows 建置(`-win`)時，過去仍經由 `wsl.exe -d Ubuntu` 去跑:CI runner 沒有
+# 這個發行版，於是五項檢查失敗,Windows 的視窗從未開啟(run 51490190840 與 51494855384)。該情況下略過，並明白說出。
+if (( ${passthrough[(Ie)-win]} || ${passthrough[(Ie)--windows]} )) && [ "$run_cache" -eq 1 ] && [ "$run_window" -eq 1 ]; then
+    printf '==> P26 appCache: NOT CHECKED on the Windows build; run without -win for the WSL checks\n'
+    run_cache=0
+fi
+
 failures=0
 
 # An empty expectation is refused outright.

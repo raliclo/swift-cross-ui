@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were measured on WinUI in
+# September, went stale and missed, and the file still passed (CI run 51490190840). A label not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是九月在 WinUI 上量的，已經過時而沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains taplabel "sort: column 3 ascending" is at
 # P23 on Windows, WinUIBackend: is the sort INDICATOR actually drawn? (#125)
 #
 # The WinUI twin of P23-sort-indicator-gtk4.actions. One click, then a hold, so a
@@ -25,5 +31,11 @@ action,x,y,origin,button,key,micros,note,platform
 #
 # 座標量自 `p23-sort-layout-20260916-190930.png`(822x652),採 frame origin。
 sleep,,,,,,2500000,let the window settle and take the foreground,windows
-click,76,308,frame,left,,,Sort by Number once -- ascending,windows
+taplabel,,,,,Sort by Number,,once -- ascending,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,Number ▲,,check: the header carries the arrow; the press sorts the other way,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,Sort by Number,,back to ascending,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,sort: column 3 ascending,,check: the readout,windows
 sleep,,,,,,6000000,HOLD: this is the window the capture is taken in,windows

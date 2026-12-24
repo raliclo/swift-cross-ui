@@ -1,4 +1,5 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains taplabel "first/last id: 1/8" is at
 # P23 on Windows, GtkBackend: does clicking a column HEADER sort the table? (#125)
 #
 # The GTK twin of P23-sort-columns.actions, and a separate file for the same reason
@@ -56,3 +57,6 @@ click,790,451,frame,left,,,"the Number HEADER itself -- the backend must report 
 sleep,,,,,,900000,observe ascending again via the backend path,windows
 click,210,353,frame,left,,,Clear sort -- expect none and ids 1/8,windows
 sleep,,,,,,1200000,hold for the final capture,windows
+taplabel,,,,,sort: none,,check: the readout,windows
+taplabel,,,,,first/last id: 1/8,,check: the readout,windows
+sleep,,,,,,1000000,hold for the capture,windows

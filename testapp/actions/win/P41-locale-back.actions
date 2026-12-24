@@ -1,8 +1,15 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were read off GtkBackend and
+# missed on WinUI, and the file still passed (CI run 51490190840). A label that is not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是從 GtkBackend 讀來的，在 WinUI 上全都沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains locale button -> launch
 # P41 on Windows, WinUIBackend: does going back to the launch locale undo a live locale change? (2026-10-29) Clicks zh_TW, then launch; the final capture should be the launch locale again (English here), the .graphical header August 2025. Button centres as in P41-locale-switch.actions.
 # P41(Windows,WinUIBackend):回到啟動時的 locale 能否還原已上畫面的變更?(2026-10-29)先按 zh_TW 再按 launch;最後的截圖應回到啟動時的 locale(本機為英文),.graphical 標題為 August 2025。按鈕中心同 P41-locale-switch.actions。
 sleep,,,,,,3000000,let the window settle,windows
-click,281,155,frame,left,,,locale zh_TW,windows
+taplabel,,,,,zh_TW,,,windows
 sleep,,,,,,1500000,let every cell redraw,windows
-click,141,155,frame,left,,,locale launch -- back to the inherited locale,windows
+taplabel,,,,,locale -> zh_TW,,check: the readout,windows
+taplabel,,,,,launch,,back to the inherited locale,windows
 sleep,,,,,,1500000,let every cell redraw before the final capture,windows

@@ -1,4 +1,5 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains taplabel "SwiftCrossUI: running" is at
 # P26 on Windows, GtkBackend: switch tabs, and land on the one that is actually
 # running something.
 #
@@ -35,3 +36,5 @@ taplabel,,,,,Summary,,,windows
 sleep,,,,,,1500000,,windows
 taplabel,,,,,SwiftCrossUI,,again,windows
 sleep,,,,,,3000000,hold for the capture,windows
+taplabel,,,,,SwiftCrossUI: running,,check: the readout,windows
+sleep,,,,,,1000000,hold for the capture,windows

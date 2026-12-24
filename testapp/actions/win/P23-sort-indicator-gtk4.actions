@@ -1,4 +1,5 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains taplabel "sort: column 3 ascending" is at
 # P23 on Windows, GtkBackend: is the sort INDICATOR actually drawn? (#125)
 #
 # **A second file for one click, because the other one ends with Clear sort.**
@@ -29,3 +30,5 @@ action,x,y,origin,button,key,micros,note,platform
 sleep,,,,,,2500000,let the window settle and take the foreground,windows
 click,94,353,frame,left,,,Sort by Number once -- ascending,windows
 sleep,,,,,,6000000,HOLD: this is the window the capture is taken in,windows
+taplabel,,,,,sort: column 3 ascending,,check: the readout,windows
+sleep,,,,,,1000000,hold for the capture,windows

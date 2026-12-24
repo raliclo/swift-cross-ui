@@ -1,4 +1,9 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains taplabel "last command: AFTER-undoRedo" is at
+# launch-args: --p92-menu
+# 2026-12-24: the standard menus come from that argument. SCUI_P92_MENU=1 was never set in the CI sweep, so the positions
+# below hit other items and the file still passed (run 51490190840).
+# 2026-12-24:標準選單由該參數開啟。CI 掃描從未設定 SCUI_P92_MENU=1,下方的位置因此點到別的項目，檔案卻仍算通過(run 51490190840)。
 # P92 on Windows, WinUIBackend, run with SCUI_P92_MENU=1 (standard menus on): the Edit menu's
 # standard items act on the text field through WinUIBackend+StandardCommands.swift, and the
 # CommandGroup(after:) items sit after the standard ones they name.
@@ -82,3 +87,6 @@ sleep,,,,,,120000,,windows
 mouseup,264,151,frame,left,,,release,windows
 sleep,,,,,,700000,,windows
 sleep,,,,,,1500000,let the capture land,windows
+taplabel,,,,,field: hellohello,,check: the readout,windows
+taplabel,,,,,last command: AFTER-undoRedo,,check: the readout,windows
+sleep,,,,,,1000000,hold for the capture,windows

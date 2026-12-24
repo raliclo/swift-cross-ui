@@ -1,4 +1,6 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: process-exits
+# The window is gone before the first screenshot on Windows GTK; with this line that is no failure. / 在 Windows GTK 上,第一張截圖之前視窗就不在了；有這一行就不算失敗。
 # P75 on Windows, WinUI or GtkBackend (TEST_BACKEND=gtk4): Close this window -> dismissWindow().
 # Pass: "[P75] close requested" and then "[P75] close handler: the window's view disappeared"
 # in output/p75-actionfile.log. The second line needs the view graph released when the window

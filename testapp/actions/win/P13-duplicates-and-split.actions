@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were read off GtkBackend and
+# missed on WinUI, and the file still passed (CI run 51490190840). A label that is not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是從 GtkBackend 讀來的，在 WinUI 上全都沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains taplabel "Now 5 identical elements." is at
 # P13 on Windows, GtkBackend: ForEach identity (#415) and the split view's
 # minimum width (#291).
 #
@@ -105,13 +111,17 @@ action,x,y,origin,button,key,micros,note,platform
 #
 # 因此分割視圖那一半**先**執行，使用基準截圖仍然描述得準的座標；duplicates 後執行，因為它們位於
 # 它們會推動的一切之上。
-click,324,474,frame,left,,,"Narrower (400)",windows
+sleep,,,,,,1500000,let the window settle,windows
+taplabel,,,,,Narrower (400),,,windows
 sleep,,,,,,700000,,windows
-click,324,474,frame,left,,,"Narrower" again,windows
+taplabel,,,,,Narrower (340),,,windows
 sleep,,,,,,700000,,windows
-click,324,474,frame,left,,,"Narrower" a third time -- past the deduced minimum,windows
+taplabel,,,,,Narrower (280),,past the deduced minimum,windows
 sleep,,,,,,800000,,windows
-click,267,182,frame,left,,,"More duplicates (3)" -- becomes 4; this button never moves,windows
+taplabel,,,,,Split view frame is now 220 px wide.,,check: the readout,windows
+taplabel,,,,,More duplicates (3),,,windows
 sleep,,,,,,800000,,windows
-click,267,182,frame,left,,,again -- becomes 5,windows
+taplabel,,,,,More duplicates (4),,,windows
+sleep,,,,,,800000,,windows
+taplabel,,,,,Now 5 identical elements.,,check: the readout,windows
 sleep,,,,,,1500000,hold for the capture,windows

@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were read off GtkBackend and
+# missed on WinUI, and the file still passed (CI run 51490190840). A label that is not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是從 GtkBackend 讀來的，在 WinUI 上全都沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains taplabel "presses: SL-->" is at
 # P17 on Windows, GtkBackend: change the Picker's selection and step the two
 # layout edge cases.
 #
@@ -68,13 +74,18 @@ action,x,y,origin,button,key,micros,note,platform
 # Shorter (357,635), More height (483,901).
 # 2026-10-20 依 p17-windows-final-20261020-065315.png(928x975)重新瞄準；那次沒有任何點擊命中:GtkBackend 的
 # wholeLineHeight 變更讓每一行文字變高，把這些按鈕往下推了 69 至 79 px。上方的邊框走訪沒有重做，這些是從該截圖讀出的按鈕中心。
-click,330,389,frame,left,,,"Shortest" -- Selected becomes S,windows
+sleep,,,,,,1500000,let the window settle,windows
+taplabel,,,,,Shortest,,,windows
 sleep,,,,,,900000,,windows
-click,509,389,frame,left,,,"Longest" -- the widest option,windows
+taplabel,,,,,Selected: S,,check: the readout,windows
+taplabel,,,,,Longest,,the widest option,windows
 sleep,,,,,,900000,,windows
-click,357,635,frame,left,,,"Shorter (120)" -- #266a step down,windows
+taplabel,,,,,Selected: An extremely long option label that dwarfs the others,,check: the readout,windows
+taplabel,,,,,Shorter (120),,#266a step down,windows
 sleep,,,,,,700000,,windows
-click,357,635,frame,left,,,"Shorter" again,windows
+taplabel,,,,,Shorter (115),,,windows
 sleep,,,,,,700000,,windows
-click,483,901,frame,left,,,"More height" -- #266b step up,windows
+taplabel,,,,,More height,,#266b step up,windows
+sleep,,,,,,900000,,windows
+taplabel,,,,,presses: SL-->,,check: the readout,windows
 sleep,,,,,,1500000,hold for the capture,windows

@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were read off GtkBackend and
+# missed on WinUI, and the file still passed (CI run 51490190840). A label that is not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是從 GtkBackend 讀來的，在 WinUI 上全都沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains taplabel "rows: 20" is at
 # P23 on Windows, GtkBackend: add rows until the table has more than fits, and
 # see whether it scrolls or clips.
 #
@@ -23,11 +29,18 @@ action,x,y,origin,button,key,micros,note,platform
 #
 # Measured on an 848x648 window capture at 100% display scale.
 # 量測自一張 848x648 的視窗截圖，顯示縮放 100%。
-click,83,225,frame,left,,,"Selection off" -- turn selection on first,windows
+sleep,,,,,,1500000,let the window settle,windows
+taplabel,,,,,Selection off,,turn selection on first,windows
 sleep,,,,,,800000,,windows
-click,183,184,frame,left,,,"More rows" -- 8 becomes 12,windows
+taplabel,,,,,Selection on,,check: the readout,windows
+sleep,,,,,,500000,,windows
+taplabel,,,,,Selection off,,the check above turned it off again,windows
 sleep,,,,,,800000,,windows
-click,183,184,frame,left,,,again -- 12 becomes 16,windows
+taplabel,,,,,More rows,,,windows
 sleep,,,,,,800000,,windows
-click,183,184,frame,left,,,again -- past what the window height holds,windows
+taplabel,,,,,More rows,,,windows
+sleep,,,,,,800000,,windows
+taplabel,,,,,More rows,,past what the window height holds,windows
+sleep,,,,,,800000,,windows
+taplabel,,,,,rows: 20,,check: the readout,windows
 sleep,,,,,,1500000,hold for the capture,windows

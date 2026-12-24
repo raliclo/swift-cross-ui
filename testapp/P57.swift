@@ -157,7 +157,7 @@ import Foundation
         @MainActor
         static func step(_ phase: Int, from element: WinUI.FrameworkElement) {
             var root: WinUI.DependencyObject = element
-            while let parent = VisualTreeHelper.getParent(root) {
+            while let parent = try? VisualTreeHelper.getParent(root) {
                 root = parent
             }
             guard let list = findListView(root) else {
@@ -168,7 +168,7 @@ import Foundation
             let modelRows = list.items?.count ?? 0
             var realized = 0
             if let panel = list.itemsPanelRoot {
-                realized = Int(VisualTreeHelper.getChildrenCount(panel))
+                realized = Int((try? VisualTreeHelper.getChildrenCount(panel)) ?? -1)
             }
             P57Diagnostics.write(
                 "WINUI phase=\(phase) modelRows=\(modelRows) realizedContainers=\(realized) "
@@ -233,9 +233,9 @@ import Foundation
         @MainActor
         static func findListView(_ node: WinUI.DependencyObject) -> WinUI.ListView? {
             if let list = node as? WinUI.ListView { return list }
-            let count = VisualTreeHelper.getChildrenCount(node)
+            let count = (try? VisualTreeHelper.getChildrenCount(node)) ?? 0
             for index in 0..<count {
-                guard let child = VisualTreeHelper.getChild(node, index) else { continue }
+                guard let child = try? VisualTreeHelper.getChild(node, index) else { continue }
                 if let found = findListView(child) { return found }
             }
             return nil

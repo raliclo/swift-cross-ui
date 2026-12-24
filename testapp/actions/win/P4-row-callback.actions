@@ -1,4 +1,10 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: every control is named by its label. The positions described below were read off GtkBackend and
+# missed on WinUI, and the file still passed (CI run 51490190840). A label that is not shown fails the replay,
+# so the rows that name a readout check it; pressing plain text does nothing else.
+# 2026-12-24:每個控制項都以標籤指名。下方描述的位置是從 GtkBackend 讀來的，在 WinUI 上全都沒點到，檔案卻仍算通過
+# (CI run 51490190840)。標籤若不在畫面上，重放即失敗，所以指名讀數的那些列就是檢查；點擊純文字沒有其他作用。
+# expect: log-contains taplabel "Selected row: 3" is at
 # P4 on Windows, GtkBackend: press one row's "Run 3" button and check the two
 # counters below the list move.
 #
@@ -99,6 +105,8 @@ action,x,y,origin,button,key,micros,note,platform
 # 「WinUI native banner only appears when WinUIBackend is available.」。那是 P4.swift 自身
 # #if canImport(WinUIBackend) 的 else 分支在 GtkBackend 下的結果，不是缺陷——banner、.inspect
 # 的 border brush 與 ScrollViewer auto-load hook 都只存在於 WinUI，無法從 -gtk4 build 驅動。
-sleep,,,,,,900000,let the window settle and take focus,windows
-click,80,532,frame,left,,,"Run 3" -- "Selected row: none" becomes "Selected row: 3" and callbacks goes 0 -> 1,windows
-sleep,,,,,,1500000,hold for the capture and let the labels re-render,windows
+sleep,,,,,,1500000,let the window settle and take focus,windows
+taplabel,,,,,Run 3,,"""Selected row: none"" becomes ""Selected row: 3""",windows
+sleep,,,,,,1500000,,windows
+taplabel,,,,,Selected row: 3,,check: the readout,windows
+sleep,,,,,,1000000,hold for the capture,windows

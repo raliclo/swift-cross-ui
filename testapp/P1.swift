@@ -93,6 +93,9 @@ struct P1DialogsAndSheetsView: View {
         .padding(20)
         .sheet(isPresented: $rootSheetPresented) {
             print("P1 root sheet dismissed")
+            // Flushed: a log file buffers print, and the test ends the app with taskkill.
+            // 要 flush:寫進 log 檔時 print 會緩衝，而測試以 taskkill 結束 app。
+            fflush(stdout)
         } content: {
             P1RootSheet()
                 .presentationBackground(.green)

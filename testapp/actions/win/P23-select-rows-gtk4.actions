@@ -1,4 +1,5 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains taplabel "selected row: 0" is at
 # P23 on Windows, GtkBackend: does CLICKING a row select it? (#125)
 #
 # The GTK twin of P23-select-rows.actions, and a SEPARATE FILE rather than shared
@@ -41,3 +42,5 @@ click,240,345,frame,left,,,the HEADER -- expect no change at all,windows
 sleep,,,,,,900000,observe that nothing moved,windows
 click,240,368,frame,left,,,the first row -- expect selected row: 0,windows
 sleep,,,,,,1200000,hold for the final capture,windows
+taplabel,,,,,selected row: 0,,check: the readout,windows
+sleep,,,,,,1000000,hold for the capture,windows
