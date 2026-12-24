@@ -36,7 +36,5 @@ click,20,84,popover,left,,,Level 3 submenu,windows
 sleep,,,,,,1200000,,windows
 click,20,84,popover,left,,,Level 3 toggle,windows
 sleep,,,,,,1200000,,windows
-click,250,100,popover,left,,,beside the popover -- a toggle leaves it open,windows
-sleep,,,,,,1200000,,windows
 taplabel,,,,,level 3 toggle -> true,,check: the readout,windows
 sleep,,,,,,2000000,hold for the capture,windows
