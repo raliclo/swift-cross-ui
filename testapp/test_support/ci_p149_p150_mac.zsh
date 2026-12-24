@@ -21,6 +21,18 @@ done
 see() { "$out/screen_click" "$@"; }
 shot() { screencapture -x "$out/$1.png"; }
 key() { osascript -e "tell application \"System Events\" to key code $1"; }
+# macOS' own questions, always in the same place at 1920x1080. / macOS 自己的詢問，在 1920x1080 下位置固定。
+allow_contacts() { see at 1018 356; }
+allow_control() { see at 1047 445; }
+# Searches for a name and clicks the first row, which stays in one place in the popover.
+# 搜尋名稱並點擊第一列，它在 popover 中的位置固定。
+person() {
+    osascript -e 'tell application "System Events" to keystroke "a" using command down' \
+        -e "delay 0.3" -e "tell application \"System Events\" to keystroke \"$1\""
+    sleep 2; shot "$name-$number-$1"; see window debugTarget 230 82; sleep 2
+}
+photo() { see color debugTarget $1; sleep 1.5; }
+confirm() { shot "$name-$number-chosen"; see color debugTarget 0088ff; }
 bundle() { # executable, a word of its own -> prints the path inside its bundle
     local root="$out/${1:t}-$2.app"
     rm -rf "$root"; mkdir -p "$root/Contents/MacOS"
@@ -33,7 +45,7 @@ bundle() { # executable, a word of its own -> prints the path inside its bundle
         -c "Add :NSContactsUsageDescription string adds invented contacts" "$root/Contents/Info.plist"
     cp "$1" "$root/Contents/MacOS/$name"
     codesign --force --sign - "$root" >/dev/null 2>&1
-    print -r -- "$root/Contents/MacOS/$name"
+    print -r -- "$root"
 }
 expect() { # name, pattern
     if grep -qaE -- "$2" "$out/$1.log"; then print "ok: $1 has: $2"
@@ -43,9 +55,11 @@ run_app() { # name, app, executable, steps, then what to do for each picker
     local name=$1 app=$2 exe=$3 steps=$4 number=0 action i; shift 4
     local log="$out/$name.log"
     print "== $name: $steps"
-    SCUI_DEBUG_EVENTS_DIR="$out" "$exe" -${app:l} "$steps" \
-        -actionfile "$here/../actions/mac/$app-2-hold.actions" > "$log" 2>&1 &  # opens at (32, 32) / 開在 (32, 32)
-    local pid=$!
+    # Through `open`, so that macOS holds the app itself responsible: started from here it would have the
+    # access to contacts that this script asks for. / 經由 `open`,讓 macOS 視 app 自己為負責者：從這裡直接啟動時，它會擁有本腳本所要求的聯絡人存取權。
+    : > "$log"
+    open -n --stdout "$log" --stderr "$log" --env SCUI_DEBUG_EVENTS_DIR="$out" "$exe" --args -${app:l} "$steps" \
+        -actionfile "$here/../actions/mac/$app-2-hold.actions"  # opens at (32, 32) / 開在 (32, 32)
     for action in "$@"; do
         number=$((number + 1))
         for i in {1..300}; do grep -qaE "$app (ASKING $number |PASS|FAIL)" "$log" && break; sleep 0.1; done
@@ -55,14 +69,15 @@ run_app() { # name, app, executable, steps, then what to do for each picker
     done
     for i in {1..200}; do grep -qaE "$app (PASS|FAIL)" "$log" && break; sleep 0.2; done
     shot "$name-end"
-    kill $pid 2>/dev/null; wait $pid 2>/dev/null
+    pkill -x debugTarget; sleep 1
     grep -aE "^$app " "$log"
 }
 
 print "== contacts"
-"$(bundle "$out/p150_mac_contacts" addcontacts)" "$here/p150_contacts.vcf" > "$out/add-contacts.log" 2>&1 &
+helper="$(bundle "$out/p150_mac_contacts" addcontacts)"
+"$helper/Contents/MacOS/debugTarget" "$here/p150_contacts.vcf" > "$out/add-contacts.log" 2>&1 &
 adder=$!
-sleep 5; shot add-contacts; see text "Allow"
+sleep 5; shot add-contacts; allow_contacts; sleep 3; shot add-contacts-after
 for i in {1..20}; do kill -0 $adder 2>/dev/null || break; sleep 1; done
 kill $adder 2>/dev/null
 cat "$out/add-contacts.log"
@@ -71,24 +86,26 @@ aurelia=Aurelia_Testperson/15550100/aurelia@example.com
 bartolo=Bartolo_Testperson/15550101/bartolo@example.com
 exe150="$(bundle "$app150" p150)"
 run_app p150-choose P150 "$exe150" "one=$aurelia,several=$aurelia+$bartolo,cancelled" \
-    "see text Aurelia" "see text Aurelia; sleep 2; see text Bartolo; sleep 2; key 53" "key 53"
+    "person Aurelia" "person Aurelia; person Bartolo; key 53" "key 53"
 expect p150-choose 'P150 PASS'
-run_app p150-wrong P150 "$exe150" "one=$aurelia" "see text Bartolo"
+run_app p150-wrong P150 "$exe150" "one=$aurelia" "person Bartolo"
 expect p150-wrong 'P150 FAIL .*Bartolo'
 
 print "== photos"
 python3 -I "$here/make_p149_photos.py" "$out/photos"
 osascript -e 'with timeout of 90 seconds' -e 'tell application "Photos"' -e 'activate' -e 'delay 8' \
     -e "import {POSIX file \"$out/photos/p149-orange.png\", POSIX file \"$out/photos/p149-teal.png\", POSIX file \"$out/photos/p149-large.png\"} skip check duplicates yes" \
-    -e 'end tell' -e 'end timeout' 2>&1
-shot photos-import
+    -e 'end tell' -e 'end timeout' 2>&1 &
+importer=$!
+sleep 15; shot photos-question; allow_control
+wait $importer; sleep 3; shot photos-import
 osascript -e 'tell application "Photos" to quit'
 exe149="$(bundle "$app149" p149)"
 run_app p149-choose P149 "$exe149" one=640x480,several=800x600+4000x3000,cancelled \
-    "see color f07800; sleep 1; see text Add" \
-    "see color 00968c; sleep 1; see color 7338d8; sleep 1; see text Add" "key 53"
+    "photo f07800; confirm" \
+    "photo 00968c; photo 7338d8; confirm" "key 53"
 expect p149-choose 'P149 PASS'
-run_app p149-wrong P149 "$exe149" one=640x480 "see color 00968c; sleep 1; see text Add"
+run_app p149-wrong P149 "$exe149" one=640x480 "photo 00968c; confirm"
 expect p149-wrong 'P149 FAIL .*800x600'
 rm -rf "$out"/*.app "$out/photos"
 exit $(( failures > 0 ))
