@@ -1297,7 +1297,11 @@ extension WinUIBackend {
                 window.menuBar.items.append(item)
             }
             window.setMenuBarVisible(!items.isEmpty)
-            window.menuBar.requestedTheme = .dark
+            // No theme here: updateWindow gives the menu bar the window's own scheme. This line
+            // forced .dark until 2026-12-24, so every bar set after that pass was white on a
+            // light window (P20, P71, P92).
+            // 此處不設主題：updateWindow 會把視窗自己的配色交給選單列。2026-12-24 之前這一行強制 .dark,因此在該輪
+            // 之後設定的選單列，在淺色視窗上都是白字(P20、P71、P92)。
         }
         // `SCUI_DEBUG_MENU_DUMP=1`: the menus as built, read back from the
         // MenuBarItems just attached, in the form of `CommandLayout.textDescription`
