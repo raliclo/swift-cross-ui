@@ -39,7 +39,7 @@ enum P149 {
     /// 在這個系統上，選擇器的證據會指名什麼:activity、視窗類別或 controller。其他蓋住視窗的東西(在 Android 上，例如表示沒有 app 能做這件事的選單)
     /// 名稱不同。「portal」是例外：那個對話框屬於另一個行程，只看得到它取走了焦點。
     #if os(Android)
-        static let marks = ["PhotoPicker", "documentsui"]
+        static let marks = ["photopicker", "documentsui"]
     #elseif os(Windows)
         static let marks = ["#32770"]
     #elseif os(Linux)
@@ -53,7 +53,7 @@ enum P149 {
     /// Why `picker` is not the photo picker; empty when it is. `picker` 不是該選擇器的原因；是的話為空。
     @MainActor
     static func problem(_ picker: SystemPickerPresentation) -> [String] {
-        marks.contains { picker.evidence.contains($0) }
+        marks.contains { picker.evidence.range(of: $0, options: .caseInsensitive) != nil }
             ? [] : ["what came up is not the photo picker: \(picker.evidence)"]
     }
 
