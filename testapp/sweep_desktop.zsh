@@ -86,6 +86,11 @@ for f in "$action_dir"/P*.actions(N); do
     if [ "$platform" = windows ] && [[ "${f:t}" == *-gtk4.actions ]]; then
         continue
     fi
+    # A `-winui` file drives a control only WinUI draws that way; P46-increment-model-winui failed in the GTK sweep
+    # (CI run 51516987923). / `-winui` 檔驅動的是只有 WinUI 才那樣畫的控制項；P46-increment-model-winui 在 GTK sweep 中失敗。
+    if [ "$platform" = windows-gtk4 ] && [[ "${f:t}" == *-winui*.actions ]]; then
+        continue
+    fi
     # --windows-gtk4 takes a file's `-gtk4` twin when there is one, else the file itself
     # (P70-focus-start has no twin; its launch args drive either backend).
     # --windows-gtk4 有 `-gtk4` 對應檔時用它，沒有時用原檔(P70-focus-start 沒有對應檔，它的啟動參數兩個 backend 都適用)。

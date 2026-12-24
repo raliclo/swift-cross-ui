@@ -47,5 +47,5 @@ click,300,451,frame,left,,,"Narrower (400) -> 340. y 451, not 433: two more dupl
 sleep,,,,,,700000,,macos
 click,300,451,frame,left,,,"and again -> 280: below the sidebar's own minimum; the button must read Narrower (280) and the Detail pane must still be visible. No Wider row any more (2026-09-28): the button row is centred over the split view, so each Narrower moves it right, and a Wider at its launch x landed on Narrower and took the frame to 220",macos
 sleep,,,,,,900000,the Detail pane must still be visible,macos
-click,378,883,frame,left,,,"Reverse -- once, at y 883 on the same capture: the middle square must change colour and Top of the stack must stop saying blue",macos
+taplabel,,,,,Reverse,,"2026-12-24: by label, since the button moved beside its title; not replayed on macOS yet. The middle square must change colour and Top of the stack must stop saying blue",macos
 sleep,,,,,,1000000,,macos

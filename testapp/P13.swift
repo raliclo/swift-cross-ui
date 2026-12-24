@@ -310,7 +310,20 @@ struct P13RootView: View {
             //
             // 按下 Reverse，中央方塊必須換色。若沒有換，代表陣列被交換了，而 widget 沒有。
             VStack(alignment: .leading, spacing: 6) {
-                Text("z-order after a ForEach reorder")
+                // Reverse sits beside the title, not under the squares: at 125% on a 1080-px-high screen the
+                // bottom of this window is off the screen, and no click could reach it (CI run 51516983830).
+                // Reverse 放在標題旁而非方塊下方：125% 縮放、1080 px 高的螢幕上，這個視窗的下緣在螢幕之外，
+                // 任何點擊都到不了(CI run 51516983830)。
+                HStack {
+                    Text("z-order after a ForEach reorder")
+                    Button("Reverse") {
+                        zOrderIsReversed.toggle()
+                        P13Diagnostics.write(
+                            "z-order reversed -- top should now be "
+                                + (zOrderIsReversed ? "red" : "blue")
+                        )
+                    }
+                }
                 Text("Top of the stack: \(zOrderIsReversed ? "red" : "blue")")
 
                 ZStack {
@@ -319,14 +332,6 @@ struct P13RootView: View {
                     }
                 }
                 .frame(width: 220, height: 110)
-
-                Button("Reverse") {
-                    zOrderIsReversed.toggle()
-                    P13Diagnostics.write(
-                        "z-order reversed -- top should now be "
-                            + (zOrderIsReversed ? "red" : "blue")
-                    )
-                }
             }
         }
         .padding(18)

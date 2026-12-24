@@ -33,6 +33,16 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   WinUI:CI 中 P72 mesh view 上的十字游標讀到 arrow(run 51517314959),且沒有被遮住；同一次執行裡 P80 的七種游標都正確。原因不明。
 - [ ] GTK: P80-cursor holds WinUI positions; it reads arrow at all of them and still passes (run 51517319098). Needs a -gtk4 twin and expect lines.
   GTK:P80-cursor 是 WinUI 的位置；每一點都讀到 arrow 卻仍算通過(run 51517319098)。需要 -gtk4 對應檔與 expect 行。
+- [x] WinUI: the title bar stayed white in dark mode, and dark content and menu bars were unreadable (P15, P71, P92). Title bar black in CI run 51536688241, the rest in 51516663051.
+  WinUI:深色模式下標題列仍是白色，深色內容與選單列無法辨讀(P15、P71、P92)。CI run 51536688241 中標題列為黑色，其餘見 51516663051。
+- [ ] P13-zorder on WinUI: Reverse was off the bottom of the screen and Tab did not reach it; P13 now draws it beside the title and every platform finds it by label. To confirm in CI on windows, macos and macos-gtk.
+  WinUI 的 P13-zorder:Reverse 在螢幕下緣之外，Tab 也到不了；P13 現在把它畫在標題旁，各平台都以標籤找它。待 windows、macos、macos-gtk 的 CI 確認。
+- [ ] The Windows replayer moves the pointer to the screen edge when a target is off the screen, and still reports `replayed` (Win32Synthesiser). It should fail.
+  Windows 重放程式在目標位於螢幕之外時，把指標停在螢幕邊緣，仍回報 `replayed`(Win32Synthesiser)。應該要失敗。
+- [ ] WinUI: three more colours are looked up in `Application.resources`, so they may ignore a colour scheme set on the view: the sidebar background, the destructive label, the focus stroke. Not checked on screen.
+  WinUI:還有三個顏色取自 `Application.resources`,可能不理會 view 上設定的 color scheme:側欄背景、destructive 標籤、焦點外框。尚未在畫面上檢查。
+- [ ] WinUI, seen in captures: titles lose the bottom of their descenders (P13, P15 "height", P34), and P36's Tagged picker lacks its right border.
+  WinUI,由擷圖看到：標題字母的下伸部分被切掉(P13、P15 的「height」、P34),P36 的 Tagged picker 缺少右側框線。
 - [ ] P57 and P69 did not compile on WinUI: calls that can throw had no `try` (same run). Fixed; to confirm in CI.
   P57 與 P69 在 WinUI 上無法編譯：會拋錯的呼叫沒有 `try`(同一次 run)。已修正，待 CI 確認。
 - [ ] P26 never opened its window on a CI Windows runner: test_P26.zsh ran its cache checks through WSL. A `-win` run leaves them out and says so. The appCache itself is still unchecked on Windows.

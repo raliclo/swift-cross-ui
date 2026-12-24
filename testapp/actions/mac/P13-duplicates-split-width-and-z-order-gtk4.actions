@@ -13,5 +13,5 @@ click,330,469,frame,left,,,"Narrower (400) -> 340 -- derived: launch y 433 plus 
 sleep,,,,,,700000,,macos
 click,330,469,frame,left,,,"and again -> 280: below the sidebar's own minimum; the button must read Narrower (280) and the Detail pane must still be visible. x 330 is inside the button at both widths",macos
 sleep,,,,,,900000,the Detail pane must still be visible,macos
-click,357,948,frame,left,,,"Reverse -- once; derived: launch y 912 plus 36 pt, x 357 left of the overlapping squares. The middle square must change colour and Top of the stack must stop saying blue",macos
+taplabel,,,,,Reverse,,"2026-12-24: by label, since the button moved beside its title; not replayed on macOS yet. The middle square must change colour and Top of the stack must stop saying blue",macos
 sleep,,,,,,1000000,,macos
