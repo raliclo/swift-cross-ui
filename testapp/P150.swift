@@ -34,6 +34,30 @@ enum P150 {
     static let title = "P150 Contact picker"
     static let button = "Choose contacts"
 
+    /// What the evidence of a picker names, on this system: the activity, the window class or the controller.
+    /// Something else that covers the window -- on Android a chooser that says no app can do this -- names
+    /// another. "portal" is the exception: that dialog is another process's, and only its taking the focus is seen.
+    /// 在這個系統上，選擇器的證據會指名什麼:activity、視窗類別或 controller。其他蓋住視窗的東西(在 Android 上，例如表示沒有 app 能做這件事的選單)
+    /// 名稱不同。「portal」是例外：那個對話框屬於另一個行程，只看得到它取走了焦點。
+    #if os(Android)
+        static let marks = ["ContactsPicker", "ContactSelection", ".contacts/"]
+    #elseif os(Windows)
+        static let marks = ["#32770"]
+    #elseif os(Linux)
+        static let marks = ["GtkFileChooserDialog", "the list's GtkWindow", "portal"]
+    #elseif os(macOS)
+        static let marks = ["_NSPopoverWindow"]
+    #else
+        static let marks = ["presented at"]
+    #endif
+
+    /// Why `picker` is not the contact picker; empty when it is. `picker` 不是該選擇器的原因；是的話為空。
+    @MainActor
+    static func problem(_ picker: SystemPickerPresentation) -> [String] {
+        marks.contains { picker.evidence.contains($0) }
+            ? [] : ["what came up is not the contact picker: \(picker.evidence)"]
+    }
+
     static func argument() -> [String]? {
         let arguments = CommandLine.arguments
         guard let index = arguments.firstIndex(of: "-p150"), index + 1 < arguments.count else {
@@ -172,7 +196,7 @@ struct P150View: View {
         note("\(name) ended: \(result)")
         try? await Task.sleep(nanoseconds: 700_000_000)
         switch result {
-            case .success(let contacts) where contacts.isEmpty: return []
+            case .success(let contacts) where contacts.isEmpty: return P150.problem(picker).map { "\(name): \($0)" }
             default: return ["\(name): closing it gave \(result)"]
         }
     }
@@ -221,6 +245,7 @@ struct P150View: View {
             _ = await wait(20) { events.picker != nil || events.result != nil }
             if let picker = events.picker {
                 P150.log("P150 ASKING \(index + 1) \(step) -- \(picker.service); \(picker.evidence)")
+                failures += P150.problem(picker)
             }
             guard await wait(120, { events.result != nil }), let result = events.result else {
                 failures.append("\(step): no answer in 120 s")
@@ -258,6 +283,7 @@ struct P150View: View {
             try? await Task.sleep(nanoseconds: 120_000_000_000)
             task.cancel()
         }
-        return "P150 PASS (held)"
+        let problems = P150.problem(picker)
+        return problems.isEmpty ? "P150 PASS (held)" : "P150 FAIL (\(problems[0]))"
     }
 }
