@@ -128,9 +128,23 @@ Start-Sleep -Seconds 5
 Get-PnpDevice -Class Sensor -ErrorAction SilentlyContinue | Format-List FriendlyName, Status, Problem, InstanceId
 Get-Service SensorService, SensrSvc, SensorDataService | Format-Table Name, Status -AutoSize
 if ($installed) {
-    Get-Content C:\Windows\INF\setupapi.dev.log -Tail 80 | Set-Content (Join-Path $Out 'setupapi.log')
+    Get-Content C:\Windows\INF\setupapi.dev.log -Tail 80 | Tee-Object (Join-Path $Out 'setupapi.log')
     throw "the driver was not installed ($installed)"
 }
+
+# What Windows itself reads, beside the app's own words; 5.1, because only it projects WinRT types.
+# Windows 自己讀到的內容，與 app 的說法並列；用 5.1,因為只有它能投影 WinRT 型別。
+$read = @'
+foreach ($name in 'Accelerometer', 'Gyrometer', 'Magnetometer', 'OrientationSensor') {
+    $type = [type]"Windows.Devices.Sensors.$name,Windows.Devices.Sensors,ContentType=WindowsRuntime"
+    $sensor = if ($name -eq "OrientationSensor") { $type::GetDefaultForRelativeReadings() } else { $type::GetDefault() }
+    if ($sensor -eq $null) { "Windows: no $name"; continue }
+    $sensor.ReportInterval = $sensor.MinimumReportInterval; Start-Sleep -Seconds 1
+    "Windows: $name at least every $($sensor.MinimumReportInterval) ms: $($sensor.GetCurrentReading() | Select-Object * | Out-String -Width 200)".Trim()
+}
+'@
+$script = Join-Path $work 'read.ps1'; $read | Set-Content -Encoding ascii $script
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script
 
 Test-P151 'sensors' 'inject' '^P151 PASS \(inject\)'
 if ($script:failures) {
