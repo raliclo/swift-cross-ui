@@ -21,7 +21,9 @@ import Foundation
 // enabled states -- read back from the platform's control, not from the view --
 // are the ones written here; its selected tab following both the presses and the
 // code; the selections Inbox, Home, News in that order and nothing else; and the
-// pages shown in the same order. Otherwise "P145 FAIL (...)" says which part.
+// pages shown in the same order, each page but the last left again, and Home, shown
+// twice, having kept its @State (since 2026-12-24; it was rebuilt before). Otherwise
+// "P145 FAIL (...)" says which part.
 //
 // `-composed` on the launch line draws the tabs as a row of buttons, as TabView
 // did before 2026-12-23: the verdict must then be FAIL (no native tab bar).
@@ -40,6 +42,7 @@ import Foundation
 //
 // 「P145 PASS」需要全部成立：恰有一個原生分頁列，其標題、徽章、圖示與啟用狀態——由平台控制項讀回，而不是取自 view——都與此處所寫相同；
 // 它所選的分頁跟著按壓與程式改變;selection 依序為 Inbox、Home、News,沒有其他；頁面也依相同順序顯示。否則記下「P145 FAIL (...)」並指出是哪一部分。
+// 除最後一頁外每頁都再次離開；顯示兩次的 Home 保留了它的 @State(自 2026-12-24 起；以前會重建)。
 //
 // 啟動行加上 `-composed` 會把分頁畫成一列按鈕，即 2026-12-23 之前的 TabView:結論必須是 FAIL(沒有原生分頁列)。
 //
@@ -63,6 +66,10 @@ enum P145 {
 
     @MainActor static var selections: [P145Page] = []
     @MainActor static var shown: [P145Page] = []
+    @MainActor static var left: [P145Page] = []
+    /// How often each page appeared, as the page itself counted in its `@State`.
+    /// 每個頁面出現的次數，由頁面自己以 `@State` 計數。
+    @MainActor static var visits: [P145Page: Int] = [:]
     @MainActor static var nativeIndexAfterCode: Int?
 
     static func log(_ message: String) {
@@ -114,6 +121,8 @@ enum P145 {
         check("native selection after the code set Home", nativeIndexAfterCode, 0)
         check("selections", selections, [.inbox, .home, .news])
         check("pages shown", shown, [.home, .inbox, .home, .news])
+        check("pages left", left, [.home, .inbox, .home])
+        check("visits Home counted in its own state", visits[.home], 2)
         return failures.isEmpty ? "P145 PASS" : "P145 FAIL (\(failures.joined(separator: "; ")))"
     }
 }
@@ -219,6 +228,7 @@ struct P145PageView: View {
     var name: P145Page
     var button: String?
     var action: @MainActor @Sendable () -> Void
+    @State var visits = 0
 
     var body: some View {
         VStack(spacing: 12) {
@@ -231,6 +241,9 @@ struct P145PageView: View {
         .onAppear {
             P145.log("P145 page \(name.rawValue)")
             P145.shown.append(name)
+            visits += 1
+            P145.visits[name] = visits
         }
+        .onDisappear { P145.left.append(name) }
     }
 }
