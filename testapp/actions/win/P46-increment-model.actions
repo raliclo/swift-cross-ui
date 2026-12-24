@@ -1,4 +1,9 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: the button is named by its label, on both Windows backends, and the three numbers are checked on screen:
+# a label not shown fails the replay. The position described below was read off GtkBackend; on WinUI it was the
+# "Link and Label" heading (CI run 51490190840).
+# 2026-12-24:兩個 Windows backend 都以標籤指名按鈕，並在畫面上檢查那三個數字：標籤不在畫面上時重放即失敗。下方描述的位置讀自
+# GtkBackend;在 WinUI 上那裡是「Link and Label」標題(CI run 51490190840)。
 # P46 on Windows, GtkBackend: press "Increment model" and read three numbers.
 #
 # expect: log-contains model.count=1 constructions=1
@@ -102,7 +107,11 @@ action,x,y,origin,button,key,micros,note,platform
 # y 570..602；91,586 為其中心。若視窗被調整大小、或 Form 被捲動，此處每一個數字都會失效，點擊
 # 會落在空白處——而那不會引發任何東西，卻仍會回報通過。請重新量測，不要憑目測微調。
 sleep,,,,,,900000,let the window settle and take focus,windows
-click,91,586,frame,left,,,"centre of the ""Increment model"" button (x 26..157 y 570..602) -- expect model.count = 1 and observed child sees count = 1, with constructions still 1 (VERIFIED 2026-09-04: log line model.count=1 constructions=1)",windows
+taplabel,,,,,Increment model,,,windows
 sleep,,,,,,1200000,let the log catch up and hold the frame for the capture,windows
-click,91,586,frame,left,,,"second press: the counts must reach 2 while constructions stays 1 -- one press could be a coincidence of initial state, two cannot (VERIFIED 2026-09-04: log line model.count=2 constructions=1, and the capture shows P46Model constructions: 1, model.count = 2, observed child sees count = 2 -- output/screenshots/p46-verified-20260904-214934.png)",windows
+taplabel,,,,,Increment model,,"second press: one could be a coincidence of initial state, two cannot",windows
+sleep,,,,,,1000000,,windows
+taplabel,,,,,model.count = 2,,check: the readout,windows
+taplabel,,,,,observed child sees count = 2,,check: the child view was updated,windows
+taplabel,,,,,P46Model constructions: 1,,check: the model was not rebuilt,windows
 sleep,,,,,,1500000,final hold so the capture and the log both observe the settled state,windows

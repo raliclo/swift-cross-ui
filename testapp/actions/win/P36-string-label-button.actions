@@ -1,4 +1,9 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: the button is named by its label, on both Windows backends. The position described below was read off
+# GtkBackend before P36 gained the Labelled and Tagged pickers (2026-09-10); on WinUI it opened the Tagged picker
+# (CI run 51490190840).
+# 2026-12-24:兩個 Windows backend 都以標籤指名按鈕。下方描述的位置讀自 GtkBackend,且早於 P36 加入 Labelled 與 Tagged 兩個 picker
+# (2026-09-10);在 WinUI 上它打開了 Tagged picker(CI run 51490190840)。
 # P36 on Windows, GtkBackend: press the one control in the app that leaves a
 # trace, and prove it was that control and not the Picker above or the TextField
 # below.
@@ -125,5 +130,5 @@ action,x,y,origin,button,key,micros,note,platform
 # 在它之前的兩行——「backend GtkBackend」與「RENDER COMPLETE」——來自 .onAppear，無論有沒有點擊
 # 都會印出。若 log 只有那兩行，就表示點擊沒有到達按鈕，而畫面不會告訴你這件事。
 sleep,,,,,,900000,let the window settle and take focus,windows
-click,102,301,frame,left,,,"centre of ""String label button"" (x 34..171 y 286..317) -- the TextField top edge is only 14 points below at y 331 and it logs nothing",windows
+taplabel,,,,,String label button,,the TextField below it logs nothing,windows
 sleep,,,,,,1500000,hold for the capture and let the log catch up,windows
