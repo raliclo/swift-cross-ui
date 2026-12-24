@@ -88,7 +88,10 @@ struct P105App: App {
                 P105RootView()
             }
         }
-        .defaultSize(width: 480, height: 920)
+        // 900, not 920: 920 and the title bar are 952 pt, 13 pt too tall for a window placed at (32, 32) on a
+        // 1080 pt screen with a Dock, so AppKit moved it up to 19 and the sweep refused the run (51494855384).
+        // 用 900 而不是 920:920 加上標題列是 952 pt,在有 Dock 的 1080 pt 螢幕上放在 (32, 32) 會超出 13 pt,AppKit 便把它上移到 19,sweep 因此判該次執行失敗。
+        .defaultSize(width: 480, height: 900)
     }
 }
 

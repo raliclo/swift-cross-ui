@@ -112,6 +112,8 @@ case "$(uname -s 2>/dev/null || printf unknown)" in
     *) host_kind=other ;;
 esac
 
+exe=P26
+display_env="export GDK_BACKEND=x11 GTK_CSD=1;"
 if [ "$host_kind" = mac ]; then
     # Local, and the cache is where macOS puts caches. The app reports the path
     # itself -- "cache dir /Users/<user>/Library/Caches/P26/appCache" -- which is
@@ -119,12 +121,25 @@ if [ "$host_kind" = mac ]; then
     # 在本機執行，快取位於 macOS 放置快取之處。該路徑是 app 自己回報的
     # ——「cache dir /Users/<user>/Library/Caches/P26/appCache」——此值取自該回報，而非對慣例的猜測。
     wsl() { zsh -lc "$1"; }
-    cache_dir="$HOME/Library/Caches/P26/appCache"
+    # TEST_BACKEND=gtk4 tests P26-gtk4, built with -gtk4; its cache folder has the same name as the executable. Until
+    # 2026-12-24 these checks built and ran the AppKit P26 all the same: that build took 687 s on a CI runner that had
+    # built only for GTK, and the 600 s limit ended the run before one check (run 51494855384). GTK on macOS has no x11
+    # display, so display_env is empty here.
+    # TEST_BACKEND=gtk4 時測的是以 -gtk4 建置的 P26-gtk4,快取資料夾與執行檔同名。2026-12-24 之前,這些檢查照樣建置並執行 AppKit 版的
+    # P26:在只建置過 GTK 的 CI runner 上花了 687 秒,600 秒的上限在第一項檢查之前就結束了整次執行(run 51494855384)。macOS 上的
+    # GTK 沒有 x11 display,因此這裡的 display_env 是空的。
+    display_env=""
+    build_flag=""
+    if [ "${TEST_BACKEND:-}" = gtk4 ]; then
+        exe=P26-gtk4
+        build_flag=" -gtk4"
+    fi
+    cache_dir="$HOME/Library/Caches/$exe/appCache"
     app_dir="$script_dir/output"
     actions="$script_dir/actions/mac/P26-swiftcrossui-tab.actions"
     repo_root="${script_dir:h}"
     render_env=""
-    build_step="cd $repo_root && SCUI_DEBUG=1 zsh testapp/compile.zsh P26 2>&1 | grep -E 'error:|complete!'"
+    build_step="cd $repo_root && SCUI_DEBUG=1 zsh testapp/compile.zsh$build_flag P26 2>&1 | grep -E 'error:|complete!'"
     gui_target=macos
 else
     # Already inside WSL (capture_gtk.zsh --wsl runs there): run the step here.
@@ -156,9 +171,9 @@ fi
 # 分頁，而 AsyncImage 位於第三個分頁上。此事是吃過虧才知道的——四次執行都回報快取為空，而事實是
 # 從頭到尾沒有人向快取要過東西。
 launch() {
-    wsl "export GDK_BACKEND=x11 GTK_CSD=1; cd $app_dir && pkill -x P26 2>/dev/null; sleep 1; \
-        (env $render_env ./P26 --debug $1 -actionfile $actions > /tmp/p26-test.log 2>&1 &); \
-        sleep 14; pkill -x P26 2>/dev/null; sleep 1" > /dev/null 2>&1
+    wsl "$display_env cd $app_dir && pkill -x $exe 2>/dev/null; sleep 1; \
+        (env $render_env ./$exe --debug $1 -actionfile $actions > /tmp/p26-test.log 2>&1 &); \
+        sleep 14; pkill -x $exe 2>/dev/null; sleep 1" > /dev/null 2>&1
 }
 
 artifact_count() {
@@ -200,9 +215,9 @@ if [ "$run_cache" -eq 1 ]; then
     # 沒走到會抓取的分頁),而快取本身正常——後面的步驟都找得到 artifact,緊接著重跑則七項全過。這就是
     # 2026-11-06 記下的「WSL appCache 失敗」。不帶 -actionfile 就不會切換分頁，也就不會抓取，而第 1 步本來就會清空快取。
     printf '  warming up P26 (one launch, no action file)\n'
-    wsl "export GDK_BACKEND=x11 GTK_CSD=1; cd $app_dir && pkill -x P26 2>/dev/null; sleep 1; \
-        (env $render_env ./P26 > /tmp/p26-warmup.log 2>&1 &); \
-        sleep 14; pkill -x P26 2>/dev/null; sleep 1" > /dev/null 2>&1
+    wsl "$display_env cd $app_dir && pkill -x $exe 2>/dev/null; sleep 1; \
+        (env $render_env ./$exe > /tmp/p26-warmup.log 2>&1 &); \
+        sleep 14; pkill -x $exe 2>/dev/null; sleep 1" > /dev/null 2>&1
 
     printf '\n  1. an empty cache fills itself on the first fetch\n'
     wsl "rm -rf \$HOME/.cache/P26" > /dev/null 2>&1
