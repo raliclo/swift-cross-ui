@@ -65,7 +65,7 @@ public struct MotionFusion: Sendable {
             // Trusted less the further it is from 1 g: then it is measuring a push as well.
             // 離 1 g 越遠越不採信：此時它也量到了推力。
             let trust = max(0, 1 - abs(length / standardGravity - 1) * 2)
-            rate = rate + measured.cross(attitude.up) * (Self.correction * trust)
+            rate = measured.cross(attitude.up) * (Self.correction * trust) + rate
         }
         let half = elapsed / 2
         let step = attitude * MotionAttitude(w: 0, x: rate.x * half, y: rate.y * half, z: rate.z * half)

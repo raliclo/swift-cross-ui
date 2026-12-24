@@ -40,13 +40,13 @@ extension BackendFeatures {
     public protocol DeviceMotionSensors {
         /// Starts the sensor and returns what stops it. `handler` is called on the
         /// main actor, with readings in the units and axes of ``MotionVector``;
-        /// after ``MotionEvent/failed(_:)`` nothing more is sent. Readings may come
+        /// after ``MotionSensorEvent/failed(_:)`` nothing more is sent. Readings may come
         /// faster than asked for.
         /// 啟動感測器，回傳用來停止它的 closure。`handler` 在 main actor 上呼叫，讀數使用 ``MotionVector`` 的單位與座標軸；
-        /// ``MotionEvent/failed(_:)`` 之後不再送出任何東西。讀數可能比要求的更快。
+        /// ``MotionSensorEvent/failed(_:)`` 之後不再送出任何東西。讀數可能比要求的更快。
         func startMotionUpdates(
             _ request: MotionRequest,
-            handler: @escaping @MainActor (MotionEvent) -> Void
+            handler: @escaping @MainActor (MotionSensorEvent) -> Void
         ) -> @MainActor () -> Void
     }
 }

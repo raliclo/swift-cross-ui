@@ -9,7 +9,7 @@
         struct AppleMotionProvider: BackendFeatures.DeviceMotionSensors {
             func startMotionUpdates(
                 _ request: MotionRequest,
-                handler: @escaping @MainActor (MotionEvent) -> Void
+                handler: @escaping @MainActor (MotionSensorEvent) -> Void
             ) -> @MainActor () -> Void {
                 handler(
                     .failed(
@@ -30,7 +30,7 @@
         @MainActor
         struct AppleMotionProvider: BackendFeatures.DeviceMotionSensors {
             private typealias Listener = (
-                interval: TimeInterval, handler: @MainActor (MotionEvent) -> Void
+                interval: TimeInterval, handler: @MainActor (MotionSensorEvent) -> Void
             )
 
             private static let manager = CMMotionManager()
@@ -46,7 +46,7 @@
 
             func startMotionUpdates(
                 _ request: MotionRequest,
-                handler: @escaping @MainActor (MotionEvent) -> Void
+                handler: @escaping @MainActor (MotionSensorEvent) -> Void
             ) -> @MainActor () -> Void {
                 let sensor = request.sensor
                 let (property, isAvailable) = Self.availability(sensor)
@@ -126,7 +126,7 @@
             }
 
             private nonisolated static func deliver(
-                _ sensor: MotionSensorKind, _ event: MotionEvent?, _ error: (any Error)?
+                _ sensor: MotionSensorKind, _ event: MotionSensorEvent?, _ error: (any Error)?
             ) {
                 let event = event ?? error.map { failure(sensor, $0 as NSError) }
                 guard let event else { return }
@@ -139,7 +139,7 @@
 
             private nonisolated static func failure(
                 _ sensor: MotionSensorKind, _ error: NSError
-            ) -> MotionEvent {
+            ) -> MotionSensorEvent {
                 let report = DeviceServiceReport(
                     service: "CMMotionManager", call: "start \(sensor) updates",
                     answer: "\(error.domain) \(error.code)")
@@ -155,11 +155,11 @@
                 MotionVector(x: value.x, y: value.y, z: value.z) * -standardGravity
             }
 
-            private nonisolated static func event(_ data: CMAccelerometerData) -> MotionEvent {
+            private nonisolated static func event(_ data: CMAccelerometerData) -> MotionSensorEvent {
                 .reading(MotionReading(acceleration(data.acceleration), timestamp: data.timestamp))
             }
 
-            private nonisolated static func event(_ data: CMGyroData) -> MotionEvent {
+            private nonisolated static func event(_ data: CMGyroData) -> MotionSensorEvent {
                 let rate = data.rotationRate
                 return .reading(
                     MotionReading(
@@ -167,7 +167,7 @@
             }
 
             #if !os(visionOS)
-                private nonisolated static func event(_ data: CMMagnetometerData) -> MotionEvent {
+                private nonisolated static func event(_ data: CMMagnetometerData) -> MotionSensorEvent {
                     let field = data.magneticField
                     return .reading(
                         MotionReading(
@@ -179,7 +179,7 @@
             // CMAttitude's quaternion turns the device's axes into the reference frame, as this library's
             // does: 30 degrees about x (pitch 0.524) puts up at (0, 0.5, 0.866) on the device.
             // CMAttitude 的四元數與本函式庫相同，把裝置的軸轉到參考座標系：繞 x 軸 30 度(pitch 0.524)時，上方在裝置上是 (0, 0.5, 0.866)。
-            private nonisolated static func event(_ data: CMDeviceMotion) -> MotionEvent {
+            private nonisolated static func event(_ data: CMDeviceMotion) -> MotionSensorEvent {
                 let turned = data.attitude.quaternion
                 let rate = data.rotationRate
                 return .deviceMotion(

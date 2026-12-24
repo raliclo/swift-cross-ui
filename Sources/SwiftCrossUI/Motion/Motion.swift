@@ -200,7 +200,7 @@ public struct MotionRequest: Equatable, Sendable {
 /// What a backend sends a running `MotionUpdates`.
 /// backend 送給執行中之 `MotionUpdates` 的內容。
 /// Only backends need it. 只有 backend 需要它。
-public enum MotionEvent: Equatable, Sendable {
+public enum MotionSensorEvent: Equatable, Sendable {
     /// Of the accelerometer, gyroscope or magnetometer, in this library's units
     /// and axes. 加速度計、陀螺儀或磁力計的讀數，使用本函式庫的單位與座標軸。
     case reading(MotionReading)

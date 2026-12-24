@@ -43,7 +43,7 @@ extension DummyBackend: BackendFeatures.DeviceLocations {
 extension DummyBackend: BackendFeatures.DeviceMotionSensors {
     public func startMotionUpdates(
         _ request: MotionRequest,
-        handler: @escaping @MainActor (MotionEvent) -> Void
+        handler: @escaping @MainActor (MotionSensorEvent) -> Void
     ) -> @MainActor () -> Void {
         if let motionError {
             handler(.failed(motionError))

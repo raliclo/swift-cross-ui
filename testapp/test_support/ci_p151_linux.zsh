@@ -8,7 +8,7 @@
 #   5. files the app may not read: .notAuthorized(.denied), not "unavailable"
 #   6. iio-sensor-proxy calls a screen "normal" in the pose this library reads as y = +9.81: the sign taken
 #      from the hub is the one Linux desktops use
-# Needs sudo, Xvfb, python3, iio-sensor-proxy and the kernel's extra modules; for CI only.
+# Needs sudo, Xvfb, python3, iio-sensor-proxy and the kernel's HID sensor modules; for CI only.
 #   zsh testapp/test_support/ci_p151_linux.zsh testapp/output/P151 OUTPUT_DIR
 #
 # 在 Linux 上以 sensor hub 執行 P151。sweep 的機器沒有 hub,那一列證明「unavailable」。本腳本經由 /dev/uhid 建立一個(p151_uhid.py),由核心自己的 HID sensor driver 轉成

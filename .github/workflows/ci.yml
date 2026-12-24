@@ -1235,7 +1235,7 @@ jobs:
     - name: P151 with a virtual sensor hub (Linux)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P151 ') }}
       run: |
-        sudo apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)" iio-sensor-proxy
+        sudo apt-get install -y --no-install-recommends iio-sensor-proxy
         zsh testapp/test_support/ci_p151_linux.zsh testapp/output/P151 testapp/output/p151-hub
 
     # The runner's user has no password and no fingerprint reader, which is what P148's row in the sweep proves.

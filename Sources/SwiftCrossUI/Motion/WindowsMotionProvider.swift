@@ -19,7 +19,7 @@
 
         public static func start(
             _ request: MotionRequest,
-            handler: @escaping @MainActor (MotionEvent) -> Void
+            handler: @escaping @MainActor (MotionSensorEvent) -> Void
         ) -> @MainActor () -> Void {
             guard request.sensor == .deviceMotion else {
                 let kind =
@@ -39,7 +39,7 @@
         /// Windows 的姿態加上兩個原始感測器；沒有姿態感測器時，只用兩個原始感測器。
         private static func startDeviceMotion(
             _ request: MotionRequest,
-            handler: @escaping @MainActor (MotionEvent) -> Void
+            handler: @escaping @MainActor (MotionSensorEvent) -> Void
         ) -> @MainActor () -> Void {
             var fusion = MotionFusion()
             var hasOrientation = true
@@ -84,7 +84,7 @@
         private static func event(
             _ sensor: MotionSensorKind, _ status: Int32, _ values: [Double], _ time: Double,
             _ report: DeviceServiceReport
-        ) -> MotionEvent {
+        ) -> MotionSensorEvent {
             switch Int(status) {
                 case Int(SCUI_WIN_MOTION_READING):
                     // "The accelerometer would read -1 G on the Z axis" face up, and degrees per second.

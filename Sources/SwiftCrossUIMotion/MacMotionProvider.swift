@@ -39,7 +39,7 @@
 
         func startMotionUpdates(
             _ request: MotionRequest,
-            handler: @escaping @MainActor (MotionEvent) -> Void
+            handler: @escaping @MainActor (MotionSensorEvent) -> Void
         ) -> @MainActor () -> Void {
             guard request.sensor == .deviceMotion else {
                 return Self.start(request, handler: handler)
@@ -68,7 +68,7 @@
         }
 
         private static func start(
-            _ request: MotionRequest, handler: @escaping @MainActor (MotionEvent) -> Void
+            _ request: MotionRequest, handler: @escaping @MainActor (MotionSensorEvent) -> Void
         ) -> @MainActor () -> Void {
             let devices = services(service)
             defer { devices.forEach { IOObjectRelease($0) } }
@@ -133,7 +133,7 @@
         private static let switches = ["SensorPropertyReportingState", "SensorPropertyPowerState"]
 
         private let request: MotionRequest
-        private var handler: (@MainActor (MotionEvent) -> Void)?
+        private var handler: (@MainActor (MotionSensorEvent) -> Void)?
         private let device: IOHIDDevice?
         private nonisolated(unsafe) var driver: io_service_t = 0
         /// The switches as they were before the first run of a sensor, and how many runs it has now.
@@ -147,7 +147,7 @@
 
         init(
             _ service: io_service_t, request: MotionRequest,
-            handler: @escaping @MainActor (MotionEvent) -> Void
+            handler: @escaping @MainActor (MotionSensorEvent) -> Void
         ) {
             self.request = request
             self.handler = handler

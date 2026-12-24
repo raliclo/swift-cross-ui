@@ -162,7 +162,7 @@
     enum LinuxMotionProvider {
         static func start(
             _ request: MotionRequest,
-            handler: @escaping @MainActor (MotionEvent) -> Void
+            handler: @escaping @MainActor (MotionSensorEvent) -> Void
         ) -> @MainActor () -> Void {
             let run = LinuxMotionRun(request) { event in
                 DispatchQueue.main.async { MainActor.assumeIsolated { handler(event) } }
@@ -176,7 +176,7 @@
     /// answer. / 讀取一個要求的感測器，在自己的 queue 上:sensor hub 可能要數毫秒才回答。
     private final class LinuxMotionRun: @unchecked Sendable {
         private let request: MotionRequest
-        private let send: @Sendable (MotionEvent) -> Void
+        private let send: @Sendable (MotionSensorEvent) -> Void
         private let queue = DispatchQueue(label: "SwiftCrossUI.motion")
         // Only on the queue. / 只在 queue 上使用。
         private var timer: (any DispatchSourceTimer)?
@@ -184,7 +184,7 @@
         private var fusion = MotionFusion()
         private var failedSince: TimeInterval?
 
-        init(_ request: MotionRequest, send: @escaping @Sendable (MotionEvent) -> Void) {
+        init(_ request: MotionRequest, send: @escaping @Sendable (MotionSensorEvent) -> Void) {
             self.request = request
             self.send = send
         }

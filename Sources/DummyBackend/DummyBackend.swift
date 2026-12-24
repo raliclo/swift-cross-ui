@@ -362,7 +362,7 @@ public final class DummyBackend:
     @_spi(Backends) public var startedLocationUpdates = 0
     /// The running motion sensors, as above. 執行中的動作感測器，同上。
     @_spi(Backends) public var runningMotionUpdates:
-        [Int: (request: MotionRequest, send: @MainActor (MotionEvent) -> Void)] = [:]
+        [Int: (request: MotionRequest, send: @MainActor (MotionSensorEvent) -> Void)] = [:]
     @_spi(Backends) public var startedMotionUpdates = 0
     /// Thrown instead of starting. 代替啟動而丟出。
     @_spi(Backends) public var motionError: MotionError?

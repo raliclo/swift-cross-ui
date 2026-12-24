@@ -5,7 +5,7 @@
 extension WinUIBackend: BackendFeatures.DeviceMotionSensors {
     public func startMotionUpdates(
         _ request: MotionRequest,
-        handler: @escaping @MainActor (MotionEvent) -> Void
+        handler: @escaping @MainActor (MotionSensorEvent) -> Void
     ) -> @MainActor () -> Void {
         WindowsMotionProvider.start(request, handler: handler)
     }

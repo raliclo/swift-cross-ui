@@ -8,7 +8,7 @@ let motionLogger = Logger(label: "SwiftCrossUIMotion")
 /// 一種動作感測器，以及它的一筆讀數是什麼。
 public struct MotionSensor<Reading: Sendable>: Sendable {
     let kind: MotionSensorKind
-    let reading: @Sendable (MotionEvent) -> Reading?
+    let reading: @Sendable (MotionSensorEvent) -> Reading?
 }
 
 extension MotionSensor where Reading == MotionReading {
@@ -116,13 +116,13 @@ public struct MotionUpdates<Element: Sendable>: AsyncSequence, Sendable {
 @MainActor
 private final class MotionSession<Element: Sendable> {
     private let continuation: AsyncThrowingStream<Element, any Error>.Continuation
-    private let reading: @Sendable (MotionEvent) -> Element?
+    private let reading: @Sendable (MotionSensorEvent) -> Element?
     private var stopUpdates: (@MainActor () -> Void)?
     private var isStopped = false
 
     init(
         _ continuation: AsyncThrowingStream<Element, any Error>.Continuation,
-        reading: @escaping @Sendable (MotionEvent) -> Element?
+        reading: @escaping @Sendable (MotionSensorEvent) -> Element?
     ) {
         self.continuation = continuation
         self.reading = reading

@@ -34,7 +34,7 @@ extension AndroidBackend: BackendFeatures.DeviceMotionSensors {
 
     public func startMotionUpdates(
         _ request: MotionRequest,
-        handler: @escaping @MainActor (MotionEvent) -> Void
+        handler: @escaping @MainActor (MotionSensorEvent) -> Void
     ) -> @MainActor () -> Void {
         let package = Self.activity.getPackageName()
         let types = Self.types(request.sensor)
@@ -87,10 +87,10 @@ extension AndroidBackend: BackendFeatures.DeviceMotionSensors {
     final class AndroidMotionRun {
         var motion: OpaquePointer?
         private let sensor: MotionSensorKind
-        private let handler: @MainActor (MotionEvent) -> Void
+        private let handler: @MainActor (MotionSensorEvent) -> Void
         private var fusion = MotionFusion()
 
-        init(_ sensor: MotionSensorKind, handler: @escaping @MainActor (MotionEvent) -> Void) {
+        init(_ sensor: MotionSensorKind, handler: @escaping @MainActor (MotionSensorEvent) -> Void) {
             self.sensor = sensor
             self.handler = handler
         }
