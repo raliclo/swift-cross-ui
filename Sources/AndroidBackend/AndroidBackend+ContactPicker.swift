@@ -207,7 +207,7 @@ private final class ContactPicking {
             guard let uri = AndroidBackend.chosenURIs(in: result).first, !isDismissed else {
                 // Back out of a further picker keeps what was chosen before it.
                 // 從後續的選擇器返回時，保留先前選好的內容。
-                isDismissed || chosen.isEmpty ? onFinished(.success([])) : offerMore()
+                if isDismissed || chosen.isEmpty { onFinished(.success([])) } else { offerMore() }
                 return
             }
             switch AndroidBackend.contacts(at: uri) {
