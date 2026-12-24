@@ -1477,6 +1477,11 @@ jobs:
       shell: bash
       run: zsh testapp/test_support/ci_group.zsh --windows P1-P10
 
+    # Diagnosis only, not for develop. 只供診斷，不進 develop。
+    - name: P2 launch crash (diagnosis)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P1-P10,') }}
+      run: ./testapp/test_support/ci_p2_launch_crash.ps1
+
     - name: P11-P20
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P11-P20,') }}
       shell: bash
