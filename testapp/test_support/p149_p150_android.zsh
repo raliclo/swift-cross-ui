@@ -30,6 +30,8 @@ screen() {
 }
 words() { screen | grep -oE '(text|content-desc)="[^"]+"' | sort -u | head -40; } # what is on screen / 畫面上的文字
 shot() { "${adb[@]}" exec-out screencap -p > "$output/screenshots/p149-p150-android-$1.png"; }
+# Nodes at one place count once: an item and its parts share a description on API 37.
+# 同一位置的節點只算一次：在 API 37 上，項目與它的各部分有相同的描述。
 # Taps the node whose text or description matches, waiting for it. / 等待並點按文字或描述相符的節點。
 tap() { # extended regular expression of a whole text, which match (1)
     # `.*` must stay inside one attribute: the dump is a single line. / `.*` 必須留在同一個屬性內:dump 只有一行。
@@ -37,7 +39,7 @@ tap() { # extended regular expression of a whole text, which match (1)
     for i in {1..12}; do
         ui="$(screen)"
         bounds="$(print -r -- "$ui" | grep -oiE "(text|content-desc)=\"($pattern)\"[^>]*bounds=\"[^\"]*\"" \
-            | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | awk '!seen[$0]++' | sed -n "${2:-1}p")"
+            | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | awk -F'[][,]' '!seen[int($2 / 300) "," int($3 / 200)]++' | sed -n "${2:-1}p")"
         if [ -n "$bounds" ]; then
             local -a n=(${(s:,:)${${bounds//\[/}//\]/,}})
             "${adb[@]}" shell input tap $(( (n[1] + n[3]) / 2 )) $(( (n[2] + n[4]) / 2 ))
@@ -98,7 +100,7 @@ if (( ${apps[(Ie)P149]} )); then
     item='Photo taken on.*|Photo .*|Media taken on.*'
     run_app p149-choose P149 one=640x480,several=640x480+4000x3000,cancelled \
         "screen > '$output/p149-picker.xml'; tap '$item' 3" \
-        "tap '$item' 1; tap '$item' 3; shot p149-chosen; tap 'Add.*|Done.*'" back
+        "tap '$item' 3; tap '$item' 1; shot p149-chosen; tap 'Add.*|Done.*'" back
     expect p149-choose 'P149 PASS'
     run_app p149-wrong P149 one=800x600 "tap '$item' 1"
     expect p149-wrong 'P149 FAIL .*4000x3000'
