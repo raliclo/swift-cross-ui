@@ -84,7 +84,14 @@ extension WinUIBackend: BackendFeatures.Cursors {
     /// **尚未確定：**只設在 target 上是否就夠了。顯示箭頭的那次「只設 target」執行，輸入被前方一個提權視窗
     /// 無聲丟棄(見 testapp/enable_input.zsh),而該版本的乾淨重跑也同樣被擋住。保留走訪，因為它是被看到有效的版本。
     static func applyCursor(_ shape: InputSystemCursorShape, under element: WinUI.UIElement) {
-        element.protectedCursor = try! InputSystemCursor.create(shape)
+        // Only when it differs. P72 updates on every frame, and assigning the same shape each time left the
+        // arrow showing over its mesh view (CI runs 51517314959, 51580391622).
+        // 只在不同時才設定。P72 每一幀都更新，而每次重設相同形狀會讓它的 mesh view 一直顯示箭頭
+        // (CI run 51517314959、51580391622)。
+        let same = (element.protectedCursor as? InputSystemCursor)?.cursorShape == shape
+        if !same {
+            element.protectedCursor = try! InputSystemCursor.create(shape)
+        }
         for child in scuiChildren(of: element) {
             if let nested = child as? WinUIFeatureTarget, nested.cursorShape != nil { continue }
             applyCursor(shape, under: child)
