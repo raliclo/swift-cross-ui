@@ -117,4 +117,152 @@ struct TabViewTests {
         })
         #expect(ideal.size == ViewSize(80, 40))
     }
+
+    // MARK: A tab the user leaves / 使用者離開的分頁
+
+    final class Events {
+        var log: [String] = []
+        var counters: [String: Binding<Int>] = [:]
+    }
+
+    /// A page with state of its own; the state is reached through `events`.
+    /// 有自己狀態的頁面；狀態經由 `events` 取得。
+    struct Page: View {
+        var name: String
+        var events: Events
+        @State var count = 0
+
+        var body: some View {
+            let _ = events.counters[name] = $count
+            Text("\(name) \(count)")
+                .task {
+                    events.log.append("start \(name)")
+                    while !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000) }
+                    events.log.append("stop \(name)")
+                }
+                .onAppear { events.log.append("appear \(name)") }
+                .onDisappear { events.log.append("leave \(name)") }
+        }
+    }
+
+    private struct Host<V: View> {
+        var node: ViewGraphNode<V, DummyBackend>
+        @MainActor func show(_ view: V) {
+            _ = node.computeLayout(
+                with: view, proposedSize: ProposedViewSize(300, 200), environment: ViewGraphHelpers.environment
+            )
+            _ = node.commit()
+        }
+        @MainActor var texts: [String] {
+            func all(_ widget: DummyBackend.Widget) -> [String] {
+                ((widget as? DummyBackend.TextView).map { [$0.content] } ?? [])
+                    + widget.getChildren().flatMap(all)
+            }
+            return all(node.widget)
+        }
+    }
+
+    private func settle() async throws { try await Task.sleep(nanoseconds: 60_000_000) }
+
+    @Test("A tab keeps its state while another is shown, and hears that it left and returned")
+    func keepsState() async throws {
+        let events = Events()
+        func tabs(_ selected: String) -> TabView {
+            TabView(selection: Selection(selected).binding) {
+                Tab("A", value: "a") { Page(name: "a", events: events) }
+                Tab("B", value: "b") { Page(name: "b", events: events) }
+            }
+        }
+        let host = Host(node: ViewGraphHelpers.committedNode(
+            for: tabs("a"), proposedSize: ProposedViewSize(300, 200)
+        ))
+        try await settle()
+        #expect(events.log == ["appear a", "start a"])
+        events.counters["a"]?.wrappedValue = 7
+        try await settle()
+
+        host.show(tabs("b"))
+        try await settle()
+        #expect(host.texts == ["b 0"])
+        #expect(Set(events.log.dropFirst(2)) == ["appear b", "start b", "leave a", "stop a"])
+        // Changed while nobody sees it. / 在沒有人看見時改變。
+        events.counters["a"]?.wrappedValue = 1_000_008
+        try await settle()
+        #expect(host.texts == ["b 0"])
+
+        events.log = []
+        host.show(tabs("a"))
+        try await settle()
+        #expect(host.texts == ["a 1000008"])
+        #expect(Set(events.log) == ["appear a", "start a", "leave b", "stop b"])
+        #expect(events.log.count == 4)
+    }
+
+    @Test("Taking the tab view down says goodbye once to each tab")
+    func leavesOnce() async throws {
+        let events = Events()
+        func tabs(_ selected: Int) -> TabView {
+            TabView(selection: Selection(selected).binding) {
+                Tab("A") { Page(name: "a", events: events) }
+                Tab("B") { Page(name: "b", events: events) }
+            }
+        }
+        var host: Host<TabView>? = Host(node: ViewGraphHelpers.committedNode(
+            for: tabs(0), proposedSize: ProposedViewSize(300, 200)
+        ))
+        host?.show(tabs(1))
+        try await settle()
+        events.counters = [:]
+        host = nil
+        try await settle()
+        #expect(events.log.filter { $0 == "leave a" }.count == 1)
+        #expect(events.log.filter { $0 == "leave b" }.count == 1)
+    }
+
+    @Test("A tab view inside a tab: its page leaves and returns with the outer tab")
+    func nested() async throws {
+        let events = Events()
+        func tabs(_ selected: Int) -> TabView {
+            TabView(selection: Selection(selected).binding) {
+                Tab("Outer A") {
+                    TabView { Tab("Inner") { Page(name: "inner", events: events) } }
+                }
+                Tab("Outer B") { Text("B") }
+            }
+        }
+        let host = Host(node: ViewGraphHelpers.committedNode(
+            for: tabs(0), proposedSize: ProposedViewSize(300, 200)
+        ))
+        events.counters["inner"]?.wrappedValue = 3
+        try await settle()
+        host.show(tabs(1))
+        try await settle()
+        host.show(tabs(0))
+        try await settle()
+        #expect(host.texts == ["inner 3"])
+        #expect(events.log.filter { !$0.hasPrefix("st") } == ["appear inner", "leave inner", "appear inner"])
+    }
+
+    @Test("A removed tab is forgotten; a tab with a value keeps its state when others go")
+    func removedTabs() async throws {
+        let events = Events()
+        func tabs(_ names: [String], _ selected: String) -> TabView {
+            TabView(selection: Selection(selected).binding) {
+                for name in names { Tab(name, value: name) { Page(name: name, events: events) } }
+            }
+        }
+        let host = Host(node: ViewGraphHelpers.committedNode(
+            for: tabs(["a", "b", "c"], "a"), proposedSize: ProposedViewSize(300, 200)
+        ))
+        events.counters["a"]?.wrappedValue = 1
+        host.show(tabs(["a", "b", "c"], "c"))
+        events.counters["c"]?.wrappedValue = 2
+        try await settle()
+        host.show(tabs(["b", "c"], "c"))
+        #expect(host.texts == ["c 2"])
+        host.show(tabs(["a", "b", "c"], "a"))
+        #expect(host.texts == ["a 0"])
+        host.show(tabs(["a", "b", "c"], "c"))
+        #expect(host.texts == ["c 2"])
+    }
 }

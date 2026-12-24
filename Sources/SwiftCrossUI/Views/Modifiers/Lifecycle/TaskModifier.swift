@@ -45,6 +45,12 @@ extension View {
 
 struct TaskModifier<Id: Equatable, Content: View> {
     @State var task: Task<(), any Error>? = nil
+    /// In a box, so writing it asks for no update. / 放在 box 裡，寫入時不要求更新。
+    @State var stopped = TaskStopped()
+
+    /// Counts the returns to a page that was kept; each starts the task again.
+    /// 計算回到被保留頁面的次數；每次都重新開始任務。
+    @State var returns = 0
 
     var id: Id
     var content: Content
@@ -54,13 +60,34 @@ struct TaskModifier<Id: Equatable, Content: View> {
 
 extension TaskModifier: View {
     var body: some View {
-        content.onChange(of: id, initial: true) {
+        content.onChange(of: TaskRun(id: id, returns: returns), initial: true) {
+            // On a page the user has left, the task waits for the page. / 使用者已離開的頁面上，任務等頁面回來。
+            guard !stopped.value else { return }
             task?.cancel()
             task = Task(priority: priority) {
                 await action()
             }
+        }.onAppear {
+            // Back on screen with its node kept (`ViewAppearance`). / 節點保留、回到畫面上。
+            guard stopped.value else { return }
+            stopped.value = false
+            returns += 1
         }.onDisappear {
+            stopped.value = true
             task?.cancel()
         }
     }
+}
+
+/// What a task belongs to: when this changes, a new one starts.
+/// 任務所屬的對象：它改變時就開始新的任務。
+struct TaskRun<Id: Equatable>: Equatable {
+    var id: Id
+    var returns: Int
+}
+
+@MainActor
+final class TaskStopped {
+    var value = false
+    nonisolated init() {}
 }

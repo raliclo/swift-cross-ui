@@ -29,7 +29,7 @@ struct OnRemoteNotificationView<Content: View>: View {
         let _ = listener.action = action
         content
             .onAppear { listener.start() }
-            .onDisappear { listener.stop() }
+            .onRemoval { listener.stop() }  // a page in the background still listens / 背景中的頁面仍要聆聽
     }
 }
 

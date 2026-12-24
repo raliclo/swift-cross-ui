@@ -339,44 +339,229 @@ struct TabSelection {
     }
 }
 
-/// The selected tab's content.
+/// The selected tab's content, with the other opened tabs kept behind it.
 ///
-/// Only the selected tab is built, and it is built under its own identity.
+/// As in SwiftUI, a tab is built the first time it is shown and stays in the view
+/// graph from then on, so a half-filled form or a scroll position survives a
+/// switch away and back. Only the selected tab's widget is in the container and
+/// only it is laid out; the others hear through ``ViewAppearance`` that they left,
+/// which runs their `onDisappear` and stops their `task`s, and `onAppear` when
+/// they return. State that changes in a tab nobody sees is laid out when it comes
+/// back.
 ///
-/// SwiftUI keeps every tab alive, so a half-filled form or a scroll position
-/// survives a switch away and back. This does not: the unselected tabs are not
-/// in the view graph, so their state is rebuilt when they return. Written down
-/// rather than left to be discovered, because it is the difference people notice
-/// first and it is not visible in a screenshot.
+/// Every tab's content is an `AnyView`, which keeps its node whenever the wrapped
+/// type matches, so each tab needs a node of its own: two tabs whose content is
+/// the same view type would otherwise share one `@State`.
 ///
-/// The content sits in a `ForEach` keyed by the selected index, so switching
-/// tabs replaces the node rather than handing it to the new tab. Every tab's
-/// content is an `AnyView`, and an `AnyView` keeps its node whenever the wrapped
-/// type matches -- two tabs whose content is the same view type would otherwise
-/// share one `@State`.
+/// 被選取分頁的內容，其他開啟過的分頁保留在背後。與 SwiftUI 相同：分頁在第一次顯示時建構，此後留在 view graph 中，因此填到一半的表單或
+/// 捲動位置能在切走再切回之後留存。容器中只有被選取分頁的 widget,也只排版它；其他分頁經由 ``ViewAppearance`` 得知自己離開了，因而執行
+/// `onDisappear` 並停止 `task`,回來時執行 `onAppear`。沒有人看見的分頁中改變的狀態，在它回來時才排版。
 ///
-/// 被選取分頁的內容。只有被選取的分頁會被建構，而且以它自己的身分建構。
-///
-/// SwiftUI 會讓每個分頁保持存活，因此填到一半的表單或捲動位置能在切走再切回之後留存。此處則否：未選取的分頁不在
-/// view graph 中，其狀態會在回到該分頁時重新建構。此事明白記錄而非留待日後發現，因為它是使用者最先察覺的差異，而截圖看不出來。
-///
-/// 內容放在一個以「被選取的索引」為鍵的 `ForEach` 中，因此切換分頁會換掉節點，而不是把它交給新的分頁。每個分頁的內容都是
-/// `AnyView`,而 `AnyView` 只要包裝的型別相同就保留原節點——否則兩個內容為同一種 view 型別的分頁會共用同一份 `@State`。
-struct TabPage: View {
+/// 每個分頁的內容都是 `AnyView`,而 `AnyView` 只要包裝的型別相同就保留原節點，所以每個分頁都要有自己的節點，否則兩個內容為同一種 view
+/// 型別的分頁會共用同一份 `@State`。
+struct TabPage: TypeSafeView {
+    typealias PageContent = VStack<TupleView1<AnyView>>
+
     var tabs: [Tab]
     var selected: Int
 
-    var body: some View {
-        VStack(spacing: 0) {
-            if tabs.isEmpty {
-                Text("No tabs")
-            } else {
-                ForEach([selected], id: \.self) { index in
-                    tabs[index].content
-                }
-            }
+    var body = EmptyView()
+
+    init(tabs: [Tab], selected: Int) {
+        self.tabs = tabs
+        self.selected = selected
+    }
+
+    /// What a kept tab is found by. 用來找到被保留分頁的鍵。
+    enum Key: Hashable {
+        case value(AnyHashable)
+        /// A tab without a value, or with one another tab already has.
+        /// 沒有值的分頁，或其值已被另一個分頁使用。
+        case index(Int)
+    }
+
+    static func keys(of tabs: [Tab]) -> [Key] {
+        var seen = Set<AnyHashable>()
+        return tabs.enumerated().map { index, tab in
+            if let value = tab.value, seen.insert(value).inserted { .value(value) } else { .index(index) }
         }
     }
+
+    fileprivate var selectedKey: Key {
+        tabs.isEmpty ? .index(0) : Self.keys(of: tabs)[selected]
+    }
+
+    fileprivate var content: PageContent {
+        let content = tabs.isEmpty ? AnyView(Text("No tabs")) : tabs[selected].content
+        return VStack(spacing: 0) { content }
+    }
+
+    func children<Backend: BaseAppBackend>(
+        backend: Backend,
+        snapshots: [ViewGraphSnapshotter.NodeSnapshot]?,
+        environment: EnvironmentValues
+    ) -> TabPageChildren {
+        TabPageChildren(
+            view: self,
+            backend: backend,
+            snapshot: snapshots?.first,
+            environment: environment
+        )
+    }
+
+    func asWidget<Backend: BaseAppBackend>(
+        _ children: TabPageChildren,
+        backend: Backend
+    ) -> Backend.Widget {
+        backend.createContainer()
+    }
+
+    func computeLayout<Backend: BaseAppBackend>(
+        _ widget: Backend.Widget,
+        children: TabPageChildren,
+        proposedSize: ProposedViewSize,
+        environment: EnvironmentValues,
+        backend: Backend
+    ) -> ViewLayoutResult {
+        let page = children.page(for: self, backend: backend, environment: environment)
+        children.current = page
+        let result = page.node.computeLayout(
+            with: content,
+            proposedSize: proposedSize,
+            environment: page.environment(in: environment)
+        )
+        return ViewLayoutResult(size: result.size, childResults: [result])
+    }
+
+    func commit<Backend: BaseAppBackend>(
+        _ widget: Backend.Widget,
+        children: TabPageChildren,
+        layout: ViewLayoutResult,
+        environment: EnvironmentValues,
+        backend: Backend
+    ) {
+        let current = children.current
+        if children.committed !== current {
+            if children.committed != nil {
+                backend.remove(childAt: 0, from: widget)
+            }
+            backend.insert(current.node.widget.into(), into: widget, at: 0)
+            children.committed = current
+        }
+        children.forgetTabs(notIn: tabs)
+        _ = current.node.commit()
+        backend.setPosition(ofChildAt: 0, in: widget, to: .zero)
+        backend.setSize(of: widget, to: layout.size.vector)
+        // The page that appears first, then the one that left, as in SwiftUI.
+        // 先是出現的頁面，再來才是離開的頁面，與 SwiftUI 相同。
+        current.appearance.setShown(true)
+        for page in children.pages.values where page !== current {
+            page.appearance.setShown(false)
+        }
+    }
+}
+
+/// One opened tab. 一個開啟過的分頁。
+@MainActor
+final class KeptTabPage {
+    let node: AnyViewGraphNode<TabPage.PageContent>
+    let appearance: ViewAppearance
+
+    init<Backend: BaseAppBackend>(
+        content: TabPage.PageContent,
+        backend: Backend,
+        snapshot: ViewGraphSnapshotter.NodeSnapshot?,
+        environment: EnvironmentValues
+    ) {
+        appearance = ViewAppearance(inside: environment.viewAppearance)
+        node = AnyViewGraphNode(
+            for: content,
+            backend: backend,
+            snapshot: snapshot,
+            environment: environment.with(\.viewAppearance, appearance)
+        )
+    }
+
+    /// The environment the page is laid out in. While another tab is shown, a
+    /// change of its size stays its own: nothing around it has to move.
+    /// 頁面排版所用的環境。顯示其他分頁時，它的尺寸改變只關它自己的事：周圍沒有東西需要移動。
+    func environment(in environment: EnvironmentValues) -> EnvironmentValues {
+        let onResize = environment.onResize
+        return environment
+            .with(\.viewAppearance, appearance)
+            .with(\.onResize) { [weak self] size in
+                guard let self else { return }
+                if self.appearance.isShown {
+                    onResize(size)
+                } else {
+                    // Commits the layout just computed, which also clears the cached
+                    // ones, so the page's next view is not skipped.
+                    // commit 剛算出的排版，同時清掉快取的排版，頁面的下一個 view 才不會被略過。
+                    _ = self.node.commit()
+                }
+            }
+    }
+}
+
+final class TabPageChildren: ViewGraphNodeChildren {
+    /// Every tab opened so far that still exists. 到目前為止開啟過且仍存在的分頁。
+    fileprivate(set) var pages: [TabPage.Key: KeptTabPage] = [:]
+    fileprivate var tabCount: Int
+    /// The page of the latest layout. 最近一次排版的頁面。
+    fileprivate var current: KeptTabPage
+    /// The page whose widget is in the container. 其 widget 位於容器中的頁面。
+    fileprivate var committed: KeptTabPage?
+
+    init<Backend: BaseAppBackend>(
+        view: TabPage,
+        backend: Backend,
+        snapshot: ViewGraphSnapshotter.NodeSnapshot?,
+        environment: EnvironmentValues
+    ) {
+        tabCount = view.tabs.count
+        current = KeptTabPage(
+            content: view.content,
+            backend: backend,
+            snapshot: snapshot,
+            environment: environment
+        )
+        pages[view.selectedKey] = current
+    }
+
+    fileprivate func page<Backend: BaseAppBackend>(
+        for view: TabPage,
+        backend: Backend,
+        environment: EnvironmentValues
+    ) -> KeptTabPage {
+        // An index names another tab once tabs come or go, so only the page on
+        // screen keeps its node then, as it did before. Give the tabs values to
+        // keep them all.
+        // 分頁增減之後，同一個索引指的是另一個分頁，所以那時只有畫面上的頁面保留節點，與以前相同。要全部保留，請為分頁指定值。
+        if view.tabs.count != tabCount {
+            tabCount = view.tabs.count
+            pages = pages.filter { key, page in
+                if case .index = key { page === current } else { true }
+            }
+        }
+        let key = view.selectedKey
+        if let page = pages[key] { return page }
+        let page = KeptTabPage(
+            content: view.content,
+            backend: backend,
+            snapshot: nil,
+            environment: environment
+        )
+        pages[key] = page
+        return page
+    }
+
+    fileprivate func forgetTabs(notIn tabs: [Tab]) {
+        let keys = Set(TabPage.keys(of: tabs))
+        pages = pages.filter { keys.contains($0.key) || $0.value === current }
+    }
+
+    var widgets: [AnyWidget] { [current.node.widget] }
+    var erasedNodes: [ErasedViewGraphNode] { [ErasedViewGraphNode(wrapping: current.node)] }
 }
 
 /// A tab view on the backend's native control. 使用 backend 原生控制項的 tab view。
