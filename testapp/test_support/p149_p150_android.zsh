@@ -28,6 +28,7 @@ screen() {
     "${adb[@]}" shell uiautomator dump /sdcard/p149.xml >/dev/null 2>&1
     "${adb[@]}" exec-out cat /sdcard/p149.xml 2>/dev/null
 }
+words() { screen | grep -oE '(text|content-desc)="[^"]+"' | sort -u | head -40; } # what is on screen / 畫面上的文字
 shot() { "${adb[@]}" exec-out screencap -p > "$output/screenshots/p149-p150-android-$1.png"; }
 # Taps the node whose text or description matches, waiting for it. / 等待並點按文字或描述相符的節點。
 tap() { # extended regular expression of a whole text, which match (1)
@@ -125,9 +126,9 @@ if (( ${apps[(Ie)P150]} )); then
     bartolo=Bartolo_Testperson/15550101
     if (( level >= 37 )); then
         run_app p150-choose P150 "one=$aurelia,several=$aurelia+$bartolo/bartolo@example.com,emails=Cosima_Testperson//cosima@example.com,cancelled" \
-            "screen > '$output/p150-picker.xml'; tap 'Aurelia Testperson'; tap 'Done|Add.*|Select.*|Share.*'" \
-            "tap 'Aurelia Testperson'; tap 'Bartolo Testperson'; shot p150-both; tap 'Done|Add.*|Select.*|Share.*'" \
-            "tap 'Cosima Testperson|cosima@example.com'; tap 'Done|Add.*|Select.*|Share.*'" back
+            "words; tap 'Aurelia Testperson'; words; tap 'Done|Add.*|Share.*'" \
+            "tap 'Aurelia Testperson'; tap 'Bartolo Testperson'; shot p150-both; tap 'Done|Add.*|Share.*'" \
+            "tap 'Cosima Testperson|cosima@example.com'; tap 'Done|Add.*|Share.*'" back
     else
         run_app p150-choose P150 "one=$aurelia,several=$aurelia+$bartolo/,phones=Aurelia_Testperson/15550100/,cancelled" \
             "screen > '$output/p150-picker.xml'; tap 'Aurelia Testperson'; shot p150-more; tap 'Add e-mail'; tap 'Aurelia Testperson'" \
@@ -136,7 +137,7 @@ if (( ${apps[(Ie)P150]} )); then
     fi
     expect p150-choose 'P150 PASS'
     run_app p150-wrong P150 phones=Aurelia_Testperson/15550100/ \
-        "tap 'Bartolo Testperson'; (( level >= 37 )) && tap 'Done|Add.*|Select.*|Share.*'"
+        "tap 'Bartolo Testperson'; (( level >= 37 )) && tap 'Done|Add.*|Share.*'"
     expect p150-wrong 'P150 FAIL .*Bartolo'
 fi
 exit $(( failures > 0 ))
