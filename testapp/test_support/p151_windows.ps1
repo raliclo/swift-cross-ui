@@ -97,11 +97,11 @@ call "$studio\VC\Auxiliary\Build\vcvars64.bat" 10.0.26100.0 >nul || exit /b 1
 cd /d "$source" || exit /b 1
 cl /nologo /LD /MT /O2 /W3 /EHsc $define $include *.cpp /Fe:SensorsComboDriver.dll /link $libraries || exit /b 1
 cl /nologo /MT /O2 "$here\p151_add_device.c" /Fe:add_device.exe /link setupapi.lib newdev.lib || exit /b 1
-where signtool
+exit /b 0
 "@ | Set-Content -Encoding ascii (Join-Path $work 'build.cmd')
 cmd /c (Join-Path $work 'build.cmd') | Tee-Object (Join-Path $Out 'driver-build.log')
 if ($LASTEXITCODE) { throw 'the driver did not build' }
-$signtool = (Get-Content (Join-Path $Out 'driver-build.log') | Where-Object { $_ -match 'signtool\.exe$' } | Select-Object -First 1).Trim()
+$signtool = "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe"
 
 # A package of its own: Inf2Cat takes every file of the folder. / 自己的目錄:Inf2Cat 會納入目錄中的每個檔案。
 $install = Join-Path $work 'package'; New-Item -ItemType Directory -Force $install | Out-Null

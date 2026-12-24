@@ -73,7 +73,7 @@ while read -r at _ _ count _; do
     [[ "$at" > "$verdict" ]] && (( ${#after} < 8 )) && after+=($count)
 done < <(grep -a "asked for" "$out/hub-poses.log")
 print "verdict at $verdict; readings the hub was asked for: $before before it, then each second: $after"
-if (( before > 100 && ${#after} == 8 )) && [[ "${(u)after}" == 0 ]]; then
+if (( before > 100 && ${#after} == 8 && ${(j:+:)after} == 0 )); then
     print "ok: the hub is no longer read, while the app runs on"
 else
     print "::error::the hub is still being read"; failures=$((failures + 1)); tail -20 "$out/hub-poses.log"
@@ -101,7 +101,7 @@ expect refused.log 'in_accel_x_raw -> Permission denied'
 print "== 6. what iio-sensor-proxy calls the same sign"
 hub upright
 sudo systemctl restart iio-sensor-proxy; sleep 2
-timeout 6 monitor-sensor --accel > "$out/proxy.log" 2>&1
+sudo timeout 6 monitor-sensor --accel > "$out/proxy.log" 2>&1  # polkit lets only a local session claim it / polkit 只允許本機 session 取用
 head -5 "$out/proxy.log"
 expect proxy.log 'orientation: normal'
 unhub
