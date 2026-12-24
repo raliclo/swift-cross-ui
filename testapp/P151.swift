@@ -251,8 +251,9 @@ struct P151View: View {
         let rotation = P151Raw("gyroscope", .gyroscope) { $0.timestamp }.start()
         let field = P151Raw("magnetometer", .magnetometer) { $0.timestamp }.start()
         let motion = P151Motion("deviceMotion", .deviceMotion) { $0.timestamp }.start()
-        // Two whole rounds of sixteen seconds, wherever they begin. / 不論從哪裡開始，都是完整的兩輪，每輪十六秒。
-        await sleep(36)
+        // A round is sixteen seconds; wherever this begins, it holds A, B and at least nine seconds of C in a row.
+        // 一輪十六秒；不論從哪裡開始，都包含 A、B 與至少連續九秒的 C。
+        await sleep(24)
 
         check("accelerometer", acceleration.readings.map(\.vector), within: 0.15, \.acceleration, &failures)
         check("gyroscope", rotation.readings.map(\.vector), within: 0.03, \.rotation, &failures)

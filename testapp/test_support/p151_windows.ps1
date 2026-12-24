@@ -106,7 +106,10 @@ $signtool = "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.0.26100.0\x64\signt
 # A package of its own: Inf2Cat takes every file of the folder. / 自己的目錄:Inf2Cat 會納入目錄中的每個檔案。
 $install = Join-Path $work 'package'; New-Item -ItemType Directory -Force $install | Out-Null
 Copy-Item (Join-Path $source 'SensorsComboDriver.dll') $install
+# What stampinf does in a WDK build; Inf2Cat refuses a month of one digit (22.9.6). / WDK 建置中由 stampinf 所做的事;Inf2Cat 不接受一位數的月份。
 $inf = [IO.File]::ReadAllText((Join-Path $source 'SensorsComboDriver.inx')).Replace('$ARCH$', 'amd64').Replace('$UMDFVERSION$', '2.33.0')
+if (-not $inf.Contains('8/29/2014,2.00.00.03')) { throw 'the sample has another DriverVer' }
+$inf = $inf.Replace('8/29/2014,2.00.00.03', '08/29/2014,2.0.0.3')
 [IO.File]::WriteAllText((Join-Path $install 'SensorsComboDriver.inf'), $inf)
 $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=P151 test driver' -CertStoreLocation Cert:\LocalMachine\My
 foreach ($store in 'Root', 'TrustedPublisher') {
