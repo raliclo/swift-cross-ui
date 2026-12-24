@@ -23,16 +23,18 @@ shot() { screencapture -x "$out/$1.png"; }
 key() { osascript -e "tell application \"System Events\" to key code $1"; }
 # macOS' own questions, always in the same place at 1920x1080. / macOS 自己的詢問，在 1920x1080 下位置固定。
 allow_contacts() { see at 1018 356; }
-allow_control() { see at 1047 445; }
-# Searches for a name and clicks the first row, which stays in one place in the popover.
-# 搜尋名稱並點擊第一列，它在 popover 中的位置固定。
+allow_control() { see at 1018 420; }
+# Searches for a name and clicks the first row; both stay in one place in the popover. After a choice the
+# search field has no focus, so it is clicked first. / 搜尋名稱並點擊第一列，兩者在 popover 中的位置固定。選擇之後搜尋欄沒有焦點，所以先點擊它。
 person() {
+    see window debugTarget 306 35; sleep 0.5
     osascript -e 'tell application "System Events" to keystroke "a" using command down' \
         -e "delay 0.3" -e "tell application \"System Events\" to keystroke \"$1\""
     sleep 2; shot "$name-$number-$1"; see window debugTarget 230 82; sleep 2
 }
 photo() { see color debugTarget $1; sleep 1.5; }
-confirm() { shot "$name-$number-chosen"; see color debugTarget 0088ff; }
+# The rightmost button of the picker's bottom bar. / 選擇器底部列最右邊的按鈕。
+confirm() { shot "$name-$number-chosen"; see window debugTarget 711 511; }
 bundle() { # executable, a word of its own -> prints the path inside its bundle
     local root="$out/${1:t}-$2.app"
     rm -rf "$root"; mkdir -p "$root/Contents/MacOS"
