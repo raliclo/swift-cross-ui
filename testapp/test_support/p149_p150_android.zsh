@@ -30,8 +30,6 @@ screen() {
 }
 words() { screen | grep -oE '(text|content-desc)="[^"]+"' | sort -u | head -40; } # what is on screen / 畫面上的文字
 shot() { "${adb[@]}" exec-out screencap -p > "$output/screenshots/p149-p150-android-$1.png"; }
-# Nodes at one place count once: an item and its parts share a description on API 37.
-# 同一位置的節點只算一次：在 API 37 上，項目與它的各部分有相同的描述。
 # Taps the node whose text or description matches, waiting for it. / 等待並點按文字或描述相符的節點。
 tap() { # extended regular expression of a whole text, which match (1)
     # `.*` must stay inside one attribute: the dump is a single line. / `.*` 必須留在同一個屬性內:dump 只有一行。
@@ -39,7 +37,7 @@ tap() { # extended regular expression of a whole text, which match (1)
     for i in {1..12}; do
         ui="$(screen)"
         bounds="$(print -r -- "$ui" | grep -oiE "(text|content-desc)=\"($pattern)\"[^>]*bounds=\"[^\"]*\"" \
-            | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | awk -F'[][,]' '!seen[int($2 / 300) "," int($3 / 200)]++' | sed -n "${2:-1}p")"
+            | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | awk '!seen[$0]++' | sed -n "${2:-1}p")"
         if [ -n "$bounds" ]; then
             local -a n=(${(s:,:)${${bounds//\[/}//\]/,}})
             "${adb[@]}" shell input tap $(( (n[1] + n[3]) / 2 )) $(( (n[2] + n[4]) / 2 ))
@@ -52,8 +50,29 @@ tap() { # extended regular expression of a whole text, which match (1)
     print -r -- "$ui" | grep -oE '(text|content-desc)="[^"]+"' | sort -u | head -40
     return 1
 }
+# Taps the photo in that column (1 to 3) of the picker's first row, by the middle of its node: on API 37 a
+# photo and its parts share a description, so counting them misleads.
+# 點按選擇器第一列中該欄(1 到 3)的照片，依節點的中心判斷：在 API 37 上，照片與它的各部分有相同的描述，用數的會出錯。
+photo() {
+    local i spot nodes width="$("${adb[@]}" shell wm size | tr -d '\r' | grep -oE '[0-9]+x' | tail -1)"
+    for i in {1..12}; do
+        nodes="$(screen | grep -oE 'content-desc="(Selected )?(Photo|Media) taken[^>]*bounds="[^"]*"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]')"
+        spot="$(print -r -- "$nodes" | awk -F'[][,]+' -v column=$1 -v width=${width%x} '
+            $4 - $2 > 0 && $4 - $2 < width / 2 && int(($2 + $4) / 2 / (width / 3)) + 1 == column {
+                if (top == "" || $3 < top) { top = $3; x = int(($2 + $4) / 2); y = int(($3 + $5) / 2) }
+            } END { if (top != "") print x, y }')"
+        if [ -n "$spot" ]; then "${adb[@]}" shell input tap ${=spot}; sleep 1.5; return 0; fi
+        sleep 1
+    done
+    say "::error::no photo in column $1; photos at: ${nodes//$'\n'/ }"; failures=$((failures + 1))
+    return 1
+}
 back() { "${adb[@]}" shell input keyevent KEYCODE_BACK; sleep 1; }
+# PICKER_ONLY=choose or =wrong runs that part alone, for an emulator that does not last through both.
+# PICKER_ONLY=choose 或 =wrong 只執行該部分，供撐不過兩者的模擬器使用。
+skipped() { [[ -n "${PICKER_ONLY:-}" && "$1" != *-$PICKER_ONLY ]]; }
 run_app() { # name, app, steps, then what to do for each picker
+    skipped "$1" && return 0
     local name=$1 app=$2 steps=$3 number=0 action; shift 3
     print "== $name: $steps"
     "${adb[@]}" shell am force-stop dev.swiftcrossui.testapp.${app:l}
@@ -73,6 +92,7 @@ run_app() { # name, app, steps, then what to do for each picker
     cat "$output/$name-android.log"
 }
 expect() { # name, pattern
+    skipped "$1" && return 0
     if grep -qE -- "$2" "$output/$1-android.log"; then say "ok: $1 has: $2"
     else say "::error::$1 lacks: $2"; failures=$((failures + 1)); fi
 }
@@ -97,12 +117,11 @@ if (( ${apps[(Ie)P149]} )); then
     "${adb[@]}" shell content call --uri content://media --method scan_volume --arg external_primary
     sleep 3
     "${adb[@]}" shell content query --uri content://media/external/images/media --projection _display_name:width:height
-    item='Photo taken on.*|Photo .*|Media taken on.*'
     run_app p149-choose P149 one=640x480,several=640x480+4000x3000,cancelled \
-        "screen > '$output/p149-picker.xml'; tap '$item' 3" \
-        "tap '$item' 3; tap '$item' 1; shot p149-chosen; tap 'Add.*|Done.*'" back
+        "photo 3" \
+        "photo 3; photo 1; shot p149-chosen; tap 'Add.*|Done.*'" back
     expect p149-choose 'P149 PASS'
-    run_app p149-wrong P149 one=800x600 "tap '$item' 1"
+    run_app p149-wrong P149 one=800x600 "photo 1"
     expect p149-wrong 'P149 FAIL .*4000x3000'
 fi
 
@@ -133,7 +152,7 @@ if (( ${apps[(Ie)P150]} )); then
             "tap 'Cosima Testperson|cosima@example.com'; tap 'Done|Add.*|Share.*'" back
     else
         run_app p150-choose P150 "one=$aurelia,several=$aurelia+$bartolo/,phones=Aurelia_Testperson/15550100/,cancelled" \
-            "screen > '$output/p150-picker.xml'; tap 'Aurelia Testperson'; shot p150-more; tap 'Add e-mail'; tap 'Aurelia Testperson'" \
+            "tap 'Aurelia Testperson'; shot p150-more; tap 'Add e-mail'; tap 'Aurelia Testperson'" \
             "tap 'Aurelia Testperson'; tap 'Add e-mail'; tap 'Aurelia Testperson'; tap 'Add contact'; tap 'Bartolo Testperson'; shot p150-both; tap Done" \
             "tap 'Aurelia Testperson'" back
     fi
