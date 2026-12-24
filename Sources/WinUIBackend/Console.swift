@@ -6,6 +6,10 @@ import WinSDK
 #endif
 
 extension WinUIBackend {
+    /// Whether `attachToParentConsole` has run. Touched only on the main thread, during launch.
+    /// `attachToParentConsole` 是否已執行過。只在啟動期間於主執行緒存取。
+    nonisolated(unsafe) private static var hasAttachedToParentConsole = false
+
     /// Attaches the app's standard IO streams to the parent's console.
     ///
     /// This allows the stdout/stderr of SwiftCrossUI GUI apps to be
@@ -13,8 +17,19 @@ extension WinUIBackend {
     /// built and linked as /SUBSYSTEM:WINDOWS apps (GUI apps). Without
     /// this fix the output of GUI apps is basically impossible to access.
     ///
+    /// Runs once per process; `earlySetup` and `runMainLoop` both call it. `FreeConsole` closes the
+    /// handles the process was started with every time it is called, not only the first, so a second
+    /// run closed whatever had reused their values by then: a registry key of COM, in all 15 launches
+    /// of 250 that died with 0xC0000409 as the first window was made (P2, 2026-12-24; once: 0 of 250).
+    /// 每個行程只執行一次；`earlySetup` 與 `runMainLoop` 都會呼叫它。`FreeConsole` 每次被呼叫都會關掉行程啟動時的
+    /// 那些 handle，不只第一次，所以第二次執行關掉的是當時已重用那些數值的東西：250 次啟動中有 15 次在建立第一個視窗時
+    /// 以 0xC0000409 結束，每次都包含 COM 的一個登錄機碼（P2，2026-12-24；只執行一次：250 次中 0 次）。
+    ///
     /// Adapted from: https://stackoverflow.com/a/55875595/8268001
     static func attachToParentConsole() throws {
+        guard !hasAttachedToParentConsole else { return }
+        hasAttachedToParentConsole = true
+
         // Leave a deliberate redirect alone. `./app > out.txt 2>&1` and
         // `./app | grep x` both set the standard handles to a file or a pipe,
         // and taking those over is not "attaching to the parent's console" --

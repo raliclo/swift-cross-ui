@@ -19,6 +19,8 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   Windows GTK 的 P10-secondary-and-longpress：唯一的檔案是 WinUI 的位置，比該列高 25 px；已補 -gtk4 對應檔。run 51343315652 通過，含長按。
 - [ ] P6-transport-toggles on macOS CI: same missing video; test_P6.zsh generates it there too, and the macos job needs ffmpeg installed.
   macOS CI 的 P6-transport-toggles：同樣缺影片；test_P6.zsh 在那裡也會產生，macos 工作需要安裝 ffmpeg。
+- [ ] WinUI apps die at launch with 0xC0000409, about 6 launches in 100 (P2 on the runner, 15 of 200 alone in run 51480116442). Cause, run 51496568603: `attachToParentConsole` ran twice; `FreeConsole` closes the five handles the process started with every time it is called, and the second call closed whatever had reused their values, in all 15 deaths a registry key COM held. Now it runs once: 15 deaths in 250 launches run twice, 0 in 250 run once, 0 in 250 not run. To confirm in CI with the shipped code.
+  WinUI app 啟動時以 0xC0000409 結束，約每 100 次 6 次（runner 上的 P2，run 51480116442 單獨啟動 200 次中 15 次）。原因見 run 51496568603：`attachToParentConsole` 執行了兩次；`FreeConsole` 每次被呼叫都會關掉行程啟動時的那五個 handle，第二次關掉的是重用了那些數值的東西，15 次當機中每次都包含 COM 持有的登錄機碼。現在只執行一次：執行兩次 250 次啟動當 15 次，一次為 0，不執行為 0。待 CI 以正式程式碼確認。
 
 ## Screenshot follow-up / 截圖修正後續（2026-12-05）
 
