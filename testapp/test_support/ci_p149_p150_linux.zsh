@@ -20,7 +20,11 @@ if [[ "${3:-}" != --inside ]]; then
     print '[preferred]\ndefault=gtk' > "$XDG_CONFIG_HOME/xdg-desktop-portal/portals.conf"
     python3 -I "$here/make_p149_photos.py" "$out/Pictures"
     print 'not a photo' > "$out/Pictures/note.txt"
-    print 'no contact' > "$out/empty.vcf"
+    # The home folder of the vcard part: where the dialog starts, with these two in it.
+    # vcard 部分的家目錄：對話框從這裡開始，裡面有這兩個檔案。
+    mkdir -p "$out/home"
+    print 'no contact' > "$out/home/empty.vcf"
+    cp "$here/p150_contacts.vcf" "$out/home/people.vcf"
     exec dbus-run-session -- xvfb-run --auto-servernum -s "-screen 0 1280x800x24" \
         zsh "${0:A}" "$out" "$part" --inside
 fi
@@ -36,7 +40,10 @@ expect() { # name, pattern
     fi
 }
 keys() { local key; for key in "$@"; do xdotool key --clearmodifiers "$key"; sleep 0.4; done; }
-type_path() { keys ctrl+l; sleep 0.5; xdotool type --delay 20 "$1"; sleep 0.5; keys Return; }
+# The nth file, by name, of the folder the dialog starts in: GTK's own dialog puts the focus above the list
+# and the portal's (GTK 3) in it. / 對話框起始資料夾中依名稱排序的第 n 個檔案:GTK 自己的對話框把焦點放在清單之上,portal 的(GTK 3)則在清單中。
+nth() { [[ "$part" == portal ]] || keys Tab; keys Home; repeat $(( $1 - 1 )) keys Down; keys Return; }
+all() { [[ "$part" == portal ]] || keys Tab; keys Home ctrl+a; import -window root "$out/$1.png"; keys Return; }
 # name, app, its steps, then what to do for each picker. / 名稱、app、它的步驟，然後是對每個選擇器要做的事。
 run_app() {
     local name=$1 app=$2 steps=$3 number=0 action i; shift 3
@@ -60,31 +67,31 @@ run_app() {
 orange=640x480 teal=800x600 large=4000x3000
 aurelia=Aurelia_Testperson/15550100/aurelia@example.com
 bartolo=Bartolo_Testperson/15550101/bartolo@example.com
-pictures="$out/Pictures"
 
 case "$part" in
     photos|portal)
         run_app "$part-choose" P149 "one=$orange,one=$large,cancelled" \
-            "type_path '$pictures/p149-orange.png'" "type_path '$pictures/p149-large.png'" "keys Escape"
+            "nth 2" "nth 1" "keys Escape"
         expect "$part-choose" 'P149 PASS'
         # All of the folder: the three photos and not the text file, which the filter hides.
         # 整個資料夾：三張照片，而不包括被過濾器隱藏的文字檔。
         run_app "$part-several" P149 "several=$orange+$teal+$large" \
-            "keys Tab; keys Home ctrl+a; import -window root '$out/$part-several-all.png'; keys Return"
+            "all $part-several-all"
         expect "$part-several" 'P149 PASS'
         [[ "$part" == portal ]] && expect portal-choose 'ASKING 1 .*portal'
         # Three where two are allowed: refused, and then closed by hand. / 只允許兩張卻選了三張：被拒絕，然後以手動關閉。
         run_app "$part-too-many" P149 "two" \
-            "keys Tab; keys Home ctrl+a Return; sleep 1.5; import -window root '$out/$part-too-many-refused.png'; keys Return; sleep 1.5; keys Escape"
+            "all $part-too-many-all; sleep 1.5; import -window root '$out/$part-too-many-refused.png'; keys Return; sleep 1.5; keys Escape"
         expect "$part-too-many" 'P149 PASS'
         # The check can fail: the wrong photo. / 檢查可以失敗：錯的照片。
-        run_app "$part-wrong" P149 "one=$teal" "type_path '$pictures/p149-orange.png'"
+        run_app "$part-wrong" P149 "one=$teal" "nth 2"
         expect "$part-wrong" 'P149 FAIL .*640x480'
         ;;
     vcard)
+        export HOME="$out/home"
         run_app vcard P150 "one=$aurelia,failed,cancelled" \
-            "type_path '$here/p150_contacts.vcf'; sleep 1.5; import -window root '$out/vcard-list.png'; xdotool type Aurelia; sleep 1; keys Return Return" \
-            "type_path '$out/empty.vcf'" "keys Escape"
+            "nth 2; sleep 1.5; import -window root '$out/vcard-list.png'; xdotool type Aurelia; sleep 1; keys Return Return" \
+            "nth 1" "keys Escape"
         expect vcard 'P150 PASS'
         expect vcard 'ASKING 1 .*libebook'
         ;;
