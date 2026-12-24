@@ -28,8 +28,9 @@ allow_control() { see at 1018 420; }
 # search field has no focus, so it is clicked first. / 搜尋名稱並點擊第一列，兩者在 popover 中的位置固定。選擇之後搜尋欄沒有焦點，所以先點擊它。
 person() {
     see window debugTarget 306 35; sleep 0.5
-    osascript -e 'tell application "System Events" to keystroke "a" using command down' \
-        -e "delay 0.3" -e "tell application \"System Events\" to keystroke \"$1\""
+    # Not Command-A, which needs the Edit menu a GTK app does not have. / 不用 Command-A,它需要 GTK app 所沒有的 Edit 選單。
+    osascript -e 'tell application "System Events" to repeat 24 times' -e 'key code 51' -e 'end repeat' 2>/dev/null
+    osascript -e "tell application \"System Events\" to keystroke \"$1\""
     sleep 2; shot "$name-$number-$1"; see window debugTarget 230 82; sleep 2
 }
 photo() { see color debugTarget $1; sleep 1.5; }
