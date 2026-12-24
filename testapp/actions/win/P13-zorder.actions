@@ -1,4 +1,18 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24, WinUI: Reverse is pressed with the keyboard. At 125% this window is 1143x1180 px and its content
+# cannot be shorter, so on the 1080-px-high screen Reverse is below the bottom edge (screen y 1162) and no click
+# can reach it. The old position, y 958 from GtkBackend, was past the window itself: the cursor stopped at y 1079
+# (CI run 51490190840). Wider takes the focus when it is pressed, and Tab goes from it to Reverse.
+# GtkBackend draws the same window in fewer pixels and uses P13-zorder-gtk4.actions.
+# The pixel is the centre of the squares in that run's 1127x1172 capture; it read 0,136,255 (blue) before Reverse,
+# and the red around it is 255,56,60. It is what shows that the widgets moved, not only the array.
+# 2026-12-24,WinUI:Reverse 以鍵盤按下。125% 時這個視窗是 1143x1180 px,內容無法再矮，因此在 1080 px 高的螢幕上，Reverse 位於
+# 下緣之外(螢幕 y 1162),任何點擊都到不了。舊位置 y 958 取自 GtkBackend,連視窗都超出了：游標停在 y 1079
+# (CI run 51490190840)。Wider 被按下時取得焦點,Tab 從它移到 Reverse。
+# GtkBackend 以較少的像素畫出同一個視窗，使用 P13-zorder-gtk4.actions。
+# 該像素是那次執行 1127x1172 擷圖中方塊的中心；按 Reverse 之前讀到 0,136,255(藍),其周圍的紅色是 255,56,60。
+# 證明 widget 真的移動、而不只是陣列改變的，就是這一點。
+# expect: pixel 563,1036 255,56,60 10 P13 TOP SQUARE RED
 # P13 on Windows: does reordering a ForEach reorder the widgets, not just the array?
 #
 # expect: log-contains z-order reversed -- top should now be red
@@ -51,5 +65,12 @@ action,x,y,origin,button,key,micros,note,platform
 # 方塊上方的標籤會回報 app 自認的順序，因此「標籤與畫面不一致」即為失敗——標籤來自 app 自身的
 # state，畫面則來自 widget。
 sleep,,,,,,600000,let the window settle,windows
-click,392,958,frame,left,,,Reverse -- the middle square must change colour,windows
+taplabel,,,,,Wider,,puts the focus on the last button before Reverse,windows
+sleep,,,,,,800000,,windows
+key,,,,,tab,,Reverse is the next control,windows
+sleep,,,,,,500000,,windows
+key,,,,,space,,press Reverse -- the middle square must change colour,windows
+sleep,,,,,,800000,,windows
+taplabel,,,,,Split view frame is now 460 px wide.,,check: Wider was pressed,windows
+taplabel,,,,,Top of the stack: red,,check: the readout,windows
 sleep,,,,,,1200000,hold for the capture,windows

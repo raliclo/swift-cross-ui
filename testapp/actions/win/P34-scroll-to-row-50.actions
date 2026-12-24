@@ -1,4 +1,8 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24: the button is named by its label, on both Windows backends. The position described below was read off
+# GtkBackend; on WinUI it was Row 0 of the list (CI run 51490190840).
+# 2026-12-24:兩個 Windows backend 都以標籤指名按鈕。下方描述的位置讀自 GtkBackend;在 WinUI 上那裡是清單的 Row 0
+# (CI run 51490190840)。
 # P34 on Windows, GtkBackend: press "Scroll to row 50" and prove ScrollViewReader
 # actually moves the view.
 #
@@ -57,7 +61,5 @@ action,x,y,origin,button,key,micros,note,platform
 #
 # expect: log-contains scrollTo row 50 requested
 sleep,,,,,,900000,let the window settle and take focus,windows
-move,245,291,frame,,,,move onto the scroll button before pressing it,windows
-sleep,,,,,,200000,let the pointer arrive so the press lands on a hovered button,windows
-click,245,291,frame,left,,,"press Scroll to row 50; the top visible row must leave Row 0",windows
+taplabel,,,,,Scroll to row 50,,the top visible row must leave Row 0,windows
 sleep,,,,,,20000000,"hold 20s: the app exits when the replay ends, and the scrolled state exists only while it runs",windows

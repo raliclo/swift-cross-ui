@@ -1,4 +1,11 @@
 action,x,y,origin,button,key,micros,note,platform
+# 2026-12-24, WinUI: the button has no text to name, so it is reached from the text of the one above it: 45 points left
+# and 41 down of the middle of "Labelled button". In CI run 51490190840 the empty button spans x 24..54, y 251..286 in
+# the 952x739 capture (24x28 points). The GtkBackend position below, (57,237), landed in the gap under it.
+# GtkBackend uses P32-empty-label-button-gtk4.actions.
+# 2026-12-24,WinUI:這顆按鈕沒有文字可指名，因此從它上方那顆的文字量起：「Labelled button」中心往左 45 點、往下 41 點。
+# CI run 51490190840 的 952x739 擷圖中，空按鈕位於 x 24..54、y 251..286(24x28 點)。下方 GtkBackend 的 (57,237)
+# 落在它下面的空隙。GtkBackend 使用 P32-empty-label-button-gtk4.actions。
 # P32 on Windows, GtkBackend: press the button that has NO label, and prove the
 # press reached that button rather than the labelled one above it.
 #
@@ -93,5 +100,5 @@ action,x,y,origin,button,key,micros,note,platform
 # 擷圖完全承載不了這一項：按下任一顆按鈕時，畫面上沒有任何變化。本檔的證據僅來自 log，這也正是
 # 那兩則不同訊息如此重要的原因。
 sleep,,,,,,900000,let the window settle and take focus,windows
-click,57,237,frame,left,,,centre of the empty-label button (x 33..81 y 221..253) -- the log must say empty-label and not labelled,windows
+taplabel,-45,41,,,Labelled button,,"the empty-label button, 41 points below and 45 left of that text",windows
 sleep,,,,,,1500000,hold for the capture and let the log catch up,windows
