@@ -38,6 +38,6 @@ run_app p149_ios_choose P149 one=640x480,several=800x600+4000x3000,cancelled
 expect p149_ios_choose 'P149 PASS'
 run_app p150_ios_choose P150 "one=Aurelia_Testperson/15550100/aurelia@example.com,several=Aurelia_Testperson/15550100/aurelia@example.com+Bartolo_Testperson/15550101/bartolo@example.com,cancelled"
 expect p150_ios_choose 'P150 PASS'
-run_app p150_ios_wrong P150 one=Aurelia_Testperson/15550100/aurelia@example.com
-expect p150_ios_wrong 'P150 FAIL .*Bartolo'
+run_app p150_ios_wrong P150 one=Bartolo_Testperson/15550101/bartolo@example.com
+expect p150_ios_wrong 'P150 FAIL .*gave .*Aurelia'
 exit $(( failures > 0 ))

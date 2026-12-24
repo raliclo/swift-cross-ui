@@ -12,8 +12,12 @@ app149="${1:A}" app150="${2:A}" out="${3:A}" here="${0:A:h}"
 mkdir -p "$out"
 failures=0
 
-swiftc -swift-version 5 -o "$out/screen_click" "$here/screen_click.swift" 2>/dev/null || { print "::error::screen_click did not build"; exit 1; }
-swiftc -swift-version 5 -o "$out/add_contacts" "$here/p150_mac_contacts.swift" 2>/dev/null || { print "::error::p150_mac_contacts did not build"; exit 1; }
+# Xcode's own swiftc: the toolchain the apps are built with did not build these (CI run 51468723696).
+# 用 Xcode 自己的 swiftc:建置 app 所用的 toolchain 無法建置這兩個(CI run 51468723696)。
+for tool in screen_click p150_mac_contacts; do
+    env -u TOOLCHAINS xcrun --toolchain XcodeDefault swiftc -swift-version 5 -o "$out/$tool" "$here/$tool.swift" > "$out/build-$tool.log" 2>&1
+    [[ -x "$out/$tool" ]] || { print "::error::$tool did not build"; tail -40 "$out/build-$tool.log"; exit 1; }
+done
 see() { "$out/screen_click" "$@"; }
 shot() { screencapture -x "$out/$1.png"; }
 key() { osascript -e "tell application \"System Events\" to key code $1"; }
@@ -56,7 +60,7 @@ run_app() { # name, app, executable, steps, then what to do for each picker
 }
 
 print "== contacts"
-"$(bundle "$out/add_contacts" addcontacts)" "$here/p150_contacts.vcf" > "$out/add-contacts.log" 2>&1 &
+"$(bundle "$out/p150_mac_contacts" addcontacts)" "$here/p150_contacts.vcf" > "$out/add-contacts.log" 2>&1 &
 adder=$!
 sleep 5; shot add-contacts; see text "Allow"
 for i in {1..20}; do kill -0 $adder 2>/dev/null || break; sleep 1; done

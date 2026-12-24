@@ -1,5 +1,15 @@
 action,x,y,origin,button,key,micros,note,platform
-# Used by p149_p150_ios.zsh, not by the sweep. The photos were added orange, teal, large, after the simulator's own.
-# 由 p149_p150_ios.zsh 使用，不在 sweep 中。照片依 orange、teal、large 的順序加入，在模擬器自己的照片之後。
-sleep,,,,,,6000000,the first picker,ios
+# Used by p149_p150_ios.zsh, not by the sweep. On an iPhone 17 Pro Max (440 x 956 pt) the newest photos are the first
+# row: large, teal, orange. / 由 p149_p150_ios.zsh 使用，不在 sweep 中。在 iPhone 17 Pro Max(440 x 956 pt)上，最新的照片在第一列:large、teal、orange。
+sleep,,,,,,6000000,the picker for one photo,ios
+click,366,378,screen,left,,,orange,ios
+sleep,,,,,,8000000,the picker without a limit,ios
+click,220,378,screen,left,,,teal,ios
+sleep,,,,,,1000000,,ios
+click,72,378,screen,left,,,large,ios
+sleep,,,,,,1000000,,ios
 dumptree,,,,,,,,ios
+click,398,104,screen,left,,,the check mark that confirms,ios
+sleep,,,,,,9000000,the third picker,ios
+taplabel,,,,,Cancel,,no choice,ios
+sleep,,,,,,5000000,the app's verdict,ios

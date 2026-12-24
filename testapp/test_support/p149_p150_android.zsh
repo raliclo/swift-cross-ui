@@ -31,10 +31,11 @@ screen() {
 shot() { "${adb[@]}" exec-out screencap -p > "$output/screenshots/p149-p150-android-$1.png"; }
 # Taps the node whose text or description matches, waiting for it. / 等待並點按文字或描述相符的節點。
 tap() { # extended regular expression of a whole text, which match (1)
-    local i bounds ui
+    # `.*` must stay inside one attribute: the dump is a single line. / `.*` 必須留在同一個屬性內:dump 只有一行。
+    local i bounds ui pattern="${1//.\*/[^\"]*}"
     for i in {1..12}; do
         ui="$(screen)"
-        bounds="$(print -r -- "$ui" | grep -oiE "(text|content-desc)=\"($1)\"[^>]*bounds=\"[^\"]*\"" \
+        bounds="$(print -r -- "$ui" | grep -oiE "(text|content-desc)=\"($pattern)\"[^>]*bounds=\"[^\"]*\"" \
             | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | awk '!seen[$0]++' | sed -n "${2:-1}p")"
         if [ -n "$bounds" ]; then
             local -a n=(${(s:,:)${${bounds//\[/}//\]/,}})
@@ -129,8 +130,8 @@ if (( ${apps[(Ie)P150]} )); then
             "tap 'Cosima Testperson|cosima@example.com'; tap 'Done|Add.*|Select.*|Share.*'" back
     else
         run_app p150-choose P150 "one=$aurelia,several=$aurelia+$bartolo/,phones=Aurelia_Testperson/15550100/,cancelled" \
-            "screen > '$output/p150-picker.xml'; tap 'Aurelia Testperson'; shot p150-more; tap 'Add an e-mail address'; tap 'Aurelia Testperson'; tap Done" \
-            "tap 'Aurelia Testperson'; tap 'Add an e-mail address'; tap 'Aurelia Testperson'; tap 'Choose another contact'; tap 'Bartolo Testperson'; shot p150-both; tap Done" \
+            "screen > '$output/p150-picker.xml'; tap 'Aurelia Testperson'; shot p150-more; tap 'Add e-mail'; tap 'Aurelia Testperson'" \
+            "tap 'Aurelia Testperson'; tap 'Add e-mail'; tap 'Aurelia Testperson'; tap 'Add contact'; tap 'Bartolo Testperson'; shot p150-both; tap Done" \
             "tap 'Aurelia Testperson'" back
     fi
     expect p150-choose 'P150 PASS'
