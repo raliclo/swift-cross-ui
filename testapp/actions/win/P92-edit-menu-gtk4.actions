@@ -1,4 +1,8 @@
 action,x,y,origin,button,key,micros,note,platform
+# An open GTK popover is a window of its own and becomes the foreground one, so `frame` then counts from the popover
+# (CI run 51513912499: frame (98,356) went to screen (176,690), the desktop). Rows inside it use origin popover.
+# 開啟中的 GTK popover 是獨立視窗，而且會成為前景，此時 `frame` 改從 popover 起算(CI run 51513912499:frame (98,356)
+# 落到螢幕 (176,690),也就是桌面)。因此其中的各列以 popover 為原點。
 # expect: log-contains taplabel "last command: AFTER-undoRedo" is at
 # launch-args: --p92-menu
 # 2026-12-24: the standard menus come from that argument. SCUI_P92_MENU=1 was never set in the CI sweep, so the positions
@@ -13,65 +17,65 @@ click,323,216,frame,left,,,focus the field,windows
 sleep,,,,,,400000,,windows
 click,151,64,frame,left,,,open Edit,windows
 sleep,,,,,,700000,,windows
-move,170,319,frame,,,,hover Select All -- hello selected,windows
+move,40,246,popover,,,,hover Select All -- hello selected,windows
 sleep,,,,,,150000,,windows
-move,178,319,frame,,,,,windows
+move,48,246,popover,,,,,windows
 sleep,,,,,,300000,,windows
-mousedown,178,319,frame,left,,,Select All -- hello selected,windows
+mousedown,48,246,popover,left,,,Select All -- hello selected,windows
 sleep,,,,,,120000,,windows
-mouseup,178,319,frame,left,,,release,windows
+mouseup,48,246,popover,left,,,release,windows
 sleep,,,,,,700000,,windows
 click,151,64,frame,left,,,open Edit,windows
 sleep,,,,,,700000,,windows
-move,170,229,frame,,,,hover Copy -- the clipboard holds hello,windows
+move,40,156,popover,,,,hover Copy -- the clipboard holds hello,windows
 sleep,,,,,,150000,,windows
-move,178,229,frame,,,,,windows
+move,48,156,popover,,,,,windows
 sleep,,,,,,300000,,windows
-mousedown,178,229,frame,left,,,Copy -- the clipboard holds hello,windows
+mousedown,48,156,popover,left,,,Copy -- the clipboard holds hello,windows
 sleep,,,,,,120000,,windows
-mouseup,178,229,frame,left,,,release,windows
+mouseup,48,156,popover,left,,,release,windows
 sleep,,,,,,700000,,windows
 click,425,216,frame,left,,,the end of the text -- selection gone,windows
 sleep,,,,,,400000,,windows
 click,151,64,frame,left,,,open Edit,windows
 sleep,,,,,,700000,,windows
-move,170,259,frame,,,,hover Paste -- field hellohello,windows
+move,40,186,popover,,,,hover Paste -- field hellohello,windows
 sleep,,,,,,150000,,windows
-move,178,259,frame,,,,,windows
+move,48,186,popover,,,,,windows
 sleep,,,,,,300000,,windows
-mousedown,178,259,frame,left,,,Paste -- field hellohello,windows
+mousedown,48,186,popover,left,,,Paste -- field hellohello,windows
 sleep,,,,,,120000,,windows
-mouseup,178,259,frame,left,,,release,windows
+mouseup,48,186,popover,left,,,release,windows
 sleep,,,,,,700000,,windows
 click,151,64,frame,left,,,open Edit,windows
 sleep,,,,,,700000,,windows
-move,170,96,frame,,,,hover Undo -- field hello,windows
+move,40,23,popover,,,,hover Undo -- field hello,windows
 sleep,,,,,,150000,,windows
-move,178,96,frame,,,,,windows
+move,48,23,popover,,,,,windows
 sleep,,,,,,300000,,windows
-mousedown,178,96,frame,left,,,Undo -- field hello,windows
+mousedown,48,23,popover,left,,,Undo -- field hello,windows
 sleep,,,,,,120000,,windows
-mouseup,178,96,frame,left,,,release,windows
+mouseup,48,23,popover,left,,,release,windows
 sleep,,,,,,700000,,windows
 click,151,64,frame,left,,,open Edit,windows
 sleep,,,,,,700000,,windows
-move,170,126,frame,,,,hover Redo -- field hellohello,windows
+move,40,53,popover,,,,hover Redo -- field hellohello,windows
 sleep,,,,,,150000,,windows
-move,178,126,frame,,,,,windows
+move,48,53,popover,,,,,windows
 sleep,,,,,,300000,,windows
-mousedown,178,126,frame,left,,,Redo -- field hellohello,windows
+mousedown,48,53,popover,left,,,Redo -- field hellohello,windows
 sleep,,,,,,120000,,windows
-mouseup,178,126,frame,left,,,release,windows
+mouseup,48,53,popover,left,,,release,windows
 sleep,,,,,,700000,,windows
 click,151,64,frame,left,,,open Edit,windows
 sleep,,,,,,700000,,windows
-move,170,156,frame,,,,hover AFTER-undoRedo -- the app's own item,windows
+move,40,83,popover,,,,hover AFTER-undoRedo -- the app's own item,windows
 sleep,,,,,,150000,,windows
-move,178,156,frame,,,,,windows
+move,48,83,popover,,,,,windows
 sleep,,,,,,300000,,windows
-mousedown,178,156,frame,left,,,AFTER-undoRedo -- the app's own item,windows
+mousedown,48,83,popover,left,,,AFTER-undoRedo -- the app's own item,windows
 sleep,,,,,,120000,,windows
-mouseup,178,156,frame,left,,,release,windows
+mouseup,48,83,popover,left,,,release,windows
 sleep,,,,,,700000,,windows
 sleep,,,,,,1500000,let the capture land,windows
 taplabel,,,,,field: hellohello,,check: the readout,windows

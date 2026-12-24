@@ -1,0 +1,14 @@
+action,x,y,origin,button,key,micros,note,platform
+# P41 on Windows, GtkBackend: scroll the year column of the .wheel cell, then choose the year now under the pointer.
+# The WinUI offset (205,93) is beside the narrower GTK columns: the page scrolled instead (CI run 51513912499).
+# From that capture the chosen 2025 is 5 right of and 76 below the centre of ".wheel".
+# P41(Windows,GtkBackend):捲動 .wheel 那格的年份欄，再選取指標下方的年份。WinUI 的位移 (205,93) 落在較窄的 GTK 欄位
+# 旁邊，捲到的是整個頁面(CI run 51513912499)。依該次擷圖，選中的 2025 在「.wheel」中心右方 5、下方 76。
+# expect: log-contains .wheel -> 20
+sleep,,,,,,2000000,let the window settle,windows
+taplabel,5,76,,,.wheel,,"2025, already chosen; the pointer stays there",windows
+sleep,,,,,,500000,,windows
+scroll,0,3,,,,,three notches down,windows
+sleep,,,,,,1500000,,windows
+taplabel,5,76,,,.wheel,,"the same place: another year now, so the date changes",windows
+sleep,,,,,,1500000,hold for the capture,windows

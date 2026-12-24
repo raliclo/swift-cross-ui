@@ -552,7 +552,6 @@ extension ForEach: TypeSafeView, View where Child: View {
                 environment: environment,
                 backend: backend
             )
-            children.layoutableChildren = []
             return
         }
 
@@ -592,7 +591,6 @@ extension ForEach: TypeSafeView, View where Child: View {
                 backend: backend
             )
             children.stackLayoutCache = cache
-            children.layoutableChildren = []
             return
         }
 
@@ -609,12 +607,13 @@ extension ForEach: TypeSafeView, View where Child: View {
         )
         children.stackLayoutCache = cache
 
-        // Reset layoutable children cache so that we recompute them during the
-        // next update cycle. This is important at the moment because the `child`
-        // closure and `elements` array may have changed. In future we'll separate
-        // view body recomputation from the computeLayout step, which should simplify
-        // things.
-        children.layoutableChildren = []
+        // `layoutableChildren` is kept after a commit. A second commit can follow with no layout in
+        // between, when the parent finds this view already has the size it proposes; with the list
+        // emptied, a redistributing stack then indexed it by the old cache and trapped (P41 launched
+        // with SCUI_P41_LOCALE=en_US on WinUI, 2026-12-24). `computeLayout` rebuilds it every time.
+        // commit 之後保留 `layoutableChildren`。父層發現這個 view 已經是它提議的尺寸時，會沒有排版就再 commit 一次;
+        // 清單若已清空，要重新分配空間的 stack 就會拿舊快取的索引去取它而中止(WinUI 上以 SCUI_P41_LOCALE=en_US
+        // 啟動的 P41,2026-12-24)。`computeLayout` 每次都會重建它。
     }
 }
 

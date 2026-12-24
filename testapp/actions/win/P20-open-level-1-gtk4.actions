@@ -1,0 +1,42 @@
+action,x,y,origin,button,key,micros,note,platform
+# P20 on Windows, GtkBackend: every item of the three menu levels, then the toggle in level 3.
+# P20(Windows,GtkBackend):三層選單的每一項，最後是第三層的 toggle。
+# An open GTK popover is a window of its own and becomes the foreground one, so `frame` then counts from the popover
+# (CI run 51513912499: frame (98,356) went to screen (176,690), the desktop). Rows inside it use origin popover.
+# 開啟中的 GTK popover 是獨立視窗，而且會成為前景，此時 `frame` 改從 popover 起算(CI run 51513912499:frame (98,356)
+# 落到螢幕 (176,690),也就是桌面)。因此其中的各列以 popover 為原點。
+# expect: log-contains taplabel "level 3 toggle -> true" is at
+sleep,,,,,,1500000,let the window settle,windows
+click,108,285,frame,left,,,open the menu,windows
+sleep,,,,,,1200000,,windows
+click,20,24,popover,left,,,Level 1 item,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,last action -> level 1,,check: the readout,windows
+click,108,285,frame,left,,,open the menu,windows
+sleep,,,,,,1200000,,windows
+click,20,97,popover,left,,,Level 2 submenu,windows
+sleep,,,,,,1200000,,windows
+click,20,54,popover,left,,,the item of this level,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,last action -> level 2,,check: the readout,windows
+click,108,285,frame,left,,,open the menu,windows
+sleep,,,,,,1200000,,windows
+click,20,97,popover,left,,,Level 2 submenu,windows
+sleep,,,,,,1200000,,windows
+click,20,84,popover,left,,,Level 3 submenu,windows
+sleep,,,,,,1200000,,windows
+click,20,54,popover,left,,,the item of this level,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,last action -> level 3,,check: the readout,windows
+click,108,285,frame,left,,,open the menu,windows
+sleep,,,,,,1200000,,windows
+click,20,97,popover,left,,,Level 2 submenu,windows
+sleep,,,,,,1200000,,windows
+click,20,84,popover,left,,,Level 3 submenu,windows
+sleep,,,,,,1200000,,windows
+click,20,84,popover,left,,,Level 3 toggle,windows
+sleep,,,,,,1200000,,windows
+click,250,100,popover,left,,,beside the popover -- a toggle leaves it open,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,level 3 toggle -> true,,check: the readout,windows
+sleep,,,,,,2000000,hold for the capture,windows

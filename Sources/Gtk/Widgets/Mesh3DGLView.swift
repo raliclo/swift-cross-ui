@@ -144,6 +144,17 @@ public class Mesh3DGLView: GLArea {
         // context current and run the same frame here.
         // render 信號由 frame clock 驅動；此處改為同步繪製：讓 context 成為 current,在這裡跑同一幀。
         gtk_gl_area_make_current(castedPointer())
+        // Without a context every GL entry point is null, and the first call ended
+        // the process (P72 on Windows CI, run 51517319098: no OpenGL 3.3 there).
+        // 沒有 context 時每個 GL 進入點都是 null,第一個呼叫就讓行程結束
+        // (Windows CI 的 P72,run 51517319098:那裡沒有 OpenGL 3.3)。
+        if let error = gtk_gl_area_get_error(castedPointer()) {
+            let message = String(cString: error.pointee.message)
+            try? FileHandle.standardError.write(
+                contentsOf: Data("Mesh3DGLView: no OpenGL context: \(message)\n".utf8))
+            captureRequested = false
+            return nil
+        }
         gtk_gl_area_attach_buffers(castedPointer())
         drawFrame()
         captureRequested = false

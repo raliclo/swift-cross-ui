@@ -179,6 +179,21 @@ struct P41RootView: View {
         .environment(\.locale, locale)
         .onAppear {
             P41Diagnostics.write("RENDER COMPLETE -- P41 ready for date picker checks")
+            // SCUI_P41_SWITCH_LOCALE=zh_TW changes the live locale after 3 s with no click, and
+            // logs how long the main thread was busy: in CI run 51513907697 the locale
+            // buttons held it for about two minutes (2026-12-24).
+            // SCUI_P41_SWITCH_LOCALE=zh_TW 在 3 秒後不經點擊就更換已上畫面的 locale,並記錄主執行緒忙了多久：
+            // CI run 51513907697 中，locale 按鈕讓它卡住約兩分鐘(2026-12-24)。
+            if let name = ProcessInfo.processInfo.environment["SCUI_P41_SWITCH_LOCALE"] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    let started = Date()
+                    chosenLocale = name
+                    P41Diagnostics.write("locale switch -> \(name)")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        P41Diagnostics.write("locale switch done after \(Date().timeIntervalSince(started)) s")
+                    }
+                }
+            }
         }
     }
 }

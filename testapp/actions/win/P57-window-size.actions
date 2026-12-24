@@ -2,7 +2,9 @@ action,x,y,origin,button,key,micros,note,platform
 # P57 on Windows: measure the WINDOW SIZE and nothing else. #117's acceptance test.
 #
 # It clicks nothing on purpose. The replay prints a window dump before it runs
-# any action -- `window 0x... WxH@x,y class=gdkSurfaceToplevel ... <- CHOSEN` --
+# any action -- `window 0x... WxH@x,y class=WinUIDesktopWin32WindowClass ... <- CHOSEN`
+# (gdkSurfaceToplevel on GtkBackend, which has its own -gtk4 file since 2026-12-24;
+# GtkBackend 上是 gdkSurfaceToplevel,自 2026-12-24 起另有 -gtk4 檔) --
 # and that W x H is the whole measurement. Combine it with `-rows N` to get one
 # point per run:
 #
@@ -26,7 +28,7 @@ action,x,y,origin,button,key,micros,note,platform
 # tool you would measure it with. The dump is read from inside the process and
 # does not have that problem.
 #
-# expect: log-contains class=gdkSurfaceToplevel
+# expect: log-contains class=WinUIDesktopWin32WindowClass
 #
 # P57 於 Windows:只量**視窗尺寸**,不做別的。這是 #117 的驗收測試。
 #

@@ -21,6 +21,18 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   macOS CI 的 P6-transport-toggles：同樣缺影片；test_P6.zsh 在那裡也會產生，macos 工作需要安裝 ffmpeg。
 - [ ] Action files that missed their controls and still passed (WinUI sweep, run 51490190840; branch win-action-files): 17 files in actions/win now name controls by label and carry a pass condition: P1, P3, P4, P13, P15, P17, P20, P23 (4), P41 (3), P45, P53, P92. To confirm in CI on both Windows backends.
   點擊落空卻仍算通過的動作檔(WinUI 掃描,run 51490190840;分支 win-action-files):actions/win 的 17 份檔案改以標籤指名控制項，並有通過條件：P1、P3、P4、P13、P15、P17、P20、P23(4 份)、P41(3 份)、P45、P53、P92。待 CI 在兩個 Windows backend 上確認。
+- [ ] WinUI: a Toggle in a Menu never changed anything (P19, P20; CI runs 51517314959, 51513907697). The click handler held the item weakly and the wrapper was gone. Fixed on win-sweep-defects; to confirm in CI.
+  WinUI:選單裡的 Toggle 從來沒有作用(P19、P20;CI run 51517314959、51513907697)。點擊 handler 只以 weak 持有項目，而包裝早已釋放。已在 win-sweep-defects 修正，待 CI 確認。
+- [ ] WinUI: changing the locale of a graphical DatePicker on screen hung the app for minutes (P41). A CalendarView cannot change Language once loaded; it is now rebuilt. Here: over 150 s before, 0.6-0.75 s after, four locales (SCUI_P41_SWITCH_LOCALE). To confirm P41-locale-* in CI.
+  WinUI:更換已上畫面之 graphical DatePicker 的 locale,app 會卡住數分鐘(P41)。CalendarView 載入後不能換 Language,現在改為重建。本機：修正前超過 150 秒，修正後 0.6-0.75 秒，四種 locale(SCUI_P41_SWITCH_LOCALE)。P41-locale-* 待 CI 確認。
+- [ ] Every platform: a ForEach committed twice with no layout between trapped in a redistributing stack (P41 launched with SCUI_P41_LOCALE=en_US). ForEach now keeps its child list. Launches fixed here; host tests and the other platforms still to run.
+  所有平台：ForEach 若在沒有排版的情況下連續 commit 兩次，會在重新分配空間的 stack 中中止(以 SCUI_P41_LOCALE=en_US 啟動的 P41)。ForEach 現在保留子節點清單。本機啟動已修好；主機測試與其他平台尚未執行。
+- [ ] GTK: Snapshot on a mesh view ended the process where there is no OpenGL (P72, CI run 51517319098). It now reports why and returns nothing. The mesh view itself still draws nothing there while reporting "supported: yes".
+  GTK:在沒有 OpenGL 的環境按 mesh view 的 Snapshot 會讓行程結束(P72,CI run 51517319098)。現在會說明原因並回傳空值。但 mesh view 在那裡仍然什麼都沒畫，卻回報「supported: yes」。
+- [ ] WinUI: the crosshair over P72's mesh view reads arrow in CI (run 51517314959), with nothing covering it; P80's seven cursors are right in the same run. Cause unknown.
+  WinUI:CI 中 P72 mesh view 上的十字游標讀到 arrow(run 51517314959),且沒有被遮住；同一次執行裡 P80 的七種游標都正確。原因不明。
+- [ ] GTK: P80-cursor holds WinUI positions; it reads arrow at all of them and still passes (run 51517319098). Needs a -gtk4 twin and expect lines.
+  GTK:P80-cursor 是 WinUI 的位置；每一點都讀到 arrow 卻仍算通過(run 51517319098)。需要 -gtk4 對應檔與 expect 行。
 - [ ] P57 and P69 did not compile on WinUI: calls that can throw had no `try` (same run). Fixed; to confirm in CI.
   P57 與 P69 在 WinUI 上無法編譯：會拋錯的呼叫沒有 `try`(同一次 run)。已修正，待 CI 確認。
 - [ ] P26 never opened its window on a CI Windows runner: test_P26.zsh ran its cache checks through WSL. A `-win` run leaves them out and says so. The appCache itself is still unchecked on Windows.

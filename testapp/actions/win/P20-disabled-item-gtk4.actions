@@ -1,0 +1,17 @@
+action,x,y,origin,button,key,micros,note,platform
+# P20 on Windows, GtkBackend: the disabled item does nothing, and Level 1 item in the same menu works.
+# P20(Windows,GtkBackend):停用的項目沒有作用，而同一個選單的 Level 1 item 有作用。
+# An open GTK popover is a window of its own and becomes the foreground one, so `frame` then counts from the popover
+# (CI run 51513912499: frame (98,356) went to screen (176,690), the desktop). Rows inside it use origin popover.
+# 開啟中的 GTK popover 是獨立視窗，而且會成為前景，此時 `frame` 改從 popover 起算(CI run 51513912499:frame (98,356)
+# 落到螢幕 (176,690),也就是桌面)。因此其中的各列以 popover 為原點。
+# expect: log-contains taplabel "last action -> level 1" is at
+sleep,,,,,,1500000,let the window settle,windows
+click,108,285,frame,left,,,open the menu,windows
+sleep,,,,,,1200000,,windows
+click,20,54,popover,left,,,Disabled item -- must do nothing,windows
+sleep,,,,,,1200000,,windows
+click,20,24,popover,left,,,Level 1 item,windows
+sleep,,,,,,1200000,,windows
+taplabel,,,,,last action -> level 1,,check: the readout,windows
+sleep,,,,,,2000000,hold for the capture,windows

@@ -1253,9 +1253,17 @@ extension WinUIBackend {
                 let widget = ToggleMenuFlyoutItem()
                 widget.text = label
                 widget.isChecked = value
-                widget.click.addHandler { [weak widget] _, _ in
-                    guard let widget else { return }
-                    onChange(widget.isChecked)
+                // The state is kept here, not read back through a weak widget: the menu
+                // holds only the native item, so the Swift wrapper is gone by the time of
+                // the click and the handler returned without reporting. P19 and P20 in CI
+                // runs 51517314959 and 51513907697: no toggle item in a menu ever changed.
+                // 狀態存在這裡，不透過 weak 的 widget 讀回：選單只持有原生項目，點擊時 Swift 包裝已被釋放，
+                // handler 於是什麼都沒回報就返回。CI run 51517314959 與 51513907697 的 P19、P20:
+                // 選單裡的 toggle 從未改變。
+                var isOn = value
+                widget.click.addHandler { _, _ in
+                    isOn.toggle()
+                    onChange(isOn)
                 }
                 widget.isEnabled = environment.isEnabled
                 applyShortcut(environment.keyboardShortcut, to: widget)
@@ -4896,6 +4904,19 @@ final class CustomDatePicker: StackPanel {
 
         self.date = date
         self.calendar = calendar
+
+        // A CalendarView already on screen cannot take another Language: its next measure did not
+        // return for minutes and the app hung (P41's locale buttons, 2026-12-24; leaving out only
+        // the Language change, the same update took 0.85 s). A new one takes it before it loads.
+        // 已上畫面的 CalendarView 不能再換 Language:下一次量測會數分鐘不返回，app 因此卡死(P41 的 locale 按鈕，
+        // 2026-12-24;只略過換 Language 時，同一次更新是 0.85 秒)。新建的則在載入前就得到它。
+        if case .calendarView(let shown) = dateView, shown.isLoaded,
+            shown.language != (calendar.locale ?? .current).identifier(.bcp47)
+        {
+            changeDateView(to: nil)
+            changeDateView(to: .calendarView)
+            setDateRange(to: range)
+        }
 
         let (dateTime, _) = foundationDateToComponents(date)
 
