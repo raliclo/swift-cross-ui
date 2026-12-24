@@ -627,8 +627,8 @@ extension WinUIBackend {
         applyTitleBarColors(to: window, environment: environment)
     }
 
-    /// The platform's own window background, falling back to plain black or
-    /// white if it cannot be found.
+    /// The platform's own window background, falling back to its known light or
+    /// dark value if it cannot be found or is the other scheme's.
     ///
     /// This used to be `.white` and `.black` unconditionally, and it made
     /// WinUIBackend the odd one out: AppKitBackend and GtkBackend both leave a
@@ -640,14 +640,14 @@ extension WinUIBackend {
     ///
     /// `ApplicationPageBackgroundThemeBrush` is the resource WinUI's own pages
     /// use, so it is the same surface colour every other Windows app has, and it
-    /// resolves per theme without this needing to know either value.
+    /// resolves for the system's theme without this needing to know the value.
     ///
     /// The fallback is not defensive padding. A missing resource would otherwise
     /// leave the Grid transparent -- WinUI gives it no background of its own --
     /// and a window showing the desktop through its content is far worse than
     /// one whose black is a shade off.
     ///
-    /// 平台自身的視窗背景；若找不到，則退回純黑或純白。
+    /// 平台自身的視窗背景；若找不到，或得到的是另一種配色的值，則退回其已知的淺色或深色值。
     ///
     /// 此處原本無條件使用 `.white` 與 `.black`，而這使 WinUIBackend 成為異類：AppKitBackend 與
     /// GtkBackend 都把視窗背景交給平台，SwiftUI 亦然。此一落差在標題列開始繼承其色彩之後便顯而易見
@@ -655,24 +655,33 @@ extension WinUIBackend {
     /// 只因其一是繼承而來、其一是在此處選定的。
     ///
     /// `ApplicationPageBackgroundThemeBrush` 是 WinUI 自身頁面所使用的資源，因此它與 Windows 上
-    /// 其他每一個 app 的表面色相同，且會依主題自行解析，無需此處知道任何一個色值。
+    /// 其他每一個 app 的表面色相同，且會依系統主題自行解析，無需此處知道其色值。
     ///
     /// 該退路並非防禦性的填充。若資源缺失而不予處理，Grid 會維持透明——WinUI 不會給它自己的背景
     /// ——而一個「內容處可看見桌面」的視窗，遠比一個「黑得略有偏差」的視窗糟糕得多。
     private func windowBackgroundBrush(for environment: EnvironmentValues) -> WinUI.Brush {
-        if let application = WinUI.Application.current,
-            let themed = application.resources.lookup("ApplicationPageBackgroundThemeBrush")
-                as? WinUI.Brush
-        {
-            return themed
+        // The application resolves the resource for its own theme, the system one. Under a
+        // preferredColorScheme that differs, it is the other scheme's surface: P15-DARK drew
+        // white text on #F3F3F3 (2026-12-24). So the brush is used only when it fits the scheme.
+        // app 依自己的主題(即系統主題)解析此資源。preferredColorScheme 與系統不同時，得到的是另一種配色的表面色:
+        // P15-DARK 因此在 #F3F3F3 上畫白字(2026-12-24)。所以只有當筆刷符合配色時才使用它。
+        let isLight = environment.colorScheme == .light
+        let themed = WinUI.Application.current?.resources
+            .lookup("ApplicationPageBackgroundThemeBrush")
+        if let brush = themed as? WinUI.SolidColorBrush {
+            let colour = brush.color
+            // The same test as computeRootEnvironment. / 與 computeRootEnvironment 相同的判斷。
+            let luma = 5 * Int(colour.g) + 2 * Int(colour.r) + Int(colour.b)
+            if (luma > 8 * 128) == isLight { return brush }
+        } else if let brush = themed as? WinUI.Brush {
+            return brush
         }
 
-        let fallback: SwiftCrossUI.Color = switch environment.colorScheme {
-            case .light: .white
-            case .dark: .black
-        }
+        // SolidBackgroundFillColorBase, which that resource names, in the scheme asked for.
+        // 該資源所指的 SolidBackgroundFillColorBase,取所要求配色的值。
+        let level: UInt8 = isLight ? 0xF3 : 0x20
         let brush = WinUI.SolidColorBrush()
-        brush.color = fallback.resolve(in: environment).uwpColor
+        brush.color = UWP.Color(a: 255, r: level, g: level, b: level)
         return brush
     }
 
@@ -723,6 +732,12 @@ extension WinUIBackend {
         // 一條比其他所有視窗都更黑的標題列是 app「決定」出來的、而非「繼承」而來的——內容背景使用
         // `ApplicationPageBackgroundThemeBrush` 也是同一個理由。
         guard let titleBar = window.appWindow.titleBar else { return }
+        // The system default is the SYSTEM's scheme: P15-DARK had a white bar on a light system.
+        // The DWM attribute alone did not change that (CI run 51516663051), as AppWindow keeps a
+        // theme of its own; this is it. Windows still picks the colours.
+        // 系統預設指的是「系統」的配色：P15-DARK 在淺色系統上是白色標題列。只設 DWM 屬性改變不了
+        // (CI run 51516663051),因為 AppWindow 自己保有一個主題，就是這個。顏色仍由 Windows 決定。
+        titleBar.preferredTheme = environment.colorScheme == .dark ? .dark : .light
         titleBar.backgroundColor = nil
         titleBar.foregroundColor = nil
         titleBar.inactiveBackgroundColor = nil
@@ -1305,7 +1320,11 @@ extension WinUIBackend {
                 window.menuBar.items.append(item)
             }
             window.setMenuBarVisible(!items.isEmpty)
-            window.menuBar.requestedTheme = .dark
+            // No theme here: updateWindow gives the menu bar the window's own scheme. This line
+            // forced .dark until 2026-12-24, so every bar set after that pass was white on a
+            // light window (P20, P71, P92).
+            // 此處不設主題：updateWindow 會把視窗自己的配色交給選單列。2026-12-24 之前這一行強制 .dark,因此在該輪
+            // 之後設定的選單列，在淺色視窗上都是白字(P20、P71、P92)。
         }
         // `SCUI_DEBUG_MENU_DUMP=1`: the menus as built, read back from the
         // MenuBarItems just attached, in the form of `CommandLayout.textDescription`
