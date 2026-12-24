@@ -82,6 +82,10 @@ extension AndroidBackend: BackendFeatures.ContactPickers {
         }
         _ = intent.putStringArrayListExtra(
             "android.provider.extra.PICK_CONTACTS_REQUESTED_DATA_FIELDS", list)
+        // Without this an app that targets API 36 is sent to a chooser of contact apps, which can be empty
+        // (ContactsPicker's "No PreferredActivity Found", emulator, 2026-12-24).
+        // 沒有這個時，以 API 36 為目標的 app 會被轉到聯絡人 app 的選單，而它可能是空的(ContactsPicker 記錄「No PreferredActivity Found」)。
+        _ = intent.putExtra("android.intent.extra.USE_SYSTEM_CONTACTS_PICKER", true)
         if request.allowsMultipleSelection {
             _ = intent.putExtra("android.intent.extra.ALLOW_MULTIPLE", true)
             // The largest it takes; without the extra it is 50. / 可接受的最大值；不帶這個 extra 時為 50。
