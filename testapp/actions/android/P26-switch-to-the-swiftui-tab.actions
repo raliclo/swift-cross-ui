@@ -7,8 +7,14 @@ action,x,y,origin,button,key,micros,note,platform
 #
 # P26 on Android:按下 BottomNavigationView 的「SwiftUI」分頁，並確認頁面隨之改變。有兩件事必須同時改變，而那正是本項不只是一次重繪的原因：
 # 分頁列的標記從 Summary 移到 SwiftUI,且標題變成「SwiftUI: expected behaviour」。只移動標記而不切換頁面的分頁列，只會做到前者。
+#
+# Then SwiftCrossUI, the last tab: until 2026-12-24 the summary table made the bar wider than the screen and this tab
+# could not be reached at all. / 接著按最後一個分頁 SwiftCrossUI:2026-12-24 之前，摘要表格使分頁列比螢幕還寬，根本按不到這個分頁。
+# expect: log-contains P26 PASS
 # The tab is pressed by its title since 2026-12-23, when TabView became the platform's own tab bar.
 # 分頁自 2026-12-23 起以標題按下，那時 TabView 改為平台自己的分頁列。
 sleep,,,,,,1500000,let P26 lay out the summary table,android
 taplabel,,,,,SwiftUI,,the marker must move and the heading must become SwiftUI: expected behaviour,android
 sleep,,,,,,1500000,let the tab content render,android
+taplabel,,,,,SwiftCrossUI,,the last tab must be on the screen,android
+sleep,,,,,,1500000,let the page appear,android

@@ -401,5 +401,10 @@ struct P26SwiftCrossUITab: View {
             .frame(width: 300, height: 200)
         }
         .padding(14)
+        // For the action files on phones, whose tab bar once reached past the screen: this page was opened.
+        // 供手機的動作檔使用(那裡的分頁列曾經超出螢幕):這一頁已被開啟。
+        .onAppear {
+            try? FileHandle.standardOutput.write(contentsOf: Data("P26 PASS SwiftCrossUI tab opened\n".utf8))
+        }
     }
 }
