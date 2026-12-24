@@ -232,11 +232,12 @@ private final class ContactPicking {
         let hasPhones = request.fields.contains(.phoneNumbers)
         var actions: [(label: String, action: () -> Void)] = []
         if wantsEmail && hasPhones {
-            actions.append(("Add an e-mail address", { self.pick(ContactRow.email) }))
+            // Short: up to three of these share one row of the dialog. / 要短：最多三個共用對話框的一列。
+            actions.append(("Add e-mail", { self.pick(ContactRow.email) }))
         }
         if request.allowsMultipleSelection {
             actions.append(
-                ("Choose another contact", { self.pick(hasPhones || !wantsEmail ? ContactRow.phone : ContactRow.email) }))
+                ("Add contact", { self.pick(hasPhones || !wantsEmail ? ContactRow.phone : ContactRow.email) }))
         }
         guard !actions.isEmpty else {
             onFinished(.success(chosen))
