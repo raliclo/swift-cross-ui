@@ -213,6 +213,10 @@ int scui_effect_set_property(void *effect, unsigned index, void *propertyValue);
 int scui_effect_set_source(void *effect, unsigned index, void *source);
 int scui_ensure_system_dispatcher_queue(void);
 int scui_window_enable_alpha(void *window);
+// Diagnosis only (ci-p2-launch-crash): handle_diag.cpp. / 僅供診斷。
+int scui_diag_mode(const char *name);
+void scui_diag_trace_handles(void);
+void scui_diag_handles(const char *label, long long in, long long out, long long err);
 #ifdef __cplusplus
 }
 #endif

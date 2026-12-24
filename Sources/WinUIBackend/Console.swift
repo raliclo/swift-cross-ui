@@ -1,11 +1,25 @@
 import Foundation
 import WinSDK
+import WinUIInterop
 
 #if canImport(CRT)
     import CRT
 #endif
 
 extension WinUIBackend {
+    nonisolated(unsafe) private static var diagnosticRuns = 0
+
+    /// Diagnosis only: what each step did to the handles of the process. / 僅供診斷：每一步對行程的 handle 做了什麼。
+    @discardableResult
+    private static func diagnose(_ step: String) -> Bool {
+        func handle(_ file: UnsafeMutablePointer<FILE>) -> Int64 {
+            let descriptor = _fileno(file)
+            return descriptor < 0 ? -3 : Int64(_get_osfhandle(descriptor))
+        }
+        scui_diag_handles(step, handle(stdin), handle(stdout), handle(stderr))
+        return true
+    }
+
     /// Attaches the app's standard IO streams to the parent's console.
     ///
     /// This allows the stdout/stderr of SwiftCrossUI GUI apps to be
@@ -48,8 +62,14 @@ extension WinUIBackend {
         // fail-fast this ends by guarding against: errors rather than a crash, on this thread, until done.
         // 從這裡起的 CRT 呼叫會驗證描述元，而預設的 handler 對壞的描述元就是本函式最後要防止的 fail-fast:在這條執行緒上，
         // 直到結束前都改成回傳錯誤而不是當掉。
+        // Diagnosis only (ci-p2-launch-crash); see handle_diag.cpp. / 僅供診斷;見 handle_diag.cpp。
+        if scui_diag_mode("skip") != 0 || (diagnosticRuns > 0 && scui_diag_mode("once") != 0) { return }
+        diagnosticRuns += 1
+        if diagnosticRuns == 1, scui_diag_mode("trace") != 0 { scui_diag_trace_handles() }
         let previousHandler = _set_thread_local_invalid_parameter_handler { _, _, _, _, _ in }
         defer { _ = _set_thread_local_invalid_parameter_handler(previousHandler) }
+        diagnose("run \(diagnosticRuns) begins")
+        defer { diagnose("run \(diagnosticRuns) ends") }
         // Whatever path this takes, it ends with three usable streams; see
         // `ensureUsableStandardStreams`. / 不論走哪條路，結束時三個串流都可用；見 `ensureUsableStandardStreams`。
         var path = "finding a stream already redirected"
@@ -77,7 +97,9 @@ extension WinUIBackend {
         // -1 attaches to parent's console
         guard AttachConsole(DWORD(bitPattern: -1)) else {
             path = "finding no parent console to attach to"
+            diagnose("AttachConsole failed")
             saved.restore()
+            diagnose("restore")
             return
         }
         path = "attaching to the parent console"
@@ -251,9 +273,13 @@ extension WinUIBackend {
         var fp = UnsafeMutablePointer<FILE>?.none
         guard
             freopen_s(&fp, "NUL:", "r", stdin) == 0,
+            diagnose("stdin to NUL"),
             freopen_s(&fp, "NUL:", "w", stdout) == 0,
+            diagnose("stdout to NUL"),
             freopen_s(&fp, "NUL:", "w", stderr) == 0,
-            FreeConsole()
+            diagnose("stderr to NUL"),
+            FreeConsole(),
+            diagnose("FreeConsole")
         else {
             throw Error(message: "Failed to release existing console")
         }
