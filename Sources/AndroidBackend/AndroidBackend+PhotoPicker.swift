@@ -65,6 +65,18 @@ extension JavaClass<CheckedActivityResults> {
     ) throws -> Bool
 }
 
+@JavaClass("android.app.TaskInfo")
+class PickerTaskInfo: JavaObject {
+    @JavaField(isFinal: false)
+    var topActivity: PickerComponentName?
+}
+
+@JavaClass("android.content.ComponentName")
+class PickerComponentName: JavaObject {
+    @JavaMethod
+    func flattenToShortString() -> String
+}
+
 extension AndroidBackend {
     static var apiLevel: Int32 {
         (try? JavaClass<AndroidBuildVersion>(environment: env).SDK_INT) ?? 0
@@ -81,6 +93,16 @@ extension AndroidBackend {
             return (0..<clip.getItemCount()).compactMap { clip.getItemAt($0)?.getUri() }
         }
         return data.getData().map { [$0] } ?? []
+    }
+
+    /// The activity on top of this app's task, e.g.
+    /// "com.android.contactspicker/.ContactsPickerActivity"; another app's too, since
+    /// a picker started for a result joins the task.
+    /// 此 app 的 task 最上層的 activity;也可能屬於其他 app,因為為取得結果而啟動的選擇器會加入這個 task。
+    private static func topActivity(of activity: AndroidKit.Activity) -> String? {
+        let manager = activity.getSystemService("activity")?.as(ActivityManager.self)
+        guard let tasks = manager?.getAppTasks(), tasks.size() > 0 else { return nil }
+        return tasks.get(0)?.getTaskInfo()?.as(PickerTaskInfo.self)?.topActivity?.flattenToShortString()
     }
 
     /// Starts a picker activity for a result, and says when it is in front.
@@ -139,9 +161,20 @@ extension AndroidBackend {
                 onFailed(failed("the activity still has the focus after 10 s: no picker appeared"))
                 return
             }
+            // Which activity it is, once that no longer changes: one can start another, and a chooser that
+            // says no app can do this covers the window just as a picker does (API 37, 2026-12-24).
+            // 是哪個 activity,等它不再改變之後才讀：它可能再啟動另一個，而表示沒有 app 能做這件事的選單，與選擇器一樣會蓋住視窗(API 37,2026-12-24)。
+            var top = Self.topActivity(of: activity)
+            for _ in 0..<10 where !isFinished {
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                let now = Self.topActivity(of: activity)
+                if now == top { break }
+                top = now
+            }
+            guard !isFinished else { return }
             onPresented(
                 SystemPickerPresentation(
-                    service: service, evidence: "the activity lost its window focus to the picker"
+                    service: service, evidence: "\(top ?? "an unknown activity") took the window's focus"
                 ) { Self.closeActivities(above: activity) })
         }
     }
