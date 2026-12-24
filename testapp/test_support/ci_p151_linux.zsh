@@ -103,7 +103,7 @@ hub upright
 sudo systemctl restart iio-sensor-proxy; sleep 2
 sudo timeout 6 monitor-sensor --accel > "$out/proxy.log" 2>&1  # polkit lets only a local session claim it / polkit 只允許本機 session 取用
 head -5 "$out/proxy.log"
-expect proxy.log 'orientation: normal'
+expect proxy.log 'orientation changed: normal'
 unhub
 
 exit $(( failures > 0 ))
