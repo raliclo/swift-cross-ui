@@ -1588,6 +1588,13 @@ jobs:
         }
         if ($failed) { throw "$failed app(s) did not show their own window" }
 
+    # P78's action file only holds the window: it cannot open a URL. This launches it with one and sends a second,
+    # as the ios job does. / P78 的動作檔只讓視窗停留，無法開啟 URL。這裡以一個 URL 啟動它，再送第二個，與 ios 工作相同。
+    - name: P78 receives URLs (WinUIBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P78 ') }}
+      shell: bash
+      run: zsh testapp/test_support/p78_send_urls.zsh WinUI
+
     # P147 refused; P148 with an account's password (ci_p147_p148_windows.ps1).
     # P147 被拒絕;P148 以帳號密碼測試(ci_p147_p148_windows.ps1)。
     - name: P147 and P148 beyond the sweep (WinUIBackend)
@@ -1907,6 +1914,13 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P141-P150,') }}
       shell: bash
       run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P141-P150
+
+    # P78's action file only holds the window: it cannot open a URL. This launches it with one and sends a second,
+    # as the ios job does. / P78 的動作檔只讓視窗停留，無法開啟 URL。這裡以一個 URL 啟動它，再送第二個，與 ios 工作相同。
+    - name: P78 receives URLs (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P78 ') }}
+      shell: bash
+      run: zsh testapp/test_support/p78_send_urls.zsh gtk4
 
     # P147 refused; P148 with an account's password (ci_p147_p148_windows.ps1).
     # P147 被拒絕;P148 以帳號密碼測試(ci_p147_p148_windows.ps1)。

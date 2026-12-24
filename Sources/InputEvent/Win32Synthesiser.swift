@@ -788,7 +788,14 @@
             // 個」的需要。這比看起來重要：記住它意味著要在一個 `Sendable` 型別上放可變狀態，而無狀態
             // 的版本不可能出錯。
             let windows = visibleWindows()
-            for window in windows {
+            // Bottom to top. HWND_NOTOPMOST puts a pinned window above every window that is not topmost, so
+            // top to bottom (the order EnumWindows gives) reversed two pinned windows: P81 pinned A, then
+            // `focus` pinned B, and the final capture showed A over B, which had opened at the same place
+            // (CI run 51490190840).
+            // 由下到上。HWND_NOTOPMOST 會把釘選的視窗放到所有非 topmost 視窗之上，所以由上到下(EnumWindows 給的順序)
+            // 會把兩個釘選過的視窗上下顛倒:P81 先釘 A、`focus` 再釘 B,最後的擷圖卻是 A 蓋住開在同一位置的 B
+            // (CI run 51490190840)。
+            for window in windows.reversed() {
                 // HWND_NOTOPMOST is `((HWND)-2)`.
                 _ = SetWindowPos(
                     window,
@@ -907,6 +914,14 @@
                             + (reading == before ? " (unchanged after \(elapsed)ms)" : "")
                             + " [pointer at \(landed.x),\(landed.y), wanted \(target.x),\(target.y)]"
                     )
+                    // After the report, as for a move. A cursor read over another program's window says nothing
+                    // about the app: P72's mesh view read arrow while Narrator, left on by P69, was running, whose topmost
+                    // highlight window covered P79's button later in that run (CI run 51490190840), and no line could
+                    // tell that from a missing crosshair.
+                    // 與移動相同，在回報之後檢查。在別的程式的視窗上讀到的游標，與這支 app 無關:P72 的 mesh view 讀到 arrow 時,
+                    // P69 沒關掉的 Narrator 還在執行，它的 topmost 標示視窗稍後在同一次 run 蓋住了 P79 的按鈕(CI run 51490190840),而沒有任何一行
+                    // 能把這種情況與「沒有十字」區分開。
+                    try assertPointIsOurs(point: point, screen: target)
 
                 case .longPress:
                     // Not a right-click in disguise. See `InputAction.longPress`.

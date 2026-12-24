@@ -1460,6 +1460,34 @@ gpu_preference_restore() {
     gpu_preference_exe=''
 }
 
+# Closes a Narrator this run started. Left on, it draws a topmost highlight window over whatever has the focus, and
+# every later app is driven underneath it: in CI run 51490190840 P69 started it, then stopped because P69-WinUI.exe was
+# missing, and ten minutes later P79 failed with its button covered by class HighlightCursorClass. Narrator runs with
+# uiAccess, so taskkill gets "Access is denied" from an ordinary shell (2026-10-08); a CI runner is an administrator, so
+# it is tried and the result is read back. One that was already running is not ours to close.
+# 關閉本次執行啟動的 Narrator。不關的話，它會在取得焦點的東西上畫一個 topmost 標示視窗，之後每支 app 都在它底下被驅動:
+# CI run 51490190840 中,P69 啟動它之後因為缺少 P69-WinUI.exe 而結束，十分鐘後 P79 的按鈕被類別 HighlightCursorClass 蓋住而
+# 失敗。Narrator 以 uiAccess 執行，一般 shell 的 taskkill 會得到「Access is denied」(2026-10-08);CI runner 是系統管理員，所以
+# 試著關閉並讀回結果。原本就在執行的 Narrator 不由我們關閉。
+narrator_started=0
+narrator_running() {
+    MSYS2_ARG_CONV_EXCL='*' tasklist.exe /NH /FI "IMAGENAME eq Narrator.exe" 2>/dev/null | grep -qi 'Narrator.exe'
+}
+stop_narrator() {
+    if [ "$narrator_started" -eq 1 ] && narrator_running; then
+        printf '==> Narrator: the action file did not turn it off; closing it\n'
+        MSYS2_ARG_CONV_EXCL='*' taskkill.exe /F /IM Narrator.exe >/dev/null 2>&1 || true
+        sleep 1
+    fi
+    narrator_started=0
+    if narrator_running; then
+        printf '==> WARNING: Narrator is still running, and covers the apps tested after this one.\n'
+        printf '    Press Ctrl+Win+Enter to close it.\n'
+    else
+        printf '==> Narrator: off\n'
+    fi
+}
+
 run_windows() {
     local out="$script_dir/output"
     local label="${app:l}-windows"
@@ -1560,28 +1588,6 @@ run_windows() {
 
     clear_desktop_windows
 
-    # An action file carrying the line `# narrator: on` is a screen-reader walk.
-    # Narrator is started here, before the app, so the app's window opens ON
-    # TOP of Narrator Home rather than under it, and the file's last rows turn
-    # it off again (Ctrl+Win+Enter) -- the user's rule, 2026-10-08: running only
-    # while testing, closed when the app closes. Left running, it reads every
-    # terminal redraw aloud ("space", "space", ...).
-    # 帶有 `# narrator: on` 這一行的動作檔是螢幕閱讀器走訪。Narrator 在 app 之前於此啟動，讓 app 的視窗開在
-    # Narrator Home 之上而非之下；動作檔的最後幾列再把它關掉(Ctrl+Win+Enter)——使用者 2026-10-08 的規則：
-    # 只在測試時執行，app 關閉時就關。不關的話，它會把終端機的每次重畫都唸出來(「space」、「space」……)。
-    local wants_narrator=0
-    if [ -n "$action_file" ] && grep -q '^# narrator: on' "$action_file"; then
-        wants_narrator=1
-        if MSYS2_ARG_CONV_EXCL='*' tasklist.exe /NH /FI "IMAGENAME eq Narrator.exe" 2>/dev/null \
-            | grep -qi 'Narrator.exe'; then
-            printf '==> Narrator: already running; the action file turns it off at the end\n'
-        else
-            printf '==> Narrator: starting it for this action file\n'
-            MSYS2_ARG_CONV_EXCL='*' cmd.exe /c start "" Narrator.exe
-            sleep 6
-        fi
-    fi
-
     printf '==> Launching %s.exe\n' "$app"
     # stderr kept, not discarded, when a file is being replayed. The backend
     # reports there whether the replay ran, and a failed replay leaves a window
@@ -1651,6 +1657,29 @@ run_windows() {
     fi
     gpu_preference_prefer_discrete "$out/$win_exe"
 
+    # An action file carrying the line `# narrator: on` is a screen-reader walk.
+    # Narrator is started here, after the last refusal and before the app, so the app's window opens ON
+    # TOP of Narrator Home rather than under it, and the file's last rows turn
+    # it off again (Ctrl+Win+Enter) -- the user's rule, 2026-10-08: running only
+    # while testing, closed when the app closes. Left running, it reads every
+    # terminal redraw aloud ("space", "space", ...).
+    # 帶有 `# narrator: on` 這一行的動作檔是螢幕閱讀器走訪。Narrator 在 app 之前於此啟動，讓 app 的視窗開在
+    # Narrator Home 之上而非之下；動作檔的最後幾列再把它關掉(Ctrl+Win+Enter)——使用者 2026-10-08 的規則：
+    # 只在測試時執行，app 關閉時就關。不關的話，它會把終端機的每次重畫都唸出來(「space」、「space」……)。
+    # 放在最後一個拒絕之後：這裡以上的 `exit 1` 不會留下一個沒人關的 Narrator。
+    local wants_narrator=0
+    if [ -n "$action_file" ] && grep -q '^# narrator: on' "$action_file"; then
+        wants_narrator=1
+        if narrator_running; then
+            printf '==> Narrator: already running; the action file turns it off at the end\n'
+        else
+            printf '==> Narrator: starting it for this action file\n'
+            narrator_started=1
+            MSYS2_ARG_CONV_EXCL='*' cmd.exe /c start "" Narrator.exe
+            sleep 6
+        fi
+    fi
+
     # Mixed Windows form for SCUI_DEBUG_EVENTS_DIR, for the same reason
     # `-actionfile` gets `cygpath -m` a few lines above: this is a native
     # Windows binary and Foundation cannot open an MSYS path such as
@@ -1691,20 +1720,11 @@ run_windows() {
     fi
     gpu_preference_restore
 
-    # The action file turns Narrator off with its last rows; this only checks
-    # that it did. Narrator runs with uiAccess, so taskkill gets "Access is
-    # denied" and cannot be the fallback -- the hotkey is the only way out.
-    # 動作檔以最後幾列關閉 Narrator;此處只確認它真的關了。Narrator 以 uiAccess 執行，taskkill 會得到
-    # 「Access is denied」,不能當備援——快捷鍵是唯一的關法。
+    # The action file turns Narrator off with its last rows; stop_narrator closes one it left on.
+    # 動作檔以最後幾列關閉 Narrator;它沒關掉的，由 stop_narrator 關閉。
     if [ "$wants_narrator" -eq 1 ]; then
         sleep 2
-        if MSYS2_ARG_CONV_EXCL='*' tasklist.exe /NH /FI "IMAGENAME eq Narrator.exe" 2>/dev/null \
-            | grep -qi 'Narrator.exe'; then
-            printf '==> WARNING: Narrator is still running; the action file did not turn it off.\n'
-            printf '    Press Ctrl+Win+Enter to close it.\n'
-        else
-            printf '==> Narrator: off\n'
-        fi
+        stop_narrator
     fi
 
     print_summary_windows
@@ -2327,6 +2347,7 @@ release_ui_lock() {
 on_interrupt() {
     printf '\n==> Interrupted; closing %s\n' "$app"
     kill_existing
+    [ "$narrator_started" -eq 0 ] || stop_narrator
     release_ui_lock
     exit 130
 }

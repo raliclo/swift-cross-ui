@@ -2,10 +2,18 @@ action,x,y,origin,button,key,micros,note,platform,target
 # P81 on Windows (WinUI): open window B, then ask for a sheet from it. Positions measured 2026-10-20 with test_support/measure/measure_win.zsh (DIPs at 125%): window A open second window (150,153); window B has the same layout, sheet (105,191). The focus row makes window B the frame of reference.
 # Pass: the sheet appears over window B and says sheet from window B -- over window A it is the defect P81 exists for.
 # P81(Windows,WinUI):開啟視窗 B,從 B 要一個 sheet。通過:sheet 出現在 B 上方並寫著 from window B。
+# Checked since 2026-12-24: once window B is open, taplabel searches window B only, so a sheet over window A fails the
+# replay. CI run 51490190840 passed with a capture of window A alone: the end of the replay had raised A over B, which
+# opens at the same place (fixed in Win32Synthesiser.finishReplay). / 自 2026-12-24 起檢查：視窗 B 開啟後,taplabel 只搜尋
+# 視窗 B,所以出現在視窗 A 上的 sheet 會讓重放失敗。CI run 51490190840 只拍到視窗 A 卻算通過：重放結束時把 A 抬到了開在
+# 同一位置的 B 之上(已在 Win32Synthesiser.finishReplay 修正)。
+# expect: log-contains taplabel "sheet from window B" is at
 sleep,,,,,,2000000,let P81 lay out,windows,
 click,150,153,frame,left,,,open second window,windows,
 sleep,,,,,,3000000,let window B open,windows,
 focus,,,,,,,switch to window B,windows,P81 window B
 sleep,,,,,,600000,,windows,
 click,105,191,frame,left,,,sheet -- from window B,windows,
+sleep,,,,,,1500000,let the sheet open,windows,
+taplabel,,,,,sheet from window B,,check: the sheet is over window B,windows,
 sleep,,,,,,2500000,hold for the capture,windows,

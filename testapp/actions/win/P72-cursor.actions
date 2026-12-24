@@ -1,4 +1,9 @@
 action,x,y,origin,button,key,micros,note,platform
+# expect: log-contains cursor at (251, 250) is crosshair
+# The line above since 2026-12-24: CI run 51490190840 read arrow at both points and still passed. Both backends
+# read crosshair there on 2026-10-30 (matrix_coverage/results.csv2). A hover over another program now stops the replay.
+# 上面那一行自 2026-12-24 起:CI run 51490190840 在兩點都讀到 arrow 卻仍算通過。2026-10-30 兩個 backend 在該處都讀到十字
+# (matrix_coverage/results.csv2)。hover 若落在別的程式上，重放現在會停止。
 # P72 on Windows: the mesh view's crosshair cursor belongs to the view.
 # Written 2026-10-08 from the macOS file of the same name, re-measured (window
 # 536x819, WinUIBackend, 100% scale). The `hover` verb reads back the cursor
