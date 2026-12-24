@@ -401,5 +401,10 @@ struct P26SwiftCrossUITab: View {
             .frame(width: 300, height: 200)
         }
         .padding(14)
+        // For the action files: this page, the last tab's, was opened.
+        // 供動作檔使用：這一頁(最後一個分頁)已被開啟。
+        .onAppear {
+            try? FileHandle.standardOutput.write(contentsOf: Data("P26 PASS SwiftCrossUI tab opened\n".utf8))
+        }
     }
 }

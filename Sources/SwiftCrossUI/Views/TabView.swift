@@ -649,7 +649,13 @@ struct NativeTabView: TypeSafeView {
         // The offered space, or more when the bar or the content cannot fit it;
         // with none offered, what the two need.
         // 所得到的空間；分頁列或內容放不下時則更大。沒有給定時，為兩者所需。
-        let size = ViewSize(
+        //
+        // A phone's window cannot grow for wide content, so asking for more would only
+        // make the bar wider than the screen and put tabs outside it. There the
+        // tab view keeps to the offered space, as in SwiftUI, and the content overflows.
+        // 手機的視窗無法為了過寬的內容而變大，要求更多空間只會使分頁列比螢幕寬、分頁落在螢幕外。因此在那裡 tab view 與
+        // SwiftUI 相同，只使用所得到的空間，由內容溢出。
+        var size = ViewSize(
             max(
                 proposedSize.width ?? Double(chrome.idealWidth),
                 pageResult.size.width + horizontal,
@@ -657,6 +663,9 @@ struct NativeTabView: TypeSafeView {
             ),
             max(proposedSize.height ?? 0, pageResult.size.height + vertical)
         )
+        if environment.windowSizeIsFixed {
+            size = ViewSize(proposedSize.width ?? size.width, proposedSize.height ?? size.height)
+        }
         children.chrome = chrome
         return ViewLayoutResult(size: size, childResults: [pageResult])
     }

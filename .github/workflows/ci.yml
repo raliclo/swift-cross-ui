@@ -780,6 +780,7 @@ jobs:
         name: ios-sweep-${{ matrix.part }}
         path: |
           testapp/output/ios-sweep-*.csv2
+          testapp/output/sweep-ios/*.log
           testapp/output/screenshots/*-ios-*.png
           testapp/output/*.log
         if-no-files-found: warn

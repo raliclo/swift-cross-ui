@@ -38,7 +38,16 @@ action,x,y,origin,button,key,micros,note,platform
 # 2026-09-02 量自 testapp/output/screenshots/p26-ios-final-*.png。
 # iPhone 16 模擬器，視窗 393 x 852 pt，擷取 1179 x 2556 px，故為 px/3。
 # origin=client，模式為 actualView（預設）。
+# expect: log-contains P26 PASS
 # The tab is pressed by its title since 2026-12-23, when TabView became the platform's own tab bar.
 # 分頁自 2026-12-23 起以標題按下，那時 TabView 改為平台自己的分頁列。
+# A test build lays the app out at its 900 pt default size, so of the tab bar, centred in it, only Summary is on a
+# 440 pt screen, and XCUITest cannot tap a tab outside it (run 51537766241, 2026-12-24): scroll there first.
+# 測試建置以 900 pt 的預設尺寸排版，分頁列置中於其中，因此 440 pt 寬的螢幕上只看得到 Summary,而 XCUITest 按不到螢幕外的分頁
+# (run 51537766241,2026-12-24):先捲過去。
+sleep,,,,,,1000000,let the table lay out,ios
+move,400,560,client,,,,"the empty space under the table, near the right edge",ios
+scroll,5,0,,,,,five notches bring the SwiftCrossUI tab onto the screen,ios
+sleep,,,,,,700000,let the scroll settle,ios
 taplabel,,,,,SwiftCrossUI,,the SwiftCrossUI tab -- the summary table must be replaced by the running networking view,ios
 sleep,,,,,,900000,let the tab swap and any request start,ios

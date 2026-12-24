@@ -118,6 +118,23 @@ struct TabViewTests {
         #expect(ideal.size == ViewSize(80, 40))
     }
 
+    @Test("Content too wide for a phone leaves the bar on the screen; a desktop window grows for it")
+    func wideContent() {
+        let view = TabView {
+            Tab("A") { Color.red.frame(width: 900, height: 500) }
+            Tab("B") { Color.blue }
+        }
+        func size(windowSizeIsFixed: Bool) -> ViewSize {
+            ViewGraphNode(for: view, backend: ViewGraphHelpers.backend, environment: ViewGraphHelpers.environment)
+                .computeLayout(
+                    proposedSize: ProposedViewSize(300, 200),
+                    environment: ViewGraphHelpers.environment.with(\.windowSizeIsFixed, windowSizeIsFixed)
+                ).size
+        }
+        #expect(size(windowSizeIsFixed: true) == ViewSize(300, 200))
+        #expect(size(windowSizeIsFixed: false) == ViewSize(900, 530))
+    }
+
     // MARK: A tab the user leaves / 使用者離開的分頁
 
     final class Events {
