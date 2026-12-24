@@ -6,7 +6,12 @@
 
     /// `CNContactPicker`, a popover of macOS, whatever the backend. It runs in a
     /// process of its own, so the app needs no permission.
-    /// `CNContactPicker`,macOS 的 popover,不論 backend 為何。它在自己的行程中執行，所以 app 不需要權限。
+    ///
+    /// It has no several-at-once mode. For several, a picker that closes with a
+    /// choice is opened again, until it is closed without one.
+    ///
+    /// `CNContactPicker`,macOS 的 popover,不論 backend 為何。它在自己的行程中執行，所以 app 不需要權限。它沒有一次選多個的模式：
+    /// 需要多個時，選擇器若因選擇而關閉就再次開啟，直到沒有選擇就關閉為止。
     @MainActor
     final class AppleContactPicker: NSObject, CNContactPickerDelegate {
         private static let service = "CNContactPicker"
@@ -18,6 +23,8 @@
         private let request: ContactPickerRequest
         private let onFinished: @MainActor (Result<[Contact], SystemPickerError>) -> Void
         private var chosen: [Contact] = []
+        private var lastChoice: Date?
+        private weak var view: NSView?
 
         private init(
             _ request: ContactPickerRequest,
@@ -45,9 +52,8 @@
             open.insert(picker)
             picker.picker.delegate = picker
             let before = Set(NSApplication.shared.windows.filter(\.isVisible).map(\.windowNumber))
-            picker.picker.showRelative(
-                to: NSRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1),
-                of: view, preferredEdge: .minY)
+            picker.view = view
+            picker.show()
             Task { @MainActor in
                 // The popover is a new window of this app. / popover 是這個 app 的一個新視窗。
                 for _ in 0..<100 {
@@ -72,6 +78,17 @@
             }
         }
 
+        /// From the middle of the window. 從視窗中央。
+        private func show() {
+            guard let view, view.window != nil else {
+                finish(nil)
+                return
+            }
+            picker.showRelative(
+                to: NSRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1),
+                of: view, preferredEdge: .minY)
+        }
+
         private func finish(_ error: SystemPickerError?) {
             guard Self.open.remove(self) != nil else { return }
             picker.delegate = nil
@@ -82,13 +99,27 @@
         nonisolated func contactPicker(_ picker: CNContactPicker, didSelect contact: CNContact) {
             let contact = Contact(contact)
             MainActor.assumeIsolated {
-                chosen.append(contact)
+                if !chosen.contains(where: { $0.identifier == contact.identifier }) {
+                    chosen.append(contact)
+                }
+                lastChoice = Date()
                 if !request.allowsMultipleSelection { finish(nil) }
             }
         }
 
         nonisolated func contactPickerDidClose(_ picker: CNContactPicker) {
-            MainActor.assumeIsolated { finish(nil) }
+            MainActor.assumeIsolated {
+                // Closed by the choice itself, not by the user. / 是因選擇本身而關閉，而不是使用者關閉的。
+                let closedByChoice = lastChoice.map { Date().timeIntervalSince($0) < 1 } ?? false
+                lastChoice = nil
+                guard closedByChoice else {
+                    finish(nil)
+                    return
+                }
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { self.show() }
+                }
+            }
         }
     }
 #endif
