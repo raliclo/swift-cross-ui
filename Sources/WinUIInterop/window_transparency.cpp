@@ -22,7 +22,6 @@ struct BlurBehind {
     BOOL transitionOnMaximized;
 };
 using EnableBlurBehind = HRESULT(WINAPI *)(HWND, const BlurBehind *);
-using SetWindowAttribute = HRESULT(WINAPI *)(HWND, DWORD, const void *, DWORD);
 
 }  // namespace
 
@@ -56,31 +55,6 @@ int scui_window_enable_alpha(void *window) {
     BlurBehind blur = {3, TRUE, region, FALSE};  // DWM_BB_ENABLE | DWM_BB_BLURREGION
     HRESULT result = enable(static_cast<HWND>(window), &blur);
     DeleteObject(region);
-    return result;
-}
-
-// The native title bar in dark or light. XAML's requestedTheme does not reach it, and
-// without this it follows the system. 20 is DWMWA_USE_IMMERSIVE_DARK_MODE, 19 the same
-// before Windows 10 2004. With `redraw`, a visible window's frame is painted again: the
-// attribute alone does not do that on every build. GtkBackend does the same in
-// gtk_titlebar_theme.c. Returns the HRESULT.
-// 深色或淺色的原生標題列。XAML 的 requestedTheme 影響不到它，不設定時它跟隨系統。20 是 DWMWA_USE_IMMERSIVE_DARK_MODE,
-// 19 是 Windows 10 2004 之前的同一項。`redraw` 時重畫可見視窗的外框：並非每個版本都會因屬性改變而重畫。
-// GtkBackend 在 gtk_titlebar_theme.c 做同樣的事。回傳 HRESULT。
-int scui_window_set_dark_title_bar(void *window, int dark, int redraw) {
-    static HMODULE library = LoadLibraryW(L"dwmapi.dll");  // called on every window update / 每次視窗更新都會呼叫
-    auto set = library ? reinterpret_cast<SetWindowAttribute>(
-                             GetProcAddress(library, "DwmSetWindowAttribute"))
-                       : nullptr;
-    if (!set) return E_NOTIMPL;
-    HWND handle = static_cast<HWND>(window);
-    BOOL value = dark ? TRUE : FALSE;
-    HRESULT result = set(handle, 20, &value, sizeof(value));
-    if (FAILED(result)) result = set(handle, 19, &value, sizeof(value));
-    if (SUCCEEDED(result) && redraw && IsWindowVisible(handle)) {
-        SetWindowPos(handle, nullptr, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    }
     return result;
 }
 

@@ -213,7 +213,6 @@ int scui_effect_set_property(void *effect, unsigned index, void *propertyValue);
 int scui_effect_set_source(void *effect, unsigned index, void *source);
 int scui_ensure_system_dispatcher_queue(void);
 int scui_window_enable_alpha(void *window);
-int scui_window_set_dark_title_bar(void *window, int dark, int redraw);
 #ifdef __cplusplus
 }
 #endif

@@ -731,23 +731,13 @@ extension WinUIBackend {
         // 什麼樣」。以純黑與純白明確上色雖然也能讓標題列變深，但純黑並非 Windows 所使用的顏色，
         // 一條比其他所有視窗都更黑的標題列是 app「決定」出來的、而非「繼承」而來的——內容背景使用
         // `ApplicationPageBackgroundThemeBrush` 也是同一個理由。
-        //
-        // The system default is the SYSTEM's scheme, though: P15-DARK had a white bar on a light
-        // system (2026-12-24). So DWM is told the scheme; it still picks the colours.
-        // 但系統預設指的是「系統」的配色：P15-DARK 在淺色系統上是白色標題列(2026-12-24)。因此把配色告訴 DWM,
-        // 顏色仍由它決定。
-        if let hwnd = window.getHWND() {
-            let dark = environment.colorScheme == .dark
-            let result = scui_window_set_dark_title_bar(
-                UnsafeMutableRawPointer(hwnd), dark ? 1 : 0, window.titleBarIsDark == dark ? 0 : 1
-            )
-            if result < 0, window.titleBarIsDark != dark {
-                logger.warning("the title bar's colour scheme was refused by DWM: \(result)")
-            }
-            window.titleBarIsDark = dark
-        }
-
         guard let titleBar = window.appWindow.titleBar else { return }
+        // The system default is the SYSTEM's scheme: P15-DARK had a white bar on a light system.
+        // The DWM attribute alone did not change that (CI run 51516663051), as AppWindow keeps a
+        // theme of its own; this is it. Windows still picks the colours.
+        // 系統預設指的是「系統」的配色：P15-DARK 在淺色系統上是白色標題列。只設 DWM 屬性改變不了
+        // (CI run 51516663051),因為 AppWindow 自己保有一個主題，就是這個。顏色仍由 Windows 決定。
+        titleBar.preferredTheme = environment.colorScheme == .dark ? .dark : .light
         titleBar.backgroundColor = nil
         titleBar.foregroundColor = nil
         titleBar.inactiveBackgroundColor = nil
@@ -4063,8 +4053,6 @@ public class CustomWindow: WinUI.Window {
     var child: WinUIBackend.Widget?
     /// See WinUIBackend+WindowTransparency.swift. / 見 WinUIBackend+WindowTransparency.swift。
     var seeThrough: (container: WinUI.Grid, content: WinUI.Grid)?
-    /// The scheme the native title bar was last given. / 原生標題列最近一次得到的配色。
-    var titleBarIsDark: Bool?
     var grid: WinUI.Grid
     var cachedAppWindow: WinAppSDK.AppWindow!
     var isActive = false
