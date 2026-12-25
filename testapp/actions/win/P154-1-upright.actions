@@ -1,0 +1,5 @@
+action,x,y,origin,button,key,micros,note,platform
+# P154 on win: eight JPEGs, one for each EXIF orientation, shown by Image and by AsyncImage. The app reads each view's pixels back: red and green over blue and yellow, wider than high.
+# P154 在 win 上：八張 JPEG,每種 EXIF 方向一張，以 Image 與 AsyncImage 顯示。app 讀回每個 view 的像素：紅、綠在上，藍、黃在下，寬大於高。
+# expect: log-contains P154 PASS (16 photos upright)
+sleep,,,,,,8000000,nothing is pressed; wait for the verdict,windows

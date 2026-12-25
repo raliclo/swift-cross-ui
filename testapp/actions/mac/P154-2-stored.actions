@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P154 on mac: the control: the same photos with the orientation tag set to 1 are shown as they are stored, and the check must fail for the seven that are stored another way.
+# P154 在 mac 上：對照組：同樣的照片，但方向標籤設為 1,會照儲存的樣子顯示；以其他方式儲存的七張，檢查必須失敗。
+# launch-args: -p154 stored
+# expect: log-contains P154 FAIL (14 of 16: Image 2: green red yellow blue
+sleep,,,,,,8000000,nothing is pressed; wait for the verdict,macos
