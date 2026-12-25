@@ -9,13 +9,17 @@
 //   default mailto: application when there is no file to attach.
 // - Every application that opens the item: the ones registered for the files' type, or for the
 //   link's scheme.
+// - Every paired device in reach, through KDE Connect, which opens the link there: the link of a user
+//   activity (UserActivity.link) goes on in the app on the other device. See gtk_user_activity.c.
 //
 // GtkBackend 在 Linux 與 WSL 上的分享表單。Linux 沒有可呼叫的分享服務:xdg-desktop-portal 的 data/ 沒有定義分享介面，
 // 而要求加入的 issue #12「Add a sharing portal」仍未關閉(2026-12-22 查證)。但工作階段有組成這種表單的各個部分，所以這裡
 // 就做一個：複製到剪貼簿(文字，或像檔案管理員那樣複製檔案);郵件，經由 portal(可帶附件),否則在沒有附件時用預設的
-// mailto: app;以及每個能開啟該項目的 app(為檔案類型或連結的 scheme 所登記的)。
+// mailto: app;每個能開啟該項目的 app(為檔案類型或連結的 scheme 所登記的);以及經由 KDE Connect 送到每一台已配對且連得到的
+// 裝置，由它開啟連結：使用者活動的連結(UserActivity.link)會在另一台裝置的 app 中繼續。見 gtk_user_activity.c。
 
 #include "include/gtk_share.h"
+#include "include/gtk_user_activity.h"
 
 #include <string.h>
 
@@ -189,6 +193,43 @@ static GtkWidget *add_target(scui_share_sheet *sheet, GtkBox *box, const char *n
     return button;
 }
 
+// ------------------------------------------------------------------- the user's other devices / 使用者的其他裝置
+
+static void device_clicked(GtkButton *button, gpointer data) {
+    scui_share_sheet *sheet = data;
+    const char *id = g_object_get_data(G_OBJECT(button), "scui-device");
+    char answer[512] = "";
+    gboolean sent = TRUE;
+    for (int i = 0; sent && sheet->files[i] != NULL; i++) {
+        char *uri = g_filename_to_uri(sheet->files[i], NULL, NULL);
+        sent = uri != NULL && scui_kdeconnect_send(id, uri, answer, sizeof answer);
+        g_free(uri);
+    }
+    for (int i = 0; sent && sheet->links[i] != NULL; i++) {
+        sent = scui_kdeconnect_send(id, sheet->links[i], answer, sizeof answer);
+    }
+    char *name = g_strdup(g_object_get_data(G_OBJECT(button), "scui-device-name"));
+    finish(sheet, sent ? 1 : -1, sent ? name : answer);
+    g_free(name);
+}
+
+typedef struct {
+    scui_share_sheet *sheet;
+    GtkBox *list;
+} DeviceRows;
+
+static void add_device(void *context, const char *id, const char *name) {
+    DeviceRows *rows = context;
+    GIcon *icon = g_themed_icon_new("send-to");
+    char *title = g_strdup_printf("Send to %s", name);
+    GtkWidget *button =
+        add_target(rows->sheet, rows->list, title, icon, G_CALLBACK(device_clicked));
+    g_object_set_data_full(G_OBJECT(button), "scui-device", g_strdup(id), g_free);
+    g_object_set_data_full(G_OBJECT(button), "scui-device-name", g_strdup(name), g_free);
+    g_free(title);
+    g_object_unref(icon);
+}
+
 // The applications that open every file, or the first link. / 能開啟每個檔案、或第一個連結的 app。
 static GList *applications_for(scui_share_sheet *sheet) {
     if (sheet->files[0] == NULL) {
@@ -320,6 +361,10 @@ static void build_window(scui_share_sheet *sheet, GtkWindow *parent, const char 
         g_object_unref(icon);
     }
     g_clear_object(&mail);
+    if (sheet->links[0] != NULL || sheet->files[0] != NULL) {
+        DeviceRows rows = {sheet, GTK_BOX(list)};
+        scui_kdeconnect_devices(add_device, &rows, NULL, 0);
+    }
     for (GList *item = applications; item != NULL; item = item->next) {
         GAppInfo *application = item->data;
         if (!g_app_info_should_show(application)) {

@@ -101,7 +101,7 @@ public class ViewGraph<Root: View> {
             // 仍然存活，其中的 `onDisappear` 一個也不會執行。2026-10-22 在 iPad 上以 P75 的 Close 發現:
             // WindowReference 已釋放，而 `leaks --traceTree` 顯示通往 graph 根節點的唯一路徑是 binary 裡的一個全域變數。
             setIncomingURLHandler? { [weak self] url in
-                self?.currentRootViewResult.preferences.onOpenURL?(url)
+                if !UserActivities.receive(url: url) { self?.currentRootViewResult.preferences.onOpenURL?(url) }
             }
             isFirstUpdate = false
         }

@@ -229,6 +229,22 @@ void scui_win_camera_stop(scui_win_camera *camera);
 // SCUI_WIN_ACCESS_ 之一，取自 AppCapability("webcam");不顯示任何東西。
 int scui_win_camera_access(char *answer, int size);
 
+// What the user is doing: Windows.ApplicationModel.UserActivities. See user_activity.c.
+// 使用者正在做什麼:Windows.ApplicationModel.UserActivities。見 user_activity.c。
+//
+// On a thread of its own, once. `activity` is NULL when `call` failed with `answer`; else the caller owns it.
+// 在自己的執行緒上呼叫一次。`call` 以 `answer` 失敗時 `activity` 為 NULL;否則由呼叫者擁有。
+typedef void (*scui_win_activity_saved)(void *context, void *activity, const char *call,
+                                        const char *answer);
+// Strings are UTF-16 and copied; `webpage` may be NULL. / 字串為 UTF-16,會複製一份;`webpage` 可為 NULL。
+void scui_win_activity_save(const uint16_t *identifier, const uint16_t *title, const uint16_t *link,
+                            const uint16_t *webpage, scui_win_activity_saved saved, void *context);
+// The user is at it now, in `window` (an HWND); on the UI thread. NULL when it failed.
+// 使用者現在正在 `window`(HWND)中做它；在 UI 執行緒上呼叫。失敗時為 NULL。
+void *scui_win_activity_begin(void *activity, void *window, char *answer, int size);
+// Ends the session, which may be NULL, and releases both. / 結束 session(可為 NULL)並釋放兩者。
+void scui_win_activity_end(void *activity, void *session);
+
 #ifdef __cplusplus
 }
 #endif

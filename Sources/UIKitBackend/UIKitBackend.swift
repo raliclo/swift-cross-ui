@@ -775,10 +775,10 @@ open class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // causing very strange results.
         UIKitBackend.onBecomeActive = nil
 
-        if let onReceiveURL = UIKitBackend.onReceiveURL,
-           let url = connectionOptions.userActivities.first?.webpageURL
-        {
-            onReceiveURL(url)
+        // Handoff, Spotlight, Siri or a universal link started the app: the scene brings its activities.
+        // Handoff、Spotlight、Siri 或 universal link 啟動了 app:活動由 scene 帶來。
+        for activity in connectionOptions.userActivities {
+            UIKitBackend.continueUserActivity(activity)
         }
 
         // A URL the app was launched with: under scenes it comes here, not in
@@ -792,11 +792,11 @@ open class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     open func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-        if let onReceiveURL = UIKitBackend.onReceiveURL,
-           let url = userActivity.webpageURL
-        {
-            onReceiveURL(url)
-        }
+        // Until 2026-12-25 only the web page of the activity was delivered, to `onOpenURL`, and the
+        // activity itself was dropped (P155). A web page that no view continues still goes there.
+        // 2026-12-25 之前只有活動的網頁會送到 `onOpenURL`,活動本身則被丟棄(P155)。
+        // 沒有 view 繼續的網頁仍會送到那裡。
+        UIKitBackend.continueUserActivity(userActivity)
     }
 
     /// Delivers URLs opened while the scene is connected, such as a custom scheme

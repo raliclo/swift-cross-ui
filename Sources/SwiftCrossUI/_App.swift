@@ -42,6 +42,7 @@ class _App<AppRoot: App> {
         LocationServices.install(backend)
         MotionServices.install(backend)
         CameraServices.install(backend)
+        UserActivities.install(backend)
     }
 
     func refreshSceneGraph() {

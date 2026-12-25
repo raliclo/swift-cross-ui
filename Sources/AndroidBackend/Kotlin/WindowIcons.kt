@@ -47,8 +47,8 @@ object ScuiWindowIcons {
     @Suppress("DEPRECATION")
     fun taskIconCentre(activity: Activity): Int {
         val manager = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val task = manager.appTasks.firstOrNull { it.taskInfo.taskId == activity.taskId } ?: return 0
-        val icon = task.taskInfo.taskDescription?.icon ?: return 0
+        val task = manager.appTasks.firstOrNull { it.taskInfo?.taskId == activity.taskId } ?: return 0
+        val icon = task.taskInfo?.taskDescription?.icon ?: return 0
         return icon.getPixel(icon.width / 2, icon.height / 2)
     }
 }

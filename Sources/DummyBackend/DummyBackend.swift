@@ -351,6 +351,8 @@ public final class DummyBackend:
     public var incomingURLHandler: ((URL) -> Void)?
     /// What ``playSensoryFeedback`` was asked for, in order. / 依序記錄要求播放的回饋。
     @_spi(Backends) public var playedSensoryFeedback: [SensoryFeedback] = []
+    @_spi(Backends) public var userActivities: [String: UserActivityContent] = [:]
+    public var userActivityLog: [String] = []
 
     /// Location and authentication, set and read by tests. 由測試設定與讀取的位置與驗證。
     @_spi(Backends) public var locationPermission = DevicePermissionStatus.notDetermined
