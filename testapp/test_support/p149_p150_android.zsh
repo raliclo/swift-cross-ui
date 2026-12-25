@@ -70,6 +70,9 @@ photo() {
     say "::error::no photo in column $1; photos at: ${nodes//$'\n'/ }"; failures=$((failures + 1))
     return 1
 }
+# One photo is taken at the tap before API 37, whose picker wants Done for one as well.
+# API 37 之前點一下就選定一張照片;API 37 的選擇器選一張也要按 Done。
+only_photo() { photo $1; (( level < 37 )) || tap 'Add.*|Done.*'; }
 back() { "${adb[@]}" shell input keyevent KEYCODE_BACK; sleep 1; }
 # PICKER_ONLY=choose or =wrong runs that part alone, for an emulator that does not last through both.
 # PICKER_ONLY=choose 或 =wrong 只執行該部分，供撐不過兩者的模擬器使用。
@@ -121,10 +124,10 @@ if (( ${apps[(Ie)P149]} )); then
     sleep 3
     "${adb[@]}" shell content query --uri content://media/external/images/media --projection _display_name:width:height
     run_app p149-choose P149 one=640x480,several=640x480+4000x3000,cancelled \
-        "photo 3" \
+        "only_photo 3" \
         "photo 3; photo 1; shot p149-chosen; tap 'Add.*|Done.*'" back
     expect p149-choose 'P149 PASS'
-    run_app p149-wrong P149 one=800x600 "photo 1"
+    run_app p149-wrong P149 one=800x600 "only_photo 1"
     expect p149-wrong 'P149 FAIL .*4000x3000'
 fi
 
