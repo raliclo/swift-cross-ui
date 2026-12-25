@@ -61,7 +61,10 @@ photo() {
             $4 - $2 > 0 && $4 - $2 < width / 2 && int(($2 + $4) / 2 / (width / 3)) + 1 == column {
                 if (top == "" || $3 < top) { top = $3; x = int(($2 + $4) / 2); y = int(($3 + $5) / 2) }
             } END { if (top != "") print x, y }')"
-        if [ -n "$spot" ]; then "${adb[@]}" shell input tap ${=spot}; sleep 1.5; return 0; fi
+        if [ -n "$spot" ]; then
+            say "photo in column $1 at $spot, of ${nodes//$'\n'/ }"
+            "${adb[@]}" shell input tap ${=spot}; sleep 1.5; return 0
+        fi
         sleep 1
     done
     say "::error::no photo in column $1; photos at: ${nodes//$'\n'/ }"; failures=$((failures + 1))
