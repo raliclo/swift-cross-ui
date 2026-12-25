@@ -4482,6 +4482,7 @@ extension GtkBackend {
         let imageView = imageView as! Gtk.Picture
         let texture = Self.texture(fromStraightRGBA: rgbaData, width: width, height: height)
         imageView.setPaintable(texture)
+        g_object_unref(UnsafeMutableRawPointer(texture))  // the picture has its own reference / picture 有自己的參照
     }
 
     /// The texture `updateImageView` shows: the bytes as they come, no
