@@ -211,12 +211,12 @@ extension Image: TypeSafeView {
                                 drawsText: backend is any BackendFeatures.SVGText,
                                 baseURL: url.isFileURL ? url : nil)
                         } else if useFileExtension {
-                            image = try? ImageFormats.Image<RGBA>.load(
+                            image = try? ImageFormats.Image<RGBA>.loadUpright(
                                 from: bytes,
-                                usingFileExtension: url.pathExtension
+                                fileExtension: url.pathExtension
                             )
                         } else {
-                            image = try? ImageFormats.Image<RGBA>.load(from: bytes)
+                            image = try? ImageFormats.Image<RGBA>.loadUpright(from: bytes)
                         }
                     } else {
                         image = nil

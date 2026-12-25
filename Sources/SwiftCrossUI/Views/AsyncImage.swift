@@ -116,7 +116,7 @@ public struct AsyncImage<Content: View>: View {
                 do {
                     let data = try await AppCache.shared.data(for: url, policy: policy)
                     phase = .success(
-                        Image(try ImageFormats.Image<RGBA>.load(from: Array(data)))
+                        Image(try ImageFormats.Image<RGBA>.loadUpright(from: Array(data)))
                     )
                 } catch {
                     phase = .failure(error)
