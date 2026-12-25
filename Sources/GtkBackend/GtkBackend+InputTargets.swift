@@ -565,7 +565,12 @@ extension GtkBackend: BackendFeatures.WidgetSnapshots {
         gdk_paintable_snapshot(paintable, snapshot, Double(width), Double(height))
         guard let node = gtk_snapshot_free_to_node(snapshot) else { return nil }
         defer { gsk_render_node_unref(node) }
-        guard let texture = gsk_renderer_render_texture(renderer, node, nil) else { return nil }
+        // The whole widget: without a viewport the texture ends where the drawing does, and a picture with bars at its
+        // sides was read back without them (P153, 2026-12-25).
+        // 整個 widget:沒有 viewport 時,texture 只到有畫東西的地方為止，兩側留邊的畫面讀回時就沒有那些邊(P153,2026-12-25)。
+        var viewport = graphene_rect_t(
+            origin: graphene_point_t(x: 0, y: 0), size: graphene_size_t(width: Float(width), height: Float(height)))
+        guard let texture = gsk_renderer_render_texture(renderer, node, &viewport) else { return nil }
         defer { g_object_unref(UnsafeMutableRawPointer(texture)) }
 
         let textureWidth = Int(gdk_texture_get_width(texture))
