@@ -443,6 +443,11 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend> {
             LayoutReuse.candidateCount += 1
             if LayoutReuse.isEnabled && !LayoutReuse.isChecking {
                 if let newView {
+                    // A new view starts with new `@State`; without this a view given only in the final call lost
+                    // its state, and a `.task` under a `.frame` ran again on every update of its parent (P153, 2026-12-25).
+                    // 新的 view 帶著新的 `@State`;少了這一步，只在最後一次呼叫才給的 view 會遺失狀態,`.frame` 底下的 `.task` 也會在
+                    // 上層每次更新時重新執行(P153,2026-12-25)。
+                    dynamicPropertyUpdater.update(newView, with: updateEnvironment(environment), previousValue: view)
                     view = newView
                 }
                 restoreLayout(for: proposedSize)
