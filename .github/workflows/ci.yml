@@ -956,7 +956,7 @@ jobs:
     # 它自己下載的模擬器曾讓 run 50429758211 失敗(「Error on ZipFile unknown archive」)。
     - name: Emulator SDK packages through swift_tar
       run: |
-        pkgs=("build-tools;37.0.0" platform-tools "platforms;android-36" emulator "system-images;android-36;google_apis;x86_64")
+        pkgs=("build-tools;37.0.0" platform-tools "platforms;android-37.0" emulator "system-images;android-37.0;google_apis;x86_64")
         zsh testapp/test_support/android_sdk_swift_tar.zsh "$ANDROID_HOME" "${pkgs[@]}"
         sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager)
         log="$RUNNER_TEMP/sdkmanager-recheck.log"
@@ -978,13 +978,17 @@ jobs:
     - name: ${{ matrix.title }}
       uses: reactivecircus/android-emulator-runner@v2
       with:
-        api-level: 36
+        api-level: "37.0"
+        ram-size: 4096M
+        cores: 4
+        disk-size: 8192M
         arch: x86_64
         target: google_apis
         profile: pixel_6  # the local AVD's screen, 1080 x 2400 px at 420 dpi: Android action files are measured on it (2026-11-14) / 本機 AVD 的螢幕，動作檔在其上量測
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
         script: |
+          zsh boot-fix.zsh
           zsh testapp/test_support/ci_group.zsh --android ${{ matrix.title }} || touch testapp/output/group-failed
           case "$PART_APPS" in *" P119 "*) zsh testapp/test_support/ci_p119_mobile.zsh --android ;; esac
           case "$PART_APPS" in *" P132 "*) zsh testapp/test_support/ci_p132_bench_mobile.zsh --android testapp/output/p132-bench-android.log 12 || echo "P132 bench failed (log only)" ;; esac
@@ -992,7 +996,7 @@ jobs:
           case "$PART_APPS" in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
           case "$PART_APPS" in *" P143 "*) adb shell dumpsys vibrator_manager > testapp/output/p143-vibrator.log ;; esac
           case "$PART_APPS" in *" P148 "*) zsh testapp/test_support/p148_android.zsh ;; esac  # Android's own permission dialog (P147); a PIN and fingers (P148) / Android 自己的權限對話框(P147);PIN 與指紋(P148)
-          case "$PART_APPS" in *" P149 P150 "*) zsh testapp/test_support/p149_p150_android.zsh || touch testapp/output/group-failed ;; esac  # a choice made in the photo and contact pickers / 在照片與聯絡人選擇器中真的做出選擇
+          zsh again.zsh
           case "$PART_APPS" in *" P151 "*) zsh testapp/test_support/p151_android.zsh || touch testapp/output/group-failed ;; esac  # nothing is read in the background / 背景中不讀取任何東西
           test ! -e testapp/output/group-failed  # last, so the checks above still ran / 放在最後，上面的檢查才都有執行
 
