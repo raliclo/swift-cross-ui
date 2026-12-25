@@ -366,6 +366,12 @@ public final class DummyBackend:
     @_spi(Backends) public var startedMotionUpdates = 0
     /// Thrown instead of starting. 代替啟動而丟出。
     @_spi(Backends) public var motionError: MotionError?
+    /// The cameras, as the motion sensors above. 相機，與上面的動作感測器相同。
+    @_spi(Backends) public var cameraPermission = DevicePermissionStatus.notDetermined
+    @_spi(Backends) public var cameraError: CameraError?
+    @_spi(Backends) public var runningCameras:
+        [Int: (request: CameraRequest, send: @MainActor (CameraEvent) -> Void)] = [:]
+    @_spi(Backends) public var startedCameras = 0
     @_spi(Backends) public var authenticationAnswer:
         Result<Authentication, AuthenticationError>?
     @_spi(Backends) public var cancelledAuthentications = 0

@@ -41,6 +41,7 @@ class _App<AppRoot: App> {
         // LocationUpdates 與 DevicePermission 沒有可以找到 backend 的 environment。
         LocationServices.install(backend)
         MotionServices.install(backend)
+        CameraServices.install(backend)
     }
 
     func refreshSceneGraph() {

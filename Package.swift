@@ -241,6 +241,7 @@ let package = Package(
         .library(name: "SwiftCrossUIMotion", type: libraryType, targets: ["SwiftCrossUIMotion"]),
         .library(name: "SwiftCrossUIPhotos", type: libraryType, targets: ["SwiftCrossUIPhotos"]),
         .library(name: "SwiftCrossUIContacts", type: libraryType, targets: ["SwiftCrossUIContacts"]),
+        .library(name: "SwiftCrossUICamera", type: libraryType, targets: ["SwiftCrossUICamera"]),
         .library(
             name: "SwiftCrossUIAuthentication",
             type: libraryType,
@@ -452,6 +453,7 @@ let package = Package(
                 "SwiftCrossUIMotion",
                 "SwiftCrossUIPhotos",
                 "SwiftCrossUIContacts",
+                "SwiftCrossUICamera",
                 "DummyBackend",
                 "SwiftCrossUIMacrosPlugin",
                 .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
@@ -498,6 +500,12 @@ let package = Package(
             dependencies: ["SwiftCrossUI", .product(name: "Logging", package: "swift-log")]
         ),
         .target(name: "SwiftCrossUIContacts", dependencies: ["SwiftCrossUI"]),
+        // Its own module for the same reason: AVFoundation's camera classes need a purpose string.
+        // 同樣的理由自成一個模組:AVFoundation 的相機類別需要用途說明。
+        .target(
+            name: "SwiftCrossUICamera",
+            dependencies: ["SwiftCrossUI", .product(name: "ImageFormats", package: "swift-image-formats")]
+        ),
         .target(name: "SwiftCrossUIMetadataSupport"),
         // Windows services called through the WinRT C ABI. Every file is empty elsewhere.
         // 經由 WinRT C ABI 呼叫的 Windows 服務。在其他平台上每個檔案都是空的。
