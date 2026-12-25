@@ -31,6 +31,10 @@ SCUIString scui_string_make(const wchar_t *string); // NULL for NULL / 傳入 NU
 void scui_string_delete(SCUIString string);
 const wchar_t *scui_string_buffer(SCUIString string);
 
+// AppCapability(name).CheckAccess() as SCUI_WIN_ACCESS_, with Windows' word for it in `answer`. See location.c.
+// 以 SCUI_WIN_ACCESS_ 表示的 AppCapability(name).CheckAccess(),`answer` 是 Windows 的用詞。見 location.c。
+int scui_capability_access(const wchar_t *capabilityName, char *answer, int size);
+
 // A call of slot `i` with the argument types in parentheses. / 呼叫第 `i` 格，括號中是引數型別。
 #define SCUI_CALL(object, i, types) \
     ((HRESULT(STDMETHODCALLTYPE *) types)((WinRTObject *)(object))->vtable[i])

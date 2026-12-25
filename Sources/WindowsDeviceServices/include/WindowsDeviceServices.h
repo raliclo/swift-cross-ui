@@ -192,6 +192,43 @@ int scui_win_files_shown(scui_win_files *files, char *evidence, int size);
 void scui_win_files_dismiss(scui_win_files *files);
 void scui_win_files_release(scui_win_files *files);
 
+// The camera: Media Foundation's source reader. See camera.c.
+// 相機:Media Foundation 的 source reader。見 camera.c。
+enum {
+    SCUI_WIN_CAMERA_FRAME = 1,        // `frame` is set / `frame` 有值
+    SCUI_WIN_CAMERA_UNAVAILABLE = -1, // no camera on this machine / 這台機器沒有相機
+    SCUI_WIN_CAMERA_DENIED = -2,
+    SCUI_WIN_CAMERA_FAILED = -3,
+};
+enum {
+    SCUI_WIN_CAMERA_ANYWHERE = 0, // a webcam on a cable, or not said / 接線的網路攝影機，或沒有說明
+    SCUI_WIN_CAMERA_FRONT = 1,
+    SCUI_WIN_CAMERA_BACK = 2,
+};
+typedef struct {
+    const char *name;
+    int position; // of the camera that was found / 找到的相機的位置
+    int mirrored;
+    int width, height;
+    const uint8_t *pixels; // BGRA, the top row first, no padding / BGRA,第一列在最上，沒有填充
+} scui_win_camera_frame;
+// On the camera's own thread. After a negative status nothing more is sent. The pointers are valid during the call only.
+// 在相機自己的執行緒上呼叫。負的 status 之後不再送出任何東西。指標只在呼叫期間有效。
+typedef void (*scui_win_camera_event)(void *context, int status, const scui_win_camera_frame *frame,
+                                      const char *call, const char *answer);
+typedef struct scui_win_camera scui_win_camera;
+// `mirror`: 1, 0, or -1 for a front camera only. / `mirror`:1、0,或 -1 表示只鏡像前相機。
+scui_win_camera *scui_win_camera_start(int position, int mirror, scui_win_camera_event event,
+                                       void *context);
+// The last picture was shown: send another. Pictures that come before this are dropped.
+// 上一張畫面已顯示：請送下一張。在此之前到達的畫面會被丟棄。
+void scui_win_camera_next(scui_win_camera *camera);
+// Frees `camera`; the device is closed after the frame that is on its way. / 釋放 `camera`;裝置在途中的那一幀之後關閉。
+void scui_win_camera_stop(scui_win_camera *camera);
+// One of SCUI_WIN_ACCESS_, from AppCapability("webcam"); shows nothing.
+// SCUI_WIN_ACCESS_ 之一，取自 AppCapability("webcam");不顯示任何東西。
+int scui_win_camera_access(char *answer, int size);
+
 #ifdef __cplusplus
 }
 #endif

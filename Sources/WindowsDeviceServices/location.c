@@ -51,7 +51,8 @@ static const IID statusHandlerID = {
 
 // ------------------------------------------------------------------------------- permission
 
-int scui_win_location_status(char *answer, int size) {
+// Of location and the camera alike. / 位置與相機共用。
+int scui_capability_access(const wchar_t *capabilityName, char *answer, int size) {
     static const char *const names[] = {"DeniedBySystem", "NotDeclaredByApp", "DeniedByUser",
                                         "UserPromptRequired", "Allowed"};
     void *statics = NULL, *capability = NULL;
@@ -60,7 +61,7 @@ int scui_win_location_status(char *answer, int size) {
         scui_activation_factory(L"Windows.Security.Authorization.AppCapabilityAccess.AppCapability",
                                 &capabilityStaticsID, &statics);
     if (SUCCEEDED(result)) {
-        SCUIString name = scui_string_make(L"location");
+        SCUIString name = scui_string_make(capabilityName);
         result = SCUI_CALL(statics, 8, (void *, SCUIString, void **))(statics, name, &capability);
         scui_string_delete(name);
     }
@@ -80,6 +81,14 @@ int scui_win_location_status(char *answer, int size) {
     case 0: return SCUI_WIN_ACCESS_OFF;
     default: return SCUI_WIN_ACCESS_DENIED;
     }
+}
+
+int scui_win_location_status(char *answer, int size) {
+    return scui_capability_access(L"location", answer, size);
+}
+
+int scui_win_camera_access(char *answer, int size) {
+    return scui_capability_access(L"webcam", answer, size);
 }
 
 typedef struct {
