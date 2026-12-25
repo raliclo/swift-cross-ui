@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P152 on android: the emulator's back camera shows the pattern (ci.yml). test_support/p152_android.zsh, running beside this, allows the camera and presses the camera app's shutter and Done. The photo's corners must be red, green, blue and yellow, upright. Fails without that script or that camera.
+# P152 在 android 上：模擬器的後相機顯示圖案(ci.yml)。同時執行的 test_support/p152_android.zsh 允許相機，並按下相機 app 的快門與「完成」。照片的角落必須是紅、綠、藍、黃且正立。沒有那個腳本或那個相機就會失敗。
+# launch-args: -p152 take
+# expect: log-contains P152 PASS (take)
+sleep,,,,,,50000000,nothing is pressed; wait for the verdict,android

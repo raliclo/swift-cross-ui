@@ -1,0 +1,7 @@
+action,x,y,origin,button,key,micros,note,platform
+# P153 on android: the emulator's back camera shows the pattern (ci.yml). Read back from the view: fitted, mirrored, filled, off while the view is away, and there again. Every corner has a colour of its own, so a black, mirrored or turned picture fails; the block in the middle blinks, so a frozen one does.
+# P153 在 android 上：模擬器的後相機顯示圖案(ci.yml)。由 view 讀回:.fit、鏡像、.fill、view 消失時關閉、回來後再次出現。每個角落顏色都不同，所以全黑、鏡像或旋轉的畫面會失敗；中央方塊會閃爍，所以凍結的畫面也會失敗。
+# grant-permissions: CAMERA
+# launch-args: -p153 pattern
+# expect: log-contains P153 PASS (pattern)
+sleep,,,,,,50000000,nothing is pressed; wait for the verdict,android

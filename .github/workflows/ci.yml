@@ -288,6 +288,13 @@ jobs:
         zsh testapp/test_support/check_unused_services.zsh testapp/output/P2 --uses PHPickerViewController testapp/output/P149 --uses CNContactPicker testapp/output/P150
         zsh testapp/test_support/ci_p149_p150_mac.zsh testapp/output/P149 testapp/output/P150 testapp/output/p149-p150
 
+    # P2 must not reference the camera session either; P153 is the control. / P2 也不可引用相機的 session;P153 是對照組。
+    - name: The camera is linked only where it is used (AppKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P153 ') }}
+      run: |
+        [ -e testapp/output/P2 ] || zsh testapp/compile.zsh P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2 --uses AVCaptureSession testapp/output/P153
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -536,6 +543,13 @@ jobs:
         zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-gtk4 --uses PHPickerViewController testapp/output/P149-gtk4 --uses CNContactPicker testapp/output/P150-gtk4
         zsh testapp/test_support/ci_p149_p150_mac.zsh testapp/output/P149-gtk4 testapp/output/P150-gtk4 testapp/output/p149-p150
 
+    # P2 must not reference the camera session either; P153 is the control. / P2 也不可引用相機的 session;P153 是對照組。
+    - name: The camera is linked only where it is used (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P153 ') }}
+      run: |
+        [ -e testapp/output/P2-gtk4 ] || zsh testapp/compile.zsh -gtk4 P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-gtk4 --uses AVCaptureSession testapp/output/P153-gtk4
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -776,6 +790,13 @@ jobs:
         zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-ios.app --uses PHPickerViewController testapp/output/P149-ios.app --uses CNContactPickerViewController testapp/output/P150-ios.app
         zsh testapp/test_support/p149_p150_ios.zsh
 
+    # P2 must not reference the camera session either; P153 is the control. / P2 也不可引用相機的 session;P153 是對照組。
+    - name: The camera is linked only where it is used (UIKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P153 ') }}
+      run: |
+        [ -e testapp/output/P2-ios.app ] || zsh testapp/compile.zsh -ios P2
+        zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-ios.app --uses AVCaptureSession testapp/output/P153-ios.app
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -948,6 +969,20 @@ jobs:
       if: ${{ needs.plan.outputs.core == 'true' && matrix.part == 1 }}
       run: testapp/androidContainer/gradleProject/gradlew --project-dir testapp/androidUnitTests --no-daemon test
 
+    # What the emulator's cameras see (P152, P153): p152_pattern.py's picture, upright for the back camera and turned by
+    # 180 degrees for the front one. In portrait the emulator shows the left 9/16 of a landscape picture (measured with its own
+    # camera app, 2026-12-25), so the pattern is there and the rest is black.
+    # 模擬器的相機看到的畫面(P152、P153):p152_pattern.py 的圖，後相機為正立，前相機為旋轉 180 度。直向時模擬器只顯示橫向畫面左邊的 9/16(以它自己的相機 app 量測,2026-12-25),所以圖案放在那裡，其餘為黑色。
+    - name: Pictures for the emulator's cameras
+      if: ${{ contains(matrix.apps, ' P152 ') || contains(matrix.apps, ' P153 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends ffmpeg > /dev/null
+        for kind in right wrong; do
+          python3 -I testapp/test_support/p152_pattern.py $kind 720 960 10 4 |
+            ffmpeg -loglevel error -y -f rawvideo -pix_fmt bgr0 -s 720x960 -r 10 -i - -vf pad=1280:960:0:0 -c:v libx264 -pix_fmt yuv420p "$RUNNER_TEMP/$kind.mp4"
+        done
+        ls -l "$RUNNER_TEMP"/*.mp4
+
     # The emulator-runner action runs `sdkmanager --install` for these packages, and sdkmanager
     # unzips what it downloads. Installed here first through swift_tar, with the package.xml
     # sdkmanager writes, so it finds them current and downloads nothing; the grep proves it.
@@ -984,7 +1019,7 @@ jobs:
         target: google_apis
         profile: pixel_6  # the local AVD's screen, 1080 x 2400 px at 420 dpi: Android action files are measured on it (2026-11-14) / 本機 AVD 的螢幕，動作檔在其上量測
         disable-animations: true
-        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim ${{ (contains(matrix.apps, ' P152 ') || contains(matrix.apps, ' P153 ')) && format('-camera-back videofile:{0}/right.mp4 -camera-front videofile:{0}/wrong.mp4', runner.temp) || '' }}
         script: |
           zsh testapp/test_support/ci_group.zsh --android ${{ matrix.title }} || touch testapp/output/group-failed
           case "$PART_APPS" in *" P119 "*) zsh testapp/test_support/ci_p119_mobile.zsh --android ;; esac
@@ -995,6 +1030,7 @@ jobs:
           case "$PART_APPS" in *" P148 "*) zsh testapp/test_support/p148_android.zsh ;; esac  # Android's own permission dialog (P147); a PIN and fingers (P148) / Android 自己的權限對話框(P147);PIN 與指紋(P148)
           case "$PART_APPS" in *" P149 P150 "*) zsh testapp/test_support/p149_p150_android.zsh || touch testapp/output/group-failed ;; esac  # a choice made in the photo and contact pickers / 在照片與聯絡人選擇器中真的做出選擇
           case "$PART_APPS" in *" P151 "*) zsh testapp/test_support/p151_android.zsh || touch testapp/output/group-failed ;; esac  # nothing is read in the background / 背景中不讀取任何東西
+          case "$PART_APPS" in *" P153 "*) zsh testapp/test_support/p152_android.zsh --check || touch testapp/output/group-failed ;; esac  # the wrong picture; no camera in the background / 錯誤的畫面；背景中沒有相機
           test ! -e testapp/output/group-failed  # last, so the checks above still ran / 放在最後，上面的檢查才都有執行
 
     # Saved even when a row fails, but only once an app was packaged: a cache from a failed download would
@@ -1309,6 +1345,18 @@ jobs:
         sudo apt-get install -y --no-install-recommends evolution-data-server gir1.2-ebook-1.2 gir1.2-ebookcontacts-1.2 python3-gi
         zsh testapp/test_support/ci_p149_p150_linux.zsh testapp/output/p149-p150 contacts
 
+    # The sweep machine has no camera. This makes one, a V4L2 device that shows P152's pattern, and runs both apps with
+    # it directly, through PipeWire and through the desktop portal; a wrong and a black picture come too, and one the
+    # app may not open. See test_support/ci_p152_linux.zsh.
+    # sweep 的機器沒有相機。這裡建立一個顯示 P152 圖案的 V4L2 裝置，讓兩支 app 直接、經由 PipeWire、經由桌面 portal 使用它；另有錯誤的、全黑的，以及 app 不可開啟的。
+    - name: P152 and P153 with a camera (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P152 ') && contains(matrix.apps, ' P153 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends v4l2loopback-dkms "linux-headers-$(uname -r)" gstreamer1.0-tools \
+          gstreamer1.0-pipewire pipewire pipewire-bin wireplumber xdg-desktop-portal python3-gi gir1.2-glib-2.0
+        xvfb-run --auto-servernum -s "-screen 0 1280x800x24" dbus-run-session zsh \
+          testapp/test_support/ci_p152_linux.zsh testapp/output/P152 testapp/output/P153 testapp/output/p152-camera
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1357,6 +1405,9 @@ jobs:
           testapp/output/p144-targets/*.png
           testapp/output/p147-geoclue/*.log
           testapp/output/p151-hub/*.log
+          testapp/output/p152-camera/*.log
+          testapp/output/p152-camera/*.png
+          testapp/output/p152-camera/*.fds
           testapp/output/p148-auth/*.log
           testapp/output/p148-auth/*.png
           testapp/output/p149-p150/*.log
@@ -1721,6 +1772,13 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
       run: ./testapp/test_support/ci_p149_p150_windows.ps1 -App149 testapp/output/P149-WinUI.exe -App150 testapp/output/P150-WinUI.exe
 
+    # The runner has no camera, which is what P152's and P153's rows prove. This builds a virtual one that shows P152's
+    # pattern, and runs both apps with it (p152_windows.ps1).
+    # runner 沒有相機,P152 與 P153 那兩列所證明的就是這個。這裡建置一個顯示 P152 圖案的虛擬相機，並以它執行兩支 app(p152_windows.ps1)。
+    - name: P152 and P153 with a virtual camera (WinUIBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P152 ') && contains(matrix.apps, ' P153 ') }}
+      run: ./testapp/test_support/p152_windows.ps1 -App152 testapp/output/P152-WinUI.exe -App153 testapp/output/P153-WinUI.exe
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1765,6 +1823,7 @@ jobs:
           testapp/output/p149-p150/*.err
           testapp/output/p149-p150/*.png
           testapp/output/p151-windows/*
+          testapp/output/p152-windows/*
         if-no-files-found: warn
 
     - name: Disk space after the app
@@ -2071,6 +2130,13 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P149 ') && contains(matrix.apps, ' P150 ') }}
       run: ./testapp/test_support/ci_p149_p150_windows.ps1 -App149 testapp/output/P149-gtk4.exe -App150 testapp/output/P150-gtk4.exe
 
+    # The runner has no camera, which is what P152's and P153's rows prove. This builds a virtual one that shows P152's
+    # pattern, and runs both apps with it (p152_windows.ps1).
+    # runner 沒有相機,P152 與 P153 那兩列所證明的就是這個。這裡建置一個顯示 P152 圖案的虛擬相機，並以它執行兩支 app(p152_windows.ps1)。
+    - name: P152 and P153 with a virtual camera (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P152 ') && contains(matrix.apps, ' P153 ') }}
+      run: ./testapp/test_support/p152_windows.ps1 -App152 testapp/output/P152-gtk4.exe -App153 testapp/output/P153-gtk4.exe
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -2115,6 +2181,7 @@ jobs:
           testapp/output/p149-p150/*.err
           testapp/output/p149-p150/*.png
           testapp/output/p151-windows/*
+          testapp/output/p152-windows/*
         if-no-files-found: warn
 
   lint:

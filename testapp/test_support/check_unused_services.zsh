@@ -22,7 +22,7 @@ if (( $# == 0 )) || [[ "$1" == "--help" || "$1" == "-h" ]]; then
     sed -n '2,16p' "${0:A}" | sed 's/^# \{0,1\}//'
     exit $(( $# == 0 ? 64 : 0 ))
 fi
-classes=(CLLocationManager CLLocation LAContext CMMotionManager PHPickerViewController PHPickerConfiguration CNContactStore CNContact CNContactPicker CNContactPickerViewController)
+classes=(CLLocationManager CLLocation LAContext CMMotionManager PHPickerViewController PHPickerConfiguration CNContactStore CNContact CNContactPicker CNContactPickerViewController AVCaptureSession UIImagePickerController)
 failures=0 checked=0
 
 executable() { # BINARY or APP -> the file nm can read

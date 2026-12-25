@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P152 on android: test_support/p152_android.zsh leaves the camera app with Back. captureMedia returns nil, not an error.
+# P152 在 android 上：test_support/p152_android.zsh 以返回鍵離開相機 app。captureMedia 回傳 nil,而不是錯誤。
+# launch-args: -p152 cancel
+# expect: log-contains P152 PASS (cancel)
+sleep,,,,,,40000000,nothing is pressed; wait for the verdict,android

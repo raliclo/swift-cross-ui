@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P153 on ios: the simulator has no camera. The phase is .failed(.unavailable) and names AVCaptureDevice's empty list. A real iPhone fails this file.
+# P153 在 ios 上：模擬器沒有相機。階段為 .failed(.unavailable),並指名AVCaptureDevice 的空清單。真正的 iPhone 會讓本檔失敗。
+# launch-args: -p153 unavailable
+# expect: log-contains P153 PASS (unavailable)
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,ios

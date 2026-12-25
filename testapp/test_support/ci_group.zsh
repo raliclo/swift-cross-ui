@@ -111,6 +111,13 @@ if [[ "$platform" == android ]] && (( ${apps[(Ie)P151]} )); then
     trap 'kill $injector ${route:-} 2>/dev/null' EXIT
 fi
 
+# P152 needs someone who presses the camera app's buttons; see p152_android.zsh. / P152 需要有人按下相機 app 的按鈕；見 p152_android.zsh。
+if [[ "$platform" == android ]] && (( ${apps[(Ie)P152]} )); then
+    zsh "$testapp/test_support/p152_android.zsh" > "$output/p152-android.log" 2>&1 < /dev/null &
+    presser=$!
+    trap 'kill $presser ${injector:-} ${route:-} 2>/dev/null' EXIT
+fi
+
 case "$platform" in
     macos|macos-gtk4|ios) zsh "$testapp/sweep_apple.zsh" "--$platform" $apps ;;
     windows|windows-gtk4) zsh "$testapp/sweep_desktop.zsh" "--$platform" $apps ;;

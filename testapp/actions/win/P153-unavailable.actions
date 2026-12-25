@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P153 on win: a machine without a camera. The phase is .failed(.unavailable) and names MFEnumDeviceSources, which found 0 devices. test_support/p152_windows.ps1 runs it with a virtual camera.
+# P153 在 win 上：沒有相機的機器。階段為 .failed(.unavailable),並指名找到 0 個裝置的 MFEnumDeviceSources。test_support/p152_windows.ps1 以虛擬相機執行它。
+# launch-args: -p153 unavailable
+# expect: log-contains P153 PASS (unavailable)
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,windows

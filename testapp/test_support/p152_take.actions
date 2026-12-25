@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P152 with a camera (p152_windows.ps1): the sheet is up once the camera sends a picture; press its button.
+# 有相機時的 P152(p152_windows.ps1):相機送出畫面後 sheet 就會出現；按下它的按鈕。
+sleep,,,,,,9000000,the app starts; the camera opens; the sheet appears,windows
+taplabel,,,,,Take Photo,,,windows
+sleep,,,,,,9000000,wait for the verdict,windows

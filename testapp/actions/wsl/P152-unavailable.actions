@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P152 on wsl: a machine without a camera (CI, WSL). captureMedia throws .unavailable and names GStreamer's list of cameras, which is empty; no sheet and no question. test_support/ci_p152_linux.zsh runs it with a camera.
+# P152 在 wsl 上：沒有相機的機器(CI、WSL)。captureMedia 丟出 .unavailable,並指名GStreamer 的空相機清單;沒有 sheet,也不詢問。test_support/ci_p152_linux.zsh 以相機執行它。
+# launch-args: -p152 unavailable
+# expect: log-contains P152 PASS (unavailable)
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,gtk

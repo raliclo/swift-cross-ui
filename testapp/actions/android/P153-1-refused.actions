@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P153 on android: there is a camera, and the user was never asked for it. The phase is .failed(.notAuthorized), not .unavailable, and nothing is asked. It runs first: P153-2 is given the permission.
+# P153 在 android 上：有相機，但從未詢問過使用者。階段為 .failed(.notAuthorized),而不是 .unavailable,也不會詢問。先執行這一份:P153-2 會被授予權限。
+# launch-args: -p153 refused
+# expect: log-contains P153 PASS (refused)
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,android

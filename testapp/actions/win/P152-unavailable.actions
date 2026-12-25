@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P152 on win: a machine without a camera. captureMedia throws .unavailable and names MFEnumDeviceSources, which found 0 devices; no sheet and no question. test_support/p152_windows.ps1 runs it with a virtual camera.
+# P152 在 win 上：沒有相機的機器。captureMedia 丟出 .unavailable,並指名找到 0 個裝置的 MFEnumDeviceSources;沒有 sheet,也不詢問。test_support/p152_windows.ps1 以虛擬相機執行它。
+# launch-args: -p152 unavailable
+# expect: log-contains P152 PASS (unavailable)
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,windows

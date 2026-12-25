@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P152 with a camera (ci_p152_linux.zsh): the sheet is up once the camera sends a picture; press its other button. By position: the sheet is a window of its own on Linux, and taplabel gives a place in it, not in the app's window.
+# 有相機時的 P152(ci_p152_linux.zsh):相機送出畫面後 sheet 就會出現；按下它的另一個按鈕。以座標點擊:Linux 上 sheet 自成一個視窗,taplabel 給的是在 sheet 裡的位置，而不是在 app 視窗裡的位置。
+sleep,,,,,,9000000,the app starts; the camera opens; the sheet appears,gtk
+click,251,458,,left,,,Cancel,gtk
+sleep,,,,,,9000000,wait for the verdict,gtk

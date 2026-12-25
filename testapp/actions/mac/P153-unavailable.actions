@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P153 on mac: a Mac without a camera, as CI's virtual machines are. The phase is .failed(.unavailable) and names AVCaptureDevice's empty list. A Mac with a camera fails this file.
+# P153 在 mac 上：沒有相機的 Mac,如 CI 的虛擬機。階段為 .failed(.unavailable),並指名AVCaptureDevice 的空清單。有相機的 Mac 會讓本檔失敗。
+# launch-args: -p153 unavailable
+# expect: log-contains P153 PASS (unavailable)
+sleep,,,,,,9000000,nothing is pressed; wait for the verdict,macos
