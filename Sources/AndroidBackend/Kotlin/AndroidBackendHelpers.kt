@@ -1110,8 +1110,8 @@ class AndroidBackendHelpers {
             manager.appTasks.firstOrNull { task ->
                 runCatching {
                         val info = task.taskInfo
-                        if (Build.VERSION.SDK_INT >= 29) info.taskId
-                        else @Suppress("DEPRECATION") info.persistentId
+                        if (Build.VERSION.SDK_INT >= 29) info?.taskId  // nullable from API 37 / 自 API 37 起可為 null
+                        else @Suppress("DEPRECATION") info?.persistentId
                     }
                     .getOrNull() == taskId
             } ?: return false

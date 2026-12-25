@@ -898,7 +898,7 @@ if androidBackendSupported {
                     condition: .when(platforms: [.android])
                 ),
             ],
-            exclude: ["Kotlin", "KotlinFirebase"],
+            exclude: ["Kotlin", "KotlinFirebase", "KotlinHandoff"],
             // `debugSwiftSettings`, as AppKitBackend and GtkBackend have.
             //
             // Without it `#if SCUI_DEBUG` is never true in this target, so the
