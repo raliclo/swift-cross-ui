@@ -79,6 +79,10 @@ extension SwiftCallback {
         static let authenticationError = Event(rawValue: 51)
         static let authenticationFailed = Event(rawValue: 52)
         static let applyWindowInsets = Event(rawValue: 53)
+        static let surfaceTextureAvailable = Event(rawValue: 54)
+        static let surfaceTextureSizeChanged = Event(rawValue: 55)
+        static let surfaceTextureDestroyed = Event(rawValue: 56)
+        static let surfaceTextureUpdated = Event(rawValue: 57)
     }
 
     /// The event and the callback's own arguments, boxed (an Int arrives as `java.lang.Integer`).

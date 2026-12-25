@@ -5,12 +5,14 @@ import android.animation.ValueAnimator
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.DialogInterface
+import android.graphics.SurfaceTexture
 import android.location.Location
 import android.location.LocationListener
 import android.view.DragEvent
 import android.view.KeyEvent
 import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.TextureView
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
@@ -85,7 +87,8 @@ class SwiftCallback(private val handle: SwiftObject) :
     DatePickerDialog.OnDateSetListener,
     TimePickerDialog.OnTimeSetListener,
     SearchView.OnQueryTextListener,
-    LocationListener {
+    LocationListener,
+    TextureView.SurfaceTextureListener {
     private val handlePointer: Long = handle.pointerValue
 
     fun invoke(event: Int, args: Array<Any?>): Any? = swiftInvoke(handlePointer, event, args)
@@ -286,6 +289,25 @@ class SwiftCallback(private val handle: SwiftObject) :
         invoke(APPLY_WINDOW_INSETS, arrayOf<Any?>(view, insets)) as? WindowInsets
             ?: view.onApplyWindowInsets(insets)
 
+    // A camera preview's TextureView (AndroidBackend+Camera.swift). True: the view releases the texture.
+    // 相機預覽的 TextureView(AndroidBackend+Camera.swift)。回傳 true 表示由 view 釋放 texture。
+    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        invoke(SURFACE_TEXTURE_AVAILABLE, arrayOf<Any?>(surface, width, height))
+    }
+
+    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+        invoke(SURFACE_TEXTURE_SIZE_CHANGED, arrayOf<Any?>(surface, width, height))
+    }
+
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+        invoke(SURFACE_TEXTURE_DESTROYED, arrayOf<Any?>(surface))
+        return true
+    }
+
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        invoke(SURFACE_TEXTURE_UPDATED, arrayOf<Any?>())
+    }
+
     // Implemented in SwiftCallback.swift. 實作於 SwiftCallback.swift。
     private external fun swiftInvoke(handle: Long, event: Int, args: Array<Any?>): Any?
 
@@ -345,5 +367,9 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val AUTHENTICATION_ERROR = 51
         const val AUTHENTICATION_FAILED = 52
         const val APPLY_WINDOW_INSETS = 53
+        const val SURFACE_TEXTURE_AVAILABLE = 54
+        const val SURFACE_TEXTURE_SIZE_CHANGED = 55
+        const val SURFACE_TEXTURE_DESTROYED = 56
+        const val SURFACE_TEXTURE_UPDATED = 57
     }
 }

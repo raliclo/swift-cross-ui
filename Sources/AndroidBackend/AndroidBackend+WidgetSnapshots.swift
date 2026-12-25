@@ -66,7 +66,10 @@ extension AndroidBackend: BackendFeatures.WidgetSnapshots {
             try! JavaClass<AndroidKit.Bitmap.Config>().ARGB_8888,
             true
         )!
-        widget.draw(AndroidGraphics.Canvas(bitmap))
+        let canvas = AndroidGraphics.Canvas(bitmap)
+        widget.draw(canvas)
+        // Which leaves a camera preview, a TextureView, out. / 而這會略過相機預覽(TextureView)。
+        for camera in CameraActivityListener.running { camera.draw(on: canvas, of: widget) }
 
         let byteCount = Int(width) * Int(height) * 4
         let buffer = try! JavaClass<AndroidKit.ByteBuffer>().allocate(Int32(byteCount))!
