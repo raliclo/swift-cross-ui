@@ -32,5 +32,11 @@
 	<string>P147 shows where the device is (LocationUpdates).</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>P148 checks that it is you (authenticate).</string>
+	<!-- The activity types P155 advertises and continues (.userActivity); without the entry no other device offers them. / P155 公布並繼續的活動類型(.userActivity);沒有這一項，其他裝置就不會提供它們。 -->
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>dev.swiftcrossui.testapp.p155.reading</string>
+		<string>dev.swiftcrossui.testapp.p155.other</string>
+	</array>
 </dict>
 </plist>

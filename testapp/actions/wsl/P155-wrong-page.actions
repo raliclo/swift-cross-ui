@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P155 on wsl, a run that must fail: page 8 comes in where page 7 is expected. The FAIL is what this file expects, so a PASS of the
+# other files means that the content was compared. / P155 在 wsl 上，必須失敗的執行：預期第 7 頁時送入第 8 頁。本檔預期的就是 FAIL,所以其他檔案的 PASS 表示內容確實經過比較。
+# launch-args: -p155 wrong
+# expect: log-contains page is 8
+sleep,,,,,,20000000,let the app finish,gtk
