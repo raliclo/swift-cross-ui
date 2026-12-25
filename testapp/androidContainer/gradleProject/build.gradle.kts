@@ -49,9 +49,15 @@ val scuiFirebaseConfig: Map<*, *>? = (findProperty("scuiFirebaseConfig") as Stri
     groovy.json.JsonSlurper().parse(file(it)) as Map<*, *>
 }
 
+// An app that uses .userActivity (P155): -PscuiHandoff=true. Its MainActivity is src/handoff's, which Android can ask what the
+// user is doing, and it compiles against API 37, where Continue On's types are (Sources/AndroidBackend/KotlinHandoff). Every
+// other app is as before. / 使用 .userActivity 的 app(P155):-PscuiHandoff=true。它的 MainActivity 是 src/handoff 的，Android 可以向它詢問使用者正在做什麼；並以 API 37
+// 編譯,Continue On 的型別在那裡(Sources/AndroidBackend/KotlinHandoff)。其他 app 維持原樣。
+val scuiHandoff = (findProperty("scuiHandoff") as String?) == "true"
+
 android {
     namespace = "dev.swiftcrossui.testapp"
-    compileSdk = prop("scuiCompileSdk").toInt()
+    if (scuiHandoff) compileSdkVersion("android-37.0") else compileSdk = prop("scuiCompileSdk").toInt()
 
     defaultConfig {
         applicationId = prop("scuiApplicationId")
@@ -85,7 +91,9 @@ android {
         getByName("main") {
             // AndroidBackend's Kotlin, synced in by package_android.zsh.
             // AndroidBackend 的 Kotlin,由 package_android.zsh 同步進來。
-            java.srcDirs(*listOfNotNull("src/main/kotlin", scuiFirebaseConfig?.let { "src/firebase/kotlin" }).toTypedArray())
+            java.setSrcDirs(listOfNotNull(if (scuiHandoff) "src/handoff/java" else "src/main/java", "src/main/kotlin",
+                if (scuiHandoff) "src/handoff/kotlin" else null, scuiFirebaseConfig?.let { "src/firebase/kotlin" }))
+            if (scuiHandoff) res.srcDir("src/handoff/res")
         }
     }
 

@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P155 on win: the app is not running and is launched with the link of page 7, as the system launches the app of a registered scheme.
+# P155 在 win 上:app 沒有在執行，並以第 7 頁的連結啟動，與系統啟動已登記 scheme 之 app 的方式相同。
+# launch-args: -p155 listen scui-testapp://continue-user-activity/dev.swiftcrossui.testapp.p155.reading?a=eyJ0IjoiZGV2LnN3aWZ0Y3Jvc3N1aS50ZXN0YXBwLnAxNTUucmVhZGluZyIsIm4iOiJQMTU1IHBhZ2UgNyBcdTdiMmMgNyBcdTk4MDEiLCJpIjp7InBhZ2UiOnsiaW50Ijo3fSwiem9vbSI6eyJkb3VibGUiOjEuNX0sImlzTmlnaHQiOnsiYm9vbCI6dHJ1ZX0sIm1hcmsiOnsic3RyaW5nIjoiYS9iICYgYz89JSsifSwib3BlbmVkIjp7ImRhdGUiOjE3OTgwMDAwMDB9LCJub3RlcyI6eyJhcnJheSI6W3siaW50IjoxfSx7ImludCI6Mn0seyJpbnQiOjN9XX19LCJ3IjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9wMTU1LzciLCJjIjoicDE1NS1ib29rIn0
+# expect: log-contains P155 PASS (continued from outside
+sleep,,,,,,9000000,let the app read the activity it was launched with,windows

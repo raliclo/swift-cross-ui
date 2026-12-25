@@ -1,0 +1,5 @@
+action,x,y,origin,button,key,micros,note,platform
+# P155 on win: the app advertises a page, turns to page 7, continues the activity it is handed from outside, and withdraws it.
+# No input: the app drives itself. / P155 在 win 上:app 公布某一頁、翻到第 7 頁、繼續從外部交來的活動，再撤回它。不需要輸入，由 app 自己進行。
+# expect: log-contains P155 PASS (advertised, updated, continued and withdrawn
+sleep,,,,,,40000000,let the app finish; each way of bringing the activity in has 25 s,windows

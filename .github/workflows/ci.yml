@@ -295,6 +295,12 @@ jobs:
         [ -e testapp/output/P2 ] || zsh testapp/compile.zsh P2
         zsh testapp/test_support/check_unused_services.zsh testapp/output/P2 --uses AVCaptureSession testapp/output/P153
 
+    # P155 started by macOS with its link; the sweep's row covers the rest. See test_support/ci_p155_mac.zsh.
+    # 由 macOS 以連結啟動的 P155;其餘由 sweep 那一列涵蓋。見 test_support/ci_p155_mac.zsh。
+    - name: P155 started by its link (AppKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
+      run: zsh testapp/test_support/ci_p155_mac.zsh testapp/output/P155 testapp/output/p155
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -340,6 +346,8 @@ jobs:
           testapp/output/p147-p148/*.png
           testapp/output/p149-p150/*.log
           testapp/output/p149-p150/*.png
+          testapp/output/p155/*.log
+          testapp/output/p155/*.png
         if-no-files-found: warn
 
   # GtkBackend on macOS: the macos job's apps and actions/mac files through compile.zsh -gtk4 and
@@ -550,6 +558,12 @@ jobs:
         [ -e testapp/output/P2-gtk4 ] || zsh testapp/compile.zsh -gtk4 P2
         zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-gtk4 --uses AVCaptureSession testapp/output/P153-gtk4
 
+    # P155 started by macOS with its link; the sweep's row covers the rest. See test_support/ci_p155_mac.zsh.
+    # 由 macOS 以連結啟動的 P155;其餘由 sweep 那一列涵蓋。見 test_support/ci_p155_mac.zsh。
+    - name: P155 started by its link (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
+      run: zsh testapp/test_support/ci_p155_mac.zsh testapp/output/P155-gtk4 testapp/output/p155
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -606,6 +620,8 @@ jobs:
           testapp/output/p147-p148/*.png
           testapp/output/p149-p150/*.log
           testapp/output/p149-p150/*.png
+          testapp/output/p155/*.log
+          testapp/output/p155/*.png
         if-no-files-found: warn
 
   ios:
@@ -797,6 +813,12 @@ jobs:
         [ -e testapp/output/P2-ios.app ] || zsh testapp/compile.zsh -ios P2
         zsh testapp/test_support/check_unused_services.zsh testapp/output/P2-ios.app --uses AVCaptureSession testapp/output/P153-ios.app
 
+    # P155 started by iOS with its link; the sweep's row covers the running app. See test_support/p155_ios.zsh.
+    # 由 iOS 以連結啟動的 P155;執行中的 app 由 sweep 那一列涵蓋。見 test_support/p155_ios.zsh。
+    - name: P155 started by its link (UIKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
+      run: zsh testapp/test_support/p155_ios.zsh
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -909,6 +931,8 @@ jobs:
         sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager)
         yes | "$sdkmanager" --licenses > /dev/null || true
         zsh testapp/test_support/android_sdk_swift_tar.zsh "$ANDROID_HOME" "ndk;$ANDROID_NDK_VERSION" "platforms;android-36"  # swift_tar, not sdkmanager, unzips them
+        case "${{ matrix.apps }}" in *" P155 "*)  # compiles against API 37, where Continue On is / 以 API 37 編譯,Continue On 在那裡
+          zsh testapp/test_support/android_sdk_swift_tar.zsh "$ANDROID_HOME" "platforms;android-37.0" ;; esac
         test -f "$ANDROID_HOME/platforms/android-36/android.jar"  # compile_sdk 36 since 2026-12-01 / 自 2026-12-01 起 compile_sdk 為 36
         ndk="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
         test -d "$ndk/toolchains/llvm/prebuilt"
@@ -1031,7 +1055,29 @@ jobs:
           case "$PART_APPS" in *" P149 P150 "*) zsh testapp/test_support/p149_p150_android.zsh || touch testapp/output/group-failed ;; esac  # a choice made in the photo and contact pickers / 在照片與聯絡人選擇器中真的做出選擇
           case "$PART_APPS" in *" P151 "*) zsh testapp/test_support/p151_android.zsh || touch testapp/output/group-failed ;; esac  # nothing is read in the background / 背景中不讀取任何東西
           case "$PART_APPS" in *" P153 "*) zsh testapp/test_support/p152_android.zsh --check || touch testapp/output/group-failed ;; esac  # the wrong picture; no camera in the background / 錯誤的畫面；背景中沒有相機
+          case "$PART_APPS" in *" P155 "*) zsh testapp/test_support/p155_android.zsh || touch testapp/output/group-failed ;; esac  # activities brought by Android itself / 由 Android 自己帶來的活動
           test ! -e testapp/output/group-failed  # last, so the checks above still ran / 放在最後，上面的檢查才都有執行
+
+    # P155 once more on API 37, the first Android with Continue On: Android takes the activity and asks for it.
+    # 在第一個有 Continue On 的 API 37 上再執行一次 P155:Android 收下活動並索取它。
+    - name: An API 37 emulator image (P155)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
+      run: zsh testapp/test_support/android_sdk_swift_tar.zsh "$ANDROID_HOME" "system-images;android-37.0;google_apis;x86_64"
+
+    - name: P155 on API 37
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: "37.0"
+        arch: x86_64
+        target: google_apis
+        profile: pixel_6
+        cores: 4
+        ram-size: 4096M
+        disk-size: 8192M
+        disable-animations: true
+        emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+        script: zsh testapp/test_support/p155_android37.zsh
 
     # Saved even when a row fails, but only once an app was packaged: a cache from a failed download would
     # be incomplete, and a later run would take it as an exact hit. Part 1 only: one artifact per name and run.
@@ -1357,6 +1403,15 @@ jobs:
         xvfb-run --auto-servernum -s "-screen 0 1280x800x24" dbus-run-session zsh \
           testapp/test_support/ci_p152_linux.zsh testapp/output/P152 testapp/output/P153 testapp/output/p152-camera
 
+    # The sweep's machine has no KDE Connect, which is what P155's row proves. This makes two devices of the runner, each with its
+    # own KDE Connect, network and session, and sends an activity from one to the other. See test_support/ci_p155_linux.zsh.
+    # sweep 的機器沒有 KDE Connect,P155 那一列所證明的就是這個。這裡把 runner 變成兩台裝置，各有自己的 KDE Connect、網路與 session,並把活動從一台送到另一台。
+    - name: P155 between two devices with KDE Connect (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends kdeconnect dbus-daemon desktop-file-utils
+        zsh testapp/test_support/ci_p155_linux.zsh testapp/output/P155 testapp/output/p155-devices
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1412,6 +1467,8 @@ jobs:
           testapp/output/p148-auth/*.png
           testapp/output/p149-p150/*.log
           testapp/output/p149-p150/*.png
+          testapp/output/p155-devices/*.log
+          testapp/output/p155-devices/*.png
         if-no-files-found: warn
 
   windows:
@@ -1779,6 +1836,12 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P152 ') && contains(matrix.apps, ' P153 ') }}
       run: ./testapp/test_support/p152_windows.ps1 -App152 testapp/output/P152-WinUI.exe -App153 testapp/output/P153-WinUI.exe
 
+    # P155 started by Windows with its link, for a registered scheme. See test_support/p155_windows.ps1.
+    # 由 Windows 以連結(已登記的 scheme)啟動的 P155。見 test_support/p155_windows.ps1。
+    - name: P155 started by its link (WinUIBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
+      run: ./testapp/test_support/p155_windows.ps1 -App testapp/output/P155-WinUI.exe
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -2136,6 +2199,12 @@ jobs:
     - name: P152 and P153 with a virtual camera (GtkBackend)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P152 ') && contains(matrix.apps, ' P153 ') }}
       run: ./testapp/test_support/p152_windows.ps1 -App152 testapp/output/P152-gtk4.exe -App153 testapp/output/P153-gtk4.exe
+
+    # P155 started by Windows with its link, for a registered scheme. See test_support/p155_windows.ps1.
+    # 由 Windows 以連結(已登記的 scheme)啟動的 P155。見 test_support/p155_windows.ps1。
+    - name: P155 started by its link (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
+      run: ./testapp/test_support/p155_windows.ps1 -App testapp/output/P155-gtk4.exe
 
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。

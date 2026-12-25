@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="dev.swiftcrossui.testapp.TestAssistant$Sessions"
+    android:recognitionService="dev.swiftcrossui.testapp.TestAssistant$Recognizer"
+    android:supportsAssist="true" />

@@ -215,6 +215,11 @@ rsync -a --delete --include '*/' --include '*.kt' --exclude '*' \
 mkdir -p "$project/src/firebase/kotlin"
 rsync -a --delete --include '*/' --include '*.kt' --exclude '*' \
     "$repo_root/Sources/AndroidBackend/KotlinFirebase/" "$project/src/firebase/kotlin/"
+# Continue On's Kotlin, whose types are in API 37: compiled only into an app that uses .userActivity (build.gradle.kts).
+# Continue On 的 Kotlin,型別在 API 37:只編進使用 .userActivity 的 app(build.gradle.kts)。
+mkdir -p "$project/src/handoff/kotlin"
+rsync -a --delete --include '*/' --include '*.kt' --exclude '*' \
+    "$repo_root/Sources/AndroidBackend/KotlinHandoff/" "$project/src/handoff/kotlin/"
 
 # ---------------------------------------------------------------- 6-7. Gradle
 # SDK levels and permissions from Bundler.android.toml, the file that already
@@ -226,7 +231,8 @@ rsync -a --delete --include '*/' --include '*.kt' --exclude '*' \
 # Supplied by whoever builds the app; this tree has none. / app 的 Firebase 專案的 google-services.json,供 FCM 使用。
 firebase_config="${SCUI_FIREBASE_CONFIG:-}"
 [[ -z "$firebase_config" || -f "$firebase_config" ]] || die "SCUI_FIREBASE_CONFIG=$firebase_config is not a file"
-gradle_props=("${(@f)$(python3 - "$settings_toml" "$project/src/main/AndroidManifest.xml" "${firebase_config:+1}" <<'EOF'
+handoff=""; [[ "$app" == P155 ]] && handoff=1  # uses .userActivity / 使用 .userActivity
+gradle_props=("${(@f)$(python3 - "$settings_toml" "$project/src/main/AndroidManifest.xml" "${firebase_config:+1}" "$handoff" <<'EOF'
 import sys, tomllib, pathlib
 settings = tomllib.load(open(sys.argv[1], "rb"))
 manifest = pathlib.Path(sys.argv[2])
@@ -251,6 +257,24 @@ firebase_service = (
     "                <action android:name=\"com.google.firebase.MESSAGING_EVENT\" />\n"
     "            </intent-filter>\n"
     "        </service>\n") if len(sys.argv) > 3 and sys.argv[3] == "1" else ""
+# P155's assistant (src/handoff), which its test makes the device's own, to see what Android hands to one.
+# P155 的助理(src/handoff),測試會把它設為裝置的助理，以看到 Android 交給助理的內容。
+assistant = """        <service android:name=".TestAssistant" android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/test_assistant" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service android:name=".TestAssistant$Sessions" android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service android:name=".TestAssistant$Recognizer" android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+""" if len(sys.argv) > 4 and sys.argv[4] == "1" else ""
 permissions = "".join(
     f'    <uses-permission android:name="{p if "." in p else "android.permission." + p}" />\n'
     for p in settings.get("permissions", []))
@@ -339,7 +363,7 @@ text = f'''<?xml version="1.0" encoding="utf-8"?>
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/scui_share_paths" />
         </provider>
-{firebase_service}    </application>
+{firebase_service}{assistant}    </application>
 </manifest>
 '''
 if not manifest.exists() or manifest.read_text() != text:
@@ -367,6 +391,7 @@ version_code="$(git -C "$repo_root" rev-list --count HEAD)"
 # app 提供 Firebase 設定時(經 FCM 的遠端推播):build.gradle.kts 把它轉成 FirebaseInitProvider 讀取的字串資源(即 google-services
 # plugin 會產生的那些),並編入 Sources/AndroidBackend/KotlinFirebase。沒有它時任何 APK 都不帶 firebase-messaging。
 if [[ -n "$firebase_config" ]]; then gradle_props+=(-PscuiFirebaseConfig="${firebase_config:A}"); fi
+if [[ -n "$handoff" ]]; then gradle_props+=(-PscuiHandoff=true); fi
 
 if [[ ${SCUI_ANDROID_RELEASE:-1} != 0 ]]; then
     build_type=release
