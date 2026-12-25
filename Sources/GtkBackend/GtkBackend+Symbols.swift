@@ -57,7 +57,7 @@ extension GtkBackend {
         let child: Widget
         if let drawn = Self.sfSymbolTexture(for: symbol, in: environment) {
             let picture = Gtk.Picture()
-            picture.setPaintable(drawn.texture)
+            picture.takePaintable(drawn.texture)
             child = picture
         } else if let iconName = Self.availableIconName(for: symbol) {
             let image = Gtk.Image(iconName: iconName)
@@ -98,8 +98,8 @@ extension GtkBackend {
         whenDisplayedIn widget: Widget,
         environment: EnvironmentValues
     ) -> SIMD2<Int> {
-        if let drawn = Self.sfSymbolTexture(for: symbol, in: environment) {
-            return drawn.size
+        if let size = Self.sfSymbolSize(for: symbol, in: environment) {
+            return size
         }
         guard Self.availableIconName(for: symbol) != nil else {
             // Measured through a label styled as the one that draws it. `widget` is
@@ -142,11 +142,11 @@ extension GtkBackend {
     /// GTK 在 macOS 上所在的行程畫得出系統的符號，而圖示主題畫不出來:Homebrew 的 GTK 只帶 GTK 自己的
     /// 138 個圖示，因此 P47 的 36 個符號中有 18 個退回成名稱，被擠進一個字形大小的格子裡。這裡以字型點級、
     /// 前景色、2 倍解析度由 AppKit 畫出，再以 texture 交給 GTK——與 AppKitBackend 顯示的是同一張圖。
-    static func sfSymbolTexture(
-        for symbol: SystemSymbol,
-        in environment: EnvironmentValues
-    ) -> (texture: OpaquePointer, size: SIMD2<Int>)? {
-        #if os(macOS)
+    #if os(macOS)
+        private static func sfSymbolImage(
+            for symbol: SystemSymbol,
+            in environment: EnvironmentValues
+        ) -> (image: NSImage, size: SIMD2<Int>)? {
             guard !symbol.sfSymbol.isEmpty,
                 let base = NSImage(
                     systemSymbolName: symbol.sfSymbol,
@@ -160,7 +160,31 @@ extension GtkBackend {
                 ) ?? base
             let width = max(Int(image.size.width.rounded(.up)), 1)
             let height = max(Int(image.size.height.rounded(.up)), 1)
-            let scale = 2
+            return (image, SIMD2(width, height))
+        }
+    #endif
+
+    /// The size of the symbol, without drawing it. `size(ofSymbol:whenDisplayedIn:environment:)` asks in every
+    /// layout, and each time it drew a picture that nobody released: 255 MB after 60 of 400 points (2026-12-25).
+    /// 符號的大小，但不畫出它。`size(ofSymbol:whenDisplayedIn:environment:)` 每次排版都會詢問，而過去每次都畫出一張沒人釋放的圖:
+    /// 400 點的符號量測 60 次後佔 255 MB(2026-12-25)。
+    static func sfSymbolSize(for symbol: SystemSymbol, in environment: EnvironmentValues) -> SIMD2<Int>? {
+        #if os(macOS)
+            return sfSymbolImage(for: symbol, in: environment)?.size
+        #else
+            return nil
+        #endif
+    }
+
+    /// The symbol as a new texture. The caller owns it: `Picture.takePaintable(_:)` hands it to a picture.
+    /// 符號畫成的新 texture,由呼叫者擁有:`Picture.takePaintable(_:)` 會把它交給 picture。
+    static func sfSymbolTexture(
+        for symbol: SystemSymbol,
+        in environment: EnvironmentValues
+    ) -> (texture: OpaquePointer, size: SIMD2<Int>)? {
+        #if os(macOS)
+            guard let (image, size) = sfSymbolImage(for: symbol, in: environment) else { return nil }
+            let (width, height, scale) = (size.x, size.y, 2)
             guard
                 let rep = NSBitmapImageRep(
                     bitmapDataPlanes: nil,
@@ -206,7 +230,7 @@ extension GtkBackend {
                 }
             }
             let texture = texture(fromStraightRGBA: rgba, width: width * scale, height: height * scale)
-            return (texture, SIMD2(width, height))
+            return (texture, size)
         #else
             return nil
         #endif

@@ -195,7 +195,7 @@ final class GtkTabLabel: Box {
         let icon: Widget
         if let drawn = GtkBackend.sfSymbolTexture(for: symbol, in: environment) {
             let picture = Gtk.Picture()
-            picture.setPaintable(drawn.texture)
+            picture.takePaintable(drawn.texture)
             picture.setSizeRequest(width: drawn.size.x, height: drawn.size.y)
             icon = picture
         } else if let name = GtkBackend.availableIconName(for: symbol) {

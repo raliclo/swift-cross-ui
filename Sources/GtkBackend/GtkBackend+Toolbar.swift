@@ -150,7 +150,7 @@ extension GtkBackend {
     /// 沒有圖示時，按鈕退回顯示它的**標籤**，而不是 ``SystemSymbol/textFallback``。這與
     /// ``updateSymbolView`` 的做法刻意不同：symbol view 除了字符之外一無所有，因此它只能畫退路、
     /// 否則就是一片空白；而工具列項目本來就帶著標籤，兩者都畫等於把同一個意思顯示兩次。
-    private func makeToolbarButton(for item: ToolbarItem) -> Gtk.Button {
+    func makeToolbarButton(for item: ToolbarItem) -> Gtk.Button {
         let symbol = item.systemImage.flatMap { SystemSymbol.named($0) }
         // On macOS the SF Symbol itself, as `Image(systemName:)` draws it there
         // (`sfSymbolTexture`): the icon theme's nearest names drew P53's info
@@ -165,7 +165,7 @@ extension GtkBackend {
         {
             let button = Gtk.Button()
             let picture = Gtk.Picture()
-            picture.setPaintable(drawn.texture)
+            picture.takePaintable(drawn.texture)
             gtk_widget_set_size_request(picture.widgetPointer, Int32(drawn.size.x), Int32(drawn.size.y))
             gtk_button_set_child(button.widgetPointer.cast(), picture.widgetPointer)
             gtk_widget_set_tooltip_text(button.widgetPointer, item.label)
