@@ -140,7 +140,11 @@ struct P83ListStyleApp: App {
         guard let left = P83Probe.takes["left"]?(), let right = P83Probe.takes["right"]?(), left.width > 0,
             left.height > 0
         else { return nil }
-        let (a, b) = (P83Probe.Shot(pixels: left, scale: 1), P83Probe.Shot(pixels: right, scale: 1))
+        // With alpha: over white, as Shot.colour has it, a dark theme's white text on a clear list is not there.
+        // 連同 alpha 比較：像 Shot.colour 那樣疊在白色上時，深色主題畫在透明清單上的白字就看不見了。
+        func colour(_ shot: WidgetSnapshot, _ x: Int, _ y: Int) -> [Int] {
+            shot.pixel(x: x, y: y).map { [Int($0.r), Int($0.g), Int($0.b), Int($0.a)] } ?? []
+        }
         // A style may make the rows, and so the list, taller; what one has beyond the other counts as different.
         // 樣式可能讓列變高、清單也跟著變高；一方多出來的部分算作相異。
         let (width, height) = (max(left.width, right.width), max(left.height, right.height))
@@ -148,7 +152,7 @@ struct P83ListStyleApp: App {
         var different = width * height - sharedWidth * sharedHeight
         for y in 0..<sharedHeight {
             for x in 0..<sharedWidth
-            where !P83Probe.close(a.colour(Double(x), Double(y)), b.colour(Double(x), Double(y)), within: 6) {
+            where !P83Probe.close(colour(left, x, y), colour(right, x, y), within: 6) {
                 different += 1
             }
         }
