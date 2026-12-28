@@ -29,8 +29,8 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   所有平台：ForEach 若在沒有排版的情況下連續 commit 兩次，會在重新分配空間的 stack 中中止(以 SCUI_P41_LOCALE=en_US 啟動的 P41)。ForEach 現在保留子節點清單。本機啟動已修好；P13、P41 在 Windows(兩個 backend)、Linux、macOS 通過(run 51552305109、51552309968、51552315218、51552320677)。主機測試在 Linux 通過 551 項(run 51579620230)。
 - [ ] GTK: Snapshot on a mesh view ended the process where there is no OpenGL (P72, CI run 51517319098). It now reports why and returns nothing (P72-stop-and-check passes, run 51552309968). The mesh view itself still draws nothing there while reporting "supported: yes".
   GTK:在沒有 OpenGL 的環境按 mesh view 的 Snapshot 會讓行程結束(P72,CI run 51517319098)。現在會說明原因並回傳空值。但 mesh view 在那裡仍然什麼都沒畫，卻回報「supported: yes」。
-- [ ] WinUI: the crosshair over P72's mesh view reads arrow in CI (run 51517314959), with nothing covering it; P80's seven cursors are right in the same run. Cause unknown.
-  WinUI:CI 中 P72 mesh view 上的十字游標讀到 arrow(run 51517314959),且沒有被遮住；同一次執行裡 P80 的七種游標都正確。原因不明。
+- [ ] WinUI: entering P72's mesh view sometimes leaves the arrow until the pointer moves again; then it is the crosshair, also while it redraws (run 52384260120). P72-cursor checks after a second move. Why the first move is missed is not known.
+  WinUI:指標移入 P72 的 mesh view 時，有時仍是箭頭，再動一次就變成十字，重繪中也一樣(run 52384260120)。P72-cursor 改在第二次移動後檢查。第一次移動為何沒有生效，原因不明。
 - [ ] GTK: P80-cursor holds WinUI positions; it reads arrow at all of them and still passes (run 51517319098). Needs a -gtk4 twin and expect lines.
   GTK:P80-cursor 是 WinUI 的位置；每一點都讀到 arrow 卻仍算通過(run 51517319098)。需要 -gtk4 對應檔與 expect 行。
 - [x] WinUI: the title bar stayed white in dark mode, and dark content and menu bars were unreadable (P15, P71, P92). Title bar black in CI run 51536688241, the rest in 51516663051.

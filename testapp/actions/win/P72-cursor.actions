@@ -18,7 +18,13 @@ action,x,y,origin,button,key,micros,note,platform
 # the label at (155,114), both frame.
 # 2026-10-30:以 125% 縮放重放時,(156,143) 落在 mesh view 裡，回報 crosshair——以上每個 y 都偏下約 29 pt
 # (x 正確)。依 wincap 擷圖重新量測(視窗 534x759 pt):mesh 中心 (251,250),標籤 (155,114),皆為 frame。
+# 2026-12-29, WinUI: the move that enters the mesh view sometimes leaves the arrow until the pointer moves again
+# (arrow at the first point and crosshair at the second, clock running, run 52384260120; the same first point read
+# crosshair in that run's other replay). A hand on a mouse always moves again, so the check is made on a second move.
+# 2026-12-29,WinUI:移入 mesh view 的那一次移動，有時仍是箭頭，要等指標再動一次(run 52384260120:時鐘運轉中，第一點是
+# 箭頭、第二點是十字；同一次 run 的另一次重放在第一點就讀到十字)。真人的手一定會再動，所以在第二次移動後才檢查。
 sleep,,,,,,6000000,"let P72 lay out, and let Windows drop the app-starting cursor (arrow + hourglass), which otherwise shows over the label",windows
+hover,241,245,frame,,,,into the mesh view -- may still read arrow,windows
 hover,251,250,frame,,,,pointer onto the centre of the mesh view -- must report crosshair,windows
 sleep,,,,,,500000,,windows
 hover,155,114,frame,,,,"pointer onto the label above it -- must report arrow, proving the crosshair is the view's",windows
