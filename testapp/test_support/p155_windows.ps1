@@ -28,7 +28,13 @@ $bytes = [Convert]::FromBase64String($payload.Replace('-', '+').Replace('_', '/'
 $text = [Text.Encoding]::UTF8.GetString($bytes).Replace('"int":7', '"int":8')
 $wrong = $head + '?a=' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)).TrimEnd('=').Replace('+', '-').Replace('/', '_')
 
-$script:failures = 0
+$script:failures = 0; $script:passed = 0
+# A log that is not there yet does not have it. Select-String on a missing file stops the statement around it, -ErrorAction or
+# not: on 2026-12-25 every check here was skipped that way and the script ended with 0 (run 51760727778).
+# 還不存在的 log 就是沒有。對不存在的檔案使用 Select-String 會中止外層的敘述，不論有沒有 -ErrorAction:2026-12-25 這裡的每個檢查都因此被略過，腳本卻以 0 結束(run 51760727778)。
+function Test-Log([string]$log, [string]$pattern) {
+    (Test-Path $log) -and [bool](Get-Content $log -Encoding utf8 | Where-Object { $_ -match $pattern })
+}
 function Test-Run([string]$run, [string]$url, [bool]$isRunning, [string]$expected) {
     "== ${name}: $run"
     $events = Join-Path $Out "$name-$run"
@@ -38,15 +44,15 @@ function Test-Run([string]$run, [string]$url, [bool]$isRunning, [string]$expecte
     $log = Join-Path $events 'p155-debug-events.log'
     if ($isRunning) {
         Start-Process -FilePath $App -ArgumentList '-p155 listen' | Out-Null
-        for ($i = 0; $i -lt 100 -and -not (Select-String -Quiet 'P155 LISTENING' $log -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 300 }
+        for ($i = 0; $i -lt 100 -and -not (Test-Log $log 'P155 LISTENING'); $i++) { Start-Sleep -Milliseconds 300 }
         Start-Sleep -Seconds 1
     }
     Start-Process $url  # as a click on the link does / 與點按連結相同
-    for ($i = 0; $i -lt 120 -and -not (Select-String -Quiet 'P155 (PASS|FAIL)' $log -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
-    Get-Content $log -Encoding utf8
+    for ($i = 0; $i -lt 120 -and -not (Test-Log $log 'P155 (PASS|FAIL)'); $i++) { Start-Sleep -Milliseconds 500 }
+    if (Test-Path $log) { Get-Content $log -Encoding utf8 } else { "no log: $log" }
     $found = Get-Process | Where-Object { $_.Path -eq $App }
     "processes: $($found.Count)"
-    if (Select-String -Quiet $expected $log -ErrorAction SilentlyContinue) { "ok: $run" }
+    if (Test-Log $log $expected) { $script:passed++; "ok: $run" }
     else { "::error::${run}: no $expected"; $script:failures++ }
     $found | Stop-Process -Force
     Start-Sleep -Seconds 1
@@ -55,4 +61,5 @@ Test-Run 'launched' $link $false 'P155 PASS \(continued from outside'
 Test-Run 'running' $link $true 'P155 PASS \(continued from outside'
 Test-Run 'page8' $wrong $false 'P155 FAIL \(from outside: .*page is 8'
 Remove-Item -Recurse -Force $key
-exit [int]($script:failures -gt 0)
+"$($script:passed) of 3 as expected"
+exit [int]($script:failures -gt 0 -or $script:passed -ne 3)

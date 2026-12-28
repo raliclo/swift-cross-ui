@@ -299,7 +299,7 @@ jobs:
     # 由 macOS 以連結啟動的 P155;其餘由 sweep 那一列涵蓋。見 test_support/ci_p155_mac.zsh。
     - name: P155 started by its link (AppKitBackend)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
-      run: zsh testapp/test_support/ci_p155_mac.zsh testapp/output/P155 testapp/output/p155
+      run: zsh testapp/test_support/ci_p155_mac.zsh testapp/output/P155 testapp/output/p155-started
 
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
@@ -346,8 +346,8 @@ jobs:
           testapp/output/p147-p148/*.png
           testapp/output/p149-p150/*.log
           testapp/output/p149-p150/*.png
-          testapp/output/p155/*.log
-          testapp/output/p155/*.png
+          testapp/output/p155-started/*.log
+          testapp/output/p155-started/*.png
         if-no-files-found: warn
 
   # GtkBackend on macOS: the macos job's apps and actions/mac files through compile.zsh -gtk4 and
@@ -562,7 +562,7 @@ jobs:
     # 由 macOS 以連結啟動的 P155;其餘由 sweep 那一列涵蓋。見 test_support/ci_p155_mac.zsh。
     - name: P155 started by its link (GtkBackend)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
-      run: zsh testapp/test_support/ci_p155_mac.zsh testapp/output/P155-gtk4 testapp/output/p155
+      run: zsh testapp/test_support/ci_p155_mac.zsh testapp/output/P155-gtk4 testapp/output/p155-started
 
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
@@ -620,8 +620,8 @@ jobs:
           testapp/output/p147-p148/*.png
           testapp/output/p149-p150/*.log
           testapp/output/p149-p150/*.png
-          testapp/output/p155/*.log
-          testapp/output/p155/*.png
+          testapp/output/p155-started/*.log
+          testapp/output/p155-started/*.png
         if-no-files-found: warn
 
   ios:

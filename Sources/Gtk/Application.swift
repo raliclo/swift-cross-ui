@@ -141,7 +141,23 @@ public class Application: GObject, GActionMap {
             else { return false }
             return scheme.count > 1
         }
-        let arguments = [CommandLine.arguments.first ?? "app"] + urls
+        #if os(Windows)
+            // On Windows GLib ignores the argv it is given and takes as many words from the end of the real command line
+            // (g_application_run, G_OS_WIN32). With anything after the URL it opened that instead: P155 never saw the link
+            // it was launched with (run 51760731584). So the URLs are opened here, which also hands them to an instance
+            // that already runs. / 在 Windows 上,GLib 不理會傳入的 argv,而是從真正的命令列尾端取同樣數量的詞(g_application_run,G_OS_WIN32)。
+            // URL 後面只要還有別的東西，被開啟的就是那個東西:P155 從未看到啟動它的連結(run 51760731584)。所以在這裡開啟 URL,這也會把它們交給
+            // 已在執行的實例。
+            let application: UnsafeMutablePointer<GApplication> = applicationPointer.cast()
+            if !urls.isEmpty, g_application_register(application, nil, nil) != 0 {
+                var files: [OpaquePointer?] = urls.map { g_file_new_for_uri($0) }
+                g_application_open(application, &files, gint(files.count), "")
+                for file in files { g_object_unref(UnsafeMutableRawPointer(file)) }
+            }
+            let arguments = [CommandLine.arguments.first ?? "app"]
+        #else
+            let arguments = [CommandLine.arguments.first ?? "app"] + urls
+        #endif
         let owned: [UnsafeMutablePointer<CChar>?] = arguments.map { g_strdup($0) } + [nil]
         var argv = owned
         let status = g_application_run(

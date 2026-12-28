@@ -4,7 +4,7 @@
 #   2. another device's Continue On starts it: the intent the system makes there, this activity with the activity's JSON as
 #      an extra (HandoffActivityStarter, android17-release). With the app not running, and while it waits: PASS
 #   3. the same with page 8: must FAIL
-#   4. an assistant is chosen and asked for: Android calls onProvideAssistContent, and the assistant gets the page and the link
+#   4. an assistant is chosen and asked for: Android calls onProvideAssistContent, and the assistant gets the page and the link (not on 37)
 #   5. API 37: Home sends the app to the background, and Android asks it for the activity (onHandoffActivityDataRequested). The
 #      extra it got then starts the app again: PASS. Below API 37 the app must have said that this Android lacks it.
 # Continue On itself, from one device to another, needs two devices of one account; no CI machine has them.
@@ -27,14 +27,32 @@ level="$("${adb[@]}" shell getprop ro.build.version.sdk | tr -d '\r')"
 app_log() { "${adb[@]}" logcat -d 2>/dev/null | tr -d '\r' | grep -aoE '(P155|P155-assistant|SCUI-UserActivity)[ :].*'; }
 expect() { # what, pattern, seconds
     for i in {1..$(( ${3:-20} * 2 ))}; do app_log | grep -qaE -- "$2" && { print "p155-android: ok: $1"; return 0; }; sleep 0.5; done
-    print "p155-android: ::error::$1: no $2"; app_log | tail -20
-    "${adb[@]}" logcat -d 2>/dev/null | grep -aE 'AndroidRuntime|ActivityTaskManager|VoiceInteraction' | tail -15
+    print "p155-android: not so: $1: no $2"; app_log | tail -20
+    "${adb[@]}" logcat -d 2>/dev/null | grep -aE 'AndroidRuntime|VoiceInteraction' | cut -c1-240 | tail -15
     failures=$((failures + 1)); return 1
 }
-fresh() { print "== $1"; "${adb[@]}" shell am force-stop $package; "${adb[@]}" logcat -c; }
 start() { "${adb[@]}" shell am start -W -n $component --es scui_args "'--debug -p155 $1'" >/dev/null; expect "it is up" "P155 $2"; sleep 1; }
 listen() { start listen LISTENING; }  # waits for an activity / 等待活動
 hold() { start hold HOLDING; }  # keeps page 7 advertised / 持續公布第 7 頁
+# One part, with the app not running. The API 37 image without a GPU restarts now and then and takes the app with it; a part
+# during which system_server changed its process proves nothing either way and is done again, up to four times. One that
+# fails while the system stayed up is a failure at once.
+# 一個部分，開始時 app 沒有執行。沒有 GPU 的 API 37 映像偶爾會重啟並連帶結束 app;執行期間 system_server 換了行程的那一次什麼都不能證明，所以重做，最多四次。系統一直維持運作時的失敗則立刻算失敗。
+part() { # title, function
+    local system before=$failures try
+    for try in 1 2 3 4; do
+        failures=$before
+        system="$("${adb[@]}" shell pidof system_server | tr -d '\r')"
+        print "== $1"
+        "${adb[@]}" shell am force-stop $package; "${adb[@]}" logcat -c
+        $2
+        (( failures == before )) && return
+        [[ -n "$system" && "$("${adb[@]}" shell pidof system_server | tr -d '\r')" == "$system" ]] && break
+        print "p155-android: the system restarted during this"
+        zsh "$testapp/test_support/android37_steady.zsh"
+    done
+    print "p155-android: ::error::$1 (try $try)"
+}
 
 app_log | tee "$output/p155-android-sweep.log"
 "${adb[@]}" install -r "$testapp/.androidApk/P155.apk" >/dev/null || { print "::error::P155 is not packaged"; exit 1; }
@@ -42,65 +60,68 @@ link="$(sed -n 's/^# launch-args: -p155 listen //p' "$testapp/actions/wsl/P155-l
 decode() { python3 -I -c 'import base64,sys; p=sys.argv[1].split("?a=")[1]; print(base64.urlsafe_b64decode(p+"="*(-len(p)%4)).decode())' "$1"; }
 json="$(decode "$link")"
 pass='P155 PASS \(continued from outside'
+if (( level >= 37 )); then told="offered on the user.s other devices -- Continue On: .* -> isHandoffEnabled\(\) is true"
+else told="Continue On: Activity.setHandoffEnabled\(true\) -> not in API $level; added in 37"; fi
+
+told() {
+    "${adb[@]}" shell am start -W -n $component >/dev/null
+    expect "the app's own checks" 'P155 PASS \(advertised' 60
+    expect "what the app is told about Continue On" "P155 page 7: .*$told" 2
+    app_log
+}
+by_link() {
+    "${adb[@]}" shell am start -W -a android.intent.action.VIEW -d "'$link'" $package >/dev/null
+    expect "the link starts the app with page 7" "$pass"
+}
+by_extra() {
+    "${adb[@]}" shell am start -W -n $component --es $extra "'$json'" >/dev/null
+    expect "the extra starts the app with page 7" "$pass"
+}
+by_extra_running() {
+    listen
+    "${adb[@]}" shell am start -W -n $component --es $extra "'$json'" >/dev/null
+    expect "the running app goes on with page 7" "$pass"
+}
+page8() {
+    "${adb[@]}" shell am start -W -n $component --es $extra "'${json/\"int\":7/\"int\":8}'" >/dev/null
+    expect "page 8 is not page 7" 'P155 FAIL \(from outside: .*page is 8'
+}
+assistant() {
+    local before="$("${adb[@]}" shell settings get secure voice_interaction_service | tr -d '\r')"
+    "${adb[@]}" shell cmd role add-role-holder android.app.role.ASSISTANT $package
+    "${adb[@]}" shell settings put secure assistant "$package/dev.swiftcrossui.testapp.TestAssistant"
+    "${adb[@]}" shell settings put secure voice_interaction_service "$package/dev.swiftcrossui.testapp.TestAssistant"
+    sleep 3
+    hold
+    "${adb[@]}" shell input keyevent KEYCODE_ASSIST
+    sleep 2
+    app_log | grep -qa 'P155-assistant' || "${adb[@]}" shell cmd voiceinteraction show
+    expect "the assistant gets the page and the link" 'P155-assistant *: web https://example.com/p155/7 \| link scui-testapp://continue-user-activity/' 15
+    app_log | grep -a 'P155-assistant'
+    "${adb[@]}" shell cmd role remove-role-holder android.app.role.ASSISTANT $package
+    "${adb[@]}" shell settings put secure voice_interaction_service "${before/null/}"
+}
+continue_on() {
+    hold
+    "${adb[@]}" shell input keyevent KEYCODE_HOME
+    expect "Android asks for the activity" 'SCUI-UserActivity *: handoff data: ComponentInfo\{dev\.swiftcrossui\.testapp\.p155/' 15 || return
+    json="$(app_log | grep -a 'handoff data' | tail -1 | sed -E 's/^[^{]*\{[^}]*\} //')"
+    print "Android has: $json"
+}
 
 print "p155-android: API $level"
-fresh "0. what the app is told"
-"${adb[@]}" shell am start -W -n $component >/dev/null
-expect "the app's own checks" 'P155 PASS \(advertised' 60
-app_log | tee "$output/p155-android-told.log"
-
-fresh "1. the link, with the app not running"
-"${adb[@]}" shell am start -W -a android.intent.action.VIEW -d "'$link'" $package >/dev/null
-expect "the link starts the app with page 7" "$pass"
-
-fresh "2. the intent Continue On starts the app with, not running"
-"${adb[@]}" shell am start -W -n $component --es $extra "'$json'" >/dev/null
-expect "the extra starts the app with page 7" "$pass"
-fresh "2. the same, while the app waits"
-listen
-"${adb[@]}" shell am start -W -n $component --es $extra "'$json'" >/dev/null
-expect "the running app goes on with page 7" "$pass"
-
-fresh "3. page 8"
-"${adb[@]}" shell am start -W -n $component --es $extra "'${json/\"int\":7/\"int\":8}'" >/dev/null
-expect "page 8 is not page 7" 'P155 FAIL \(from outside: .*page is 8'
-
-fresh "4. the assistant"
-before="$("${adb[@]}" shell settings get secure voice_interaction_service | tr -d '\r')"
-"${adb[@]}" shell cmd role add-role-holder android.app.role.ASSISTANT $package
-"${adb[@]}" shell settings put secure assistant "$package/dev.swiftcrossui.testapp.TestAssistant"
-"${adb[@]}" shell settings put secure voice_interaction_service "$package/dev.swiftcrossui.testapp.TestAssistant"
-sleep 3
-print "voice_interaction_service: $("${adb[@]}" shell settings get secure voice_interaction_service)"
-hold
-"${adb[@]}" shell input keyevent KEYCODE_ASSIST
-sleep 2
-app_log | grep -qa 'P155-assistant' || "${adb[@]}" shell cmd voiceinteraction show
-expect "the assistant gets the page and the link" 'P155-assistant *: web https://example.com/p155/7 \| link scui-testapp://continue-user-activity/' 15
-"${adb[@]}" shell cmd role remove-role-holder android.app.role.ASSISTANT $package
-"${adb[@]}" shell settings put secure voice_interaction_service "${before/null/}"
-
-fresh "5. Continue On"
-hold
+part "0. what the app is told" told
+part "1. the link, with the app not running" by_link
+part "2. the intent Continue On starts the app with, not running" by_extra
+part "2. the same, while the app waits" by_extra_running
+part "3. page 8" page8
 if (( level >= 37 )); then
-    "${adb[@]}" shell input keyevent KEYCODE_HOME
-    if expect "Android asks for the activity" 'SCUI-UserActivity *: handoff data: ComponentInfo\{dev\.swiftcrossui\.testapp\.p155/' 15; then
-        json="$(app_log | grep -a 'handoff data' | tail -1 | sed -E 's/^[^{]*\{[^}]*\} //')"
-        print "Android has: $json"
-        fresh "5. what Android got, as the other device would start the app with it"
-        "${adb[@]}" shell am start -W -n $component --es $extra "'$json'" >/dev/null
-        expect "it starts the app with page 7" "$pass"
-        app_log | grep -a 'P155 '
-    fi
-    if grep -qaE "offered on the user.s other devices -- Continue On: .* -> isHandoffEnabled\(\) is true" "$output/p155-android-told.log"; then
-        print "p155-android: ok: Android took it for the user's other devices"
-    else print "p155-android: ::error::Android did not take it"; failures=$((failures + 1)); fi
-    "${adb[@]}" shell dumpsys activity activities | tr -d '\r' | grep -i handoff | head -5
+    # Not the assistant: its window makes this image restart; API 36 proves it. / 不測助理：它的視窗會讓這個映像重啟；由 API 36 證明。
+    part "5. Continue On: Home, and Android asks" continue_on
+    part "5. what Android got starts the app, as on the other device" by_extra
 else
-    # Section 0 has the answer. / 答案在第 0 節。
-    if grep -qaE "Continue On: Activity.setHandoffEnabled\(true\) -> not in API $level; added in 37" "$output/p155-android-told.log"; then
-        print "p155-android: ok: the app was told that API $level has no Continue On"
-    else print "p155-android: ::error::the app was not told why there is no Continue On"; failures=$((failures + 1)); fi
+    part "4. the assistant" assistant
 fi
 app_log > "$output/p155-android-last.log"
+print "p155-android: $failures not as expected"
 exit $(( failures > 0 ))
