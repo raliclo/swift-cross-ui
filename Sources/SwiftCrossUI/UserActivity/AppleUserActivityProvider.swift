@@ -3,13 +3,13 @@
 
     /// `NSUserActivity`, shared by AppKitBackend, UIKitBackend and GtkBackend on macOS.
     ///
-    /// The system hands an activity to another device only when the app is signed with a team
-    /// and its Info.plist lists the type under `NSUserActivityTypes`; without the entry
-    /// `NSUserActivity` accepts the activity all the same and nothing happens, so the entry
-    /// is checked here and said.
+    /// By its header, an activity is continued only in an app signed by the same team whose Info.plist
+    /// lists the type under `NSUserActivityTypes`. No call says that the entry is missing, so it
+    /// is checked here and reported.
     ///
-    /// `NSUserActivity`,由 AppKitBackend、UIKitBackend 與 macOS 上的 GtkBackend 共用。只有 app 以 team 簽署、且 Info.plist 的 `NSUserActivityTypes`
-    /// 列出該類型時，系統才會把活動交給另一台裝置；沒有列出時 `NSUserActivity` 照樣收下，卻什麼也不會發生，所以在這裡檢查並說明。
+    /// `NSUserActivity`,由 AppKitBackend、UIKitBackend 與 macOS 上的 GtkBackend 共用。依其標頭，活動只能在同一個 team 簽署、且 Info.plist 的
+    /// `NSUserActivityTypes` 列出該類型的 app 中繼續。沒有任何呼叫會說缺少這一項，
+    /// 所以在這裡檢查並回報。
     @_spi(Backends) @MainActor public final class AppleUserActivityProvider: NSObject {
         public static let shared = AppleUserActivityProvider()
 
