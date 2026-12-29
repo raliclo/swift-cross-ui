@@ -39,8 +39,8 @@ final class ReorderBox: Box {
     private var start = SIMD2<Double>.zero
     private var isForwarded = false
     private var hold: Task<Void, Never>?
-    /// The window's key controller during a drag. / 拖動期間視窗的按鍵 controller。
-    private var keys: (window: UnsafeMutablePointer<GtkWidget>, controller: OpaquePointer)?
+    /// The window's event controller during a drag. / 拖動期間視窗的 controller。
+    private var watch: (window: UnsafeMutablePointer<GtkWidget>, controller: OpaquePointer)?
 
     init(_ child: Widget) {
         super.init(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0))
@@ -65,7 +65,13 @@ final class ReorderBox: Box {
             }
         }
         drag.dragEnd = { [weak self] _, _, _ in self?.release() }
-        drag.cancel = { [weak self] _, _ in self?.cancel() }
+        // Also when the row that was pressed has gone, as a list that scrolls takes it away; the
+        // window's events go on then, and say so when a touch is cancelled.
+        // 被按下的列消失時(清單捲動時會收走它)也會呼叫；此時視窗的事件仍會繼續，觸控被取消時由它們告知。
+        drag.cancel = { [weak self] _, _ in
+            guard let self, self.watch == nil || gtk_widget_get_mapped(self.widgetPointer) == 0 else { return }
+            self.cancel()
+        }
         addEventController(drag)
 
         // A press GTK sent elsewhere because no motion came before it.
@@ -98,54 +104,51 @@ final class ReorderBox: Box {
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard !Task.isCancelled, let self, self.tracker.hold() else { return }
             gtk_gesture_set_state(self.drag.opaquePointer, GTK_EVENT_SEQUENCE_CLAIMED)
-            self.watchForEscape()
+            self.watchWindow()
         }
     }
 
     private func move(by distance: SIMD2<Double>) -> ReorderTracker.Decision {
         let decision = tracker.move(to: start + distance)
-        if decision == .claimed { watchForEscape() }
+        if decision == .claimed { watchWindow() }
         if decision == .refused { hold?.cancel() }
         return decision
     }
 
     private func release() {
         hold?.cancel()
-        stopWatchingForEscape()
+        stopWatchingWindow()
         tracker.release()
     }
 
     private func cancel() {
         hold?.cancel()
-        stopWatchingForEscape()
+        stopWatchingWindow()
         tracker.cancel()
     }
 
-    // MARK: Escape
+    // MARK: The window / 視窗
 
-    private func watchForEscape() {
-        guard keys == nil, let root = gtk_widget_get_root(widgetPointer) else { return }
+    /// Escape, and the pointer for as long as the drag lasts.
+    /// Escape,以及拖動期間的指標。
+    private func watchWindow() {
+        guard watch == nil, let root = gtk_widget_get_root(widgetPointer) else { return }
         let window = UnsafeMutableRawPointer(root).assumingMemoryBound(to: GtkWidget.self)
-        let controller = gtk_event_controller_key_new()!
+        let controller = gtk_event_controller_legacy_new()!
         gtk_event_controller_set_propagation_phase(controller, GTK_PHASE_CAPTURE)
-        let pressed:
-            @convention(c) (
-                UnsafeMutableRawPointer, guint, guint, GdkModifierType, UnsafeMutableRawPointer
-            ) -> gboolean = { _, key, _, _, data in
-                guard Int32(key) == GDK_KEY_Escape else { return 0 }
-                return MainActor.assumeIsolated {
-                    let box = Unmanaged<ReorderBox>.fromOpaque(data).takeUnretainedValue()
-                    guard box.tracker.isFollowing else { return 0 }
-                    box.tracker.cancel()
-                    return 1
+        let handler:
+            @convention(c) (UnsafeMutableRawPointer, OpaquePointer, UnsafeMutableRawPointer) -> gboolean = {
+                _, event, data in
+                MainActor.assumeIsolated {
+                    Unmanaged<ReorderBox>.fromOpaque(data).takeUnretainedValue().follow(event) ? 1 : 0
                 }
             }
         // The controller keeps the box until it is removed, so the pointer stays good.
         // 此 controller 在被移除之前會保留 box,因此指標一直有效。
         g_signal_connect_data(
             UnsafeMutableRawPointer(controller),
-            "key-pressed",
-            unsafeBitCast(pressed, to: GCallback.self),
+            "event",
+            unsafeBitCast(handler, to: GCallback.self),
             Unmanaged.passRetained(self).toOpaque(),
             { data, _ in
                 guard let data else { return }
@@ -154,13 +157,54 @@ final class ReorderBox: Box {
             GConnectFlags(rawValue: 0)
         )
         gtk_widget_add_controller(window, controller)
-        keys = (window, controller)
+        watch = (window, controller)
     }
 
-    private func stopWatchingForEscape() {
-        guard let keys else { return }
-        self.keys = nil
-        gtk_widget_remove_controller(keys.window, keys.controller)
+    private func stopWatchingWindow() {
+        guard let watch else { return }
+        self.watch = nil
+        gtk_widget_remove_controller(watch.window, watch.controller)
+    }
+
+    /// Whether the event ends here: only Escape does, the gesture still has to see the rest.
+    /// 事件是否到此為止：只有 Escape 如此，其餘的手勢仍須看到。
+    private func follow(_ event: OpaquePointer) -> Bool {
+        guard tracker.isFollowing else { return false }
+        switch gdk_event_get_event_type(event) {
+            case GDK_KEY_PRESS:
+                guard Int32(gdk_key_event_get_keyval(event)) == GDK_KEY_Escape else { return false }
+                tracker.cancel()
+                Task { [weak self] in self?.cancel() }
+                return true
+            case GDK_MOTION_NOTIFY, GDK_TOUCH_UPDATE:
+                if let location = location(of: event) { tracker.move(to: location) }
+            case GDK_BUTTON_RELEASE, GDK_TOUCH_END:
+                if let location = location(of: event) { tracker.move(to: location) }
+                // After this event, whose controllers are being walked. / 在這個事件之後，它的 controller 正被走訪。
+                Task { [weak self] in self?.release() }
+            case GDK_TOUCH_CANCEL, GDK_GRAB_BROKEN:
+                Task { [weak self] in self?.cancel() }
+            default:
+                break
+        }
+        return false
+    }
+
+    /// The event's place in this widget's points. / 事件在此 widget 中的位置，單位為點。
+    private func location(of event: OpaquePointer) -> SIMD2<Double>? {
+        var x = 0.0
+        var y = 0.0
+        guard let watch, gdk_event_get_position(event, &x, &y) != 0,
+            let native = gtk_widget_get_native(watch.window)
+        else { return nil }
+        // The surface starts outside the window, by its shadow. / surface 因陰影而從視窗之外開始。
+        var shadowX = 0.0
+        var shadowY = 0.0
+        gtk_native_get_surface_transform(native, &shadowX, &shadowY)
+        var source = graphene_point_t(x: Float(x - shadowX), y: Float(y - shadowY))
+        var point = graphene_point_t(x: 0, y: 0)
+        guard gtk_widget_compute_point(watch.window, widgetPointer, &source, &point) != 0 else { return nil }
+        return SIMD2(Double(point.x), Double(point.y))
     }
 
     // MARK: Scrolling / 捲動
