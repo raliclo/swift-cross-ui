@@ -140,7 +140,7 @@ key,,,,,tab,,Tab out of the field -- focus must reach the button row,windows
 sleep,,,,,,500000,,windows
 key,,,,,space,,Space activates whatever now has focus; Button 0 must become Button 1,windows
 sleep,,,,,,700000,,windows
-click,123,390,frame,left,,,"Open alert for Escape test" (spans x 33..213 y 375..406),windows
+taplabel,,,,,Open alert for Escape test,,"by its text: the button is at y 394..428 on GTK and higher on WinUI, and 123,390 missed it on GTK (CI 2026-12-24 and 2026-12-29)",windows
 sleep,,,,,,1200000,let the alert appear before pressing anything,windows
 key,,,,,escape,,"Escape must NOT dismiss it -- GtkBackend refuses it on purpose in two places; an alert still standing here is the pass",windows
 sleep,,,,,,1200000,"let the refusal settle; the replay must NOT log a second target window changed here",windows
