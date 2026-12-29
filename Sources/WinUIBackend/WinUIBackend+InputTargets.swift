@@ -624,6 +624,15 @@ extension WinUIBackend: BackendFeatures.WidgetSnapshots {
             return mesh.snapshot()
         }
         guard widget.isLoaded else { return nil }
+        // The bitmap is cut to what the visuals draw, and a `Canvas` with no brush
+        // draws nothing itself: a list row 320 wide came back as wide as its icon and
+        // label, and P159 showed it stretched (2026-12-29). An alpha of 1 in 255 gives
+        // it its whole size.
+        // 點陣圖會被裁到視覺元素實際畫出的範圍，而沒有筆刷的 `Canvas` 自己什麼都不畫：一個寬 320 的清單列回來時只有圖示加文字那麼寬，
+        // P159 便把它拉長顯示(2026-12-29)。255 分之 1 的 alpha 讓它保有完整尺寸。
+        let bare = (widget as? Canvas).flatMap { $0.background == nil ? $0 : nil }
+        bare?.background = SolidColorBrush(UWP.Color(a: 1, r: 0, g: 0, b: 0))
+        defer { bare?.background = nil }
         let bitmap = RenderTargetBitmap()
         guard let render = try? bitmap.renderAsync(widget),
             pump(until: { render.status != .started }), render.status == .completed,

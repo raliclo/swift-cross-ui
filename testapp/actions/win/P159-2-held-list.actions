@@ -3,6 +3,10 @@ action,x,y,origin,button,key,micros,note,platform
 # P159,Windows with WinUI:清單中的 L1 停在 L2 之下。L2 已上移,L1 位於指標處。
 # launch-args: -p159 lists-held
 # expect: log-contains P159 scene lists-held
+# expect: pixel 38,73 30,130,50 12 P159 L2 MOVED UP
+# expect: pixel 38,125 234,234,234 12 P159 THE GAP IS EMPTY
+# expect: pixel 38,166 200,40,40 12 P159 L1 AT THE POINTER
+# expect: pixel 130,166 250,250,250 6 P159 ITS PICTURE IS NOT STRETCHED
 mouseup,300,430,client,left,,,the file before never let go,windows
 sleep,,,,,,2500000,let P159 lay out,windows
 move,200,28,client,,,,,windows

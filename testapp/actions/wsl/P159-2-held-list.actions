@@ -3,6 +3,9 @@ action,x,y,origin,button,key,micros,note,platform
 # P159,Linux with GTK:清單中的 L1 停在 L2 之下。L2 已上移,L1 位於指標處。
 # launch-args: -p159 lists-held
 # expect: log-contains P159 scene lists-held
+# expect: pixel 25,47 30,130,50 12 P159 L2 MOVED UP
+# expect: pixel 25,85 246,245,244 12 P159 THE GAP IS EMPTY
+# expect: pixel 25,122 200,40,40 12 P159 L1 AT THE POINTER
 mouseup,300,430,,left,,,the file before never let go,gtk
 sleep,,,,,,2500000,let P159 lay out,gtk
 move,200,28,,,,,,gtk
