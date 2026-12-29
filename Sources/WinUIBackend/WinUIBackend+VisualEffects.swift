@@ -389,7 +389,7 @@ private extension VisualEffect {
     }
 }
 
-private typealias D2DSource = UnsafeMutablePointer<
+typealias D2DSource = UnsafeMutablePointer<
     __x_ABI_CWindows_CGraphics_CEffects_CIGraphicsEffectSource
 >?
 
@@ -1107,7 +1107,7 @@ private struct D2DEffectGraph {
 /// graphics_effect.cpp), so Composition compiles the graph with no Win2D.
 /// 一個 Direct2D 內建效果，以 IGraphicsEffect 的形式提供(WinUIInterop 的 graphics_effect.cpp),
 /// 讓 Composition 不經 Win2D 編譯效果圖。
-private struct D2DEffect {
+struct D2DEffect {
     let object: WindowsFoundation.IInspectable
     private let node: UnsafeMutableRawPointer
 
@@ -1142,7 +1142,7 @@ private struct D2DEffect {
 /// or Boolean.
 /// 效果屬性用的 Windows.Foundation.PropertyValue,型別即 Direct2D 屬性所預期的:Single、Single 陣列
 /// (矩陣或向量)、UInt32(列舉)或 Boolean。
-private enum D2DPropertyValue {
+enum D2DPropertyValue {
     case single(Float)
     case singles([Float])
     case uint(Int)
@@ -1197,13 +1197,13 @@ private enum D2DPropertyValue {
     }
 }
 
-private enum WinUIVisualEffectError: Swift.Error {
+enum WinUIVisualEffectError: Swift.Error {
     case emptyEffectGraph
     case effectNotCreated(Int)
     case propertyNotSet(Int)
 }
 
-private enum WinUIElementCompositionPreview {
+enum WinUIElementCompositionPreview {
     static func setElementChildVisual(
         of element: WinUI.FrameworkElement,
         to visual: WinAppSDK.Visual?
@@ -1279,7 +1279,7 @@ private extension WinUI.FrameworkElement {
 /// 方塊、未經處理的來源——用以回答「究竟有沒有任何東西送上螢幕」，而那個問題已經有答案了。
 /// 這一個記錄的是失敗；少了它，一個建不起來的效果圖會呈現為一般畫面，與「該效果未受支援」
 /// 無從分辨。
-private func winUIVisualEffectDebug(_ message: @autoclosure () -> String) {
+func winUIVisualEffectDebug(_ message: @autoclosure () -> String) {
     if ProcessInfo.processInfo.environment["SCUI_DEBUG_VISUAL_EFFECTS"] == "1" {
         guard let executable = CommandLine.arguments.first else {
             return

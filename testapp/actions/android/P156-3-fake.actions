@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P156 on android: the control: flat and translucent fills in place of every effect. The screenshot check must fail for all eleven effect rows.
+# android 上的 P156:對照組：以平面色與半透明填色取代所有效果。截圖檢查必須在按鈕以外的全部十一列失敗。
+# launch-args: -p156 fake
+# expect: log-contains P156 fake drawn
+sleep,,,,,,6000000,nothing is pressed; wait for the verdict,android

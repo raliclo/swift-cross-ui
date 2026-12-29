@@ -79,6 +79,7 @@ class SwiftCallback(private val handle: SwiftObject) :
     LifecycleEventObserver,
     View.OnAttachStateChangeListener,
     ViewTreeObserver.OnGlobalFocusChangeListener,
+    ViewTreeObserver.OnPreDrawListener,
     DefaultLifecycleObserver,
     Consumer<Any?>,
     Runnable,
@@ -308,6 +309,10 @@ class SwiftCallback(private val handle: SwiftObject) :
         invoke(SURFACE_TEXTURE_UPDATED, arrayOf<Any?>())
     }
 
+    // Without an answer the frame is drawn: false would cancel it.
+    // 沒有答案時照常繪製這一幀：false 會取消它。
+    override fun onPreDraw(): Boolean = invoke(PRE_DRAW, arrayOf<Any?>()) as? Boolean ?: true
+
     // Implemented in SwiftCallback.swift. 實作於 SwiftCallback.swift。
     private external fun swiftInvoke(handle: Long, event: Int, args: Array<Any?>): Any?
 
@@ -371,5 +376,6 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val SURFACE_TEXTURE_SIZE_CHANGED = 55
         const val SURFACE_TEXTURE_DESTROYED = 56
         const val SURFACE_TEXTURE_UPDATED = 57
+        const val PRE_DRAW = 58
     }
 }

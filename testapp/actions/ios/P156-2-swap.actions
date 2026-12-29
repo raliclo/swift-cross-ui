@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P156 on ios: two seconds in, the sheet behind the glass changes sides and nothing else does; in the final screenshot every row has to show the new sides.
+# ios 上的 P156:兩秒後玻璃後方的底圖左右對調，其他一切不變；最終截圖中每一列都必須顯示新的左右。
+# launch-args: -p156 swap
+# expect: log-contains P156 PASS (11 panels keep their size, sheet swapped)
+sleep,,,,,,8000000,nothing is pressed; wait for the verdict,ios

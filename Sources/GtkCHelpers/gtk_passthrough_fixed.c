@@ -56,6 +56,12 @@ typedef struct _GtkPassthroughFixed {
     // gtk_passthrough_fixed_set_shadow 設定。
     gboolean has_shadow;
     GskShadow shadow;
+
+    // The material or glass drawn beneath the children, NULL for none; owned by the widget's
+    // object data. See gtk_backdrop.c. / 畫在子元件下方的材質或玻璃，沒有則為 NULL;由 widget 的 object data 持有。
+    ScuiBackdrop *backdrop;
+    // A GlassEffectContainer's. / 是否為 GlassEffectContainer 的容器。
+    gboolean glass_group;
 } GtkPassthroughFixed;
 
 typedef struct _GtkPassthroughFixedClass {
@@ -588,12 +594,58 @@ static void scui_snapshot_blended(GtkWidget *widget, GtkSnapshot *snapshot, int 
     gsk_render_node_unref(result);
 }
 
-static void gtk_passthrough_fixed_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+static void scui_snapshot_container(GtkWidget *widget, GtkSnapshot *snapshot) {
     int mode = ((GtkPassthroughFixed *)widget)->blend_mode;
     if (mode > SCUI_BLEND_NORMAL && mode <= SCUI_BLEND_PLUS_LIGHTER) {
         scui_snapshot_blended(widget, snapshot, mode);
     } else {
         scui_snapshot_content(widget, snapshot);
+    }
+}
+
+// How many copies lie between a glass and the copy its group pushed, or -1 for one in no
+// group. A blended container between them pushes one around its result; the three
+// Porter-Duff modes push none. / 玻璃與其群組所推入的 copy 之間隔了幾個 copy;不在任何群組中則為 -1。兩者之間的混合
+// 容器會在其結果外推入一個，三種 Porter-Duff 模式則不會。
+static int scui_group_depth(GtkWidget *widget, GtkWidget **group) {
+    int depth = 0;
+    for (GtkWidget *at = gtk_widget_get_parent(widget); at != NULL; at = gtk_widget_get_parent(at)) {
+        if (!GTK_IS_PASSTHROUGH_FIXED(at)) {
+            continue;
+        }
+        const GtkPassthroughFixed *fixed = (GtkPassthroughFixed *)at;
+        if (fixed->glass_group) {
+            *group = at;
+            return depth;
+        }
+        int mode = fixed->blend_mode;
+        if (mode != SCUI_BLEND_NORMAL && mode != SCUI_BLEND_SOURCE_ATOP &&
+            mode != SCUI_BLEND_DESTINATION_OVER && mode != SCUI_BLEND_DESTINATION_OUT) {
+            depth++;
+        }
+    }
+    return -1;
+}
+
+static void gtk_passthrough_fixed_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    GtkPassthroughFixed *self = (GtkPassthroughFixed *)widget;
+    if (self->backdrop != NULL) {
+        GtkWidget *group = NULL;
+        int depth = scui_group_depth(widget, &group);
+        graphene_matrix_t to_group;
+        if (group == NULL || !gtk_widget_compute_transform(widget, group, &to_group)) {
+            graphene_matrix_init_identity(&to_group);
+        }
+        scui_backdrop_snapshot(self->backdrop, snapshot, depth, &to_group);
+    }
+    // One copy for every glass in the group, taken before any of them is drawn.
+    // 群組中所有玻璃共用一個 copy,在任何一片畫出之前取得。
+    if (self->glass_group) {
+        gtk_snapshot_push_copy(snapshot);
+    }
+    scui_snapshot_container(widget, snapshot);
+    if (self->glass_group) {
+        gtk_snapshot_pop(snapshot);
     }
 }
 
@@ -658,6 +710,72 @@ void gtk_passthrough_fixed_set_shadow(
 static void gtk_passthrough_fixed_class_init(GtkPassthroughFixedClass *klass) {
     GTK_WIDGET_CLASS(klass)->contains = gtk_passthrough_fixed_contains;
     GTK_WIDGET_CLASS(klass)->snapshot = gtk_passthrough_fixed_snapshot;
+}
+
+static void scui_queue_draw_with(GtkWidget *widget, ScuiBackdrop *backdrop) {
+    GtkPassthroughFixed *self = (GtkPassthroughFixed *)widget;
+    self->backdrop = backdrop;
+    g_object_set_data_full(
+        G_OBJECT(widget), "scui-backdrop", backdrop, (GDestroyNotify)scui_backdrop_free
+    );
+    gtk_widget_queue_draw(widget);
+}
+
+void gtk_passthrough_fixed_set_backdrop(GtkWidget *widget, ScuiBackdrop *backdrop) {
+    if (widget == NULL || !GTK_IS_PASSTHROUGH_FIXED(widget)) {
+        return;
+    }
+    GtkPassthroughFixed *self = (GtkPassthroughFixed *)widget;
+    if (self->backdrop != NULL && backdrop != NULL) {
+        scui_backdrop_set_pressed(backdrop, scui_backdrop_get_pressed(self->backdrop));
+    }
+    scui_queue_draw_with(widget, backdrop);
+}
+
+// Sees every event on its way to the children and consumes none.
+// 看到每個送往子元件途中的事件，但不消耗任何一個。
+static gboolean scui_backdrop_event(
+    GtkEventControllerLegacy *controller, GdkEvent *event, gpointer data
+) {
+    (void)data;
+    GtkWidget *widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller));
+    ScuiBackdrop *backdrop = ((GtkPassthroughFixed *)widget)->backdrop;
+    gboolean pressed;
+    switch (gdk_event_get_event_type(event)) {
+        case GDK_BUTTON_PRESS:
+        case GDK_TOUCH_BEGIN: pressed = TRUE; break;
+        case GDK_BUTTON_RELEASE:
+        case GDK_TOUCH_END:
+        case GDK_TOUCH_CANCEL: pressed = FALSE; break;
+        default: return FALSE;
+    }
+    if (backdrop != NULL && scui_backdrop_get_pressed(backdrop) != pressed) {
+        scui_backdrop_set_pressed(backdrop, pressed);
+        gtk_widget_queue_draw(widget);
+    }
+    return FALSE;
+}
+
+void gtk_passthrough_fixed_set_backdrop_interactive(GtkWidget *widget, gboolean interactive) {
+    GtkEventController *controller = g_object_get_data(G_OBJECT(widget), "scui-backdrop-press");
+    if (interactive == (controller != NULL)) {
+        return;
+    }
+    if (interactive) {
+        controller = gtk_event_controller_legacy_new();
+        gtk_event_controller_set_propagation_phase(controller, GTK_PHASE_CAPTURE);
+        g_signal_connect(controller, "event", G_CALLBACK(scui_backdrop_event), NULL);
+        gtk_widget_add_controller(widget, controller);
+    } else {
+        gtk_widget_remove_controller(widget, controller);
+        controller = NULL;
+    }
+    g_object_set_data(G_OBJECT(widget), "scui-backdrop-press", controller);
+}
+
+void gtk_passthrough_fixed_set_glass_group(GtkWidget *widget, gboolean glass_group) {
+    ((GtkPassthroughFixed *)widget)->glass_group = glass_group;
+    gtk_widget_queue_draw(widget);
 }
 
 static void gtk_passthrough_fixed_init(GtkPassthroughFixed *self) {

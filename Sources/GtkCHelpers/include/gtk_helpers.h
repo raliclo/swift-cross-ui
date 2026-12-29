@@ -109,6 +109,36 @@ enum {
 // `opacity` 是容器自己的不透明度，在混合前乘到內容上，widget 則維持 1:否則 GTK 會把它畫在離屏，copy 看不到背景。
 void gtk_passthrough_fixed_set_blend_mode(GtkWidget *widget, int mode, float opacity);
 
+// A material or a glass: see gtk_backdrop.c. Colours are red, green, blue, alpha; the path is
+// in the verbs of gtk_passthrough_drawing_area_set_shape and in the widget's coordinates.
+// 材質或玻璃，見 gtk_backdrop.c。顏色依序為紅、綠、藍、alpha;路徑使用 gtk_passthrough_drawing_area_set_shape 的
+// verb,座標為 widget 自身的座標。
+typedef struct _ScuiBackdrop ScuiBackdrop;
+ScuiBackdrop *scui_backdrop_new(
+    const unsigned char *verbs, int verb_count, const double *coords, int coord_count,
+    gboolean even_odd, float blur, float saturation, const float fill[4],
+    const float pressed_fill[4], const float edge[4]
+);
+void scui_backdrop_free(ScuiBackdrop *self);
+gboolean scui_backdrop_get_pressed(const ScuiBackdrop *self);
+void scui_backdrop_set_pressed(ScuiBackdrop *self, gboolean pressed);
+// `group_depth` is which copy to paste for a glass in a group, or -1 to take one here.
+// `to_group` leads from the coordinates here to that group's.
+// `group_depth` 是群組中的玻璃要貼上哪一個 copy;-1 表示在此自行取得。`to_group`:由此處座標到該群組的座標。
+void scui_backdrop_snapshot(
+    const ScuiBackdrop *self, GtkSnapshot *snapshot, int group_depth,
+    const graphene_matrix_t *to_group
+);
+
+// Gives a passthrough fixed a backdrop, which it then owns; NULL removes it.
+// 給 passthrough fixed 一個 backdrop 並由它持有；NULL 則移除。
+void gtk_passthrough_fixed_set_backdrop(GtkWidget *widget, ScuiBackdrop *backdrop);
+// Whether the backdrop answers presses. / backdrop 是否對按壓做出反應。
+void gtk_passthrough_fixed_set_backdrop_interactive(GtkWidget *widget, gboolean interactive);
+// Whether the glass inside shares one copy of what is behind this container.
+// 其中的玻璃是否共用一份此容器後方內容的 copy。
+void gtk_passthrough_fixed_set_glass_group(GtkWidget *widget, gboolean glass_group);
+
 // A GtkDrawingArea that does not claim pointer events for a path it did not
 // fill. Implemented in gtk_passthrough_drawing_area.c, which records the
 // measurement it came from.

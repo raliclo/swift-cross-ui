@@ -1,0 +1,11 @@
+action,x,y,origin,button,key,micros,note,platform
+# P156 on ios: the three buttons on glass are pressed; the app then checks them and every panel's size. The look is checked from the final screenshot by test_support/check_p156_screenshot.py.
+# ios 上的 P156:按下玻璃上的三個按鈕;app 接著檢查它們與每塊面板的尺寸。外觀由 test_support/check_p156_screenshot.py 依最終截圖檢查。
+# expect: log-contains P156 PASS (11 panels keep their size, 3 buttons pressed)
+sleep,,,,,,3000000,let the window settle,ios
+taplabel,,,,,In glass,,a plain button on interactive glass in a group,ios
+sleep,,,,,,1000000,between presses,ios
+taplabel,,,,,Glass,,a .glass button,ios
+sleep,,,,,,1000000,between presses,ios
+taplabel,,,,,Prominent,,a .glassProminent button,ios
+sleep,,,,,,9000000,wait for the verdict,ios

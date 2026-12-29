@@ -169,6 +169,18 @@ jobs:
         now=$(show | head -1); echo "$now"
         test "$now" = "screen 1920x1080 scale 1"
 
+    # The runner image turns on Reduce Transparency (runner-images' configure-system.sh), with which AppKit draws
+    # materials and glass flat (run 52445261889). macOS has it off by default, which is what P156 looks at.
+    # runner 映像開啟了「減少透明度」(runner-images 的 configure-system.sh),AppKit 因此把材質與玻璃畫成平面色
+    # (run 52445261889)。macOS 預設為關閉，P156 看的正是那種情況。
+    - name: Turn off Reduce Transparency (P156)
+      if: ${{ contains(matrix.apps, ' P156 ') }}
+      run: |
+        defaults write com.apple.universalaccess reduceTransparency -bool false
+        sleep 2
+        now=$(swift -e 'import AppKit; print("reduce transparency:", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)')
+        echo "$now"; test "$now" = "reduce transparency: false"
+
     # P6 plays a video, and the runner has none: test_P6.zsh makes a 60 s clip with ffmpeg (libx264).
     # P6 會播放影片，而 runner 上沒有:test_P6.zsh 以 ffmpeg(libx264)產生 60 秒的短片。
     - name: Install ffmpeg (P6)
@@ -308,6 +320,7 @@ jobs:
       shell: bash
       run: |
         case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        case "$PART_APPS" in *" P156 "*) python3 testapp/test_support/check_p156_screenshot.py testapp/output/screenshots/p156-*-final-*.png;; esac
         for app in 30 39; do
           case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
         done
@@ -572,6 +585,7 @@ jobs:
       shell: bash
       run: |
         case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        case "$PART_APPS" in *" P156 "*) python3 testapp/test_support/check_p156_screenshot.py testapp/output/screenshots/p156-*-final-*.png;; esac
         for app in 30 39; do
           case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
         done
@@ -826,6 +840,7 @@ jobs:
       shell: bash
       run: |
         case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        case "$PART_APPS" in *" P156 "*) python3 testapp/test_support/check_p156_screenshot.py testapp/output/screenshots/p156-*-final-*.png;; esac
         for app in 30 39; do
           case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
         done
@@ -1102,6 +1117,7 @@ jobs:
       shell: bash
       run: |
         case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        case "$PART_APPS" in *" P156 "*) python3 testapp/test_support/check_p156_screenshot.py testapp/output/screenshots/p156-*-final-*.png;; esac
         for app in 30 39; do
           case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
         done
@@ -1419,6 +1435,7 @@ jobs:
       shell: bash
       run: |
         case "$PART_APPS" in *" P132 "*) python3 testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        case "$PART_APPS" in *" P156 "*) python3 testapp/test_support/check_p156_screenshot.py testapp/output/screenshots/p156-*-final-*.png;; esac
         for app in 30 39; do
           case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
         done
@@ -1849,6 +1866,7 @@ jobs:
       shell: bash
       run: |
         case "$PART_APPS" in *" P132 "*) python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        case "$PART_APPS" in *" P156 "*) python testapp/test_support/check_p156_screenshot.py testapp/output/screenshots/p156-*-final-*.png;; esac
         for app in 30 39; do
           case "$PART_APPS" in *" P$app "*) python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
         done
@@ -2213,6 +2231,7 @@ jobs:
       shell: bash
       run: |
         case "$PART_APPS" in *" P132 "*) python testapp/test_support/check_p132_screenshot.py testapp/output/screenshots/p132-*-final-*.png;; esac
+        case "$PART_APPS" in *" P156 "*) python testapp/test_support/check_p156_screenshot.py testapp/output/screenshots/p156-*-final-*.png;; esac
         for app in 30 39; do
           case "$PART_APPS" in *" P$app "*) python testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
         done
