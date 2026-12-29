@@ -10,6 +10,8 @@
 #   2. deaf    the same with the samples held at `.large`: must FAIL, so a PASS says that the text followed
 #   3. launch  started while the size is large: PASS
 #   4. launch  started at the default size: must FAIL
+#   5. macOS   an app without `UISupportsDynamicType`, started while the size is large: must FAIL, its text stays
+# 5. macOS:沒有 `UISupportsDynamicType` 的 app 在大字設定下啟動：必須 FAIL,其文字不變。
 # How each platform's size is set is in `size` below. Windows has p160_windows.ps1.
 #
 # 系統文字大小改變時的 P160。僅供 CI 使用：會改變機器本身的設定。1. live:app 執行中大小變大再改回:PASS。2. deaf:同上，但樣本固定在 `.large`:必須 FAIL,所以 PASS 就代表文字確實跟隨。
@@ -31,7 +33,18 @@ case "$platform" in
             if [[ $1 == large ]]; then defaults write com.apple.universalaccess FontSizeCategory -dict global AX1
             else defaults write com.apple.universalaccess FontSizeCategory -dict global DEFAULT; fi
         }
-        shot() { screencapture -x "$1"; } ;;
+        shot() { screencapture -x "$1"; }
+        # The app declares that it supports larger text; the bare executable, which step 5 runs, does not.
+        # app 宣告支援大字；第 5 步執行的單一執行檔則沒有。
+        undeclared="$app"
+        bundle="$out/${app:t}.app"
+        rm -rf "$bundle"; mkdir -p "$bundle/Contents/MacOS"
+        cp "$testapp/macContainer/appTemplate.app/Info.plist" "$bundle/Contents/Info.plist"
+        cp "$app" "$bundle/Contents/MacOS/debugTarget"
+        /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dev.swiftcrossui.testapp.ci.${${app:t:l}//-/}" \
+            -c "Add :UISupportsDynamicType bool true" "$bundle/Contents/Info.plist" || exit 1
+        codesign --force --sign - "$bundle"
+        app="$bundle/Contents/MacOS/debugTarget" ;;
     ios)
         device="${IOS_SIM_DEVICE:-swift-cross-ui}" bundle=dev.swiftcrossui.testapp.debugTarget
         xcrun simctl install "$device" "$testapp/output/P160-ios.app"
@@ -149,6 +162,15 @@ size default; sleep 2
 start launch-default launch
 expect "launch, default: FAIL" 'P160 FAIL \(the text size is the default' 60
 lines; stop
+
+if [[ -n "${undeclared:-}" ]]; then
+    print "== undeclared, large (must FAIL)"
+    app="$undeclared"
+    size large; sleep 2
+    start undeclared launch
+    expect "undeclared: FAIL" 'P160 FAIL \(the text size is the default' 60
+    lines; stop; size default
+fi
 
 [[ $platform == linux-* ]] && { pkill -x xsettingsd; pkill -x weston; }
 print "$name: $failures not as expected"

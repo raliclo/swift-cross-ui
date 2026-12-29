@@ -194,10 +194,10 @@ struct DynamicTypeTests {
     }
 
     #if os(macOS)
-        @Test("macOS's setting: the app's own size, else the global one")
+        @Test("macOS's setting: the app's own size, else the global one if the app declares support")
         func macSetting() {
-            func size(_ categories: [String: Any]?, _ app: String? = "a.b") -> DynamicTypeSize {
-                MacTextSize.setting(from: categories, app: app).dynamicTypeSize
+            func size(_ categories: [String: Any]?, _ app: String? = "a.b", declared: Bool = true) -> DynamicTypeSize {
+                MacTextSize.setting(from: categories, app: app, followsGlobal: declared).dynamicTypeSize
             }
             #expect(size(nil) == .large)
             #expect(size(["global": "DEFAULT"]) == .large)
@@ -208,6 +208,9 @@ struct DynamicTypeTests {
             #expect(size(["global": "AX1", "c.d": "XXXL"]) == .accessibility1)
             #expect(size(["global": "XXXS"]) == .xSmall)
             #expect(size(["global": "something new"]) == .large)
+            #expect(size(["global": "AX1"], declared: false) == .large)
+            #expect(size(["global": "AX1", "a.b": "UseGlobal"], declared: false) == .large)
+            #expect(size(["global": "AX1", "a.b": "XXXL"], declared: false) == .xxxLarge)
         }
     #endif
 }

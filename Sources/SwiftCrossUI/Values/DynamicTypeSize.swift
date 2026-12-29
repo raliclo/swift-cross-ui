@@ -4,7 +4,11 @@ import Foundation
 ///
 /// ``large`` is the default: at it every text style has the size it was designed at.
 ///
+/// Text styles follow the user on every platform. On macOS that takes `UISupportsDynamicType` set to `true` in the app's
+/// Info.plist, or a size the user gave the app in System Settings, since most Mac windows are not made for larger text.
+///
 /// 使用者或 ``View/dynamicTypeSize(_:)`` 所要求的文字大小，即 SwiftUI 的 `DynamicTypeSize`。``large`` 為預設值：此時每個文字樣式都是原本設計的大小。
+/// 文字樣式在每個平台都跟隨使用者。在 macOS 上則需要 app 的 Info.plist 中 `UISupportsDynamicType` 為 `true`,或使用者在「系統設定」中為該 app 指定了大小，因為多數 Mac 視窗並未為大字設計。
 public enum DynamicTypeSize: Int, Hashable, Comparable, CaseIterable, Sendable {
     case xSmall
     case small

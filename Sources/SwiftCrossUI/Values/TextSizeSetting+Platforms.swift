@@ -37,10 +37,15 @@ extension TextSizeSetting {
     /// (/System/Library/Sandbox/Profiles/application.sb): one entry for `global`, and one for each app in the list of
     /// the settings page, `UseGlobal` until the user gives the app a size of its own.
     ///
+    /// Only an app that says it is ready for larger text follows the global entry, with `UISupportsDynamicType` set to
+    /// `true` in its Info.plist, as Reminders and Weather have it: others would find their windows too small. A size the
+    /// user gave this very app is always followed.
+    ///
     /// 「系統設定 > 輔助使用 > 顯示器 > 文字大小」的設定，供 AppKitBackend 與 GtkBackend 使用。macOS 沒有對應的 API:在 macOS 27.4 上把設定調到 AX1 後，以 Info.plist 有、無
     /// `UISupportsDynamicType` 的 app 以及單一執行檔實測:`NSFont.preferredFont(forTextStyle: .body)` 是 13 點,SwiftUI 的 `dynamicTypeSize` 是 `.large`,`Text` 即使在
     /// `.dynamicTypeSize(.accessibility5)` 之下也不變。Apple 自己的 app 跟隨的是偏好設定 `com.apple.universalaccess` 的 `FontSizeCategory`,sandbox 中的 app 也可讀取：
     /// `global` 一項，以及設定頁清單中每個 app 各一項；使用者未個別指定時為 `UseGlobal`。
+    /// 只有在 Info.plist 中以 `UISupportsDynamicType` 為 `true` 表明已準備好顯示大字的 app(「提醒事項」與「天氣」即是如此)才跟隨 `global`:其他 app 的視窗會不夠大。使用者特別為這個 app 指定的大小則一律跟隨。
     @_spi(Backends) public final class MacTextSize: NSObject {
         private static let suite = "com.apple.universalaccess"
         private static let key = "FontSizeCategory"
@@ -51,7 +56,11 @@ extension TextSizeSetting {
         override public init() {}
 
         public var setting: TextSizeSetting {
-            Self.setting(from: defaults?.dictionary(forKey: Self.key), app: Bundle.main.bundleIdentifier)
+            Self.setting(
+                from: defaults?.dictionary(forKey: Self.key),
+                app: Bundle.main.bundleIdentifier,
+                followsGlobal: Bundle.main.object(forInfoDictionaryKey: "UISupportsDynamicType") as? Bool == true
+            )
         }
 
         /// Calls `action` on the main thread whenever the setting changes. / 設定改變時在主執行緒呼叫 `action`。
@@ -73,10 +82,10 @@ extension TextSizeSetting {
             DispatchQueue.main.async { onChange() }
         }
 
-        nonisolated static func setting(from categories: [String: Any]?, app: String?) -> TextSizeSetting {
+        nonisolated static func setting(from categories: [String: Any]?, app: String?, followsGlobal: Bool) -> TextSizeSetting {
             var name = app.flatMap { categories?[$0] as? String } ?? "UseGlobal"
             if name == "UseGlobal" {
-                name = categories?["global"] as? String ?? "DEFAULT"
+                name = followsGlobal ? categories?["global"] as? String ?? "DEFAULT" : "DEFAULT"
             }
             let size: DynamicTypeSize? =
                 switch name {
