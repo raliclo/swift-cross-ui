@@ -3,6 +3,9 @@ action,x,y,origin,button,key,micros,note,platform
 # P159,Android:清單中的 L1 停在 L2 之下。L2 已上移,L1 位於指標處。
 # launch-args: -p159 lists-held
 # expect: log-contains P159 scene lists-held
+# expect: pixel 67,285 30,130,50 12 P159 L2 MOVED UP
+# expect: pixel 67,392 255,251,254 12 P159 THE GAP IS EMPTY
+# expect: pixel 67,470 200,40,40 12 P159 L1 AT THE POINTER
 sleep,,,,,,2500000,let P159 lay out,android
 mousedown,200,77,,left,,,L1 to below L2,android
 sleep,,,,,,800000,held until the item is lifted,android

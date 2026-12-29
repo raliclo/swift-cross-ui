@@ -7,7 +7,7 @@ mousedown,75,127,client,left,,,A1 to below A3,ios
 mouseup,75,256,client,left,,800000,,ios
 sleep,,,,,,1000000,,ios
 mousedown,75,127,client,left,,,A2 to below B1 in the other column,ios
-mouseup,245,144,client,left,,800000,,ios
+mouseup,245,174,client,left,,800000,,ios
 sleep,,,,,,1000000,,ios
 mousedown,75,127,client,left,,,A3: a swipe that was not held first,ios
 mouseup,75,249,client,left,,,,ios

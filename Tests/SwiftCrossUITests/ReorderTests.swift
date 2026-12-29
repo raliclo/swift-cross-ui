@@ -64,23 +64,34 @@ struct ReorderTests {
         )
     }
 
-    @Test("Along a line the gap changes sides at an item's middle")
+    @Test("Along a line the gap goes where the pointer would be among the items without it")
     func placementInLine() {
         // A short lifted item above a tall one. / 較矮的被拿起項目，下方是較高的項目。
         let column = region([(0, 0, 50, 20), (0, 20, 50, 60)], gapIndex: 0)
         #expect(ReorderPlacement.target(for: SIMD2(10, 10), in: [column]) == nil)
-        #expect(ReorderPlacement.target(for: SIMD2(10, 40), in: [column]) == nil)
+        #expect(ReorderPlacement.target(for: SIMD2(10, 39), in: [column]) == nil)
         #expect(
             ReorderPlacement.target(for: SIMD2(10, 55), in: [column])
                 == .init(region: 0, gapIndex: 1)
         )
         let row = region([(0, 0, 20, 20), (20, 0, 20, 20), (40, 0, 20, 20)], gapIndex: 2)
         #expect(
-            ReorderPlacement.target(for: SIMD2(5, 10), in: [row]) == .init(region: 0, gapIndex: 0)
+            ReorderPlacement.target(for: SIMD2(12, 10), in: [row]) == .init(region: 0, gapIndex: 0)
         )
         #expect(
-            ReorderPlacement.target(for: SIMD2(12, 10), in: [row]) == .init(region: 0, gapIndex: 1)
+            ReorderPlacement.target(for: SIMD2(25, 10), in: [row]) == .init(region: 0, gapIndex: 1)
         )
+    }
+
+    @Test("Along a line the gap's place does not depend on where the gap is", arguments: 0...3)
+    func placementForgetsTheGap(gapIndex: Int) {
+        // Rows of 52, as in P159's list on Android, where a gap that went one too far stayed there.
+        // 高 52 的列，與 Android 上 P159 的清單相同；在那裡多走一格的空位曾留在原處。
+        let list = region((0..<4).map { (0, Double($0) * 52, 320, 52) }, gapIndex: gapIndex)
+        for (y, expected) in [(26.0, 0), (96, 1), (110, 2), (200, 3)] {
+            let target = ReorderPlacement.target(for: SIMD2(100, y), in: [list])
+            #expect((target?.gapIndex ?? gapIndex) == expected)
+        }
     }
 
     @Test("In a grid the gap takes the item's cell")

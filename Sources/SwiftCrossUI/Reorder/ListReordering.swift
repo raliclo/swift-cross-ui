@@ -63,11 +63,13 @@ final class ListReordering: ReorderCollection {
         // Rows the control has not made yet are not an empty list.
         // 控制項尚未建立的列，不等於清單是空的。
         if items.isEmpty, gap == nil, arrangement.displayedCount > 0 { return nil }
+        let tops = rows.sorted { $0.displayedIndex < $1.displayedIndex }.map(\.frame.origin.y)
         return ReorderRegion(
             bounds: bounds,
             items: items.sorted { $0.index < $1.index },
             gap: gap,
-            gapIndex: arrangement.gapIndex
+            gapIndex: arrangement.gapIndex,
+            isStale: zip(tops, tops.dropFirst()).contains { $0 >= $1 }
         )
     }
 

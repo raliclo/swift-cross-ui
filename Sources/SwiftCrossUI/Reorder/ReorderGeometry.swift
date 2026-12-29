@@ -89,6 +89,9 @@ struct ReorderRegion {
     var items: [Item]
     var gap: ReorderRect?
     var gapIndex: Int?
+    /// The native list has not laid its rows out in the order it was last given.
+    /// 原生清單尚未依最後給它的順序排好各列。
+    var isStale = false
 
     enum Flow {
         case vertical
@@ -116,56 +119,78 @@ enum ReorderPlacement {
 
     /// Where the gap goes for a pointer at `point`; `nil` keeps it where it is.
     ///
-    /// The item nearest to the pointer decides. Along a line the gap changes sides
-    /// once the pointer is past the item's middle, so an item taller than the lifted
-    /// one does not swap back and forth under a pointer that holds still. In a grid
-    /// the gap takes the item's cell.
+    /// The region nearest to the pointer takes the gap. Along a line, where it goes there
+    /// depends on the pointer and on the items as they are without the gap, never on where
+    /// the gap is now: a gap put wrongly for a moment, by positions that were not up to date,
+    /// goes right again by itself, and one beside a taller item does not swap back and forth
+    /// under a pointer that holds still. In a grid the gap takes the nearest item's cell.
     ///
-    /// 指標位於 `point` 時空位該去哪裡;`nil` 表示留在原處。由離指標最近的項目決定。沿著一條線排列時，指標越過該項目的中點之後空位
-    /// 才換邊，所以比被拿起的項目更高的項目，不會在靜止的指標下來回交換。在格線中，空位取用該項目的儲存格。
+    /// 指標位於 `point` 時空位該去哪裡;`nil` 表示留在原處。空位歸離指標最近的區域。沿著一條線排列時，它在該區域中的位置取決於指標，
+    /// 以及各項目在沒有空位時的位置，絕不取決於空位現在在哪裡：因位置尚未更新而一時放錯的空位會自行回正，而位於較高項目旁的空位，
+    /// 也不會在靜止的指標下來回交換。在格線中，空位取用最近項目的儲存格。
     static func target(for point: SIMD2<Double>, in regions: [ReorderRegion]) -> Target? {
-        var best: (distance: Double, target: Target?)?
-        func consider(_ distance: Double, _ target: Target?) {
-            if best == nil || distance < best!.distance { best = (distance, target) }
+        var best: (distance: Double, region: Int)?
+        for (index, region) in regions.enumerated() {
+            let frames = region.items.map(\.frame) + (region.gap.map { [$0] } ?? [])
+            let distance = (frames.isEmpty ? [region.bounds] : frames)
+                .map { $0.distance(to: point) }.min()!
+            // At the same distance nothing changes. / 距離相同時什麼都不變。
+            if best == nil || distance < best!.distance
+                || (distance == best!.distance && region.gap != nil && regions[best!.region].gap == nil)
+            {
+                best = (distance, index)
+            }
         }
+        guard let index = best?.region else { return nil }
+        let region = regions[index]
+        let gapIndex: Int
+        switch region.flow {
+            case .vertical: gapIndex = self.gapIndex(for: point, in: region, along: \.y)
+            case .horizontal: gapIndex = self.gapIndex(for: point, in: region, along: \.x)
+            case .grid:
+                guard let cell = cell(for: point, in: region) else { return nil }
+                gapIndex = cell
+        }
+        return region.gapIndex == gapIndex ? nil : Target(region: index, gapIndex: gapIndex)
+    }
 
-        // The gaps first: at the same distance, nothing changes. / 先看空位：距離相同時什麼都不變。
-        for region in regions {
-            if let gap = region.gap { consider(gap.distance(to: point), nil) }
-        }
-        for (regionIndex, region) in regions.enumerated() {
-            if region.items.isEmpty, region.gap == nil {
-                consider(region.bounds.distance(to: point), Target(region: regionIndex, gapIndex: 0))
+    private static func gapIndex(
+        for point: SIMD2<Double>, in region: ReorderRegion, along axis: KeyPath<SIMD2<Double>, Double>
+    ) -> Int {
+        // The gap moves an item after it by its own length and one spacing. Half of that,
+        // on either side, is the same place among the items without the gap.
+        // 空位把它之後的項目移動自己的長度加一個間距。往兩側各取其一半，對應到沒有空位時各項目之間的同一個位置。
+        var half = 0.0
+        if let gap = region.gap, let gapIndex = region.gapIndex {
+            let start = gap.origin[keyPath: axis]
+            let end = start + gap.size[keyPath: axis]
+            var spacing = 0.0
+            if let next = region.items.first(where: { $0.index == gapIndex }) {
+                spacing = next.frame.origin[keyPath: axis] - end
+            } else if let last = region.items.first(where: { $0.index == gapIndex - 1 }) {
+                spacing = start - last.frame.origin[keyPath: axis] - last.frame.size[keyPath: axis]
             }
-            let flow = region.flow
-            for item in region.items {
-                let distance = item.frame.distance(to: point)
-                if let best, distance >= best.distance { continue }
-                let isAfter: Bool
-                switch flow {
-                    case .vertical:
-                        isAfter = point.y > item.frame.middle.y
-                    case .horizontal:
-                        isAfter = point.x > item.frame.middle.x
-                    case .grid:
-                        if let gapIndex = region.gapIndex {
-                            guard distance == 0 else {
-                                consider(distance, nil)
-                                continue
-                            }
-                            isAfter = gapIndex <= item.index
-                        } else {
-                            isAfter = point.x > item.frame.middle.x
-                        }
-                }
-                consider(
-                    distance,
-                    Target(region: regionIndex, gapIndex: item.index + (isAfter ? 1 : 0))
-                )
-            }
+            half = (end - start + max(0, spacing)) / 2
         }
-        guard let target = best?.target else { return nil }
-        return regions[target.region].gapIndex == target.gapIndex ? nil : target
+        for item in region.items {
+            let isPastGap = item.index >= region.gapIndex ?? 0
+            let middle = item.frame.middle[keyPath: axis] + (isPastGap ? -half : half)
+            if point[keyPath: axis] < middle { return item.index }
+        }
+        return region.items.last.map { $0.index + 1 } ?? 0
+    }
+
+    private static func cell(for point: SIMD2<Double>, in region: ReorderRegion) -> Int? {
+        guard
+            let item = region.items.min(by: {
+                $0.frame.distance(to: point) < $1.frame.distance(to: point)
+            })
+        else { return nil }
+        guard let gapIndex = region.gapIndex else {
+            return item.index + (point.x > item.frame.middle.x ? 1 : 0)
+        }
+        guard item.frame.distance(to: point) == 0 else { return nil }
+        return item.index + (gapIndex <= item.index ? 1 : 0)
     }
 }
 

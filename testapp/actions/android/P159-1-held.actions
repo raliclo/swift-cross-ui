@@ -3,6 +3,10 @@ action,x,y,origin,button,key,micros,note,platform
 # P159,Android:A1 停在 A3 之下。A2 與 A3 已上移,空位是空的,A1 位於指標處。
 # launch-args: -p159 held
 # expect: log-contains P159 scene held
+# expect: pixel 53,267 30,130,50 12 P159 A2 MOVED UP
+# expect: pixel 53,440 40,80,200 12 P159 A3 MOVED UP
+# expect: pixel 53,533 255,255,255 12 P159 THE GAP IS EMPTY
+# expect: pixel 53,627 200,40,40 12 P159 A1 AT THE POINTER
 sleep,,,,,,2500000,let P159 lay out,android
 mousedown,75,79,,left,,,A1 to below A3,android
 sleep,,,,,,800000,held until the item is lifted,android

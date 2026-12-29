@@ -95,10 +95,16 @@ final class ReorderController {
     /// 指標雖未移動，仍要再看幾次：原生清單在改變之後的一幀內，位置仍是上一次排版的。
     private var ticksToEvaluate = 0
     private var settlingTicks = 0
+    /// How long a drop has waited for a native list to be laid out; `nil` before a drop.
+    /// 放下之後等待原生清單排版多久了；放下之前為 `nil`。
+    private var dropTicks: Int?
 
     /// How long a dropped item waits for the data before the collections show it again.
     /// 被放下的項目等待資料多久，之後各集合才重新照資料顯示。
     private static let settlingTickLimit = 8
+    /// For a native list that lays its rows out some frames after a change.
+    /// 供在改變之後數幀才排好各列的原生清單使用。
+    private static let layoutTickLimit = 10
 
     deinit {
         loop?.cancel()
@@ -162,7 +168,7 @@ final class ReorderController {
     }
 
     func move(to location: SIMD2<Double>) {
-        guard drag != nil, preview?.isSettling != true else { return }
+        guard drag != nil, preview?.isSettling != true, dropTicks == nil else { return }
         drag?.pointer = location
         guard preview != nil else { return }
         placePicture()
@@ -170,7 +176,7 @@ final class ReorderController {
     }
 
     func end(cancelled: Bool) {
-        guard let drag, preview?.isSettling != true else { return }
+        guard let drag, preview?.isSettling != true, dropTicks == nil || cancelled else { return }
         guard !isLifting else {
             endAfterLifting = cancelled
             return
@@ -182,8 +188,7 @@ final class ReorderController {
         // Released before the first tick: nothing was shown yet, and it still moves.
         // 在第一次 tick 之前就放開：什麼都還沒顯示，但仍要移動。
         if preview == nil { showPreview(of: drag) }
-        evaluate()
-        drop(drag)
+        if evaluate() { drop(drag) } else { dropTicks = 0 }
     }
 
     // MARK: The drag / 拖動
@@ -191,6 +196,7 @@ final class ReorderController {
     private func start() {
         ticksToEvaluate = 0
         settlingTicks = 0
+        dropTicks = nil
         loop?.cancel()
         // The item is lifted here and not in the pointer's event: WinUI reads a widget's
         // pixels by running its message loop, which an event handler must not do.
@@ -220,10 +226,15 @@ final class ReorderController {
             finish()
             return false
         }
+        if let waited = dropTicks {
+            dropTicks = waited + 1
+            if evaluate() || waited >= Self.layoutTickLimit { drop(drag) }
+            return self.drag != nil
+        }
         if let pointer = host?.scroll(at: drag.pointer) {
             self.drag?.pointer = pointer
             placePicture()
-            ticksToEvaluate = 3
+            ticksToEvaluate = Self.layoutTickLimit
         }
         if ticksToEvaluate > 0 {
             ticksToEvaluate -= 1
@@ -262,21 +273,29 @@ final class ReorderController {
         host?.movePicture(to: drag.pointer - drag.grab)
     }
 
-    /// Moves the gap to where the pointer is. / 把空位移到指標所在之處。
-    private func evaluate() {
-        guard let drag, preview?.isSettling == false, let origin = host?.originInWindow else { return }
+    /// Moves the gap to where the pointer is. Returns `false` when a native list has yet to
+    /// lay its rows out, so where they are says nothing.
+    /// 把空位移到指標所在之處。原生清單尚未排好各列時回傳 `false`,此時它們的位置沒有意義。
+    @discardableResult
+    private func evaluate() -> Bool {
+        guard let drag, preview?.isSettling == false, let origin = host?.originInWindow else { return true }
         let placed = collections.compactMap(\.value).compactMap { collection in
             collection.reorderRegion().map { (id: collection.reorderCollectionID, region: $0) }
         }.filter { accepts(drag.id, $0.id) }
+        guard !placed.contains(where: { $0.region.isStale }) else {
+            ticksToEvaluate = Self.layoutTickLimit
+            return false
+        }
         guard
             let target = ReorderPlacement.target(
                 for: origin + drag.pointer, in: placed.map(\.region)
             )
-        else { return }
+        else { return true }
         preview?.destination = placed[target.region].id
         preview?.gapIndex = target.gapIndex
-        if placed.contains(where: { $0.region.flow != .grid }) { ticksToEvaluate = 3 }
+        if placed.contains(where: { $0.region.flow != .grid }) { ticksToEvaluate = Self.layoutTickLimit }
         relayout()
+        return true
     }
 
     private func drop(_ drag: Drag) {
@@ -317,6 +336,7 @@ final class ReorderController {
         loop = nil
         drag = nil
         endAfterLifting = nil
+        dropTicks = nil
         let hadPreview = preview != nil
         preview = nil
         host?.hidePicture()
