@@ -47,6 +47,9 @@ public struct ToolbarItem: Sendable {
         /// Let the platform decide. The default.
         /// 交由平台決定。此為預設值。
         case automatic
+        /// A bar along the bottom edge of the window, on every platform.
+        /// 沿著視窗底部的一條列，每個平台都有。
+        case bottomBar
     }
 
     public var label: String
@@ -73,6 +76,17 @@ public struct ToolbarItem: Sendable {
 
     public var action: @MainActor @Sendable () -> Void
 
+    /// Whether this is a button or a ``ToolbarSpacer``. 這是按鈕還是 ``ToolbarSpacer``。
+    @_spi(Backends) public enum Kind: Sendable, Hashable {
+        case button
+        case spacer(SpacerSizing)
+    }
+
+    @_spi(Backends) public var kind = Kind.button
+
+    /// Set with ``visibilityPriority(_:)-swift.method``. 以 ``visibilityPriority(_:)-swift.method`` 設定。
+    @_spi(Backends) public var visibilityPriority = ToolbarItemVisibilityPriority.automatic
+
     public init(
         _ label: String,
         systemImage: String? = nil,
@@ -86,6 +100,23 @@ public struct ToolbarItem: Sendable {
         self.isEnabled = isEnabled
         self.action = action
     }
+
+    init(spacer: SpacerSizing, placement: Placement) {
+        self.init("", placement: placement, action: {})
+        kind = .spacer(spacer)
+    }
+
+    /// Sets how long this item stays in a toolbar that runs out of room, before it moves to the overflow menu.
+    /// 設定空間不足時，這個項目在移到溢位選單之前能留在工具列多久。
+    public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> ToolbarItem {
+        var item = self
+        item.visibilityPriority = priority
+        return item
+    }
+}
+
+extension ToolbarItem: ToolbarContent {
+    public var toolbarItems: [ToolbarItem] { [self] }
 }
 
 extension ToolbarItem: Equatable {
@@ -107,5 +138,7 @@ extension ToolbarItem: Equatable {
             && lhs.systemImage == rhs.systemImage
             && lhs.placement == rhs.placement
             && lhs.isEnabled == rhs.isEnabled
+            && lhs.kind == rhs.kind
+            && lhs.visibilityPriority == rhs.visibilityPriority
     }
 }

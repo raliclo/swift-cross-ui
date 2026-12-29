@@ -104,7 +104,7 @@ extension Shape {
             width: layout.size.width,
             height: layout.size.height
         )
-        let path = path(in: bounds)
+        let path = path(in: bounds, widget: widget, environment: environment, backend: backend)
 
         let storage = children as! ShapeStorage
         let pointsChanged = storage.oldPath?.actions != path.actions
@@ -150,6 +150,12 @@ extension Shape {
                 transaction: EffectTransaction.current(in: environment)
             )
         )
+        followContainer(
+            in: bounds, widget: widget, storage: storage, environment: environment, backend: backend
+        ) { [weak fill] path in
+            backend.updatePath(backendPath, path, bounds: bounds, pointsChanged: true, environment: environment)
+            if let drawn = fill?.drawn { draw(drawn) }
+        }
     }
 }
 
@@ -163,4 +169,6 @@ final class ShapeStorage: ViewGraphNodeChildren {
     /// 畫出的填色與筆畫(顏色或漸層);在第一次 commit 時(於 main actor 上)建立。
     var fill: ParameterTween<FillDrawing>?
     var stroke: ParameterTween<FillDrawing>?
+    /// How often the shape was committed; see `followContainer`. 此形狀 commit 的次數；見 `followContainer`。
+    var commits = 0
 }

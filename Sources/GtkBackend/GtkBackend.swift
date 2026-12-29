@@ -28,7 +28,7 @@ public final class GtkBackend:
     BackendFeatures.RevealFiles,
     BackendFeatures.ApplicationMenus,
     BackendFeatures.FileDialogs,
-    BackendFeatures.Alerts,
+    BackendFeatures.AlertMessages,
     BackendFeatures.Sheets,
     BackendFeatures.CornerRadius,
     BackendFeatures.Gestures,
@@ -297,7 +297,8 @@ public final class GtkBackend:
     /// file-scoped: an extension in another file cannot see it.
     /// 使用 internal 而非 `private`，因為實作位於 `GtkBackend+Toolbar.swift`；Swift 的 `private`
     /// 是以檔案為範圍的，另一個檔案中的 extension 看不見它。
-    var toolbarButtons: [ObjectIdentifier: [Gtk.Button]] = [:]
+    var toolbarRows: [ObjectIdentifier: (leading: GtkToolbarRow, trailing: GtkToolbarRow)] = [:]
+    var bottomToolbarRows: [ObjectIdentifier: GtkToolbarRow] = [:]
     /// The titlebar height `createWindow` added to each window's default size.
     /// `createWindow` 為每個視窗的預設尺寸加上的標題列高度。
     var titlebarAllowances: [ObjectIdentifier: Int] = [:]
@@ -1882,7 +1883,10 @@ extension GtkBackend {
                 ?? liveHeaderHeight
                 ?? titlebarAllowances[ObjectIdentifier(window)]
                 ?? 0
-        return SIMD2(Int(width), Int(height) - titlebar - menubarHeight(ofWindow: window))
+        return SIMD2(
+            Int(width),
+            Int(height) - titlebar - menubarHeight(ofWindow: window) - window.bottomBarHeight
+        )
     }
 
     public func isWindowProgrammaticallyResizable(_ window: Window) -> Bool {
@@ -1937,7 +1941,7 @@ extension GtkBackend {
         let previousSize = child.getSize()
         window.size = Size(
             width: newSize.x,
-            height: newSize.y + menubarHeight(ofWindow: window) + titlebarHeight
+            height: newSize.y + menubarHeight(ofWindow: window) + titlebarHeight + window.bottomBarHeight
         )
         child.preemptAllocatedSize(allocatedWidth: newSize.x, allocatedHeight: newSize.y)
         // A smaller size has to be applied by hand on Windows, where GDK grows a
@@ -2135,6 +2139,12 @@ extension GtkBackend {
                                    .assumingMemoryBound(to: GtkButton.self)
                            ),
                            String(cString: text) == label
+                        {
+                            return widget
+                        }
+                        // An icon button by its tooltip. 圖示按鈕以其 tooltip 比對。
+                        if let tooltip = gtk_widget_get_tooltip_text(widget),
+                           String(cString: tooltip) == label
                         {
                             return widget
                         }
@@ -5258,6 +5268,10 @@ extension GtkBackend {
                 gtk_widget_remove_controller(alert.widgetPointer, controller)
             }
         }
+    }
+
+    public func setMessage(ofAlert alert: Alert, to message: String) {
+        alert.secondaryText = message
     }
 
     public func showAlert(

@@ -18,13 +18,20 @@ import AppKit
 /// 或後緣區域(macOS 沒有導覽列)，因此 `.leading`、`.trailing`、`.primary` 與 `.automatic` 都會把
 /// 項目放進那一列。placement 真正影響的是**順序**:leading 在前，接著 automatic、primary，最後
 /// trailing。那是對意圖的一種解讀，而非對它的實作;此處寫明，而不是留給人從結果去推測。
+///
+/// `.bottomBar` is a row of its own; see ``BottomBarView``. What does not fit goes into AppKit's own
+/// overflow menu, by the item's `visibilityPriority`.
+/// `.bottomBar` 另成一列，見 ``BottomBarView``。放不下的項目依 `visibilityPriority` 進入 AppKit 自己的
+/// 溢位選單。
 extension AppKitBackend: BackendFeatures.Toolbars {
-    public func setToolbar(ofWindow window: Window, to items: [ToolbarItem], title _: String?) {
+    public func setToolbar(ofWindow window: Window, to allItems: [ToolbarItem], title _: String?) {
         // `title` is ignored here on purpose. This platform puts a heading in
         // the window's title bar, and `setTitle(ofWindow:to:)` has already put
         // it there -- writing it again would be the same string twice.
         // 此處刻意忽略 `title`。這個平台把標題放在視窗的標題列中,而 `setTitle(ofWindow:to:)` 已經把它
         // 放進去了——再寫一次只會是同一個字串出現兩次。
+        window.setBottomBar(allItems.filter { $0.placement == .bottomBar })
+        let items = allItems.filter { $0.placement != .bottomBar }
         guard !items.isEmpty else {
             window.toolbar = nil
             return
@@ -32,6 +39,12 @@ extension AppKitBackend: BackendFeatures.Toolbars {
 
         let ordered = items.sorted { lhs, rhs in
             Self.order(of: lhs.placement) < Self.order(of: rhs.placement)
+        }
+
+        // The same toolbar again, as on every step of a resize: replacing it would close its open overflow menu.
+        // 同一條工具列(例如調整大小的每一步):重建它會關掉正打開的溢位選單。
+        if window.toolbar != nil, window.toolbarDelegate?.takeActions(of: ordered) == true {
+            return
         }
 
         let delegate = ToolbarDelegate(items: ordered)
@@ -55,6 +68,7 @@ extension AppKitBackend: BackendFeatures.Toolbars {
             case .automatic: 1
             case .primary: 2
             case .trailing: 3
+            case .bottomBar: 4
         }
     }
 }
@@ -71,14 +85,30 @@ extension AppKitBackend: BackendFeatures.Toolbars {
 /// 使用 class 是因為 `NSToolbar` 需要一個 delegate;而識別碼採用項目的索引而非其標籤,因為兩個工具列
 /// 按鈕合理地可能共用同一個標籤,而 `NSToolbar` 會把重複的識別碼視為同一個項目、只顯示一次。
 final class ToolbarDelegate: NSObject, NSToolbarDelegate {
-    private let items: [ToolbarItem]
+    private(set) var items: [ToolbarItem]
     private let identifiers: [NSToolbarItem.Identifier]
 
     init(items: [ToolbarItem]) {
         self.items = items
-        self.identifiers = items.indices.map {
+        let named = items.indices.map {
             NSToolbarItem.Identifier("dev.swiftcrossui.toolbar.item.\($0)")
         }
+        // A spacer is one of AppKit's own items. 間隔是 AppKit 自己的項目。
+        identifiers = zip(items, named).map { item, name in
+            switch item.kind {
+                case .button: name
+                case .spacer(.fixed): .space
+                case .spacer: .flexibleSpace
+            }
+        }
+    }
+
+    /// Takes over the actions of `newItems` when nothing else about them differs, so the toolbar can stay.
+    /// 若 `newItems` 除了動作以外都沒有改變，就只接收它們的動作，工具列可以保留。
+    func takeActions(of newItems: [ToolbarItem]) -> Bool {
+        guard items == newItems else { return false }
+        items = newItems
+        return true
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -120,7 +150,12 @@ final class ToolbarDelegate: NSObject, NSToolbarDelegate {
             )
         }
 
-        let target = ToolbarActionTarget(action: model.action)
+        // Enabled is what the item says, not whether AppKit finds the target answers: validation would turn it back on.
+        // 是否可用取決於項目本身，而不是 AppKit 是否找到會回應的 target:自動驗證會把它重新打開。
+        item.autovalidates = false
+        item.visibilityPriority = NSToolbarItem.VisibilityPriority(rawValue: model.visibilityPriority.rawValue)
+
+        let target = ToolbarActionTarget { [weak self] in self?.items[index].action() }
         item.target = target
         item.action = #selector(ToolbarActionTarget.fire)
         actionTargets.append(target)

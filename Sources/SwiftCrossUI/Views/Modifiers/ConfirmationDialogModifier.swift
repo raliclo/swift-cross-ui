@@ -65,6 +65,75 @@ extension View {
             actions: ConfirmationDialogCancel.appendingCancel(to: actions())
         )
     }
+
+    /// Presents the choices for `data` while it is not `nil`. Choosing one, Cancel included, sets it to `nil`.
+    ///
+    /// ```swift
+    /// .confirmationDialog("Move the photo?", item: $photo) { photo in
+    ///     Button("Move \(photo.name)") { move(photo) }
+    /// }
+    /// ```
+    ///
+    /// The dialog keeps what it was opened with: another value while it is up changes nothing, as in SwiftUI.
+    ///
+    /// 在 `data` 不是 `nil` 期間，顯示針對它的選項。選擇任何一項(包括 Cancel)都會把它設為 `nil`。對話框維持開啟時的內容：
+    /// 顯示期間換成另一個值不會改變任何東西，與 SwiftUI 相同。
+    public func confirmationDialog<T>(
+        _ title: String,
+        item data: Binding<T?>,
+        titleVisibility: Visibility = .automatic,
+        @AlertActionsBuilder actions: (T) -> [AlertAction]
+    ) -> some View {
+        AlertModifierView(
+            child: self,
+            title: titleVisibility == .hidden ? "" : title,
+            isPresented: data.isPresent(),
+            actions: ConfirmationDialogCancel.appendingCancel(to: data.wrappedValue.map(actions) ?? [])
+        )
+    }
+
+    /// Presents the choices for `data`, with a message under the title, while it is not `nil`.
+    /// 在 `data` 不是 `nil` 期間，顯示針對它的選項，標題下方帶一段訊息。
+    public func confirmationDialog<T>(
+        _ title: String,
+        item data: Binding<T?>,
+        titleVisibility: Visibility = .automatic,
+        @AlertActionsBuilder actions: (T) -> [AlertAction],
+        message: (T) -> Text
+    ) -> some View {
+        AlertModifierView(
+            child: self,
+            title: titleVisibility == .hidden ? "" : title,
+            message: data.wrappedValue.map(message)?.string,
+            isPresented: data.isPresent(),
+            actions: ConfirmationDialogCancel.appendingCancel(to: data.wrappedValue.map(actions) ?? [])
+        )
+    }
+
+    public func confirmationDialog<T>(
+        _ title: Text,
+        item data: Binding<T?>,
+        titleVisibility: Visibility = .automatic,
+        @AlertActionsBuilder actions: (T) -> [AlertAction]
+    ) -> some View {
+        confirmationDialog(title.string, item: data, titleVisibility: titleVisibility, actions: actions)
+    }
+
+    public func confirmationDialog<T>(
+        _ title: Text,
+        item data: Binding<T?>,
+        titleVisibility: Visibility = .automatic,
+        @AlertActionsBuilder actions: (T) -> [AlertAction],
+        message: (T) -> Text
+    ) -> some View {
+        confirmationDialog(
+            title.string,
+            item: data,
+            titleVisibility: titleVisibility,
+            actions: actions,
+            message: message
+        )
+    }
 }
 
 /// Adds the implicit Cancel action, and knows when not to.

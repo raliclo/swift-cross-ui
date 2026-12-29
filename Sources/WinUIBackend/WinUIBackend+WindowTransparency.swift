@@ -87,5 +87,6 @@ extension CustomWindow {
         seeThrough.content.background = brush
         menuBar.background = brush
         toolbar.background = brush
+        bottomBar.background = brush
     }
 }

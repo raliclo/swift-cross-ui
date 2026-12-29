@@ -87,6 +87,10 @@ public struct PreferenceValues: Sendable {
     /// ``navigationTitle`` 取第一個、而此處不取的原因。
     public var toolbarItems: [ToolbarItem] = []
 
+    /// The bars ``View/toolbarVisibility(_:for:)`` named, and what it asked for each.
+    /// ``View/toolbarVisibility(_:for:)`` 指名的列，以及對各列的要求。
+    var toolbarVisibility: [ToolbarPlacement: Visibility] = [:]
+
     /// The actions a list row reveals when swiped; set by
     /// ``View/swipeActions(edge:allowsFullSwipe:content:)`` and read by ``List``.
     /// 清單列被滑動時露出的動作;由 ``View/swipeActions(edge:allowsFullSwipe:content:)`` 設定，由 ``List`` 讀取。
@@ -209,6 +213,9 @@ extension PreferenceValues {
         // order the view tree declares it.
         // 依子節點順序串接,如此工具列的閱讀順序便與 view 樹宣告它的順序一致。
         toolbarItems = children.flatMap(\.toolbarItems)
+        toolbarVisibility = children.reduce(into: [:]) { merged, child in
+            merged.merge(child.toolbarVisibility) { first, _ in first }
+        }
 
         // Two views in one row may each bring actions, and the row shows them all.
         // 一列中的兩個 view 可以各自帶來動作，該列全部顯示。

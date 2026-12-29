@@ -77,7 +77,28 @@ final class ToolbarActionTarget: NSObject {
 }
 
 extension RootViewController {
-    func setToolbar(to items: [SwiftCrossUI.ToolbarItem], title: String?) {
+    func setToolbar(to allItems: [SwiftCrossUI.ToolbarItem], title: String?) {
+        let (items, isSame) = toolbarActions.take(allItems)
+        // New bar items would close an open menu. 換上新的項目會關閉打開中的選單。
+        if isSame, toolbarModel.title == title { return }
+        toolbarModel = (items, title)
+        layoutToolbars()
+    }
+
+    /// Shows what fits of the last toolbar given. Again when the width changes. 顯示最近一次工具列中放得下的部分；寬度改變時再做一次。
+    func layoutToolbars() {
+        let (allItems, title) = toolbarModel
+        let screen = view.safeAreaLayoutGuide.layoutFrame.width
+        toolbarWidth = screen
+        // Before the first layout there is no width yet, and everything counts as fitting. 首次排版前還沒有寬度，視為全部放得下。
+        let barWidth = screen > 0 ? Double(screen) - 2 * Self.barMargin : .infinity
+        #if os(tvOS)
+            // tvOS has no UIToolbar; its one bar takes every item. tvOS 沒有 UIToolbar,唯一的列收下所有項目。
+            let items = allItems
+        #else
+            setBottomToolbar(to: allItems.filter { $0.placement == .bottomBar }, barWidth: barWidth)
+            let items = allItems.filter { $0.placement != .bottomBar }
+        #endif
         // The bar exists when EITHER was asked for.
         //
         // A bar built only when `!items.isEmpty` leaves a view with a title and
@@ -136,51 +157,160 @@ extension RootViewController {
         }()
 
         var targets: [ToolbarActionTarget] = []
-        func barButton(for item: SwiftCrossUI.ToolbarItem) -> UIBarButtonItem {
-            let target = ToolbarActionTarget(action: item.action)
-            targets.append(target)
-
-            // The symbol goes through the same table `Image(systemName:)` uses,
-            // so a toolbar and a button asking for "trash" get one glyph. With
-            // no symbol, or an unrecognised name, the label is shown instead --
-            // which a navigation bar does natively, unlike a macOS toolbar item
-            // that already shows its label underneath.
-            // 符號走的是與 `Image(systemName:)` 相同的那張表,因此「工具列」與「按鈕」要求 "trash"
-            // 時會得到同一個字符。若沒有符號、或名稱無法辨識,則改為顯示標籤——導覽列原生就會這麼做,
-            // 這一點與「本來就會在下方顯示標籤」的 macOS 工具列項目不同。
-            let button: UIBarButtonItem
-            if let name = item.systemImage,
-                let symbol = SystemSymbol.named(name),
-                !symbol.sfSymbol.isEmpty,
-                let image = UIImage(systemName: symbol.sfSymbol)
-            {
-                button = UIBarButtonItem(
-                    image: image,
-                    style: .plain,
-                    target: target,
-                    action: #selector(ToolbarActionTarget.fire)
-                )
-                button.accessibilityLabel = item.label
-            } else {
-                button = UIBarButtonItem(
-                    title: item.label,
-                    style: .plain,
-                    target: target,
-                    action: #selector(ToolbarActionTarget.fire)
-                )
-            }
-            button.isEnabled = item.isEnabled
-            return button
-        }
-
         let navigationItem = UINavigationItem(title: heading ?? "")
+        // Leading first, then the rest from the bar's trailing edge inwards; the overflow button is outermost.
+        // 先是前緣，其餘由列的後緣向內排列；溢位按鈕在最外側。
+        let leading = items.filter { $0.placement == .leading }
+        let trailing = items.filter { $0.placement != .leading }
+        let titleWidth = heading.map { min(Self.width(ofBarLabel: $0), barWidth / 3) } ?? 0
+        let shown = shownItems(leading + trailing, in: barWidth - titleWidth)
         navigationItem.leftBarButtonItems =
-            items.filter { $0.placement == .leading }.map(barButton(for:))
+            zip(leading, shown).filter(\.1).map { Self.barButton(for: $0.0, targets: &targets) }
         navigationItem.rightBarButtonItems =
-            items.filter { $0.placement != .leading }.map(barButton(for:))
+            overflowButton(for: zip(leading + trailing, shown).filter { !$0.1 }.map(\.0), targets: &targets)
+                + zip(trailing, shown.dropFirst(leading.count)).filter(\.1).map { Self.barButton(for: $0.0, targets: &targets) }
         bar.setItems([navigationItem], animated: false)
 
         toolbarTargets = targets
         view.setNeedsLayout()
+    }
+
+    private static let barMargin = 16.0
+    private static let moreWidth = 52.0
+
+    /// A button's width by its text, on the generous side: UIKit tells no width before it has laid the bar out.
+    /// 由文字估計的按鈕寬度，取寬鬆值:UIKit 在排版該列之前不會提供寬度。
+    private static func width(ofBarLabel label: String) -> Double {
+        let font = UIFont.preferredFont(forTextStyle: .body)
+        return Double((label as NSString).size(withAttributes: [.font: font]).width) + 28
+    }
+
+    private static func image(for item: SwiftCrossUI.ToolbarItem) -> UIImage? {
+        guard let name = item.systemImage, let symbol = SystemSymbol.named(name), !symbol.sfSymbol.isEmpty else {
+            return nil
+        }
+        return UIImage(systemName: symbol.sfSymbol)
+    }
+
+    private func shownItems(_ items: [SwiftCrossUI.ToolbarItem], in available: Double) -> [Bool] {
+        let widths = items.map { item in
+            switch item.kind {
+                case .button: Self.image(for: item) == nil ? Self.width(ofBarLabel: item.label) : 48
+                case .spacer(.fixed): 16.0
+                case .spacer: 0.0
+            }
+        }
+        return ToolbarOverflow.shown(items, widths: widths, available: available, moreWidth: Self.moreWidth)
+    }
+
+    /// The "More" button with a menu of `items`, or nothing when there are none.
+    ///
+    /// iOS 27 has `UIBarButtonItem.visibilityPriority`, for a bar in a navigation controller; this bar stands alone, and
+    /// iOS versions before 27 have no overflow of their own.
+    ///
+    /// 帶有 `items` 選單的「More」按鈕；沒有項目時什麼都不給。iOS 27 有 `UIBarButtonItem.visibilityPriority`,供 navigation
+    /// controller 內的列使用；這條列是獨立的，而 iOS 27 之前的版本沒有自己的溢位處理。
+    private func overflowButton(
+        for items: [SwiftCrossUI.ToolbarItem],
+        targets: inout [ToolbarActionTarget]
+    ) -> [UIBarButtonItem] {
+        let buttons = items.filter { $0.kind == .button }
+        guard !buttons.isEmpty else { return [] }
+        #if os(tvOS)
+            return buttons.map { Self.barButton(for: $0, targets: &targets) }
+        #else
+            let menu = UIMenu(
+                children: buttons.map { item in
+                    UIAction(
+                        title: item.label,
+                        image: Self.image(for: item),
+                        attributes: item.isEnabled ? [] : .disabled
+                    ) { _ in item.action() }
+                }
+            )
+            let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: menu)
+            more.accessibilityLabel = "More"
+            return [more]
+        #endif
+    }
+
+    #if !os(tvOS)
+        /// A `UIToolbar` at the bottom of the safe area, with the content above it.
+        /// 位於 safe area 底部的 `UIToolbar`,內容在它上方。
+        private func setBottomToolbar(to items: [SwiftCrossUI.ToolbarItem], barWidth: Double) {
+            guard !items.isEmpty else {
+                guard let bar = bottomToolbar else { return }
+                bar.removeFromSuperview()
+                bottomToolbar = nil
+                bottomToolbarTargets = []
+                setContentBottomInset(0)
+                return
+            }
+            let bar = bottomToolbar ?? {
+                // A frame wide enough from the start: UIToolbar logs broken constraints when it begins at zero width.
+                // 一開始就給足夠寬的 frame:UIToolbar 從零寬度開始時會記錄約束衝突。
+                let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 400, height: 44))
+                bar.translatesAutoresizingMaskIntoConstraints = false
+                view.addSubview(bar)
+                NSLayoutConstraint.activate([
+                    bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                    bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                    bar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+                ])
+                bottomToolbar = bar
+                setContentBottomInset(max(44, bar.intrinsicContentSize.height))
+                return bar
+            }()
+            var targets: [ToolbarActionTarget] = []
+            let shown = shownItems(items, in: barWidth)
+            bar.items =
+                zip(items, shown).filter(\.1).map { Self.barButton(for: $0.0, targets: &targets) }
+                    + overflowButton(for: zip(items, shown).filter { !$0.1 }.map(\.0), targets: &targets)
+            bottomToolbarTargets = targets
+        }
+    #endif
+
+    private static func barButton(
+        for item: SwiftCrossUI.ToolbarItem,
+        targets: inout [ToolbarActionTarget]
+    ) -> UIBarButtonItem {
+        switch item.kind {
+            case .button: break
+            case .spacer(.fixed): return .fixedSpace(16)
+            case .spacer: return .flexibleSpace()
+        }
+        let target = ToolbarActionTarget(action: item.action)
+        targets.append(target)
+
+        // The symbol goes through the same table `Image(systemName:)` uses, so a toolbar and a button asking for "trash"
+        // get one glyph. With no symbol, or an unrecognised name, the label is shown instead -- which a bar does natively,
+        // unlike a macOS toolbar item that already shows its label underneath.
+        // 符號走的是與 `Image(systemName:)` 相同的那張表,因此「工具列」與「按鈕」要求 "trash" 時會得到同一個字符。若沒有符號、
+        // 或名稱無法辨識,則改為顯示標籤——這種列原生就會這麼做,與「本來就會在下方顯示標籤」的 macOS 工具列項目不同。
+        let button: UIBarButtonItem
+        if let image = image(for: item) {
+            button = UIBarButtonItem(
+                image: image,
+                style: .plain,
+                target: target,
+                action: #selector(ToolbarActionTarget.fire)
+            )
+            button.accessibilityLabel = item.label
+        } else {
+            button = UIBarButtonItem(
+                title: item.label,
+                style: .plain,
+                target: target,
+                action: #selector(ToolbarActionTarget.fire)
+            )
+        }
+        button.isEnabled = item.isEnabled
+        return button
+    }
+}
+
+extension UIKitBackend: BackendFeatures.StatusBars {
+    public func setStatusBarHidden(ofWindow window: Window, to hidden: Bool) {
+        (window.rootViewController as? RootViewController)?.hidesStatusBar = hidden
     }
 }

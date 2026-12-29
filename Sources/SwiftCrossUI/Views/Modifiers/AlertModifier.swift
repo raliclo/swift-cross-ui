@@ -29,8 +29,88 @@ extension View {
             actions: actions()
         )
     }
+
+    /// Presents an alert about `data` while it is not `nil`.
+    ///
+    /// ```swift
+    /// .alert("Delete the file?", item: $file) { file in
+    ///     Button("Delete \(file.name)") { delete(file) }
+    ///     Button("Keep") {}
+    /// } message: { file in
+    ///     Text("\(file.name) cannot be restored.")
+    /// }
+    /// ```
+    ///
+    /// Choosing an action sets `data` to `nil`; so does setting it to `nil` elsewhere close the alert. The alert keeps
+    /// what it was opened with: another value while it is up changes nothing, as in SwiftUI.
+    ///
+    /// 在 `data` 不是 `nil` 期間，顯示關於它的 alert。選擇動作會把 `data` 設為 `nil`;在別處設為 `nil` 也會關閉 alert。alert 維持開啟時的
+    /// 內容：顯示期間換成另一個值不會改變任何東西，與 SwiftUI 相同。
+    public func alert<T>(
+        _ title: String,
+        item data: Binding<T?>,
+        @AlertActionsBuilder actions: (T) -> [AlertAction]
+    ) -> some View {
+        AlertModifierView(
+            child: self,
+            title: title,
+            isPresented: data.isPresent(),
+            actions: data.wrappedValue.map(actions) ?? []
+        )
+    }
+
+    /// Presents an alert about `data`, with a message under its title, while it is not `nil`.
+    /// 在 `data` 不是 `nil` 期間，顯示關於它的 alert,標題下方帶一段訊息。
+    public func alert<T>(
+        _ title: String,
+        item data: Binding<T?>,
+        @AlertActionsBuilder actions: (T) -> [AlertAction],
+        message: (T) -> Text
+    ) -> some View {
+        AlertModifierView(
+            child: self,
+            title: title,
+            message: data.wrappedValue.map(message)?.string,
+            isPresented: data.isPresent(),
+            actions: data.wrappedValue.map(actions) ?? []
+        )
+    }
+
+    public func alert<T>(
+        _ title: Text,
+        item data: Binding<T?>,
+        @AlertActionsBuilder actions: (T) -> [AlertAction]
+    ) -> some View {
+        alert(title.string, item: data, actions: actions)
+    }
+
+    public func alert<T>(
+        _ title: Text,
+        item data: Binding<T?>,
+        @AlertActionsBuilder actions: (T) -> [AlertAction],
+        message: (T) -> Text
+    ) -> some View {
+        alert(title.string, item: data, actions: actions, message: message)
+    }
 }
 
+extension Binding {
+    /// Whether there is a value; setting `false` removes it, and setting `true` does nothing.
+    /// 是否有值；設為 `false` 會移除它，設為 `true` 沒有作用。
+    @MainActor
+    func isPresent<Wrapped>() -> Binding<Bool> where Value == Wrapped? {
+        Binding<Bool>(
+            get: { wrappedValue != nil },
+            set: { newValue in
+                if !newValue {
+                    wrappedValue = nil
+                }
+            }
+        )
+    }
+}
+
+/// The view behind every alert and confirmation dialog. 所有 alert 與確認對話框背後的 view。
 struct AlertModifierView<Child: View>: TypeSafeView {
     typealias Children = AlertModifierViewChildren<Child>
 
@@ -38,6 +118,7 @@ struct AlertModifierView<Child: View>: TypeSafeView {
 
     var child: Child
     var title: String
+    var message: String?
     var isPresented: Binding<Bool>
     var actions: [AlertAction]
 
@@ -94,6 +175,7 @@ struct AlertModifierView<Child: View>: TypeSafeView {
             backend.updateAlert(
                 alert,
                 title: title,
+                message: message,
                 actionLabels: actions.map(\.label),
                 environment: environment
             )

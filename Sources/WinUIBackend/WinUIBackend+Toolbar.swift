@@ -5,7 +5,7 @@ import WinAppSDK
 /// A row of buttons in the window's own grid, built from ``ToolbarItem``.
 ///
 /// **How `Placement` is mapped, which the protocol asks each backend to say.**
-/// The row is a single horizontal `StackPanel` with no leading or trailing
+/// The row is a single ``WinUIToolbarRow`` with no leading or trailing
 /// regions of its own, so placement decides ORDER rather than side: `.leading`
 /// first, then `.automatic`, then `.primary`, then `.trailing`. That is the same
 /// reading ``AppKitBackend`` records for `NSToolbar`, and it is deliberate that
@@ -22,7 +22,7 @@ import WinAppSDK
 ///
 /// 視窗自身 grid 中的一列按鈕，由 ``ToolbarItem`` 建成。
 ///
-/// **`Placement` 的對應方式——協定要求每個 backend 說明這一點。** 這一列是單一水平 `StackPanel`，
+/// **`Placement` 的對應方式——協定要求每個 backend 說明這一點。** 這一列是單一的 ``WinUIToolbarRow``，
 /// 本身沒有前緣或後緣區域，因此 placement 決定的是**順序**而非側邊：`.leading` 在前，接著
 /// `.automatic`、`.primary`，最後 `.trailing`。這與 ``AppKitBackend`` 為 `NSToolbar` 所記錄的解讀
 /// 相同，而兩者一致是刻意的——一份寫好的工具列，不該因為改為另一個桌面環境重新建置就自行重排。
@@ -32,52 +32,52 @@ import WinAppSDK
 /// 成立的正對照）記於 ``CustomWindow/toolbar``。若日後的 swift-winui 確實提供了 `CommandBar`，
 /// 該對應就會獲得真正的「主要／次要」區分，而本註解即是說明屆時要改什麼的那份備註。
 extension WinUIBackend {
-    public func setToolbar(ofWindow window: Window, to items: [ToolbarItem], title _: String?) {
+    public func setToolbar(ofWindow window: Window, to allItems: [ToolbarItem], title _: String?) {
         // `title` is ignored here on purpose. This platform puts a heading in
         // the window's title bar, and `setTitle(ofWindow:to:)` has already put
         // it there -- writing it again would be the same string twice.
         // 此處刻意忽略 `title`。這個平台把標題放在視窗的標題列中,而 `setTitle(ofWindow:to:)` 已經把它
         // 放進去了——再寫一次只會是同一個字串出現兩次。
-        // Rebuilt wholesale rather than diffed. `ToolbarItem`'s `==` covers
-        // everything visible precisely so a caller can decide whether to call
-        // this at all; deciding again here would duplicate that judgement in a
-        // second place, where it could disagree.
-        // 整條重建，而不做差異比對。``ToolbarItem`` 的 `==` 之所以涵蓋所有看得見的部分，正是為了讓
-        // 呼叫端能判斷「是否需要呼叫本函式」；在此再判斷一次，等於把同一個判斷複製到第二個地方，
-        // 而那兩處可能互相矛盾。
-        window.toolbar.children.clear()
-        // The old buttons' actions go with them; the window holds the current
-        // buttons, since their click handlers capture them weakly.
-        // 舊按鈕的 action 跟著它們一起拿掉;視窗持有目前的按鈕，因為它們的點擊 handler 以弱參照捕獲它們。
-        for old in window.toolbarButtons {
-            internalState.buttonClickActions[ObjectIdentifier(old)] = nil
-        }
-        window.toolbarButtons = []
-
-        guard !items.isEmpty else {
-            window.setToolbarVisible(false)
-            return
-        }
-
+        // The rows keep their buttons while only the actions differ; see
+        // `WinUIToolbarRow.setItems`. This runs on every step of a resize.
+        // 只有動作不同時，各列保留它們的按鈕；見 `WinUIToolbarRow.setItems`。調整大小的每一步都會執行到這裡。
+        let items = allItems.filter { $0.placement != .bottomBar }
         let ordered = items.sorted { lhs, rhs in
             Self.order(of: lhs.placement) < Self.order(of: rhs.placement)
         }
+        window.toolbar.setItems(ordered, makeButton: makeToolbarButton(for:))
+        window.setToolbarVisible(!items.isEmpty)
 
-        for item in ordered {
-            let button = makeToolbarButton(for: item)
-            window.toolbarButtons.append(button)
-            window.toolbar.children.append(button)
+        let bottomItems = allItems.filter { $0.placement == .bottomBar }
+        window.bottomBar.setItems(bottomItems, makeButton: makeToolbarButton(for:))
+        if window.bottomBarIsVisible == bottomItems.isEmpty {
+            // The window grows and shrinks by the bar, so the content keeps its size.
+            // 視窗隨這條列增減高度，內容因此維持尺寸。
+            let contentSize = size(ofWindow: window)
+            window.setBottomBarVisible(!bottomItems.isEmpty)
+            if isWindowProgrammaticallyResizable(window) {
+                setSize(ofWindow: window, to: contentSize)
+            }
         }
 
-        window.setToolbarVisible(true)
+        // The old buttons' actions go with them; the window holds the current
+        // buttons, since their click handlers capture them weakly.
+        // 舊按鈕的 action 跟著它們一起拿掉;視窗持有目前的按鈕，因為它們的點擊 handler 以弱參照捕獲它們。
+        let buttons = (window.toolbar.buttons + window.bottomBar.buttons).compactMap { $0 }
+        for old in window.toolbarButtons where !buttons.contains(where: { $0 === old }) {
+            internalState.buttonClickActions[ObjectIdentifier(old)] = nil
+        }
+        window.toolbarButtons = buttons
     }
 
+    /// Bottom items are filtered out before; the case keeps the switch whole. 底部項目已先濾除；列出它是為了讓 switch 完整。
     private static func order(of placement: ToolbarItem.Placement) -> Int {
         switch placement {
             case .leading: 0
             case .automatic: 1
             case .primary: 2
             case .trailing: 3
+            case .bottomBar: 4
         }
     }
 
@@ -126,6 +126,7 @@ extension WinUIBackend {
             button.label.text = item.label
         }
 
+        try? AutomationProperties.setName(button, item.label)
         button.isEnabled = item.isEnabled
 
         let action = item.action

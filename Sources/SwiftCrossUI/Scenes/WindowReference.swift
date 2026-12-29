@@ -91,6 +91,7 @@ final class WindowReference<SceneType: WindowingScene> {
     private var lastAppliedNavigationTitle: String??
 
     private var lastAppliedToolbar: [ToolbarItem] = []
+    private var isStatusBarHidden = false
 
     /// This window's stable id, as handed to ``createWindow(withDefaultSize:id:)``.
     /// 這個視窗穩定的 id，與交給 ``createWindow(withDefaultSize:id:)`` 的是同一個。
@@ -647,7 +648,7 @@ final class WindowReference<SceneType: WindowingScene> {
         // 因為沒有視窗外框的平台無處安放它。
         if let toolbarBackend = backend as? any BackendFeatures.Toolbars {
             func setToolbar<NewBackend: BackendFeatures.Toolbars>(backend: NewBackend) {
-                let items = finalContentResult.preferences.toolbarItems
+                let items = finalContentResult.preferences.visibleToolbarItems
                 // The CONTENT's title, not `title` above. That one is
                 // `navigationTitle ?? scene.title` and a backend cannot tell the
                 // two apart; this one is nil when the content asked for nothing,
@@ -656,7 +657,10 @@ final class WindowReference<SceneType: WindowingScene> {
                 // 這是**內容**的標題,不是上方的 `title`。那一個是 `navigationTitle ?? scene.title`,
                 // backend 分辨不出兩者;而這一個在內容什麼都沒要求時為 nil,那正是讓 iOS 與 Android
                 // 能夠決定「那條列究竟該不該出現」的東西。
-                let heading = finalContentResult.preferences.navigationTitle
+                // A hidden bar takes its title with it. 隱藏的列連同標題一起隱藏。
+                let heading =
+                    finalContentResult.preferences.hides(.automatic)
+                    ? nil : finalContentResult.preferences.navigationTitle
 
                 // No equality guard. `ToolbarItem`'s `==` compares `label` and
                 // `systemImage` and deliberately ignores the action -- a closure
@@ -691,6 +695,16 @@ final class WindowReference<SceneType: WindowingScene> {
                 lastAppliedNavigationTitle = heading
             }
             setToolbar(backend: toolbarBackend)
+        }
+
+        if let backend = backend as? any BackendFeatures.StatusBars {
+            func setStatusBar<NewBackend: BackendFeatures.StatusBars>(backend: NewBackend) {
+                let hidden = finalContentResult.preferences.hides(.statusBar)
+                guard hidden != isStatusBarHidden else { return }
+                isStatusBarHidden = hidden
+                backend.setStatusBarHidden(ofWindow: window as! NewBackend.Window, to: hidden)
+            }
+            setStatusBar(backend: backend)
         }
 
         if let backend = backend as? any BackendFeatures.WindowBehaviors {

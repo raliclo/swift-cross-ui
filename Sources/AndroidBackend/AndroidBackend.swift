@@ -233,6 +233,10 @@ public final class AndroidBackend: BaseAppBackend {
         /// AndroidBackend+Keyboard.swift.
         var keyboardHandler: (@MainActor () -> Void)?
         var keyboardOverlap = 0
+        /// AndroidBackend+Toolbar.swift: the actions, and the width and text color the rows were made for.
+        /// AndroidBackend+Toolbar.swift:動作，以及製作各列時的寬度與文字色。
+        let toolbarActions = ToolbarActions()
+        var toolbarLook: [Int32] = []
 
         init(token: String?) {
             self.token = token

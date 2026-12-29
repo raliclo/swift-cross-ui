@@ -1,7 +1,7 @@
 import AndroidKit
 @_spi(Backends) import SwiftCrossUI
 
-extension AndroidBackend: BackendFeatures.Alerts {
+extension AndroidBackend: BackendFeatures.AlertMessages {
     public typealias Alert = AndroidAlert
 
     public func createAlert() -> AndroidAlert {
@@ -15,6 +15,10 @@ extension AndroidBackend: BackendFeatures.Alerts {
         environment: EnvironmentValues
     ) {
         alert.hooks.update(title: title, buttons: actionLabels)
+    }
+
+    public func setMessage(ofAlert alert: AndroidAlert, to message: String) {
+        alert.hooks.message = message
     }
 
     public func showAlert(

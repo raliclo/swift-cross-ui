@@ -27,7 +27,7 @@ final class RootViewController: UIViewController {
     func layoutSize(for screen: CGSize) -> CGSize {
         guard DebugFeatures.allowsRootScrollControl, scrollHost.mode == .actualView,
               let defaultSize
-        else { return screen }
+        else { return CGSize(width: screen.width, height: screen.height - contentBottomInset) }
         return CGSize(
             width: CGFloat(defaultSize.x),
             height: max(CGFloat(defaultSize.y), scrollHost.fillHeight ?? 0)
@@ -57,6 +57,14 @@ final class RootViewController: UIViewController {
     /// 也不會為此說任何話。與它們所屬的那條 bar 一起持有於此。
     var navigationBar: UINavigationBar?
     var toolbarTargets: [ToolbarActionTarget] = []
+    #if !os(tvOS)
+        var bottomToolbar: UIToolbar?
+        var bottomToolbarTargets: [ToolbarActionTarget] = []
+    #endif
+    /// What the toolbars show, and the width they were laid out for. 工具列的內容，以及排版時的寬度。
+    var toolbarModel: (items: [SwiftCrossUI.ToolbarItem], title: String?) = ([], nil)
+    let toolbarActions = ToolbarActions()
+    var toolbarWidth: CGFloat = 0
 
     /// The two constraints the toolbar moves, so the bar does not sit on top of
     /// the content. Held because a constraint that has been activated can only
@@ -74,8 +82,40 @@ final class RootViewController: UIViewController {
     func setContentTopInset(_ inset: CGFloat) {
         contentTopInset = inset
         scrollHostTopConstraint?.constant = inset
-        scrollHostHeightConstraint?.constant = -inset - keyboardInset
+        updateContentHeight()
         view.setNeedsLayout()
+    }
+
+    /// The height of the bar along the bottom. The content is laid out above it. 底部列的高度。內容在它上方排版。
+    private(set) var contentBottomInset: CGFloat = 0
+
+    func setContentBottomInset(_ inset: CGFloat) {
+        contentBottomInset = inset
+        updateContentHeight()
+        view.setNeedsLayout()
+        // Later, since this comes from the window's own update. 稍後才做，因為這是在視窗自己的更新中呼叫的。
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.resizeHandler?(self.view.safeAreaLayoutGuide.layoutFrame.size)
+        }
+    }
+
+    /// The keyboard covers the bottom bar. 鍵盤會蓋住底部列。
+    private func updateContentHeight() {
+        scrollHostHeightConstraint?.constant = -contentTopInset - max(contentBottomInset, keyboardInset)
+    }
+
+    #if os(iOS)
+        override var prefersStatusBarHidden: Bool { hidesStatusBar }
+    #endif
+
+    /// Set by `.toolbarVisibility(_:for: .statusBar)`. 由 `.toolbarVisibility(_:for: .statusBar)` 設定。
+    var hidesStatusBar = false {
+        didSet {
+            #if os(iOS)
+                setNeedsStatusBarAppearanceUpdate()
+            #endif
+        }
     }
 
     private(set) var contentTopInset: CGFloat = 0
@@ -94,7 +134,7 @@ final class RootViewController: UIViewController {
         if inset == 0 {
             scrollHost.isRevealing = false
         }
-        scrollHostHeightConstraint?.constant = -contentTopInset - inset
+        updateContentHeight()
         view.setNeedsLayout()
     }
 
@@ -258,6 +298,9 @@ final class RootViewController: UIViewController {
         super.viewDidLayoutSubviews()
         installViewModeButtonIfDebugging()
         if menuButton == nil { updateMenuButton() } else { layoutMenuButton() }
+        if view.safeAreaLayoutGuide.layoutFrame.width != toolbarWidth {
+            layoutToolbars()
+        }
     }
 
     /// Shown by default in a debug build, and in a release build only when

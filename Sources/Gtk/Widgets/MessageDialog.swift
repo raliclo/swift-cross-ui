@@ -63,6 +63,7 @@ public class MessageDialog: Dialog {
     }
 
     @GObjectProperty(named: "text") public var text: String
+    @GObjectProperty(named: "secondary-text") public var secondaryText: String?
 
     override func registerSignalHandlers() {
         super.registerSignalHandlers()

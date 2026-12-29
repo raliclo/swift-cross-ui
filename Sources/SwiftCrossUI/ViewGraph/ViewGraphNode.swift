@@ -238,7 +238,14 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend> {
     /// 那是一個 closure，而 closure 沒有相等性。
     private static func windowChromeSignature(of preferences: PreferenceValues) -> String {
         let title = preferences.navigationTitle ?? ""
-        let toolbar = preferences.toolbarItems.map(\.label).joined(separator: "\u{1f}")
+        // Everything `ToolbarItem`'s `==` compares, not the labels alone: a button that only became enabled has to reach
+        // the window as well. / 涵蓋 `ToolbarItem` 的 `==` 所比較的一切，不只標籤：只是變成可按的按鈕也必須送達視窗。
+        let toolbar = preferences.toolbarItems.map { item in
+            "\(item.label)\u{1f}\(item.systemImage ?? "")\u{1f}\(item.placement)\u{1f}\(item.isEnabled)"
+                + "\u{1f}\(item.kind)\u{1f}\(item.visibilityPriority.rawValue)"
+        }.joined(separator: "\u{1f}")
+            + [ToolbarPlacement.automatic, .bottomBar, .statusBar]
+            .map { preferences.hides($0) ? "-" : "+" }.joined()
         // The three window behaviours too: `WindowReference` applies them from the
         // same preferences. Without them a toggle bound to
         // `preferredWindowMinimizeBehavior` reached the backend only when the

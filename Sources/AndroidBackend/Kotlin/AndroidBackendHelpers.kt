@@ -84,6 +84,17 @@ class AndroidBackendHelpers {
         return (insets.top.toFloat() / displayMetrics.density).toInt()
     }
 
+    fun getSafeAreaBottomInset(activity: Activity): Int {
+        if (Build.VERSION.SDK_INT <= 34) return 0
+
+        val windowMetrics = activity.getWindowManager().getCurrentWindowMetrics()
+        val insets =
+            windowMetrics
+                .getWindowInsets()
+                .getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+        return (insets.bottom.toFloat() / activity.resources.displayMetrics.density).toInt()
+    }
+
     private var largeTextSize: Float? = null
     private var titleTextSize: Float? = null
     private var mediumTextSize: Float? = null

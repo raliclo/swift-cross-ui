@@ -4027,7 +4027,7 @@ public class CustomWindow: WinUI.Window {
 
     var menuBar = WinUI.MenuBar()
 
-    /// The window's toolbar: a horizontal `StackPanel` of ordinary buttons.
+    /// The window's toolbar: a ``WinUIToolbarRow`` of ordinary buttons.
     ///
     /// **Not a `CommandBar`, and that is measured rather than chosen.**
     /// ``ToolbarItem`` names `CommandBar` as the WinUI shape, which is correct
@@ -4045,7 +4045,7 @@ public class CustomWindow: WinUI.Window {
     /// claim to verify, and the answer is still to find the way the platform
     /// does do it.
     ///
-    /// 本視窗的工具列：一列水平的 `StackPanel`，內含一般按鈕。
+    /// 本視窗的工具列：一個 ``WinUIToolbarRow``，內含一般按鈕。
     ///
     /// **不是 `CommandBar`，而且這是量出來的、不是選出來的。** ``ToolbarItem`` 把 `CommandBar` 指為
     /// WinUI 的對應形狀，那對 WinUI 本身是正確的，但對本 backend 實際編譯所依據的那組綁定並不成立。
@@ -4056,7 +4056,11 @@ public class CustomWindow: WinUI.Window {
     ///
     /// 因此這一列改以確實存在的原件組成。那正是 CLAUDE.md 要求的答案：「這個平台沒有對應的 API」是
     /// 一項待查證的主張，而答案仍然是去找出該平台**做得到**的方式。
-    var toolbar = WinUI.StackPanel()
+    var toolbar = WinUIToolbarRow()
+
+    /// The same kind of row along the bottom; see ``setBottomBarVisible(_:)``.
+    /// 沿著底部的同一種列；見 ``setBottomBarVisible(_:)``。
+    var bottomBar = WinUIToolbarRow()
 
     var child: WinUIBackend.Widget?
     /// See WinUIBackend+WindowTransparency.swift. / 見 WinUIBackend+WindowTransparency.swift。
@@ -4158,6 +4162,7 @@ public class CustomWindow: WinUI.Window {
     var contentHeightAdjustment: Int {
         (menuBarIsVisible ? Self.menuBarHeight : 0)
             + (toolbarIsVisible ? Self.toolbarHeight : 0)
+            + (bottomBarIsVisible ? Self.toolbarHeight : 0)
     }
 
     var scaleFactor: Double {
@@ -4205,9 +4210,11 @@ public class CustomWindow: WinUI.Window {
         grid.rowDefinitions.append(contentRowDefinition)
         grid.children.append(menuBar)
         try! WinUI.Grid.setRow(menuBar, 0)
-        toolbar.orientation = .horizontal
         grid.children.append(toolbar)
         try! WinUI.Grid.setRow(toolbar, 1)
+        grid.rowDefinitions.append(WinUI.RowDefinition())
+        grid.children.append(bottomBar)
+        try! WinUI.Grid.setRow(bottomBar, 3)
         self.content = grid
         // contentShape: every pointer move re-decides which shaped widgets can be
         // hit, before the press that follows is hit-tested. See WinUIContentShapes.
@@ -4281,6 +4288,7 @@ public class CustomWindow: WinUI.Window {
         // Same for the toolbar: a zero-height row until something asks for one.
         // 工具列亦同：在有東西要求之前，它是一列高度為零的列。
         setToolbarVisible(toolbarIsVisible)
+        setBottomBarVisible(bottomBarIsVisible)
     }
 
     func installSizeLimitHandler() {
@@ -4496,6 +4504,17 @@ public class CustomWindow: WinUI.Window {
         // 第 2 列，不是第 1 列：工具列那一列插在其上。若日後列數再變，靜默出錯的正是這一行——子元件
         // 會被排進工具列那一列、兩者重疊，而雙方都不會產生任何錯誤。
         try! WinUI.Grid.setRow(child, 2)
+    }
+
+    /// Row 3, under the content: the items placed at `.bottomBar`. 第 3 列，在內容之下：放在 `.bottomBar` 的項目。
+    var bottomBarIsVisible = false
+
+    func setBottomBarVisible(_ visible: Bool) {
+        grid.rowDefinitions[3]!.height = WinUI.GridLength(
+            value: visible ? Double(Self.toolbarHeight) : 0,
+            gridUnitType: .pixel
+        )
+        bottomBarIsVisible = visible
     }
 
     deinit {

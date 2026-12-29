@@ -129,12 +129,13 @@ extension RootViewController {
         // An actualView test build is laid out at the size the app asked for and
         // scrolls; only the scroll view gets shorter.
         // actualView 測試建置以 app 要求的尺寸排版並以捲動瀏覽，變短的只有 scroll view。
-        guard layoutSize(for: content) == content else {
+        guard layoutSize(for: content).height == content.height - contentBottomInset else {
             return KeyboardSafeArea(isVisible: true, overlap: 0)
         }
         // The layout also has the rows above the content in it (setContentTopInset).
         // 排版的高度還包含內容上方的各列(setContentTopInset)。
-        let overlap = keyboardInset + contentTopInset
+        // A bottom bar is not in it, and the keyboard covers that first. 底部列不包含在內，而鍵盤會先蓋住它。
+        let overlap = max(keyboardInset - contentBottomInset, 0) + contentTopInset
         return KeyboardSafeArea(isVisible: true, overlap: Int(overlap.rounded(.up)))
     }
 

@@ -2,7 +2,7 @@ import DebugFeatures
 @_spi(Backends) import SwiftCrossUI
 import WinUI
 
-extension WinUIBackend: BackendFeatures.Alerts {
+extension WinUIBackend: BackendFeatures.AlertMessages {
     /// A `ContentDialog` plus the stack bookkeeping WinUI does not do.
     ///
     /// WinUI shows one `ContentDialog` per XamlRoot, and sheets are
@@ -38,6 +38,11 @@ extension WinUIBackend: BackendFeatures.Alerts {
         var handleResponse: ((Int) -> Void)?
         /// How many action labels `updateAlert` was given. 給 `updateAlert` 的動作標籤數。
         var actionCount = 0
+        /// The message, and the choices that do not fit in the dialog's three buttons.
+        /// 訊息，以及對話框的三顆按鈕放不下的選項。
+        let body = StackPanel()
+        /// The choice pressed in `body`. 在 `body` 中按下的選項。
+        var chosenIndex: Int?
         /// Whether a `showAsync` promise is outstanding. 是否有尚未完成的 `showAsync` promise。
         var isShowing = false
         var pendingHideReason: HideReason?
@@ -52,6 +57,7 @@ extension WinUIBackend: BackendFeatures.Alerts {
 
         public override init() {
             super.init()
+            body.spacing = 8
             // Escape on a two-button alert is ignored, as on GtkBackend: WinUI
             // answers it with `.none`, which is no action's index, and neither
             // button can be told apart as the cancel one. One button: Escape
@@ -165,7 +171,7 @@ extension WinUIBackend: BackendFeatures.Alerts {
                 switch result {
                     case .primary: 0
                     case .secondary: 1
-                    default: actionCount >= 3 ? 2 : (actionCount == 1 ? 0 : nil)
+                    default: chosenIndex ?? (actionCount == 2 ? nil : actionCount - 1)
                 }
             restoreCovered()
             if let index, index < actionCount {
@@ -225,14 +231,36 @@ extension WinUIBackend: BackendFeatures.Alerts {
     ) {
         alert.title = title
         alert.actionCount = actionLabels.count
-        if actionLabels.count >= 1 {
-            alert.primaryButtonText = actionLabels[0]
-        }
-        if actionLabels.count >= 2 {
-            alert.secondaryButtonText = actionLabels[1]
-        }
-        if actionLabels.count >= 3 {
-            alert.closeButtonText = actionLabels[2]
+        if actionLabels.count > 3 {
+            // ContentDialog has three buttons, and a fourth action would be lost without a word: the choices go in the
+            // dialog as a list, and the last one, which is Cancel in a confirmation dialog, keeps the close button and
+            // with it Escape.
+            // ContentDialog 只有三顆按鈕，第四個動作會無聲無息地消失：因此各選項以清單放進對話框，最後一個(在確認對話框中即
+            // Cancel)保留在關閉按鈕上，Escape 也因此對應它。
+            for (index, label) in actionLabels.dropLast().enumerated() {
+                let button = CustomButton()
+                button.label.text = label
+                button.content = button.label
+                button.horizontalAlignment = .stretch
+                button.click.addHandler { [weak alert] _, _ in
+                    guard let alert else { return }
+                    alert.chosenIndex = index
+                    try? alert.hide()
+                }
+                alert.body.children.append(button)
+            }
+            alert.content = alert.body
+            alert.closeButtonText = actionLabels[actionLabels.count - 1]
+        } else {
+            if actionLabels.count >= 1 {
+                alert.primaryButtonText = actionLabels[0]
+            }
+            if actionLabels.count >= 2 {
+                alert.secondaryButtonText = actionLabels[1]
+            }
+            if actionLabels.count >= 3 {
+                alert.closeButtonText = actionLabels[2]
+            }
         }
 
         switch environment.colorScheme {
@@ -241,6 +269,14 @@ extension WinUIBackend: BackendFeatures.Alerts {
             case .dark:
                 alert.requestedTheme = .dark
         }
+    }
+
+    public func setMessage(ofAlert alert: Alert, to message: String) {
+        let block = TextBlock()
+        block.text = message
+        block.textWrapping = .wrap
+        alert.body.children.insertAt(0, block)
+        alert.content = alert.body
     }
 
     public func showAlert(

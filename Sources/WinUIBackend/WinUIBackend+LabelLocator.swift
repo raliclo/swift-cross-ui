@@ -50,6 +50,12 @@ import WinUI
                         if let shown = element as? WinUI.UIElement, shown.visibility != .visible {
                             return nil
                         }
+                        // An icon button, by the name a screen reader says. 圖示按鈕，以螢幕閱讀器唸出的名稱比對。
+                        if let button = element as? WinUI.Button, button.actualWidth > 0,
+                            (try? AutomationProperties.getName(button)) == label
+                        {
+                            return button
+                        }
                         if let block = element as? WinUI.TextBlock,
                             block.actualWidth > 0, block.text == label
                         {

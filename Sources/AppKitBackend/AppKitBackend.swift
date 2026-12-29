@@ -16,7 +16,7 @@ extension App {
     }
 }
 
-public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels {
+public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels, BackendFeatures.AlertMessages {
     public typealias Window = NSCustomWindow
     public typealias Widget = NSView
     public typealias Alert = NSAlert
@@ -278,7 +278,7 @@ public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels {
         let contentRect = window.contentRect(forFrameRect: window.frame)
         return SIMD2(
             Int(contentRect.width.rounded(.towardZero)),
-            Int(contentRect.height.rounded(.towardZero))
+            Int((contentRect.height - window.bottomBarHeight).rounded(.towardZero))
         )
     }
 
@@ -299,7 +299,7 @@ public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels {
         let content = window.contentRect(forFrameRect: room)
         return SIMD2(
             Int(content.width.rounded(.towardZero)),
-            Int(content.height.rounded(.towardZero))
+            Int((content.height - window.bottomBarHeight).rounded(.towardZero))
         )
     }
 
@@ -314,7 +314,9 @@ public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels {
         // `setContentSize` 保留左下角，高度改變時上緣會移動。動作檔執行時保留 createWindow 擺好的左上角，
         // 因為檔案的座標是從那裡量的。
         let topLeft = NSPoint(x: window.frame.minX, y: window.frame.maxY)
-        window.setContentSize(NSSize(width: newSize.x, height: newSize.y))
+        window.setContentSize(
+            NSSize(width: CGFloat(newSize.x), height: CGFloat(newSize.y) + window.bottomBarHeight)
+        )
         if DebugFeatures.replaysActionFile {
             window.setFrameTopLeftPoint(topLeft)
         }
@@ -325,10 +327,12 @@ public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels {
         minimum minimumSize: SIMD2<Int>,
         maximum maximumSize: SIMD2<Int>?
     ) {
-        window.contentMinSize = CGSize(width: minimumSize.x, height: minimumSize.y)
+        window.contentMinSize = CGSize(
+            width: CGFloat(minimumSize.x), height: CGFloat(minimumSize.y) + window.bottomBarHeight
+        )
         window.contentMaxSize =
             if let maximumSize {
-                CGSize(width: maximumSize.x, height: maximumSize.y)
+                CGSize(width: CGFloat(maximumSize.x), height: CGFloat(maximumSize.y) + window.bottomBarHeight)
             } else {
                 CGSize(width: Double.infinity, height: .infinity)
             }
@@ -385,7 +389,8 @@ public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels {
     }
 
     public func setChild(ofWindow window: Window, to child: Widget) {
-        window.contentView = child
+        window.mainChild = child
+        window.installContent()
     }
 
     public func show(window: Window) {
@@ -407,7 +412,7 @@ public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels {
                         guard let content = window?.contentView else { return nil }
                         @MainActor func find(_ view: NSView) -> NSView? {
                             if view.isHidden { return nil }
-                            if let button = view as? NSButton, button.title == label {
+                            if let button = view as? NSButton, button.title == label || button.toolTip == label {
                                 return button
                             }
                             if let field = view as? NSTextField, field.stringValue == label {
@@ -1988,6 +1993,10 @@ extension AppKitBackend {
         }
     }
 
+    public func setMessage(ofAlert alert: Alert, to message: String) {
+        alert.informativeText = message
+    }
+
     public func showAlert(
         _ alert: Alert,
         window: Window?,
@@ -2829,7 +2838,14 @@ public class NSCustomWindow: NSWindow {
     ///
     /// 一個 delegate 已被釋放的工具列什麼都不顯示、也不回報任何錯誤,因此這正是「一個工具列」與
     /// 「一條空的外框」之間的差別。掛在此處,是因為視窗的生命週期長於它所擁有的工具列。
-    var toolbarDelegate: AnyObject?
+    var toolbarDelegate: ToolbarDelegate?
+
+    /// The bar along the bottom, while there is one; see AppKitBackend+BottomBar.swift.
+    /// 沿著底部的列(存在時);見 AppKitBackend+BottomBar.swift。
+    var bottomBar: BottomBarView?
+    /// What SwiftCrossUI put in the window, which is `contentView` only while there is no bottom bar.
+    /// SwiftCrossUI 放進視窗的內容；沒有底部列時它才是 `contentView`。
+    var mainChild: NSView?
 
     var customDelegate = Delegate()
     var persistentUndoManager = UndoManager()
@@ -3079,7 +3095,8 @@ public class NSCustomWindow: NSWindow {
             resizeHandler(
                 SIMD2(
                     Int(contentSize.width.rounded(.towardZero)),
-                    Int(contentSize.height.rounded(.towardZero))
+                    Int((contentSize.height - ((sender as? NSCustomWindow)?.bottomBarHeight ?? 0))
+                        .rounded(.towardZero))
                 )
             )
 

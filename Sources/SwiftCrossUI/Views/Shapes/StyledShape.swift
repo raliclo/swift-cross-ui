@@ -233,7 +233,7 @@ extension StyledShape {
             width: layout.size.width,
             height: layout.size.height
         )
-        let path = path(in: bounds)
+        let path = path(in: bounds, widget: widget, environment: environment, backend: backend)
 
         let storage = children as! ShapeStorage
         let pointsChanged = storage.oldPath?.actions != path.actions
@@ -299,5 +299,11 @@ extension StyledShape {
         strokeTween.onFrame = redraw
         fillTween.onFrame = redraw
         draw(strokeShown, fillShown)
+        followContainer(
+            in: bounds, widget: widget, storage: storage, environment: environment, backend: backend
+        ) { path in
+            backend.updatePath(backendPath, path, bounds: bounds, pointsChanged: true, environment: environment)
+            redraw()
+        }
     }
 }

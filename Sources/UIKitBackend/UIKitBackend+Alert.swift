@@ -28,6 +28,10 @@ extension UIKitBackend {
         }
     }
 
+    public func setMessage(ofAlert alert: Alert, to message: String) {
+        alert.message = message
+    }
+
     public func showAlert(
         _ alert: Alert,
         window: Window?,

@@ -31,6 +31,8 @@ final class AlertHooks: SwiftDialogFragmentHooks {
     let hooks: SwiftDialogFragment.Hooks = [.createDialog, .lifecycle]
 
     private var title: String?
+    /// Set before the dialog is made. 在對話框建立之前設定。
+    var message: String?
     private var buttons: [String]?
     /// Runs with the index of the button pressed, after the fragment is dismissed.
     /// 在 fragment 關閉之後，以所按按鈕的索引執行。
@@ -93,6 +95,17 @@ final class AlertHooks: SwiftDialogFragmentHooks {
         }
         self.titleView = titleView
         rootView.addView(titleView)
+        if let message {
+            let messageView = AndroidKit.TextView(context, environment: environment)
+            let layoutParams = AndroidKit.LinearLayout.LayoutParams(
+                Self.matchParent, Self.wrapContent, 0, environment: environment
+            )
+            layoutParams.setMargins(paddingAmount, paddingAmount / 2, paddingAmount, 0)
+            messageView.setLayoutParams(layoutParams.as(AndroidKit.ViewGroup.LayoutParams.self))
+            messageView.setText(javaCharSequence(message, environment: environment))
+            messageView.setTextSize(16)
+            rootView.addView(messageView)
+        }
 
         let buttonContainer = AndroidKit.LinearLayout(context, environment: environment)
         buttonContainer.setGravity(Self.gravityEnd)

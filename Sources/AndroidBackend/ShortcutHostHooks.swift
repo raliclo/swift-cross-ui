@@ -116,7 +116,7 @@ final class ShortcutHostHooks: SwiftLinearLayoutHooks {
     }
 
     func childChanged(_ view: SwiftLinearLayout, _ child: AndroidKit.View?, added: Bool) {
-        let has = view.getChildCount() > 1
+        let has = view.as(AndroidKit.LinearLayout.self).map(Self.hasTopChrome) ?? false
         guard has != hadChrome else { return }
         hadChrome = has
         let activity = view.getContext()?.as(AndroidKit.Activity.self)
@@ -145,9 +145,15 @@ final class ShortcutHostHooks: SwiftLinearLayoutHooks {
         return chromeChangeRunnable
     }
 
-    /// Whether the stack holds a row besides the scroll host. 堆疊裡除了捲動宿主之外是否還有別的列。
+    /// Whether the stack holds a row above the scroll host, the child with a weight; the toolbar's bottom row is after it.
+    /// 堆疊裡在捲動宿主(帶有 weight 的那個子 view)之上是否還有別的列；工具列的底部那一列在它之後。
     static func hasTopChrome(_ stack: AndroidKit.LinearLayout) -> Bool {
-        stack.getChildCount() > 1
+        let count = stack.getChildCount()
+        for index in 0..<count {
+            let params = stack.getChildAt(index)?.getLayoutParams()?.as(AndroidKit.LinearLayout.LayoutParams.self)
+            if let params, params.weight > 0 { return index > 0 }
+        }
+        return count > 1
     }
 
     /// The height, in dp rounded up, of the rows above the scroll host -- title, toolbar,

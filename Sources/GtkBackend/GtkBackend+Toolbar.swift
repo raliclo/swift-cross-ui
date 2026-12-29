@@ -50,13 +50,15 @@ import Gtk
 /// 本檔為不帶 conformance 的 `extension`：`BackendFeatures.Toolbars` 已列於 `GtkBackend.swift` 的
 /// 類別宣告中，兩處都寫會得到 `error: redundant conformance`。
 extension GtkBackend {
-    public func setToolbar(ofWindow window: Window, to items: [ToolbarItem], title _: String?) {
+    public func setToolbar(ofWindow window: Window, to allItems: [ToolbarItem], title _: String?) {
         // `title` is ignored here on purpose. This platform puts a heading in
         // the window's title bar, and `setTitle(ofWindow:to:)` has already put
         // it there -- writing it again would be the same string twice.
         // 此處刻意忽略 `title`。這個平台把標題放在視窗的標題列中,而 `setTitle(ofWindow:to:)` 已經把它
         // 放進去了——再寫一次只會是同一個字串出現兩次。
         let key = ObjectIdentifier(window)
+        setBottomBar(ofWindow: window, to: allItems.filter { $0.placement == .bottomBar })
+        let items = allItems.filter { $0.placement != .bottomBar }
 
         // An empty list removes the toolbar AND gives the decoration back to
         // GTK. Passing nil to `gtk_window_set_titlebar` is what restores the
@@ -66,38 +68,79 @@ extension GtkBackend {
         // 恢復平台 titlebar 的方式；若只是留下一個空的 header bar，那 47px 仍會被計入，而且會顯示
         // 一條什麼都沒有的橫條。
         guard !items.isEmpty else {
-            toolbarButtons[key] = nil
-            window.setHeaderBar(leading: [], trailing: [])
+            if toolbarRows.removeValue(forKey: key) != nil {
+                window.setHeaderBar(leading: [], trailing: [])
+            }
             return
         }
 
-        var buttons: [Gtk.Button] = []
-        var leading: [Gtk.Widget] = []
-        var trailing: [Gtk.Widget] = []
+        let leading = items.filter { $0.placement == .leading }
+        let trailing = items.filter { $0.placement != .leading }
 
-        for item in items {
-            let button = makeToolbarButton(for: item)
-            buttons.append(button)
-
-            switch item.placement {
-                case .leading:
-                    leading.append(button)
-                case .primary, .trailing, .automatic:
-                    trailing.append(button)
-            }
+        // The same toolbar again, as on every step of a resize: a new header bar would close its open menu.
+        // 同一條工具列(例如調整大小的每一步):新的 header bar 會關掉它正打開的選單。
+        let oldRows = toolbarRows[key]
+        if let oldRows, oldRows.leading.takeActions(of: leading), oldRows.trailing.takeActions(of: trailing) {
+            return
         }
 
+        // Two rows, one per packing region; each overflows on its own.
+        // 兩排，每個 pack 區域一排，各自處理溢位。
+        let rows = (
+            leading: GtkToolbarRow(leading, window: window, makeButton: makeToolbarButton(for:)),
+            trailing: GtkToolbarRow(
+                trailing, isReversed: true, window: window, makeButton: makeToolbarButton(for:)
+            )
+        )
         // Stored before the bar is installed, not after: installing a titlebar
         // can realise the widget and emit signals, and a handler firing against
         // a table that has not been written yet is a race with no error attached.
         // 在裝上 bar 之前就先存起來，而不是之後：裝設 titlebar 可能會 realise 該 widget 並發出訊號，
         // 而一個對「尚未寫入的表」觸發的 handler，是一場不會伴隨任何錯誤的競態。
-        let isFirstToolbar = toolbarButtons[key] == nil
-        toolbarButtons[key] = buttons
-        window.setHeaderBar(leading: leading, trailing: trailing)
-        if isFirstToolbar {
+        toolbarRows[key] = rows
+        window.setHeaderBar(
+            leading: leading.isEmpty ? [] : [rows.leading.widget],
+            trailing: trailing.isEmpty ? [] : [rows.trailing.widget]
+        )
+        if oldRows == nil {
             growForToolbarHeader(window)
         }
+    }
+
+    /// The bar of the `.bottomBar` items: a row under the content, in GTK's `toolbar` style class. The window grows and
+    /// shrinks by it, so the content keeps its size.
+    /// `.bottomBar` 項目所在的列：內容下方的一排，採用 GTK 的 `toolbar` style class。視窗隨它增減高度，內容因此維持尺寸。
+    private func setBottomBar(ofWindow window: Window, to items: [ToolbarItem]) {
+        let key = ObjectIdentifier(window)
+        if items.isEmpty ? bottomToolbarRows[key] == nil : bottomToolbarRows[key]?.takeActions(of: items) == true {
+            return
+        }
+        let oldHeight = window.bottomBarHeight
+        if items.isEmpty {
+            bottomToolbarRows[key] = nil
+            window.setBottomBar(nil)
+        } else {
+            let row = GtkToolbarRow(items, window: window, makeButton: makeToolbarButton(for:))
+            bottomToolbarRows[key] = row
+            gtk_widget_set_hexpand(row.widget, 1)
+            let bar = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)!
+            gtk_box_append(bar.cast(), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL))
+            let strip = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)!
+            gtk_widget_add_css_class(strip, "toolbar")
+            gtk_box_append(strip.cast(), row.widget)
+            gtk_box_append(bar.cast(), strip)
+            window.setBottomBar(bar)
+        }
+        let grow = window.bottomBarHeight - oldHeight
+        guard grow != 0, !window.isMaximized, !window.isFullscreen else { return }
+        let size = window.defaultSize
+        guard size.height > 0 else { return }
+        window.defaultSize = Size(width: size.width, height: size.height + grow)
+        #if os(Windows)
+            // A larger default is not taken up by itself either once the window has shrunk: 472, 427, 427 in CI (P158,
+            // 2026-12-29). 視窗縮小過之後，較大的 default 也不會自行生效:CI 中為 472、427、427(P158,2026-12-29)。
+            window.applyDefaultSizeNow()
+        #endif
     }
 
     /// Adds what the header bar takes beyond the titlebar allowance already in

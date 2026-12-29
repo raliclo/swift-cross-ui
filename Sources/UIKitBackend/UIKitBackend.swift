@@ -7,7 +7,7 @@ public final class UIKitBackend:
     BaseAppBackend,
     BackendFeatures.ExternalURLs,
     BackendFeatures.IncomingURLs,
-    BackendFeatures.Alerts,
+    BackendFeatures.AlertMessages,
     BackendFeatures.Sheets,
     BackendFeatures.Popovers,
     BackendFeatures.CornerRadius,

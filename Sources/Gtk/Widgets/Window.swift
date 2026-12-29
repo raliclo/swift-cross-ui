@@ -165,15 +165,61 @@ open class Window: Widget {
         )
     }
 
+    /// Holds the child and a bar under it, once there has been one. 裝著 child 與其下的列；有過這種列之後才存在。
+    private var contentBox: UnsafeMutablePointer<GtkWidget>?
+    private var bottomBar: UnsafeMutablePointer<GtkWidget>?
+
+    /// Puts `bar` under the child, across the window, or takes the last one away. ``child`` stays what it was.
+    /// 把 `bar` 橫跨視窗放在 child 之下，或移除上一條。``child`` 不變。
+    public func setBottomBar(_ bar: UnsafeMutablePointer<GtkWidget>?) {
+        if let bottomBar, let contentBox {
+            gtk_box_remove(contentBox.cast(), bottomBar)
+        }
+        bottomBar = bar
+        guard let bar else { return }
+        if contentBox == nil {
+            let box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0)!
+            if let child {
+                g_object_ref(child.widgetPointer)
+                gtk_window_set_child(castedPointer(), nil)
+                gtk_widget_set_vexpand(child.widgetPointer, 1)
+                gtk_box_append(box.cast(), child.widgetPointer)
+                g_object_unref(child.widgetPointer)
+            }
+            contentBox = box
+            gtk_window_set_child(castedPointer(), box)
+        }
+        gtk_box_append(contentBox!.cast(), bar)
+    }
+
+    /// The height the bar under the child takes; 0 without one. child 之下的列所佔的高度；沒有時為 0。
+    public var bottomBarHeight: Int {
+        guard let bottomBar else { return 0 }
+        var natural: gint = 0
+        gtk_widget_measure(bottomBar, GTK_ORIENTATION_VERTICAL, -1, nil, &natural, nil, nil)
+        return Int(natural)
+    }
+
     public func setChild(_ child: Widget) {
         self.child?.parentWidget = nil
+        let oldChild = self.child
         self.child = child
-        gtk_window_set_child(castedPointer(), child.widgetPointer)
+        if let contentBox {
+            if let oldChild {
+                gtk_box_remove(contentBox.cast(), oldChild.widgetPointer)
+            }
+            gtk_widget_set_vexpand(child.widgetPointer, 1)
+            gtk_box_prepend(contentBox.cast(), child.widgetPointer)
+        } else {
+            gtk_window_set_child(castedPointer(), child.widgetPointer)
+        }
         child.parentWidget = self
     }
 
     public func removeChild() {
         gtk_window_set_child(castedPointer(), nil)
+        contentBox = nil
+        bottomBar = nil
         child?.parentWidget = nil
         child = nil
     }
@@ -248,7 +294,10 @@ open class Window: Widget {
     ///
     /// 恢復時傳的是 `nil`，而不是一個空的 header bar。空的 bar 仍然是一個 titlebar：它保有自己的高度
     /// （實測 47px，相對於 GTK 自身的 39——見 ``installMeasurableTitlebar()``），並顯示成一條空白橫條。
-    public func setHeaderBar(leading: [Widget], trailing: [Widget]) {
+    public func setHeaderBar(
+        leading: [UnsafeMutablePointer<GtkWidget>],
+        trailing: [UnsafeMutablePointer<GtkWidget>]
+    ) {
         guard !leading.isEmpty || !trailing.isEmpty else {
             gtk_window_set_titlebar(castedPointer(), nil)
             return
@@ -272,23 +321,23 @@ open class Window: Widget {
         // nothing when pressed, with no error (P53's counters stayed at 0).
         //
         // The reference is weak, so this does not keep the button alive --
-        // `GtkBackend.toolbarButtons` does, and that is why it exists.
+        // `GtkBackend.toolbarRows` does, and that is why it exists.
         //
         // 此處是「指派 `parentWidget`」而非只是 pack，而正是那個指派讓按鈕能運作。本 wrapper 是在
         // ``Widget/didMoveToParent()`` 中連接 GTK 訊號的，而該方法只會由 `parentWidget` 的 `didSet`
         // 觸發；只 pack 原始指標會繞過它，於是 `Button.clicked` 只是被存了起來，「clicked」訊號從未
         // 被連接。按鈕仍會畫得正確、滑過去也有高亮，按下去卻毫無反應，且沒有任何錯誤(P53 的計數器停在 0)。
         //
-        // 該參照是 weak 的，因此這並不會讓按鈕存活——存活是靠 `GtkBackend.toolbarButtons`，那也正是
+        // 該參照是 weak 的，因此這並不會讓按鈕存活——存活是靠 `GtkBackend.toolbarRows`，那也正是
         // 它存在的理由。
         for widget in leading {
-            gtk_header_bar_pack_start(bar, widget.widgetPointer)
-            widget.parentWidget = self
+            gtk_header_bar_pack_start(bar, widget)
         }
         for widget in trailing {
-            gtk_header_bar_pack_end(bar, widget.widgetPointer)
-            widget.parentWidget = self
+            gtk_header_bar_pack_end(bar, widget)
         }
+
+        // GtkBackend's rows (GtkToolbarRow) hold the buttons. GtkBackend 的列(GtkToolbarRow)持有按鈕。
 
         gtk_window_set_titlebar(castedPointer(), headerBar)
         if !minimizable || showsIcon {
