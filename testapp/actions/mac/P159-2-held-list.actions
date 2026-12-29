@@ -3,6 +3,10 @@ action,x,y,origin,button,key,micros,note,platform
 # P159,macOS with AppKit:清單中的 L1 停在 L2 之下。L2 已上移,L1 位於指標處。
 # launch-args: -p159 lists-held
 # expect: log-contains P159 scene lists-held
+# expect: pixel 24,55 30,130,50 12 P159 L2 MOVED UP
+# expect: pixel 24,90 255,255,255 12 P159 THE GAP IS EMPTY
+# expect: pixel 24,128 200,40,40 12 P159 L1 AT THE POINTER
+# expect: pixel 38,128 250,250,250 12 P159 ITS PICTURE IS NOT STRETCHED
 mouseup,300,458,frame,left,,,the file before never let go,macos
 sleep,,,,,,2500000,let P159 lay out,macos
 move,200,54,frame,,,,,macos

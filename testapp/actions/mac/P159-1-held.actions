@@ -3,6 +3,10 @@ action,x,y,origin,button,key,micros,note,platform
 # P159,macOS with AppKit:A1 停在 A3 之下。A2 與 A3 已上移,空位是空的,A1 位於指標處。
 # launch-args: -p159 held
 # expect: log-contains P159 scene held
+# expect: pixel 20,60 30,130,50 12 P159 A2 MOVED UP
+# expect: pixel 20,116 40,80,200 12 P159 A3 MOVED UP
+# expect: pixel 20,150 255,255,255 12 P159 THE GAP IS EMPTY
+# expect: pixel 20,185 200,40,40 12 P159 A1 AT THE POINTER
 sleep,,,,,,2500000,let P159 lay out,macos
 move,75,56,frame,,,,,macos
 sleep,,,,,,200000,,macos

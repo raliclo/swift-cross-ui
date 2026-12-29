@@ -57,6 +57,14 @@ extension GtkBackend: BackendFeatures.WidgetGeometry {
         var y = 0.0
         var child = pointer
         while let parent = gtk_widget_get_parent(child) {
+            // A list keeps rows it does not show, unmapped and without a place: 0,0 was the first
+            // row's (P159, 2026-12-29). / 清單會保留不顯示的列，它們未 map 也沒有位置：0,0 是第一列的位置(P159,2026-12-29)。
+            if gtk_widget_get_mapped(child) == 0, gtk_widget_get_mapped(parent) != 0,
+                g_type_check_instance_is_a(
+                    UnsafeMutablePointer(OpaquePointer(parent)), gtk_list_view_get_type()) != 0
+            {
+                return nil
+            }
             if g_type_check_instance_is_a(
                 UnsafeMutablePointer(OpaquePointer(parent)), gtk_fixed_get_type()) != 0
             {

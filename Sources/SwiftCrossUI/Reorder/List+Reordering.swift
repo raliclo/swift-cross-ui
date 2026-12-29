@@ -158,7 +158,7 @@ extension List {
                     LayoutSystem.roundSize(Double(height) - rowPadding.axisTotals.y)
                 ),
                 inset: SIMD2(Int(origin.x - listOrigin.x), Int(inset.y)),
-                size: SIMD2(size.x, height),
+                size: SIMD2(size.x, height), windowScale: environment.windowScaleFactor,
                 isDark: environment.colorScheme == .dark
             )
         }

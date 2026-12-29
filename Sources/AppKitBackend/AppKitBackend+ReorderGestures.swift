@@ -54,7 +54,7 @@ final class NSReorderTarget: NSView {
 
     /// A press that stays where it is goes on after this long, for what a long press does.
     /// 停在原處的按壓在這麼久之後轉交出去，供長按的功能使用。
-    private static let holdLimit = 0.3
+    static var holdLimit = 0.3
 
     init(wrapping child: NSView) {
         super.init(frame: .zero)

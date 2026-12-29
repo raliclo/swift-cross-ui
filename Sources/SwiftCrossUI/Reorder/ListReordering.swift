@@ -91,15 +91,20 @@ enum ReorderPlatter {
     ///   - rowSize: The content's size in points. / 內容的尺寸，單位為點。
     ///   - inset: Where the content is in the row. / 內容在列中的位置。
     ///   - size: The whole row's size in points. / 整列的尺寸，單位為點。
+    ///   - windowScale: The window's pixels per point, where the backend tells it. / 視窗每點的像素數，由 backend 提供時。
     static func picture(
         of row: WidgetSnapshot,
         rowSize: SIMD2<Int>,
         inset: SIMD2<Int>,
         size: SIMD2<Int>,
+        windowScale: Double,
         isDark: Bool
     ) -> WidgetSnapshot {
         guard rowSize.x > 0, rowSize.y > 0, row.width > 0, row.height > 0 else { return row }
-        let scale = Double(row.width) / Double(rowSize.x)
+        // The row can be narrower than the list proposed, by a scroller; the window's scale is exact.
+        // 列可能因捲軸而比清單所提議的窄；視窗的縮放才是準確的。
+        let measured = Double(row.width) / Double(rowSize.x)
+        let scale = abs(measured / windowScale - 1) < 0.2 ? windowScale : measured
         let width = max(1, Int((Double(size.x) * scale).rounded()))
         let height = max(1, Int((Double(size.y) * scale).rounded()))
         let left = Int((Double(inset.x) * scale).rounded())

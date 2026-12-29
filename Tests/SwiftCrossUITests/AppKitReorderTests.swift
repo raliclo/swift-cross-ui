@@ -19,15 +19,17 @@
         func drag(kind: String) async throws {
             let backend = AppKitBackend()
             _ = NSApplication.shared
-            // Off the screen and transparent, but ordered in: events need a window that is.
-            // 在螢幕之外且透明，但已排入：事件需要這樣的視窗。
+            // Beside other tests a step can take longer than the limit, and then the press would be
+            // posted to the app, which ends the run loop of a test process.
+            // 與其他測試同時執行時，一個步驟可能比上限更久，按壓便會被投遞給 app,而那會結束測試行程的 run loop。
+            NSReorderTarget.holdLimit = 60
+            defer { NSReorderTarget.holdLimit = 0.3 }
+            // Never shown. / 從不顯示。
             let window = NSWindow(
-                contentRect: NSRect(x: -3000, y: -3000, width: 200, height: 200),
-                styleMask: [.titled], backing: .buffered, defer: false
+                contentRect: NSRect(x: 0, y: 0, width: 200, height: 200),
+                styleMask: [.borderless], backing: .buffered, defer: false
             )
             window.isReleasedWhenClosed = false
-            window.alphaValue = 0
-            window.orderBack(nil)
             defer { window.close() }
 
             let items = ["A", "B", "C", "D"].map(Item.init)

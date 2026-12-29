@@ -95,6 +95,8 @@ final class ReorderController {
     /// 指標雖未移動，仍要再看幾次：原生清單在改變之後的一幀內，位置仍是上一次排版的。
     private var ticksToEvaluate = 0
     private var settlingTicks = 0
+    /// How many times in a row a native list was not laid out yet. / 原生清單連續幾次尚未排好。
+    private var staleTicks = 0
     /// How long a drop has waited for a native list to be laid out; `nil` before a drop.
     /// 放下之後等待原生清單排版多久了；放下之前為 `nil`。
     private var dropTicks: Int?
@@ -196,6 +198,7 @@ final class ReorderController {
     private func start() {
         ticksToEvaluate = 0
         settlingTicks = 0
+        staleTicks = 0
         dropTicks = nil
         loop?.cancel()
         // The item is lifted here and not in the pointer's event: WinUI reads a widget's
@@ -282,9 +285,16 @@ final class ReorderController {
         let placed = collections.compactMap(\.value).compactMap { collection in
             collection.reorderRegion().map { (id: collection.reorderCollectionID, region: $0) }
         }.filter { accepts(drag.id, $0.id) }
-        guard !placed.contains(where: { $0.region.isStale }) else {
-            ticksToEvaluate = Self.layoutTickLimit
-            return false
+        if placed.contains(where: { $0.region.isStale }) {
+            staleTicks += 1
+            // Not for ever: a list that never looks in order is taken as it is.
+            // 不會一直等：永遠看起來沒有排好的清單，就照它現在的樣子處理。
+            if staleTicks <= Self.layoutTickLimit {
+                ticksToEvaluate = Self.layoutTickLimit
+                return false
+            }
+        } else {
+            staleTicks = 0
         }
         guard
             let target = ReorderPlacement.target(
