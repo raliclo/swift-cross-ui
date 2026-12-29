@@ -1876,7 +1876,8 @@ extension WinUIBackend {
 
         // Make sure the text doesn't get shorter than a single line of text even if
         // it's empty.
-        size.y = max(usedHeight, Int(lineHeight))
+        size.y = Self.heightOfAllLines(
+            max(usedHeight, Int(lineHeight)), lineHeight: lineHeight, scale: environment.windowScaleFactor)
         return size
     }
 
@@ -1909,7 +1910,7 @@ extension WinUIBackend {
         // 只進位兩者都沒好，多給一個 DIP 兩者都好了(2026-10-19)。
         return SIMD2(
             Int(computedSize.width.rounded(.up)) + 1,
-            Int(computedSize.height) + (dropsLine(textBlock, width: allocation.width, height: Int(computedSize.height)) ? 1 : 0)
+            Int(computedSize.height)
         )
     }
 

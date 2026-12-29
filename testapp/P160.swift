@@ -76,6 +76,23 @@ enum P160 {
         return Double(last - first + 1) * size.width / Double(shot.width)
     }
 
+    /// How much below the last thing drawn in a sample is empty, in points: a line that was cut off leaves its place.
+    /// 樣本中最後畫出的內容下方有多少空白，以點為單位：被截掉的一行會留下空位。
+    @MainActor
+    static func emptyBelow(_ name: String) -> Double {
+        guard let shot = takes[name]?(), shot.width > 0, shot.height > 0, let size = sizes[name],
+            let paper = shot.pixel(x: 0, y: 0)
+        else { return .infinity }
+        let last = (0..<shot.height).last { y in
+            (0..<shot.width).contains { x in
+                guard let pixel = shot.pixel(x: x, y: y) else { return false }
+                return abs(Int(pixel.r) - Int(paper.r)) + abs(Int(pixel.g) - Int(paper.g))
+                    + abs(Int(pixel.b) - Int(paper.b)) + abs(Int(pixel.a) - Int(paper.a)) > 60
+            }
+        }
+        return Double(shot.height - 1 - (last ?? 0)) * size.height / Double(shot.height)
+    }
+
     /// Where the core's sizes differ from UIKit's; empty on other platforms. / core 的尺寸與 UIKit 不同之處；其他平台為空。
     @MainActor
     static func differencesFromUIKit() -> [String] {
@@ -371,6 +388,9 @@ struct P160View: SwiftCrossUI.View {
         }
         let paragraph = height("paragraph") / (start["paragraph"]?.height ?? 1)
         if paragraph < scale * 0.97 { failures.append("the paragraph is \(text(paragraph)) times as high; are all its lines there?") }
+        let empty = P160.emptyBelow("paragraph")
+        P160.log("P160 EMPTY below the paragraph: \(text(empty)) of a line of \(text(height("plain")))")
+        if empty > height("plain") * 0.8 { failures.append("the paragraph lost its last line") }
         if height("all") < (start["all"]?.height ?? 0) + 20 { failures.append("the layout did not grow") }
         guard failures.isEmpty else {
             finish(failures)

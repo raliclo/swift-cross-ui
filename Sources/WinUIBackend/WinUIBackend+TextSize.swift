@@ -48,13 +48,13 @@ extension WinUIBackend: BackendFeatures.TextSizeSettings {
         return SIMD2(64, max(32, measure(line, proposedWidth: nil, proposedHeight: nil).y + 5 + 6 + 2))
     }
 
-    /// Whether `block` drops a line when it gets `height`, its measured height without the fraction. At 125 % a line of 23
-    /// is 23.2 high once XAML rounds it to pixels, so three lines did not fit in 69 and the third became an ellipsis.
-    /// `block` 得到 `height`(去掉小數的量測高度)時是否會少一行。在 125 % 下,XAML 捨入到像素後 23 的行高為 23.2,三行放不進 69,第三行便成了省略號。
-    static func dropsLine(_ block: TextBlock, width: Float, height: Int) -> Bool {
-        let whole = Double(block.desiredSize.height)
-        guard whole > Double(height), whole > block.lineHeight * 1.5, block.lineHeight > 0 else { return false }
-        try? block.measure(.init(width: width, height: Float(height)))
-        return Double(block.desiredSize.height) < whole - block.lineHeight / 2
+    /// The height in which text measured `height` high shows all its lines. XAML rounds a line to pixels: at 125 % a line of 23
+    /// is 23.2 high, so three lines do not fit in 69 and the third became an ellipsis (P160). The block that measures is in
+    /// no window, so it measured 69. / 量得高度為 `height` 的文字顯示全部各行所需的高度。XAML 會把行高捨入到像素：在 125 % 下 23 的行高為 23.2,三行放不進 69,第三行便成了省略號(P160)。負責量測的區塊不在任何視窗中，所以量到的是 69。
+    static func heightOfAllLines(_ height: Int, lineHeight: Double, scale: Double) -> Int {
+        guard lineHeight > 0, scale > 0 else { return height }
+        let lines = (Double(height) / lineHeight).rounded()
+        let needed = lines * (lineHeight * scale).rounded() / scale
+        return lines > 1 && needed > Double(height) + 0.001 ? Int(needed.rounded(.up)) : height
     }
 }
