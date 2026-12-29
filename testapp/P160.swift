@@ -294,7 +294,8 @@ struct P160View: SwiftCrossUI.View {
         check(width("metric") == 40, "ScaledMetric is not 40")
         check(width("button big") > width("button") + 10, "the button's text did not grow")
         check(height("button big") > height("button") + 5, "the button did not grow")
-        check(height("field big") > height("field") + 5, "the field did not grow")
+        // Adwaita keeps a field 34 high until its text needs more. / Adwaita 的欄位在文字需要更多空間之前維持 34 高。
+        check(height("field big") > height("field") + 2, "the field did not grow")
         check(width("title big") > width("title") * 1.2, "the title did not grow")
         return failures
     }

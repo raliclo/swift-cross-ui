@@ -4,6 +4,7 @@
 
 import CGtk
 import Foundation
+import GtkCHelpers
 
 open class Widget: GObject {
     public var widgetPointer: UnsafeMutablePointer<GtkWidget> {
@@ -54,6 +55,10 @@ open class Widget: GObject {
         didSet {
             guard oldValue != css else { return }
             reloadCSS()
+            let oldFont = oldValue.fontProperties
+            if !oldFont.isEmpty, oldFont != css.fontProperties {
+                scui_widget_refresh_fonts(widgetPointer)
+            }
         }
     }
 
@@ -83,6 +88,19 @@ open class Widget: GObject {
         guard text != loadedCSSText else { return }
         loadedCSSText = text
         cssProvider.loadCss(from: text)
+    }
+
+    /// The font of the block ``loadCSS(of:)`` loaded last. / ``loadCSS(of:)`` 最近一次載入之區塊的字型。
+    private var loadedFont: [String: CSSProperty] = [:]
+
+    /// Loads `block`, which styles something inside this widget, in place of ``css``; a new font is in effect at once.
+    /// 載入 `block` 取代 ``css``,它替本 widget 內部的某部分套樣式；新的字型立即生效。
+    public func loadCSS(of block: CSSBlock) {
+        loadCSSText(from: block.stringRepresentation)
+        if !loadedFont.isEmpty, loadedFont != block.fontProperties {
+            scui_widget_refresh_fonts(widgetPointer)
+        }
+        loadedFont = block.fontProperties
     }
 
     /// A unique CSS class for this widget. The class is lazily added to the

@@ -60,7 +60,16 @@ case "$platform" in
         weston --backend=headless --renderer=pixman --socket=p160 --width=1280 --height=900 --idle-time=0 --debug > "$out/weston.log" 2>&1 &
         sleep 3
         [[ -S "$XDG_RUNTIME_DIR/p160" ]] || { print "::error::weston did not start"; cat "$out/weston.log"; exit 1; }
-        size() { gsettings set org.gnome.desktop.interface text-scaling-factor "$([[ $1 == large ]] && print 1.5 || print 1.0)"; }
+        size() { gsettings set org.gnome.desktop.interface text-scaling-factor "$([[ $1 == large ]] && print 1.5 || print 1.0)"; sleep 1; print "text-scaling-factor: $(gsettings get org.gnome.desktop.interface text-scaling-factor)"; }
+        # What GTK makes of the setting, apart from the app. / 撇開 app,GTK 自己從設定得到什麼。
+        print '#include <gtk/gtk.h>
+int main(void) { int dpi = 0; gtk_init(); g_object_get(gtk_settings_get_default(), "gtk-xft-dpi", &dpi, NULL);
+printf("gtk %d.%d.%d on %s, backend %s, factor %f, gtk-xft-dpi %d\n", gtk_get_major_version(), gtk_get_minor_version(), gtk_get_micro_version(),
+G_OBJECT_TYPE_NAME(gdk_display_get_default()), G_OBJECT_TYPE_NAME(g_settings_backend_get_default()),
+g_settings_get_double(g_settings_new("org.gnome.desktop.interface"), "text-scaling-factor"), dpi); return 0; }' > "$out/dpi.c"
+        sed -i '1i #define G_SETTINGS_ENABLE_BACKEND\n#include <gio/gsettingsbackend.h>' "$out/dpi.c"
+        clang "$out/dpi.c" -o "$out/dpi" $(pkg-config --cflags --libs gtk4) 2>&1 | grep error
+        size large; GDK_DEBUG=settings "$out/dpi" 2>&1 | grep -v accessib; dconf dump / 2>&1 | head; size default
         shot() { (builtin cd "$out" && weston-screenshooter && mv wayland-screenshot-*.png "$1") > "$1.log" 2>&1 || print "note: no screenshot: $(tail -1 "$1.log")"; } ;;
     *) print -u2 "unknown platform: $platform"; exit 64 ;;
 esac

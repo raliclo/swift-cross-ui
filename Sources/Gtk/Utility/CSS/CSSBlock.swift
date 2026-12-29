@@ -18,6 +18,11 @@ public struct CSSBlock: Equatable {
         ".\(cssClass){\(keyedProperties.values.map(\.stringRepresentation).joined())}"
     }
 
+    /// The properties a text's size depends on; empty before the first of them. / 決定文字尺寸的屬性；設定第一個之前為空。
+    var fontProperties: [String: CSSProperty] {
+        keyedProperties.filter { key, _ in key.hasPrefix("font-") || key == "letter-spacing" || key == "line-height" }
+    }
+
     public init(forClass cssClass: String) {
         self.cssClass = cssClass
     }

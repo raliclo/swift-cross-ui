@@ -4901,7 +4901,7 @@ extension GtkBackend {
         block.set(properties: cssProperties(for: environment))
         // `.class label` names a descendant. / `.class label` 指名後代。
         picker.cssProviderScope = .display
-        picker.loadCSSText(from: block.stringRepresentation)
+        picker.loadCSS(of: block)
 
         guard hasChanged else {
             return
@@ -4945,7 +4945,7 @@ extension GtkBackend {
         block.set(properties: cssProperties(for: environment))
         // `.class label` names a descendant. / `.class label` 指名後代。
         picker.cssProviderScope = .display
-        picker.loadCSSText(from: block.stringRepresentation)
+        picker.loadCSS(of: block)
     }
 
     public func setSelectedOption(ofPicker picker: Widget, to selectedOption: Int?) {

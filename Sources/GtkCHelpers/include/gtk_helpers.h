@@ -801,6 +801,13 @@ GtkStyleContext *scui_widget_add_own_css_provider(GtkWidget *widget, GtkCssProvi
 // 移除 scui_widget_add_own_css_provider 安裝的 provider,並釋放它傳回的 context 參考。
 void scui_style_context_remove_own_css_provider(GtkStyleContext *context, GtkCssProvider *provider);
 
+// Brings the fonts of `widget` and everything in it up to its style now. GTK does that in its next frame, so a label
+// measured right after its font changed gave the size of the old one, and the new text was cut off with an ellipsis in it
+// (P160 on Linux, 2026-12-29).
+// 讓 `widget` 與其中所有內容的字型立即符合它的樣式。GTK 要到下一幀才這樣做，因此字型剛改變就量測的 label 會得到舊字型的尺寸，
+// 新的文字便在其中被截成省略號(Linux 上的 P160,2026-12-29)。
+void scui_widget_refresh_fonts(GtkWidget *widget);
+
 // Shows and selects `date`: gtk_calendar_set_date on GTK 4.20 and later,
 // gtk_calendar_select_day (deprecated there) before it.
 // 顯示並選取 `date`:GTK 4.20 起用 gtk_calendar_set_date,之前用 gtk_calendar_select_day

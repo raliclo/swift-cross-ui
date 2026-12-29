@@ -99,6 +99,27 @@ G_GNUC_END_IGNORE_DEPRECATIONS
     g_object_unref(context);
 }
 
+void scui_widget_refresh_fonts(GtkWidget *widget) {
+    // Asking for a new context computes the widget's style now; its own context follows only in GTK's next frame.
+    // 要一個新的 context 會立刻計算 widget 的樣式；它自己的 context 則要到 GTK 的下一幀才跟上。
+    PangoContext *current = gtk_widget_create_pango_context(widget);
+    PangoContext *context = gtk_widget_get_pango_context(widget);
+    pango_context_set_font_description(context, pango_context_get_font_description(current));
+    g_object_unref(current);
+    if (GTK_IS_LABEL(widget)) {
+        // A label's layout keeps the letter spacing as well. It is made anew after a change of the wrap mode.
+        // label 的 layout 還保存字距。改變換行模式後它會重新建立。
+        GtkLabel *label = GTK_LABEL(widget);
+        PangoWrapMode mode = gtk_label_get_wrap_mode(label);
+        gtk_label_set_wrap_mode(label, mode == PANGO_WRAP_CHAR ? PANGO_WRAP_WORD : PANGO_WRAP_CHAR);
+        gtk_label_set_wrap_mode(label, mode);
+    }
+    for (GtkWidget *child = gtk_widget_get_first_child(widget); child != NULL; child = gtk_widget_get_next_sibling(child)) {
+        scui_widget_refresh_fonts(child);
+    }
+    gtk_widget_queue_resize(widget);
+}
+
 void scui_calendar_set_date(GtkCalendar *calendar, GDateTime *date) {
 #if GTK_CHECK_VERSION(4, 20, 0)
     gtk_calendar_set_date(calendar, date);
