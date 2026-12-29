@@ -34,7 +34,7 @@ extension UIKitBackend: BackendFeatures.ReorderGestures {
 final class ReorderTargetWidget: ContainerWidget, UIGestureRecognizerDelegate {
     let tracker = ReorderTracker()
 
-    init(child: some WidgetProtocol) {
+    override init(child: some WidgetProtocol) {
         super.init(child: child)
         let recognizer = UILongPressGestureRecognizer(
             target: self, action: #selector(handlePress(_:))

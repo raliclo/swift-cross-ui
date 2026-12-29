@@ -95,6 +95,7 @@ final class ReorderController {
     /// 指標雖未移動，仍要再看幾次：原生清單在改變之後的一幀內，位置仍是上一次排版的。
     private var ticksToEvaluate = 0
     private var settlingTicks = 0
+    private var lastScroll: ContinuousClock.Instant?
     /// How many times in a row a native list was not laid out yet. / 原生清單連續幾次尚未排好。
     private var staleTicks = 0
     /// How long a drop has waited for a native list to be laid out; `nil` before a drop.
@@ -199,6 +200,7 @@ final class ReorderController {
         ticksToEvaluate = 0
         settlingTicks = 0
         staleTicks = 0
+        lastScroll = nil
         dropTicks = nil
         loop?.cancel()
         // The item is lifted here and not in the pointer's event: WinUI reads a widget's
@@ -234,8 +236,19 @@ final class ReorderController {
             if evaluate() || waited >= Self.layoutTickLimit { drop(drag) }
             return self.drag != nil
         }
-        if let pointer = host?.scroll(at: drag.pointer) {
-            self.drag?.pointer = pointer
+        // As many steps as 60 a second would have been since the last tick, so a busy machine
+        // scrolls as far, only less smoothly.
+        // 補上自上次 tick 以來以每秒 60 次計算的步數，因此忙碌的機器也捲動得一樣遠，只是比較不順。
+        let now = ContinuousClock.now
+        let elapsed = (now - (lastScroll ?? now)) / .milliseconds(1)
+        lastScroll = now
+        var scrolled: SIMD2<Double>?
+        for _ in 0..<min(8, max(1, Int((elapsed * 60 / 1000).rounded()))) {
+            guard let pointer = host?.scroll(at: scrolled ?? drag.pointer) else { break }
+            scrolled = pointer
+        }
+        if let scrolled {
+            self.drag?.pointer = scrolled
             placePicture()
             ticksToEvaluate = Self.layoutTickLimit
         }
