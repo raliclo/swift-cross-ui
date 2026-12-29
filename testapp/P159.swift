@@ -278,7 +278,8 @@ struct P159View: View {
                     abs(Int(pixels[offset]) - piece.rgb.0) < 24 && abs(Int(pixels[offset + 1]) - piece.rgb.1) < 24
                         && abs(Int(pixels[offset + 2]) - piece.rgb.2) < 24
                 }
-                if let match, found.last != match.id { found.append(match.id) }
+                // Once each: the rows of the second list have the same colours. / 各算一次：第二個清單的列有相同的顏色。
+                if let match, !found.contains(match.id) { found.append(match.id) }
             }
             return found.joined(separator: " ")
         }
