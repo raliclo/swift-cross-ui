@@ -59,8 +59,9 @@ extension UIKitBackend: BackendFeatures.KeyboardAvoidance {
     }
 
     /// Scrolls every scroll view around `input` so that it shows; for a text view,
-    /// the line with the insertion point.
-    /// 捲動 `input` 周圍的每一層 scroll view 使其可見；對文字視圖則是插入點所在的那一行。
+    /// the line with the insertion point. A field wider than the scroll view keeps its place sideways, unless the
+    /// insertion point is out of view: showing the whole of it moved everything else off the screen (P70).
+    /// 捲動 `input` 周圍的每一層 scroll view 使其可見；對文字視圖則是插入點所在的那一行。比 scroll view 寬的欄位在水平方向維持原位,除非插入點不在畫面內:要顯示整個欄位會把其他內容都移出螢幕(P70)。
     static func scrollToShow(_ input: UIView) {
         var area = input.bounds
         if let textView = input as? UITextView, let end = textView.selectedTextRange?.end {
@@ -71,7 +72,15 @@ extension UIKitBackend: BackendFeatures.KeyboardAvoidance {
         while let current = ancestor {
             if let scrollView = current as? UIScrollView {
                 (scrollView as? RootScrollHost)?.isRevealing = true
-                scrollView.scrollRectToVisible(input.convert(area, to: scrollView), animated: false)
+                var target = input.convert(area, to: scrollView)
+                if target.width > scrollView.bounds.width, let field = input as? UITextField,
+                    let end = field.selectedTextRange?.end
+                {
+                    let caret = field.convert(field.caretRect(for: end), to: scrollView)
+                    target.origin.x = caret.minX
+                    target.size.width = max(caret.width, 1)
+                }
+                scrollView.scrollRectToVisible(target, animated: false)
             }
             ancestor = current.superview
         }
