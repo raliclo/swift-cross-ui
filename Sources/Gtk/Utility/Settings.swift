@@ -88,6 +88,12 @@ public class Settings: GObject {
     @GObjectProperty(named: "gtk-font-name")
     public var fontName: String
 
+    /// The font resolution, 1024 times the dots per inch, which GTK's `pt` sizes follow. GNOME's text scaling factor
+    /// arrives here, as 96 * 1024 times the factor. -1 when nothing set it.
+    /// 字型解析度，為 dpi 的 1024 倍,GTK 以 `pt` 表示的尺寸依此縮放。GNOME 的文字縮放倍率由此到達，值為 96 * 1024 乘以倍率。沒有任何設定時為 -1。
+    @GObjectProperty(named: "gtk-xft-dpi")
+    public var xftDPI: Int
+
     /// Which window buttons a header bar shows and on which side, e.g.
     /// "icon:minimize,maximize,close". `Window.minimizable` starts from this.
     ///

@@ -49,7 +49,7 @@ class SpinnerLabelAdapter(
         label.setPadding(0, 0, 0, 0)
         label.includeFontPadding = false
         label.setTextColor(labelColor)
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, labelSize)
+        label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, labelSize)  // already at the user's text size / 已是使用者的文字大小
         if (labelLineHeight > 0) label.lineHeight = labelLineHeight
         label.typeface = labelTypeface
         label.maxLines = 1

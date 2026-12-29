@@ -967,6 +967,7 @@ extension AndroidBackend {
         // even just one of them doesn't fit by itself on some phones. Watch renders them a bit
         // smaller so they almost fit, but again they don't both fit at the same time.
         resolveDeviceClass()
+        environment = environment.followingTextSize(of: self)
 
         return environment
     }

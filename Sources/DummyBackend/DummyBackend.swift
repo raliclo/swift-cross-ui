@@ -382,6 +382,8 @@ public final class DummyBackend:
     @_spi(Backends) public var photoPickers: [(request: PhotoPickerRequest, finish: @MainActor (Result<[PhotosPickerItem], SystemPickerError>) -> Void)] = []
     @_spi(Backends) public var contactPickers: [(request: ContactPickerRequest, finish: @MainActor (Result<[Contact], SystemPickerError>) -> Void)] = []
     public var appPhase = AppPhase.active
+    /// The user's text size, set by tests. / 使用者的文字大小，由測試設定。
+    public var textSizeSetting = TextSizeSetting.standard
     /// What notification calls recorded; see DummyBackend+Notifications.swift.
     /// 通知呼叫的紀錄;見 DummyBackend+Notifications.swift。
     public let notificationState = DummyNotificationState()
@@ -483,6 +485,7 @@ extension DummyBackend {
     public func computeRootEnvironment(defaultEnvironment: EnvironmentValues) -> EnvironmentValues {
         defaultEnvironment
             .with(\.appPhase, appPhase)
+            .followingTextSize(of: self)
     }
 
     public func setRootEnvironmentChangeHandler(

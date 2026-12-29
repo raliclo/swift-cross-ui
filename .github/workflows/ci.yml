@@ -313,6 +313,12 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
       run: zsh testapp/test_support/ci_p155_mac.zsh testapp/output/P155 testapp/output/p155-started
 
+    # P160 while the system's text size changes, and started with it changed. See test_support/p160_live.zsh.
+    # 系統文字大小在執行中改變，以及已改變後才啟動的 P160。見 test_support/p160_live.zsh。
+    - name: P160 while the system's text size changes (AppKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P160 ') }}
+      run: zsh testapp/test_support/p160_live.zsh macos testapp/output/P160
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -352,6 +358,7 @@ jobs:
       with:
         name: macos-sweep-${{ matrix.part }}
         path: |
+          testapp/output/p160-live/*
           testapp/output/macos-sweep-*.csv2
           testapp/output/screenshots/*-macos-*.png
           testapp/output/sweep-macos/*.log
@@ -577,6 +584,12 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
       run: zsh testapp/test_support/ci_p155_mac.zsh testapp/output/P155-gtk4 testapp/output/p155-started
 
+    # P160 while the system's text size changes, and started with it changed. See test_support/p160_live.zsh.
+    # 系統文字大小在執行中改變，以及已改變後才啟動的 P160。見 test_support/p160_live.zsh。
+    - name: P160 while the system's text size changes (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P160 ') }}
+      run: zsh testapp/test_support/p160_live.zsh macos testapp/output/P160-gtk4
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -627,6 +640,7 @@ jobs:
       with:
         name: macos-gtk4-sweep-${{ matrix.part }}
         path: |
+          testapp/output/p160-live/*
           testapp/output/macos-gtk4-sweep-*.csv2
           testapp/output/screenshots/*-macos-gtk4-*.png
           testapp/output/sweep-macos-gtk4/*.log
@@ -833,6 +847,12 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
       run: zsh testapp/test_support/p155_ios.zsh
 
+    # P160 while the system's text size changes, and started with it changed. See test_support/p160_live.zsh.
+    # 系統文字大小在執行中改變，以及已改變後才啟動的 P160。見 test_support/p160_live.zsh。
+    - name: P160 while the system's text size changes (UIKitBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P160 ') }}
+      run: zsh testapp/test_support/p160_live.zsh ios
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -871,6 +891,7 @@ jobs:
       with:
         name: ios-sweep-${{ matrix.part }}
         path: |
+          testapp/output/p160-live/*
           testapp/output/ios-sweep-*.csv2
           testapp/output/sweep-ios/*.log
           testapp/output/screenshots/*-ios-*.png
@@ -1071,6 +1092,7 @@ jobs:
           case "$PART_APPS" in *" P151 "*) zsh testapp/test_support/p151_android.zsh || touch testapp/output/group-failed ;; esac  # nothing is read in the background / 背景中不讀取任何東西
           case "$PART_APPS" in *" P153 "*) zsh testapp/test_support/p152_android.zsh --check || touch testapp/output/group-failed ;; esac  # the wrong picture; no camera in the background / 錯誤的畫面；背景中沒有相機
           case "$PART_APPS" in *" P155 "*) zsh testapp/test_support/p155_android.zsh || touch testapp/output/group-failed ;; esac  # activities brought by Android itself / 由 Android 自己帶來的活動
+          case "$PART_APPS" in *" P160 "*) zsh testapp/test_support/p160_live.zsh android || touch testapp/output/group-failed ;; esac  # the system's font size changes / 系統字型大小改變
           test ! -e testapp/output/group-failed  # last, so the checks above still ran / 放在最後，上面的檢查才都有執行
 
     # P155 once more on API 37, the first Android with Continue On: Android takes the activity and asks for it.
@@ -1129,6 +1151,7 @@ jobs:
       with:
         name: android-sweep-${{ matrix.part }}
         path: |
+          testapp/output/p160-live/*
           testapp/output/android-sweep-*.csv2
           testapp/output/android-sweep-stdout.txt
           testapp/output/screenshots/*-android-*.png
@@ -1428,6 +1451,16 @@ jobs:
         sudo apt-get install -y --no-install-recommends kdeconnect dbus-daemon desktop-file-utils
         zsh testapp/test_support/ci_p155_linux.zsh testapp/output/P155 testapp/output/p155-devices
 
+    # P160 while the system's text size changes, and started with it changed. See test_support/p160_live.zsh.
+    # 系統文字大小在執行中改變，以及已改變後才啟動的 P160。見 test_support/p160_live.zsh。
+    - name: P160 while the system's text size changes (Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P160 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends weston xsettingsd dconf-gsettings-backend gsettings-desktop-schemas libglib2.0-bin
+        xvfb-run --auto-servernum -s "-screen 0 1280x900x24" zsh testapp/test_support/p160_live.zsh linux-x11 testapp/output/P160 || touch testapp/output/p160-failed
+        dbus-run-session -- zsh testapp/test_support/p160_live.zsh linux-wayland testapp/output/P160 || touch testapp/output/p160-failed
+        test ! -e testapp/output/p160-failed
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1466,6 +1499,7 @@ jobs:
       with:
         name: linux-sweep-${{ matrix.part }}
         path: |
+          testapp/output/p160-live/*
           testapp/output/linux-sweep-*.csv2
           testapp/output/screenshots/*-linux-final-*.png
           testapp/output/sweep-linux/*.log
@@ -1859,6 +1893,12 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
       run: ./testapp/test_support/p155_windows.ps1 -App testapp/output/P155-WinUI.exe
 
+    # P160 while the system's text size changes, and started with it changed. See test_support/p160_windows.ps1.
+    # 系統文字大小在執行中改變，以及已改變後才啟動的 P160。見 test_support/p160_windows.ps1。
+    - name: P160 while the system's text size changes (WinUIBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P160 ') }}
+      run: ./testapp/test_support/p160_windows.ps1 -App testapp/output/P160-WinUI.exe
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -1894,6 +1934,7 @@ jobs:
       with:
         name: windows-sweep-${{ matrix.part }}
         path: |
+          testapp/output/p160-live/*
           testapp/output/windows-sweep-*.csv2
           testapp/output/screenshots/*-windows-final-*.png
           testapp/output/sweep-windows/*.log
@@ -2224,6 +2265,12 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P155 ') }}
       run: ./testapp/test_support/p155_windows.ps1 -App testapp/output/P155-gtk4.exe
 
+    # P160 while the system's text size changes, and started with it changed. See test_support/p160_windows.ps1.
+    # 系統文字大小在執行中改變，以及已改變後才啟動的 P160。見 test_support/p160_windows.ps1。
+    - name: P160 while the system's text size changes (GtkBackend)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P160 ') }}
+      run: ./testapp/test_support/p160_windows.ps1 -App testapp/output/P160-gtk4.exe
+
     # Geometry PASS does not prove that blending changed the pixels.
     # 尺寸 PASS 無法證明混色確實改變像素。
     - name: Verify visual screenshot pixels
@@ -2259,6 +2306,7 @@ jobs:
       with:
         name: windows-gtk4-sweep-${{ matrix.part }}
         path: |
+          testapp/output/p160-live/*
           testapp/output/windows-gtk4-sweep-*.csv2
           testapp/output/screenshots/*-windows*-final-*.png
           testapp/output/sweep-windows-gtk4/*.log

@@ -441,6 +441,8 @@ public final class WinUIBackend:
     /// activity check is queued; see `checkActivity()`.
     /// 根環境上次回報的 app phase,以及是否已排了一次作用中狀態的檢查；見 `checkActivity()`。
     var reportedAppPhase: AppPhase?
+    /// Kept for its text size event; see `followTextSize(_:)`. / 為了它的文字大小事件而保留；見 `followTextSize(_:)`。
+    var textSizeSettings: UWP.UISettings?
     var activityCheckPending = false
     /// Set once the first window is activated; never reset. / 第一個視窗啟用時設定，之後不重設。
     var anyWindowHasBeenActive = false
@@ -1381,6 +1383,7 @@ extension WinUIBackend {
             defaultEnvironment
                 .with(\.colorScheme, isLight ? .light : .dark)
                 .with(\.appPhase, appPhase)
+                .followingTextSize(of: self)
                 .with(\.locale, locale)
                 .with(\.calendar, locale.calendar)
     }
@@ -1389,6 +1392,7 @@ extension WinUIBackend {
         to action: @escaping @Sendable @MainActor () -> Void
     ) {
         self.rootEnvironmentChangeHandler = action
+        followTextSize(action)
     }
 
     /// Active while any of the app's windows is, and while the app is still
@@ -1656,6 +1660,7 @@ extension WinUIBackend {
             let selectedIndex = min(Int(max(picker.selectedIndex, 0)), picker.options.count - 1)
             label.text = picker.options[selectedIndex]
             label.fontSize = picker.fontSize
+            label.isTextScaleFactorEnabled = picker.isTextScaleFactorEnabled
             label.fontWeight = picker.fontWeight
             try! label.measure(allocation)
 
@@ -3814,6 +3819,8 @@ extension EnvironmentValues {
     func apply(to control: WinUI.Control) {
         let resolvedFont = resolvedFont
         control.fontSize = resolvedFont.pointSize
+        // The font is at the user's text size already; see WinUIBackend+TextSize.swift. / 字型已是使用者的文字大小；見 WinUIBackend+TextSize.swift。
+        control.isTextScaleFactorEnabled = false
         control.fontWeight.weight = resolvedFont.winUIFontWeight
         // Cleared rather than skipped: a widget is reused across updates, so a
         // control that stops carrying an explicit colour has to go back to the
@@ -3844,6 +3851,7 @@ extension EnvironmentValues {
     func apply(to textBlock: WinUI.TextBlock) {
         let resolvedFont = resolvedFont
         textBlock.fontSize = resolvedFont.pointSize
+        textBlock.isTextScaleFactorEnabled = false
         textBlock.fontWeight.weight = resolvedFont.winUIFontWeight
         if let brush = explicitWinUIForegroundBrush {
             textBlock.foreground = brush

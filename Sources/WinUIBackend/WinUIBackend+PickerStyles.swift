@@ -49,6 +49,7 @@ final class SegmentedPicker: WinUI.StackPanel {
             let label = (button.content as? WinUI.TextBlock) ?? WinUI.TextBlock()
             label.text = option
             label.fontSize = button.fontSize
+            label.isTextScaleFactorEnabled = button.isTextScaleFactorEnabled
             button.content = label
         }
         setSelectedIndex(to: selectedIndex)

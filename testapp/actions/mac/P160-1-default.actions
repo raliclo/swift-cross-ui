@@ -1,0 +1,5 @@
+action,x,y,origin,button,key,micros,note,platform
+# P160 on mac: at the system's default text size, text styles are as at .large, .dynamicTypeSize(_:) makes them larger, a range caps them, fixed sizes stay, ScaledMetric follows. The system's setting is changed while the app runs by test_support/p160_live.zsh.
+# mac 上的 P160:系統為預設文字大小時，文字樣式與 .large 相同，.dynamicTypeSize(_:) 讓它們變大，範圍會設上限，固定大小不變，ScaledMetric 跟隨。執行中改變系統設定的部分在 test_support/p160_live.zsh。
+# expect: log-contains P160 PASS (text styles follow, fixed sizes stay)
+sleep,,,,,,8000000,nothing is pressed; wait for the verdict,macos

@@ -1584,6 +1584,9 @@ run_windows() {
         # 那裡，看起來就像重放什麼都沒做。
         args="$args -actionfile $(windows_path_mixed "$action_file")"
         printf '==> Action file: %s\n' "${action_file:t}"
+        # Replays are measured at the default text size, whatever this machine's is (Settings > Accessibility > Text size).
+        # 重放的座標以預設文字大小量測，不論這台機器的設定為何(設定 > 協助工具 > 文字大小)。
+        export SCUI_TEXT_SIZE="${SCUI_TEXT_SIZE:-large}"
     fi
 
     clear_desktop_windows
@@ -2034,6 +2037,9 @@ run_macos() {
         action_file="${action_file:A}"
         args+=( -actionfile "$action_file" )
         printf '==> Action file: %s\n' "${action_file:t}"
+        # Replays are measured at the default text size, whatever this Mac's is (System Settings > Accessibility).
+        # 重放的座標以預設文字大小量測，不論這台 Mac 的設定為何(系統設定 > 輔助使用)。
+        export SCUI_TEXT_SIZE="${SCUI_TEXT_SIZE:-large}"
     fi
 
     # Launched from a .app, not as a bare executable.

@@ -12,6 +12,7 @@ public struct EnvironmentValues {
         Font.Context(
             overlay: fontOverlay,
             deviceClass: backend.deviceClass,
+            textSizeSetting: textSizeSetting,
             resolveTextStyle: { backend.resolveTextStyle($0) }
         )
     }

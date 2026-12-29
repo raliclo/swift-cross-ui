@@ -248,6 +248,7 @@ final class WinUITable: WinUI.Grid {
                 block.foreground = brush
             }
             block.fontSize = environment.resolvedFont.pointSize
+            block.isTextScaleFactorEnabled = false  // scaled already / 已縮放
             return block
         }
 

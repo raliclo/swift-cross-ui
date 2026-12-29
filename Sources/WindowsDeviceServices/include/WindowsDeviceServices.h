@@ -245,6 +245,12 @@ void *scui_win_activity_begin(void *activity, void *window, char *answer, int si
 // Ends the session, which may be NULL, and releases both. / 結束 session(可為 NULL)並釋放兩者。
 void scui_win_activity_end(void *activity, void *session);
 
+// Settings > Accessibility > Text size, in percent: 100 to 225. / 「設定 > 協助工具 > 文字大小」，以百分比表示：100 到 225。
+int scui_text_scale_percent(void);
+// Calls `changed` with `context` on a thread of its own whenever it changes, for the life of the process. 0 when the
+// thread could not be made. / 在行程存續期間，每當它改變就在專用執行緒上以 `context` 呼叫 `changed`。無法建立執行緒時回傳 0。
+int scui_watch_text_scale(void (*changed)(void *), void *context);
+
 #ifdef __cplusplus
 }
 #endif

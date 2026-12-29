@@ -319,7 +319,10 @@ public final class GtkBackend:
     private var pendingAlerts:
         [ObjectIdentifier: [(alert: Alert, window: Window?, handler: (Int) -> Void)]] = [:]
 
-    private var rootEnvironmentChangeHandler: (() -> Void)?
+    var rootEnvironmentChangeHandler: (() -> Void)?
+
+    /// See `GtkBackend+TextSize.swift`. / 見 `GtkBackend+TextSize.swift`。
+    let textSize = TextSizeState()
 
     var borderedButtonPadding: SIMD2<Int>?
 
@@ -1220,6 +1223,7 @@ extension GtkBackend {
             // #27：並且持續跟隨它。必須在上方取樣**之後**，好讓 handler 的「是否改變」比較有一個
             // 基準值；若置於其前，第一次通知會與預設值比較，於是白白觸發一次。
             self.subscribeToAmbientColorSchemeChanges()
+            self.followTextSize()
 
             // Before any window can receive touch: a device removed while a
             // gesture still points at it crashes GTK. See the declaration.
@@ -2752,6 +2756,7 @@ extension GtkBackend {
         return defaultEnvironment
             .with(\.appPhase, appPhase)
             .with(\.colorScheme, ambientColorScheme)
+            .followingTextSize(of: self)
     }
 
     /// Active while any of the app's windows is, and while the app is still

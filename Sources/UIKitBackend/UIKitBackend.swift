@@ -224,6 +224,8 @@ public final class UIKitBackend:
                 break
         }
 
+        environment = environment.followingTextSize(of: self)
+
         switch UIApplication.shared.applicationState {
             case .active: environment.appPhase = .active
             case .inactive: environment.appPhase = .inactive
@@ -263,6 +265,8 @@ public final class UIKitBackend:
             UIApplication.didBecomeActiveNotification,
             UIApplication.willResignActiveNotification,
             UIApplication.didEnterBackgroundNotification,
+            // Settings, Control Center, or simctl's content_size. / 「設定」、控制中心，或 simctl 的 content_size。
+            UIContentSizeCategory.didChangeNotification,
         ]
         for notification in notifications {
             NotificationCenter.default.addObserver(

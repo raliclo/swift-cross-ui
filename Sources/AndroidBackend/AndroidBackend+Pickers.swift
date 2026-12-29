@@ -220,7 +220,7 @@ extension AndroidBackend {
         button.setText(Self.charSequence(from: text))
         button.setEnabled(isEnabled)
         button.setTextColor(textStyle.color)
-        button.setTextSize(typedValue.COMPLEX_UNIT_SP, textStyle.fontSize)
+        button.setTextSize(typedValue.COMPLEX_UNIT_DIP, textStyle.fontSize)
         button.setLineHeight(textStyle.lineHeightPixels)
         button.setTypeface(textStyle.typeface)
     }

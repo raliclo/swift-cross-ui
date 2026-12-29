@@ -281,6 +281,7 @@ public struct Font: Hashable, Sendable {
     public struct Context: Sendable {
         var overlay: Font.Overlay
         var deviceClass: DeviceClass
+        var textSizeSetting: TextSizeSetting
         var resolveTextStyle: @MainActor @Sendable (TextStyle) -> TextStyle.Resolved
     }
 
@@ -306,7 +307,12 @@ public struct Font: Hashable, Sendable {
                         )
                 }
             case .dynamic(let textStyle):
-                let resolvedTextStyle = context.resolveTextStyle(textStyle)
+                var resolvedTextStyle = context.resolveTextStyle(textStyle)
+                // An explicit point size is fixed, as `system(size:)` is, so its line height is too.
+                // 明確指定的點數是固定的，與 `system(size:)` 相同，行高也因此固定。
+                if (context.overlay.pointSize ?? overlay.pointSize) == nil {
+                    resolvedTextStyle = context.textSizeSetting.applied(to: resolvedTextStyle, of: textStyle)
+                }
                 emphasizedWeight = resolvedTextStyle.emphasizedWeight
                 resolved = Resolved(
                     identifier: .system,

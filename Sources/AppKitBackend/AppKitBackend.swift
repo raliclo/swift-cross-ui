@@ -135,6 +135,9 @@ public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels, 
     var appHasBeenActive = false
     var reportedAppPhase: AppPhase?
 
+    /// See `AppKitBackend+TextSize.swift`. / 見 `AppKitBackend+TextSize.swift`。
+    let textSize = MacTextSize()
+
     // Depending on the calendar, era is either necessary or must be omitted. Making the wrong
     // choice for the current calendar means the cursor position is reset after every keystroke. I
     // know of no simple way to tell whether NSDatePicker requires or forbids eras for a given
@@ -611,6 +614,7 @@ public final class AppKitBackend: FullAppBackend, BackendFeatures.WindowLevels, 
             defaultEnvironment
                 .with(\.colorScheme, isDark ? .dark : .light)
                 .with(\.appPhase, phase)
+                .followingTextSize(of: self)
     }
 }
 
@@ -627,6 +631,9 @@ extension AppKitBackend {
                 action()
             }
         }
+
+        // Accessibility > Display > Text size. / 「輔助使用 > 顯示器 > 文字大小」。
+        textSize.observe(action)
 
         // This doesn't strictly affect the root environment, but it does require us
         // to re-compute the app's layout, and this is how backends should trigger top

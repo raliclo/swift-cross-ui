@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P160 on wsl: the control: the large samples are held at .large, and the check must fail for them.
+# wsl 上的 P160:對照組：大的樣本固定在 .large,檢查必須因此失敗。
+# launch-args: -p160 pinned
+# expect: log-contains P160 FAIL (big text is 1.00 times, not
+sleep,,,,,,8000000,nothing is pressed; wait for the verdict,gtk
