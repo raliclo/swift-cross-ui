@@ -51,7 +51,7 @@ for file in testapp/P*.swift; do
   case " $groups " in *" $group "*) ;; *) groups="$groups $group" ;; esac
   for name in $jobs; do
     exempt "$app" "$name" && continue
-    printf '%s\n' "$plan" | grep "^$name=" | grep -q "[ ]$app " || problem "$app: ci_plan.py gives it to no $name job"
+    grep -q "^$name=.*[ ]$app " <<< "$plan" || problem "$app: ci_plan.py gives it to no $name job"
   done
   [ "$app" = P6-v2 ] && continue
   for platform in mac ios android win wsl; do
@@ -66,9 +66,11 @@ done
 for name in $jobs; do
   [ "$name" = android ] && continue
   text=$(job "$name")
+  # Not `printf | grep -q`: grep leaves at the first match, printf then dies of SIGPIPE, and pipefail calls
+  # that a missing step (run 52445289544). / 不用管線:grep 一找到就離開,printf 收到 SIGPIPE,pipefail 便誤報缺少步驟。
   for group in $groups; do
-    printf '%s\n' "$text" | grep -qF "contains(matrix.groups, '$group,')" &&
-      printf '%s\n' "$text" | grep -qE "ci_group\.zsh --$(flag "$name") $group\$" ||
+    grep -qF "contains(matrix.groups, '$group,')" <<< "$text" &&
+      grep -qE "ci_group\.zsh --$(flag "$name") $group\$" <<< "$text" ||
       problem "$group has no step in the $name job ($yml)"
   done
 done
