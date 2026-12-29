@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform
+# P158 on android, the control: without priorities the last item leaves first, and the check must say so.
+# P158 在 android 上的對照組：沒有優先度時最後一個項目先離開，檢查必須指出這一點。
+# launch-args: -p158 plain
+# expect: log-contains P158 FAIL (the low item stayed; the high item left
+sleep,,,,,,14000000,nothing is pressed; wait for the verdict,android

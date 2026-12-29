@@ -1,0 +1,23 @@
+action,x,y,origin,button,key,micros,note,platform
+# P157 on mac: the alert and the dialog are about their items, close by Cancel and by code, and the card's inner corners follow its container.
+# P157 在 mac 上：alert 與對話框都是關於各自的項目，可由 Cancel 與程式關閉，且卡片內部的圓角跟隨容器。
+# expect: log-contains P157 PASS (alert notes.txt, dialog photo.png, Cancel and nil close, corners 20)
+sleep,,,,,,3000000,let P157 render,macos
+taplabel,,,,,Delete a file,,the alert opens about notes.txt,macos
+sleep,,,,,,2500000,the app sets other.txt after 1 s; the alert must not change,macos
+taplabel,,,,,notes.txt cannot be restored.,,the message is there; pressing it does nothing,macos
+sleep,,,,,,500000,,macos
+taplabel,,,,,Delete notes.txt,,runs with notes.txt,macos
+sleep,,,,,,1500000,let it close,macos
+taplabel,,,,,Move a photo,,a dialog with four buttons,macos
+sleep,,,,,,1500000,let it open,macos
+taplabel,,,,,Copy photo.png,,runs with photo.png,macos
+sleep,,,,,,1500000,let it close,macos
+taplabel,,,,,Move a photo,,the dialog again,macos
+sleep,,,,,,1500000,let it open,macos
+taplabel,,,,,Cancel,,runs nothing,macos
+sleep,,,,,,1500000,let it close,macos
+taplabel,,,,,Close by code,,an alert the app takes back after 1.5 s,macos
+sleep,,,,,,4000000,let it open and close,macos
+taplabel,,,,,Done,,the verdict,macos
+sleep,,,,,,1500000,hold for the capture,macos

@@ -1,0 +1,13 @@
+action,x,y,origin,button,key,micros,note,platform
+# P158 on mac: the app reads its bars from the native views; then an item of the bottom bar and one in its overflow menu are pressed.
+# P158 在 mac 上:app 由原生 view 讀出各列;接著按下底部列的一個項目，以及其溢位選單中的一個。
+# expect: log-contains P158 PASS (overflow by priority, spacers, bars hidden and back, both presses)
+sleep,,,,,,16000000,the app reads its bars in five stages,macos
+taplabel,,,,,Filter,,a bottom item,macos
+sleep,,,,,,700000,,macos
+taplabel,,,,,More,,the overflow menu,macos
+sleep,,,,,,1500000,let it open,macos
+key,,,,,downArrow,,the menu's one item,macos
+sleep,,,,,,300000,,macos
+key,,,,,return,,choose it,macos
+sleep,,,,,,2500000,hold for the capture,macos

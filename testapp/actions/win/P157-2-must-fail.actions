@@ -1,0 +1,12 @@
+action,x,y,origin,button,key,micros,note,platform
+# P157 on win, the control: "Keep it" deletes nothing, and without containerShape the inner corners are square. Both must be seen.
+# P157 在 win 上的對照組：「Keep it」不會刪除任何東西，而沒有 containerShape 時內部是直角。兩者都必須被看見。
+# launch-args: -p157 square
+# expect: log-contains P157 FAIL (alert ran with []; dialog ran with []; corners are not 20)
+sleep,,,,,,3000000,let P157 render,windows
+taplabel,,,,,Delete a file,,the alert opens,windows
+sleep,,,,,,2500000,,windows
+taplabel,,,,,Keep it,,deletes nothing,windows
+sleep,,,,,,1500000,let it close,windows
+taplabel,,,,,Done,,the verdict,windows
+sleep,,,,,,1500000,hold for the capture,windows

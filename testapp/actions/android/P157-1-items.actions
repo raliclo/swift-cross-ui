@@ -1,0 +1,23 @@
+action,x,y,origin,button,key,micros,note,platform
+# P157 on android: the alert and the dialog are about their items, close by Cancel and by code, and the card's inner corners follow its container.
+# P157 在 android 上：alert 與對話框都是關於各自的項目，可由 Cancel 與程式關閉，且卡片內部的圓角跟隨容器。
+# expect: log-contains P157 PASS (alert notes.txt, dialog photo.png, Cancel and nil close, corners 20)
+sleep,,,,,,3000000,let P157 render,android
+taplabel,,,,,Delete a file,,the alert opens about notes.txt,android
+sleep,,,,,,2500000,the app sets other.txt after 1 s; the alert must not change,android
+taplabel,,,,,notes.txt cannot be restored.,,the message is there; pressing it does nothing,android
+sleep,,,,,,500000,,android
+taplabel,,,,,Delete notes.txt,,runs with notes.txt,android
+sleep,,,,,,1500000,let it close,android
+taplabel,,,,,Move a photo,,a dialog with four buttons,android
+sleep,,,,,,1500000,let it open,android
+taplabel,,,,,Copy photo.png,,runs with photo.png,android
+sleep,,,,,,1500000,let it close,android
+taplabel,,,,,Move a photo,,the dialog again,android
+sleep,,,,,,1500000,let it open,android
+taplabel,,,,,Cancel,,runs nothing,android
+sleep,,,,,,1500000,let it close,android
+taplabel,,,,,Close by code,,an alert the app takes back after 1.5 s,android
+sleep,,,,,,4000000,let it open and close,android
+taplabel,,,,,Done,,the verdict,android
+sleep,,,,,,1500000,hold for the capture,android

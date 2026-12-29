@@ -1,0 +1,34 @@
+action,x,y,origin,button,key,micros,note,platform
+# P157 on wsl: the alert and the dialog are about their items, close by Cancel and by code, and the card's inner corners follow its container.
+# On X11 a dialog is a window of its own without a title, so its buttons are chosen with the keyboard; the first has the focus.
+# taplabel on the message proves that it is shown; the click itself falls on the window behind, which the dialog blocks.
+# P157 在 wsl 上：alert 與對話框都是關於各自的項目，可由 Cancel 與程式關閉，且卡片內部的圓角跟隨容器。X11 上對話框是沒有標題的獨立視窗，因此以鍵盤選按鈕，
+# 焦點起初在第一顆。對訊息的 taplabel 證明它有顯示；點擊本身落在後方被對話框擋住的視窗上。
+# expect: log-contains P157 PASS (alert notes.txt, dialog photo.png, Cancel and nil close, corners 20)
+sleep,,,,,,3000000,let P157 render,gtk
+taplabel,,,,,Delete a file,,the alert opens about notes.txt,gtk
+sleep,,,,,,2500000,the app sets other.txt after 1 s; the alert must not change,gtk
+taplabel,,,,,notes.txt cannot be restored.,,the message is there,gtk
+sleep,,,,,,500000,,gtk
+key,,,,,return,,"Delete notes.txt, the first button",gtk
+sleep,,,,,,1500000,let it close,gtk
+taplabel,,,,,Move a photo,,a dialog with four buttons,gtk
+sleep,,,,,,1500000,let it open,gtk
+key,,,,,tab,,to the next button,gtk
+sleep,,,,,,300000,,gtk
+key,,,,,return,,"Copy photo.png, the second",gtk
+sleep,,,,,,1500000,let it close,gtk
+taplabel,,,,,Move a photo,,the dialog again,gtk
+sleep,,,,,,1500000,let it open,gtk
+key,,,,,tab,,to the next button,gtk
+sleep,,,,,,300000,,gtk
+key,,,,,tab,,to the next button,gtk
+sleep,,,,,,300000,,gtk
+key,,,,,tab,,to the next button,gtk
+sleep,,,,,,300000,,gtk
+key,,,,,return,,"Cancel, the last: runs nothing",gtk
+sleep,,,,,,1500000,let it close,gtk
+taplabel,,,,,Close by code,,an alert the app takes back after 1.5 s,gtk
+sleep,,,,,,4000000,let it open and close,gtk
+taplabel,,,,,Done,,the verdict,gtk
+sleep,,,,,,1500000,hold for the capture,gtk

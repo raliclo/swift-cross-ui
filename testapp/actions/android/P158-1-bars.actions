@@ -1,0 +1,11 @@
+action,x,y,origin,button,key,micros,note,platform
+# P158 on android: the app reads its bars from the native views; then an item of the bottom bar and one in its overflow menu are pressed.
+# P158 在 android 上:app 由原生 view 讀出各列;接著按下底部列的一個項目，以及其溢位選單中的一個。
+# expect: log-contains P158 PASS (overflow by priority, spacers, bars hidden and back, both presses)
+sleep,,,,,,16000000,the app reads its bars in five stages,android
+taplabel,,,,,Filter,,a bottom item,android
+sleep,,,,,,700000,,android
+taplabel,,,,,More,,the overflow menu,android
+sleep,,,,,,1500000,let it open,android
+taplabel,,,,,Remove every filter and show the whole list again,,in the menu,android
+sleep,,,,,,2500000,hold for the capture,android

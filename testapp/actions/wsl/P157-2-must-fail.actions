@@ -1,0 +1,14 @@
+action,x,y,origin,button,key,micros,note,platform
+# P157 on wsl, the control: "Keep it" deletes nothing, and without containerShape the inner corners are square. Both must be seen.
+# P157 在 wsl 上的對照組：「Keep it」不會刪除任何東西，而沒有 containerShape 時內部是直角。兩者都必須被看見。
+# launch-args: -p157 square
+# expect: log-contains P157 FAIL (alert ran with []; dialog ran with []; corners are not 20)
+sleep,,,,,,3000000,let P157 render,gtk
+taplabel,,,,,Delete a file,,the alert opens,gtk
+sleep,,,,,,2500000,,gtk
+key,,,,,tab,,to the next button,gtk
+sleep,,,,,,300000,,gtk
+key,,,,,return,,"Keep it, the second button: deletes nothing",gtk
+sleep,,,,,,1500000,let it close,gtk
+taplabel,,,,,Done,,the verdict,gtk
+sleep,,,,,,1500000,hold for the capture,gtk

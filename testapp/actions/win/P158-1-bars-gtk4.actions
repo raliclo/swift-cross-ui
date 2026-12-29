@@ -1,0 +1,13 @@
+action,x,y,origin,button,key,micros,note,platform
+# P158 on GtkBackend on Windows (TEST_BACKEND=gtk4): the app reads its bars from the native views; then an item of the bottom bar and one in its overflow menu are pressed.
+# P158 在 Windows 的 GtkBackend 上:app 由原生 view 讀出各列;接著按下底部列的一個項目，以及其溢位選單中的一個。
+# expect: log-contains P158 PASS (overflow by priority, spacers, bars hidden and back, both presses)
+sleep,,,,,,16000000,the app reads its bars in five stages,windows
+taplabel,,,,,Filter,,a bottom item,windows
+sleep,,,,,,700000,,windows
+taplabel,,,,,More,,the overflow menu,windows
+sleep,,,,,,1500000,let it open,windows
+sleep,,,,,,1000000,"the button has a tooltip, a window too; by the next row the replay aims at the popover",windows
+sleep,,,,,,1000000,let the tooltip go,windows
+click,160,35,popover,left,,,the middle of the popover (320x70 with its one button),windows
+sleep,,,,,,2500000,hold for the capture,windows
