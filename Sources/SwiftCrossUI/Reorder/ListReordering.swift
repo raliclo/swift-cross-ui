@@ -63,7 +63,10 @@ final class ListReordering: ReorderCollection {
         // Rows the control has not made yet are not an empty list.
         // 控制項尚未建立的列，不等於清單是空的。
         if items.isEmpty, gap == nil, arrangement.displayedCount > 0 { return nil }
-        let tops = rows.sorted { $0.displayedIndex < $1.displayedIndex }.map(\.frame.origin.y)
+        // Only the visible ones: a control keeps rows it made ahead wherever it likes.
+        // 只看可見的列：控制項預先建立的列放在哪裡由它自己決定。
+        let tops = rows.filter { $0.frame.overlaps(bounds, horizontally: false) }
+            .sorted { $0.displayedIndex < $1.displayedIndex }.map(\.frame.origin.y)
         return ReorderRegion(
             bounds: bounds,
             items: items.sorted { $0.index < $1.index },

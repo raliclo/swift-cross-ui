@@ -27,14 +27,34 @@ extension AppKitBackend: BackendFeatures.ReorderGestures {
     }
 }
 
-/// A pan recognizer around the items. It delays the button events it may take over, so a
-/// table row is selected, or a button pressed, only by a press that did not become a drag.
+/// Watches the window's button events before anything gets them, and holds a press back until
+/// it is clear whether it is a drag, so a table row is selected, or a button pressed, only by
+/// a press that did not become one.
 ///
-/// 圍繞各項目的 pan 辨識器。它會延遲可能接管的按鍵事件，所以只有沒有變成拖動的按壓才會選取表格列或按下按鈕。
-final class NSReorderTarget: NSView, NSGestureRecognizerDelegate {
-    /// The recognizer has its own slop. / 辨識器有自己的容許位移。
-    let tracker = ReorderTracker(threshold: 0)
-    private var escapeMonitor: Any?
+/// Not a gesture recognizer: from macOS 27 a table and a scroll view have pan recognizers of
+/// their own. `NSTableView`'s took the drag after an `NSPanGestureRecognizer` here had already
+/// been allowed to begin, and the one here was not told (P159, 2026-12-29).
+///
+/// 在任何東西收到之前先觀察視窗的按鍵事件，並扣住一次按壓，直到確定它是否為拖動；所以只有沒有變成拖動的按壓才會選取表格列或按下按鈕。
+///
+/// 不使用手勢辨識器：自 macOS 27 起，表格與捲動視圖都有自己的 pan 辨識器。此處的 `NSPanGestureRecognizer` 已獲准開始之後，拖動仍被
+/// `NSTableView` 的取走，而且這裡的不會收到通知(P159,2026-12-29)。
+final class NSReorderTarget: NSView {
+    let tracker = ReorderTracker(threshold: 3)
+    private var monitor: Any?
+    /// The press held back. / 被扣住的按壓。
+    private var heldPress: NSEvent?
+    /// The press was passed on after ``holdLimit`` and has not been released yet.
+    /// 該次按壓在 ``holdLimit`` 之後已轉交出去，且尚未放開。
+    private var pressWasPassedOn = false
+    /// Events put back into the queue, which are not for this view again.
+    /// 被放回佇列的事件，不再由此 view 處理。
+    private var passedOn: [NSEvent] = []
+    private var holdTimer: Timer?
+
+    /// A press that stays where it is goes on after this long, for what a long press does.
+    /// 停在原處的按壓在這麼久之後轉交出去，供長按的功能使用。
+    private static let holdLimit = 0.3
 
     init(wrapping child: NSView) {
         super.init(frame: .zero)
@@ -44,10 +64,6 @@ final class NSReorderTarget: NSView, NSGestureRecognizerDelegate {
             child.leadingAnchor.constraint(equalTo: leadingAnchor),
             child.topAnchor.constraint(equalTo: topAnchor),
         ])
-        let recognizer = NSPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
-        recognizer.delaysPrimaryMouseButtonEvents = true
-        recognizer.delegate = self
-        addGestureRecognizer(recognizer)
     }
 
     @available(*, unavailable)
@@ -57,79 +73,127 @@ final class NSReorderTarget: NSView, NSGestureRecognizerDelegate {
 
     override var isFlipped: Bool { true }
 
+    /// A monitor lives until it is removed, so it is there only while the view is in a window.
+    /// monitor 在被移除之前一直存在，所以只在 view 位於視窗中時才有它。
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window == nil {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            forgetPress()
             tracker.cancel()
-            stopWatchingForEscape()
+        } else if monitor == nil {
+            monitor = NSEvent.addLocalMonitorForEvents(
+                matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .keyDown]
+            ) { [weak self] event in
+                guard let self, event.window === self.window else { return event }
+                return self.takes(event) ? nil : event
+            }
         }
     }
 
-    /// A press on something that is dragged itself is left to it.
-    /// 按在本身就會被拖動的東西上時，留給它處理。
-    func gestureRecognizer(
-        _ gestureRecognizer: NSGestureRecognizer,
-        shouldAttemptToRecognizeWith event: NSEvent
-    ) -> Bool {
-        let point = convert(event.locationInWindow, from: nil)
-        var view = hitTest(superview?.convert(point, from: self) ?? point)
+    /// Whether the event ends here. / 事件是否到此為止。
+    private func takes(_ event: NSEvent) -> Bool {
+        if let index = passedOn.firstIndex(where: { $0.type == event.type && $0.timestamp == event.timestamp }) {
+            passedOn.remove(at: index)
+            return false
+        }
+        switch event.type {
+            case .leftMouseDown:
+                forgetPress()
+                tracker.cancel()
+                guard isForReordering(event) else { return false }
+                tracker.press(at: location(of: event), needsHold: false)
+                heldPress = event
+                holdTimer = Timer.scheduledTimer(withTimeInterval: Self.holdLimit, repeats: false) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, let press = self.heldPress else { return }
+                        self.heldPress = nil
+                        self.pressWasPassedOn = true
+                        self.passOn([press])
+                    }
+                }
+                return true
+            case .leftMouseDragged:
+                guard tracker.isUndecided || tracker.isFollowing else { return false }
+                switch tracker.move(to: location(of: event)) {
+                    case .undecided:
+                        return heldPress != nil
+                    case .claimed:
+                        // What has the press already must not wait for its release. The point is
+                        // outside everything, so it is no click.
+                        // 已收到按壓的東西不能一直等待放開。該點在一切之外，所以不算點擊。
+                        if pressWasPassedOn, let release = Self.release(like: event) { passOn([release]) }
+                        forgetPress()
+                        return true
+                    case .following:
+                        return true
+                    case .refused:
+                        guard let press = heldPress else { return false }
+                        forgetPress()
+                        passOn([press, event])
+                        return true
+                }
+            case .leftMouseUp:
+                if tracker.isFollowing {
+                    tracker.move(to: location(of: event))
+                    tracker.release()
+                    return true
+                }
+                tracker.release()
+                let press = heldPress
+                forgetPress()
+                guard let press else { return false }
+                passOn([press, event])
+                return true
+            case .keyDown:
+                guard event.keyCode == 53, tracker.isFollowing else { return false }
+                tracker.cancel()
+                return true
+            default:
+                return false
+        }
+    }
+
+    private func forgetPress() {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        heldPress = nil
+        pressWasPassedOn = false
+    }
+
+    private func passOn(_ events: [NSEvent]) {
+        passedOn = events
+        for event in events.reversed() { NSApp.postEvent(event, atStart: true) }
+    }
+
+    private static func release(like event: NSEvent) -> NSEvent? {
+        NSEvent.mouseEvent(
+            with: .leftMouseUp, location: NSPoint(x: -10_000, y: -10_000), modifierFlags: [],
+            timestamp: event.timestamp, windowNumber: event.windowNumber, context: nil,
+            eventNumber: event.eventNumber, clickCount: 0, pressure: 0
+        )
+    }
+
+    /// Whether the press is on this view's content, and not on something that is dragged itself.
+    /// 按壓是否位於此 view 的內容上，且不是在本身就會被拖動的東西上。
+    private func isForReordering(_ event: NSEvent) -> Bool {
+        var view = window?.contentView?.superview?.hitTest(event.locationInWindow)
         while let current = view, current !== self {
-            if current is NSSlider || current is NSScroller || current is NSTextView { return false }
+            if current is NSSlider || current is NSScroller || current is NSTextView || current is NSReorderTarget {
+                return false
+            }
             if let field = current as? NSTextField, field.isEditable || field.isSelectable {
                 return false
             }
             view = current.superview
         }
-        return true
+        return view != nil
     }
 
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: NSGestureRecognizer) -> Bool {
-        guard let recognizer = gestureRecognizer as? NSPanGestureRecognizer else { return true }
-        let location = self.location(of: recognizer)
-        let translation = recognizer.translation(in: self)
-        let start = location - SIMD2(Double(translation.x), Double(translation.y))
-        tracker.press(at: start, needsHold: false)
-        guard tracker.move(to: location) == .claimed else {
-            tracker.release()
-            return false
-        }
-        watchForEscape()
-        return true
-    }
-
-    @objc private func handlePan(_ recognizer: NSPanGestureRecognizer) {
-        switch recognizer.state {
-            case .began, .changed:
-                tracker.move(to: location(of: recognizer))
-            case .ended:
-                stopWatchingForEscape()
-                tracker.move(to: location(of: recognizer))
-                tracker.release()
-            case .cancelled, .failed:
-                stopWatchingForEscape()
-                tracker.cancel()
-            default:
-                break
-        }
-    }
-
-    private func location(of recognizer: NSGestureRecognizer) -> SIMD2<Double> {
-        let point = recognizer.location(in: self)
+    private func location(of event: NSEvent) -> SIMD2<Double> {
+        let point = convert(event.locationInWindow, from: nil)
         return SIMD2(Double(point.x), Double(point.y))
-    }
-
-    private func watchForEscape() {
-        stopWatchingForEscape()
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == 53, let self, self.tracker.isFollowing else { return event }
-            self.tracker.cancel()
-            return nil
-        }
-    }
-
-    private func stopWatchingForEscape() {
-        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
-        escapeMonitor = nil
     }
 
     // MARK: Scrolling / 捲動
