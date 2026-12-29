@@ -157,11 +157,18 @@ public struct TextSizeSetting: Hashable, Sendable {
         scales?[style] ?? (scales == nil ? dynamicTypeSize.scale(of: style).points : 1)
     }
 
+    /// How much larger a ``ScaledMetric`` relative to `style` is than at the default. At a step it is the leading's
+    /// growth and not the points', as UIKit's `UIFontMetrics` has it (P160 compares all of them on iOS).
+    /// 以 `style` 為準的 ``ScaledMetric`` 比預設值大多少。依級數時取行高而非點數的增幅，與 UIKit 的 `UIFontMetrics` 相同(P160 在 iOS 上逐一比對)。
+    public func metricScale(of style: Font.TextStyle) -> Double {
+        scales == nil ? dynamicTypeSize.scale(of: style).leading : scale(of: style)
+    }
+
     /// `resolved` at this text size. / 此文字大小下的 `resolved`。
     func applied(to resolved: Font.TextStyle.Resolved, of style: Font.TextStyle) -> Font.TextStyle.Resolved {
         guard self != .standard else { return resolved }
         let scale = scale(of: style)
-        let leading = scales == nil ? dynamicTypeSize.scale(of: style).leading : scale
+        let leading = metricScale(of: style)
         var resolved = resolved
         // Apple's sizes are whole points; dividing first would leave 27.999999999999996. / Apple 的尺寸是整數點；先除再乘會留下 27.999999999999996。
         resolved.pointSize = Self.withoutNoise(resolved.pointSize * scale)

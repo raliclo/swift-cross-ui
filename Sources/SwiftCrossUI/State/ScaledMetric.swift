@@ -29,6 +29,6 @@ public struct ScaledMetric<Value: BinaryFloatingPoint>: DynamicProperty {
     }
 
     public func update(with environment: EnvironmentValues, previousValue: ScaledMetric<Value>?) {
-        scale.value = environment.textSizeSetting.scale(of: textStyle)
+        scale.value = environment.textSizeSetting.metricScale(of: textStyle)
     }
 }

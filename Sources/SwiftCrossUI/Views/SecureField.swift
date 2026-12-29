@@ -36,7 +36,7 @@ public struct SecureField: View {
 /// The platform's secure field, laid out and updated for a ``SecureField``.
 ///
 /// 平台的安全文字欄位，為 ``SecureField`` 排版與更新。
-struct SecureFieldImplementation: ElementaryView, View {
+struct SecureFieldImplementation: NativeTextField, View {
     /// The ideal width of a `SecureField`.
     private static let idealWidth: Double = 100
 
@@ -65,9 +65,9 @@ struct SecureFieldImplementation: ElementaryView, View {
         return ViewLayoutResult.leafView(size: size)
     }
 
-    func commit<Backend: BaseAppBackend>(
+    func update<Backend: BaseAppBackend>(
         _ widget: Backend.Widget,
-        layout: ViewLayoutResult,
+        layout: ViewLayoutResult?,
         environment: EnvironmentValues,
         backend: Backend
     ) {
@@ -105,6 +105,6 @@ struct SecureFieldImplementation: ElementaryView, View {
             backend.setContent(ofSecureField: widget, to: text)
         }
 
-        backend.setSize(of: widget, to: layout.size.vector)
+        if let layout { backend.setSize(of: widget, to: layout.size.vector) }
     }
 }

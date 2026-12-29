@@ -1458,6 +1458,8 @@ jobs:
       run: |
         sudo apt-get install -y --no-install-recommends weston xsettingsd dconf-gsettings-backend gsettings-desktop-schemas libglib2.0-bin
         xvfb-run --auto-servernum -s "-screen 0 1280x900x24" zsh testapp/test_support/p160_live.zsh linux-x11 testapp/output/P160 || touch testapp/output/p160-failed
+        # Installed only now: with the portal there, an app under Xvfb waits for one that has no session. / 此時才安裝：有了 portal,Xvfb 之下的 app 會等待沒有 session 的它。
+        sudo apt-get install -y --no-install-recommends xdg-desktop-portal xdg-desktop-portal-gtk
         dbus-run-session -- zsh testapp/test_support/p160_live.zsh linux-wayland testapp/output/P160 || touch testapp/output/p160-failed
         test ! -e testapp/output/p160-failed
 

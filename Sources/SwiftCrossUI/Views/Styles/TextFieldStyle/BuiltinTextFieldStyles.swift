@@ -114,7 +114,7 @@ extension TextFieldStyle where Self == SquareBorderTextFieldStyle {
 /// 要把它解析成 `BackendTextFieldStyle` 需要 `_asBackendTextFieldStyle`，而只有**內建** style 才有
 /// 該方法——所以這項解析屬於內建路徑，不屬於 modifier。在 modifier 中設定還會把該值洩漏到子樹中
 /// 其他每一個 widget 上；那今天之所以無害，僅僅是因為目前沒有別的東西會讀它。
-public struct _BuiltinTextFieldImplementation: ElementaryView, View {
+public struct _BuiltinTextFieldImplementation: NativeTextField, View {
     /// The ideal width of a text field.
     private static let idealWidth: Double = 100
 
@@ -142,9 +142,9 @@ public struct _BuiltinTextFieldImplementation: ElementaryView, View {
         return ViewLayoutResult.leafView(size: size)
     }
 
-    func commit<Backend: BaseAppBackend>(
+    func update<Backend: BaseAppBackend>(
         _ widget: Backend.Widget,
-        layout: ViewLayoutResult,
+        layout: ViewLayoutResult?,
         environment: EnvironmentValues,
         backend: Backend
     ) {
@@ -197,6 +197,6 @@ public struct _BuiltinTextFieldImplementation: ElementaryView, View {
         LongPressTextSelectionSupport.update(
             widget, kind: .textField, backend: backend, environment: environment
         )
-        backend.setSize(of: widget, to: layout.size.vector)
+        if let layout { backend.setSize(of: widget, to: layout.size.vector) }
     }
 }

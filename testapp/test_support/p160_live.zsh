@@ -60,6 +60,13 @@ case "$platform" in
         weston --backend=headless --renderer=pixman --socket=p160 --width=1280 --height=900 --idle-time=0 --debug > "$out/weston.log" 2>&1 &
         sleep 3
         [[ -S "$XDG_RUNTIME_DIR/p160" ]] || { print "::error::weston did not start"; cat "$out/weston.log"; exit 1; }
+        # GTK 4.22 on Wayland reads GNOME's settings only through the settings portal, which every GNOME session has. Without
+        # one gtk-xft-dpi stays -1, for every GTK app (CI, 2026-12-29).
+        # Wayland 上的 GTK 4.22 只透過設定 portal 讀取 GNOME 的設定，而每個 GNOME session 都有它；沒有 portal 時，對每個 GTK app 來說 gtk-xft-dpi 都維持 -1(CI,2026-12-29)。
+        export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config" XDG_CURRENT_DESKTOP=GNOME
+        mkdir -p "$XDG_CONFIG_HOME/xdg-desktop-portal"
+        print '[preferred]\ndefault=gtk' > "$XDG_CONFIG_HOME/xdg-desktop-portal/portals.conf"
+        dbus-update-activation-environment XDG_RUNTIME_DIR WAYLAND_DISPLAY GDK_BACKEND GSK_RENDERER XDG_CONFIG_HOME XDG_CURRENT_DESKTOP
         size() { gsettings set org.gnome.desktop.interface text-scaling-factor "$([[ $1 == large ]] && print 1.5 || print 1.0)"; sleep 1; print "text-scaling-factor: $(gsettings get org.gnome.desktop.interface text-scaling-factor)"; }
         # What GTK makes of the setting, apart from the app. / 撇開 app,GTK 自己從設定得到什麼。
         print -r -- '#include <gtk/gtk.h>

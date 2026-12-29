@@ -156,6 +156,32 @@ struct DynamicTypeTests {
         #expect(sizes[2] == sizes[0])
     }
 
+    @Test("A ScaledMetric grows as UIFontMetrics does: with the leading")
+    func metricScale() {
+        #expect(TextSizeSetting(.accessibility5).metricScale(of: .body) == 62.0 / 22)
+        #expect(TextSizeSetting(.xSmall).metricScale(of: .body) == 19.0 / 22)
+        #expect(TextSizeSetting.standard.metricScale(of: .body) == 1)
+        let windows = TextSizeSetting.windows(factor: 1.5)
+        #expect(windows.metricScale(of: .body) == windows.scale(of: .body))
+    }
+
+    /// Its height is measured from the widget, so the widget needs the new font by then. / 高度是從 widget 量得的，所以那時 widget 必須已有新的字型。
+    @Test("A field has its new font when it is measured, and is not updated before its first commit")
+    func fieldFont() {
+        func check(_ field: some View) {
+            let node = ViewGraphNode(for: field, backend: ViewGraphHelpers.backend, environment: environment(.large))
+            func font() -> Font.Resolved? { (node.widget as? DummyBackend.TextField)?.font }
+            _ = node.computeLayout(proposedSize: .unspecified, environment: environment(.large))
+            #expect(font() == nil)
+            _ = node.commit()
+            #expect(font() == environment(.large).resolvedFont)
+            _ = node.computeLayout(proposedSize: .unspecified, environment: environment(.accessibility5))
+            #expect(font() == environment(.accessibility5).resolvedFont)
+        }
+        check(SecureFieldImplementation(placeholder: "", text: .constant("")))
+        check(_BuiltinTextFieldImplementation(style: .automatic, placeholder: "", text: .constant("")))
+    }
+
     @Test("The backend's setting reaches the root environment")
     func rootEnvironment() {
         let backend = DummyBackend()

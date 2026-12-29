@@ -102,7 +102,11 @@ enum P160 {
                         differences.append("\(style) at \(size): \(ours), UIKit \(theirs)")
                     }
                     let scaled = UIFontMetrics(forTextStyle: native).scaledValue(for: 100, compatibleWith: traits)
-                    metrics.append("\(Int(scaled.rounded()))/\(Int((100 * TextSizeSetting(size).scale(of: style)).rounded()))")
+                    let ourMetric = 100 * TextSizeSetting(size).metricScale(of: style)
+                    if abs(Double(scaled) - ourMetric) > 1 {
+                        differences.append("a metric of 100 for \(style) at \(size): \(ourMetric), UIKit \(scaled)")
+                    }
+                    metrics.append("\(Int(scaled.rounded()))/\(Int(ourMetric.rounded()))")
                 }
                 log("P160 UIFontMetrics/ScaledMetric of 100 at \(size): \(metrics.joined(separator: " "))")
             }
@@ -286,11 +290,13 @@ struct P160View: SwiftCrossUI.View {
         check(P160.sizes["plain"] == P160.sizes["large"], "plain text is not as at .large")
         check(width("plain") == width("fixed"), "body is not \(bodySize) points")
         check(width("small") < width("large"), "xSmall is not smaller")
-        check(Self.near(width("big"), width("large") * scale), "big text is \(text(width("big") / width("large"))) times, not \(text(scale))")
+        // AppKit spaces small letters wider, so the layout grows by less than the points: 2.05 at 2.35. / AppKit 的小字字距較寬，版面增幅小於點數：2.35 倍時為 2.05。
+        check(Self.near(width("big"), width("large") * scale, 0.15), "big text is \(text(width("big") / width("large"))) times, not \(text(scale))")
         check(Self.near(P160.ink("big"), P160.ink("large") * scale), "big text is drawn \(text(P160.ink("big") / P160.ink("large"))) times, not \(text(scale))")
         check(P160.sizes["capped"] == P160.sizes["large"], "a range did not cap the text")
         check(P160.sizes["fixed big"] == P160.sizes["fixed"], "fixed text moved")
-        check(Self.near(width("metric big"), 40 * scale), "ScaledMetric is \(text(width("metric big") / 40)) times, not \(text(scale))")
+        let metric = TextSizeSetting(.accessibility3).metricScale(of: .body)
+        check(abs(width("metric big") - 40 * metric) <= 1, "ScaledMetric is \(text(width("metric big") / 40)) times, not \(text(metric))")
         check(width("metric") == 40, "ScaledMetric is not 40")
         check(width("button big") > width("button") + 10, "the button's text did not grow")
         check(height("button big") > height("button") + 5, "the button did not grow")
@@ -341,6 +347,10 @@ struct P160View: SwiftCrossUI.View {
             finish(["no change of the text size arrived in 120 s"])
             return
         }
+        // The picture is of the last frame drawn; none is there between a change and the next frame. / 畫面取自最後畫出的一幀；在改變與下一幀之間沒有畫面。
+        let changed = Date()
+        _ = await wait(10) { P160.ink("plain") > 0 && P160.ink("fixed") > 0 }
+        P160.log("P160 DRAWN after \(text(Date().timeIntervalSince(changed) - 1.5)) s more")
         let scale = width("metric") / 40
         P160.log("P160 LIVE CHANGED to \(P160Seen.size.map { "\($0)" } ?? "?"), scale \(text(scale)): \(now()); drawn \(text(ink.0)) to \(text(P160.ink("plain")))")
         var failures: [String] = []
@@ -354,6 +364,8 @@ struct P160View: SwiftCrossUI.View {
         if P160.sizes["fixed"] != start["fixed"] { failures.append("fixed text moved") }
         if !Self.near(P160.ink("fixed"), ink.1, 0.03) { failures.append("fixed text is drawn \(text(P160.ink("fixed") / ink.1)) times") }
         // Android enlarges what is large already by less: at 1.5, 28 sp become about 29. / Android 對原本就大的字放大得較少：1.5 倍時 28 sp 約成為 29。
+        // Adwaita, WinUI and Android have a least height for a field, which larger text may still fit in. / Adwaita、WinUI 與 Android 的欄位有最小高度，較大的文字可能仍放得下。
+        if let field = start["field"]?.height, field < 26, height("field") < field + 2 { failures.append("the field did not grow") }
         for name in ["title", "caption", "button"] where grew(name) < (name == "title" ? 1.01 : 1.03) {
             failures.append("\(name) did not grow")
         }
@@ -369,7 +381,7 @@ struct P160View: SwiftCrossUI.View {
         let isBack = await wait(120) { names.allSatisfy { P160.sizes[$0] == start[$0] } && P160Seen.size == first }
         P160.log("P160 LIVE BACK: \(now())")
         finish(
-            isBack ? [] : ["it did not come back to its first size"],
+            isBack ? [] : ["it did not come back to its first size: \(names.filter { P160.sizes[$0] != start[$0] }.joined(separator: ", "))"],
             "live: the text grew \(text(scale)) times in place and came back")
     }
 }

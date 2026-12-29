@@ -101,7 +101,7 @@ extension View {
 
 /// The platform's search field; see ``View/searchable(text:placement:prompt:)``.
 /// 平台的搜尋欄位；見 ``View/searchable(text:placement:prompt:)``。
-struct SearchField: ElementaryView, View {
+struct SearchField: NativeTextField, View {
     /// Narrower than this, a field fills the space it is given.
     /// 比這更窄時，欄位填滿它得到的空間。
     static let compactWidth: Double = 480
@@ -136,9 +136,9 @@ struct SearchField: ElementaryView, View {
         )
     }
 
-    func commit<Backend: BaseAppBackend>(
+    func update<Backend: BaseAppBackend>(
         _ widget: Backend.Widget,
-        layout: ViewLayoutResult,
+        layout: ViewLayoutResult?,
         environment: EnvironmentValues,
         backend: Backend
     ) {
@@ -179,6 +179,6 @@ struct SearchField: ElementaryView, View {
                 backend.setContent(ofTextField: widget, to: content)
             }
         }
-        backend.setSize(of: widget, to: layout.size.vector)
+        if let layout { backend.setSize(of: widget, to: layout.size.vector) }
     }
 }
