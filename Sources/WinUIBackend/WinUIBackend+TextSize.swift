@@ -1,6 +1,6 @@
 import Dispatch
 @_spi(Backends) import SwiftCrossUI
-import UWP
+import WindowsFoundation
 import WinUI
 
 // XAML scales every text by the user's text scale factor, unless `IsTextScaleFactorEnabled` is false. SwiftUI scales text
@@ -12,16 +12,49 @@ import WinUI
 // 並在每個得到字型的區塊與控制項上關閉(`EnvironmentValues.apply(to:)`)。曲線是 XAML 自己的。XAML 不使用我們的字型所畫的部分(例如選單或日期選擇器的 flyout)仍由它自己縮放。
 extension WinUIBackend: BackendFeatures.TextSizeSettings {
     public var textSizeSetting: TextSizeSetting {
-        .windows(factor: UWP.UISettings().textScaleFactor)
+        WindowsTextSize.setting
     }
 
-    /// Calls `action` when the user changes Settings > Accessibility > Text size. The event comes on another thread.
-    /// 使用者改變「設定 > 協助工具 > 文字大小」時呼叫 `action`。事件在另一個執行緒上到達。
+    /// Calls `action` when the user changes Settings > Accessibility > Text size. The value is watched where Windows keeps
+    /// it, not through `UISettings.textScaleFactorChanged`: that event did not come in 40 s after the value changed
+    /// (P160, Windows Server 2025, run 52513555950), while a new `UISettings` had the new factor.
+    /// 使用者改變「設定 > 協助工具 > 文字大小」時呼叫 `action`。直接監看 Windows 存放它的地方，而不用 `UISettings.textScaleFactorChanged`:值改變後 40 秒內
+    /// 該事件都沒有到達(P160,Windows Server 2025,run 52513555950),而新建的 `UISettings` 已有新的倍率。
     func followTextSize(_ action: @escaping @Sendable @MainActor () -> Void) {
-        let settings = UWP.UISettings()
-        settings.textScaleFactorChanged.addHandler { _, _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { action() } }
+        let isFirst = textSizeAction == nil
+        textSizeAction = action
+        guard isFirst else { return }
+        // The backend lives as long as the process. / backend 與行程同壽。
+        WindowsTextSize.observe(context: Unmanaged.passRetained(self).toOpaque()) { context in
+            nonisolated(unsafe) let context = context
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let context else { return }
+                    Unmanaged<WinUIBackend>.fromOpaque(context).takeUnretainedValue().textSizeAction?()
+                }
+            }
         }
-        textSizeSettings = settings
+    }
+
+    /// The size of a text box that has not been rendered, whose `measure` gives nothing: 64 wide, and as high as its line
+    /// with the default theme's 10 + 1 of padding and border around it, 32 at least. (TextControlThemePadding is
+    /// 10,5,6,6 and TextControlBorderThemeThickness 1.)
+    /// 尚未繪製的文字框的尺寸，它的 `measure` 不給任何結果：寬 64,高為一行文字加上預設主題的內距與框線，至少 32。(TextControlThemePadding 為 10,5,6,6,TextControlBorderThemeThickness 為 1。)
+    static func unrenderedTextBoxSize(fontSize: Double) -> SIMD2<Int> {
+        let line = TextBlock()
+        line.text = "Ag"
+        line.fontSize = fontSize
+        line.isTextScaleFactorEnabled = false
+        return SIMD2(64, max(32, measure(line, proposedWidth: nil, proposedHeight: nil).y + 5 + 6 + 2))
+    }
+
+    /// Whether `block` drops a line when it gets `height`, its measured height without the fraction. At 125 % a line of 23
+    /// is 23.2 high once XAML rounds it to pixels, so three lines did not fit in 69 and the third became an ellipsis.
+    /// `block` 得到 `height`(去掉小數的量測高度)時是否會少一行。在 125 % 下,XAML 捨入到像素後 23 的行高為 23.2,三行放不進 69,第三行便成了省略號。
+    static func dropsLine(_ block: TextBlock, width: Float, height: Int) -> Bool {
+        let whole = Double(block.desiredSize.height)
+        guard whole > Double(height), whole > block.lineHeight * 1.5, block.lineHeight > 0 else { return false }
+        try? block.measure(.init(width: width, height: Float(height)))
+        return Double(block.desiredSize.height) < whole - block.lineHeight / 2
     }
 }

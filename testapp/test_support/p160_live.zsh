@@ -62,7 +62,7 @@ case "$platform" in
         [[ -S "$XDG_RUNTIME_DIR/p160" ]] || { print "::error::weston did not start"; cat "$out/weston.log"; exit 1; }
         size() { gsettings set org.gnome.desktop.interface text-scaling-factor "$([[ $1 == large ]] && print 1.5 || print 1.0)"; sleep 1; print "text-scaling-factor: $(gsettings get org.gnome.desktop.interface text-scaling-factor)"; }
         # What GTK makes of the setting, apart from the app. / 撇開 app,GTK 自己從設定得到什麼。
-        print '#include <gtk/gtk.h>
+        print -r -- '#include <gtk/gtk.h>
 int main(void) { int dpi = 0; gtk_init(); g_object_get(gtk_settings_get_default(), "gtk-xft-dpi", &dpi, NULL);
 printf("gtk %d.%d.%d on %s, backend %s, factor %f, gtk-xft-dpi %d\n", gtk_get_major_version(), gtk_get_minor_version(), gtk_get_micro_version(),
 G_OBJECT_TYPE_NAME(gdk_display_get_default()), G_OBJECT_TYPE_NAME(g_settings_backend_get_default()),

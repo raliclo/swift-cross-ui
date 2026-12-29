@@ -105,8 +105,8 @@ extension TextSizeSetting {
 #endif
 
 #if os(Windows)
-    /// The text size of Settings > Accessibility > Text size, for GtkBackend. WinUIBackend has `UISettings`.
-    /// 「設定 > 協助工具 > 文字大小」的設定，供 GtkBackend 使用。WinUIBackend 用 `UISettings`。
+    /// The text size of Settings > Accessibility > Text size, for GtkBackend and WinUIBackend.
+    /// 「設定 > 協助工具 > 文字大小」的設定，供 GtkBackend 與 WinUIBackend 使用。
     @_spi(Backends) public enum WindowsTextSize {
         public static var setting: TextSizeSetting {
             .windows(factor: Double(scui_text_scale_percent()) / 100)

@@ -441,8 +441,8 @@ public final class WinUIBackend:
     /// activity check is queued; see `checkActivity()`.
     /// 根環境上次回報的 app phase,以及是否已排了一次作用中狀態的檢查；見 `checkActivity()`。
     var reportedAppPhase: AppPhase?
-    /// Kept for its text size event; see `followTextSize(_:)`. / 為了它的文字大小事件而保留；見 `followTextSize(_:)`。
-    var textSizeSettings: UWP.UISettings?
+    /// Called when the text size changes; see `followTextSize(_:)`. / 文字大小改變時呼叫；見 `followTextSize(_:)`。
+    var textSizeAction: (@Sendable @MainActor () -> Void)?
     var activityCheckPending = false
     /// Set once the first window is activated; never reset. / 第一個視窗啟用時設定，之後不重設。
     var anyWindowHasBeenActive = false
@@ -1780,7 +1780,7 @@ extension WinUIBackend {
             // However, text fields return 0x0 before rendering so our adjustment
             // just has to be the entire size of the text field. I've currently just
             // hardcoded a value obtained from one of my example apps.
-            adjustment = SIMD2(64, 32)
+            adjustment = unrenderedTextBoxSize(fontSize: (widget as? WinUI.Control)?.fontSize ?? 14)
         } else if widget is CalendarView {
             if computedSize.width == 0 && computedSize.height == 0 {
                 // CalendarView can report 0x0 before its template has been rendered.
@@ -1909,7 +1909,7 @@ extension WinUIBackend {
         // 只進位兩者都沒好，多給一個 DIP 兩者都好了(2026-10-19)。
         return SIMD2(
             Int(computedSize.width.rounded(.up)) + 1,
-            Int(computedSize.height)
+            Int(computedSize.height) + (dropsLine(textBlock, width: allocation.width, height: Int(computedSize.height)) ? 1 : 0)
         )
     }
 

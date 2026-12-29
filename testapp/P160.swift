@@ -68,7 +68,7 @@ enum P160 {
             (0..<shot.height).contains { y in
                 guard let pixel = shot.pixel(x: x, y: y) else { return false }
                 return abs(Int(pixel.r) - Int(paper.r)) + abs(Int(pixel.g) - Int(paper.g))
-                    + abs(Int(pixel.b) - Int(paper.b)) + abs(Int(pixel.a) - Int(paper.a)) > 200
+                    + abs(Int(pixel.b) - Int(paper.b)) + abs(Int(pixel.a) - Int(paper.a)) > 60
             }
         }
         let columns = (0..<shot.width).filter(isInk)
@@ -219,7 +219,7 @@ struct P160View: SwiftCrossUI.View {
             P160Sample("caption", Text("Caption").font(.caption))
             P160Sample("button", Button("Button") {})
             P160Sample("field", TextField("Field", text: $field).frame(width: 200))
-            Text("The text size changes in the system's settings while this window is open, and every line here is laid out again.")
+            P160Sample("paragraph", Text("The text size changes in the system's settings while this window is open, and every line here is laid out again."))
         }
         .background(GeometryReader { proxy in P160Recorder(name: "all", size: proxy.size) })
     }
@@ -318,7 +318,7 @@ struct P160View: SwiftCrossUI.View {
 
     @MainActor
     func live() async {
-        let names = ["plain", "fixed", "metric", "title", "caption", "button", "field", "all"]
+        let names = ["plain", "fixed", "metric", "title", "caption", "button", "field", "paragraph", "all"]
         // `size` in here is that of the first body; the text on screen names the new one. / 這裡的 `size` 是第一次 body 的值。
         let start = P160.sizes
         let ink = (P160.ink("plain"), P160.ink("fixed"))
@@ -353,7 +353,12 @@ struct P160View: SwiftCrossUI.View {
         }
         if P160.sizes["fixed"] != start["fixed"] { failures.append("fixed text moved") }
         if !Self.near(P160.ink("fixed"), ink.1, 0.03) { failures.append("fixed text is drawn \(text(P160.ink("fixed") / ink.1)) times") }
-        for name in ["title", "caption", "button"] where grew(name) < 1.03 { failures.append("\(name) did not grow") }
+        // Android enlarges what is large already by less: at 1.5, 28 sp become about 29. / Android 對原本就大的字放大得較少：1.5 倍時 28 sp 約成為 29。
+        for name in ["title", "caption", "button"] where grew(name) < (name == "title" ? 1.01 : 1.03) {
+            failures.append("\(name) did not grow")
+        }
+        let paragraph = height("paragraph") / (start["paragraph"]?.height ?? 1)
+        if paragraph < scale * 0.97 { failures.append("the paragraph is \(text(paragraph)) times as high; are all its lines there?") }
         if height("all") < (start["all"]?.height ?? 0) + 20 { failures.append("the layout did not grow") }
         guard failures.isEmpty else {
             finish(failures)
