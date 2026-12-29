@@ -43,7 +43,14 @@ extension GtkBackend: BackendFeatures.TextSizeSettings {
         textSize.last = .inEffect(for: self)
         #if os(macOS)
             applyTextSizeToGTK()
-            textSize.system.observe { [weak self] in self?.recheckTextSize() }
+            // This comes from the main dispatch queue, which runs inside GLib's poll: what GTK then queues on the same thread
+            // does not wake it, and no frame was drawn until something else did (P160, 10 s and more). So the work goes to
+            // GLib's own loop, which is woken for it.
+            // 這是從 main dispatch queue 來的，而它在 GLib 的 poll 之內執行:GTK 此時在同一執行緒排入的工作不會喚醒 poll,於是在別的事情喚醒它之前都沒有畫出任何一幀(P160,超過 10 秒)。因此把工作交給 GLib 自己的迴圈，並喚醒它。
+            textSize.system.observe { [weak self] in
+                self?.runInMainThread { [weak self] in self?.recheckTextSize() }
+                g_main_context_wakeup(nil)
+            }
         #elseif os(Windows)
             applyTextSizeToGTK()
             // The backend lives as long as the process. / backend 與行程同壽。

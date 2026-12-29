@@ -89,6 +89,22 @@ extension DynamicTypeSize {
         return (size.points / base.points, size.leading / base.leading)
     }
 
+    /// Where `UIFontMetrics` does not go by the leading in Apple's table: measured on iOS 27.1 (P160, 2026-12-29), as a
+    /// leading over that of ``large``. / `UIFontMetrics` 不依照 Apple 表格行高之處：在 iOS 27.1 上量得(P160,2026-12-29),以行高除以 ``large`` 的行高表示。
+    func uiFontMetricsScale(of style: Font.TextStyle) -> Double? {
+        switch (style, self) {
+            case (.title, .xLarge): 36.0 / 34
+            case (.title, .xxLarge): 38.0 / 34
+            case (.title, .accessibility4): 61.0 / 34
+            case (.headline, .accessibility4): 51.0 / 22
+            case (.subheadline, .xxxLarge): 26.0 / 20
+            case (.subheadline, .accessibility2): 36.0 / 20
+            case (.caption, .accessibility1): 27.0 / 16
+            case (.caption2, .accessibility2): 29.0 / 13
+            default: nil
+        }
+    }
+
     /// The size whose body text is nearest to `scale` times the default. / 內文最接近預設值 `scale` 倍的尺寸。
     init(nearestToBodyScale scale: Double) {
         self = .large
@@ -161,14 +177,15 @@ public struct TextSizeSetting: Hashable, Sendable {
     /// growth and not the points', as UIKit's `UIFontMetrics` has it (P160 compares all of them on iOS).
     /// 以 `style` 為準的 ``ScaledMetric`` 比預設值大多少。依級數時取行高而非點數的增幅，與 UIKit 的 `UIFontMetrics` 相同(P160 在 iOS 上逐一比對)。
     public func metricScale(of style: Font.TextStyle) -> Double {
-        scales == nil ? dynamicTypeSize.scale(of: style).leading : scale(of: style)
+        guard scales == nil else { return scale(of: style) }
+        return dynamicTypeSize.uiFontMetricsScale(of: style) ?? dynamicTypeSize.scale(of: style).leading
     }
 
     /// `resolved` at this text size. / 此文字大小下的 `resolved`。
     func applied(to resolved: Font.TextStyle.Resolved, of style: Font.TextStyle) -> Font.TextStyle.Resolved {
         guard self != .standard else { return resolved }
         let scale = scale(of: style)
-        let leading = metricScale(of: style)
+        let leading = scales == nil ? dynamicTypeSize.scale(of: style).leading : scale
         var resolved = resolved
         // Apple's sizes are whole points; dividing first would leave 27.999999999999996. / Apple 的尺寸是整數點；先除再乘會留下 27.999999999999996。
         resolved.pointSize = Self.withoutNoise(resolved.pointSize * scale)

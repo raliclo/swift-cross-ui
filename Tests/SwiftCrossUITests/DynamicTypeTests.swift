@@ -160,6 +160,7 @@ struct DynamicTypeTests {
     func metricScale() {
         #expect(TextSizeSetting(.accessibility5).metricScale(of: .body) == 62.0 / 22)
         #expect(TextSizeSetting(.xSmall).metricScale(of: .body) == 19.0 / 22)
+        #expect(TextSizeSetting(.accessibility4).metricScale(of: .headline) == 51.0 / 22)
         #expect(TextSizeSetting.standard.metricScale(of: .body) == 1)
         let windows = TextSizeSetting.windows(factor: 1.5)
         #expect(windows.metricScale(of: .body) == windows.scale(of: .body))
