@@ -38,6 +38,8 @@ enum P155 {
     static let title = "P155 Handoff"
     static let reading = "dev.swiftcrossui.testapp.p155.reading"
     static let other = "dev.swiftcrossui.testapp.p155.other"
+    /// Starts the app without an activity (p155_ios.zsh). / 不帶活動啟動 app(p155_ios.zsh)。
+    static let start = URL(string: "scui-testapp://start")!
     /// Whole seconds: a page was opened then. / 整秒：當時開啟了這一頁。
     static let opened = Date(timeIntervalSince1970: 1_798_000_000)
 
@@ -271,8 +273,8 @@ struct P155View: View {
             native.webpageURL = activity.webpageURL
             native.targetContentIdentifier = activity.targetContentIdentifier
             return [
-                // The action file opens it (`openurl`): iOS asks the user before an app may open its own link, and on a phone
-                // it activates no second scene. / 由動作檔開啟(`openurl`):app 開啟自己的連結之前,iOS 會先詢問使用者；手機上也不會啟用第二個 scene。
+                // Only when a URL started the app (p155_ios.zsh), which then opens the link too: iOS asks the user before an app may
+                // open its own link, and a phone activates no second scene. / 只在 app 由 URL 啟動時(p155_ios.zsh);連結也由它開啟:app 開啟自己的連結之前,iOS 會先詢問使用者，而手機不會啟用第二個 scene。
                 ("the link, opened from outside while the app runs", {}),
                 (
                     "UISceneDelegate.scene(_:continue:), as iOS calls it",
@@ -283,7 +285,8 @@ struct P155View: View {
                         delegate.scene?(scene, continue: native)
                     }
                 ),
-            ]
+            ].filter { heard.urls.contains(P155.start) || !$0.name.hasPrefix("the link") }
+
         #elseif os(Android)
             // Several test apps have this scheme here; p155_android.zsh sends intents to this one.
             // 這裡有好幾支測試 app 使用這個 scheme;p155_android.zsh 會把 intent 送給這一支。
@@ -365,7 +368,8 @@ struct P155View: View {
             if self.page != 7, P155.mode != "wrong" { failures.append("\(way.name): the view shows page \(self.page)") }
         }
         if heard.byOther != 0 { failures.append("the view of another type heard \(heard.byOther)") }
-        if !heard.urls.isEmpty { failures.append("onOpenURL got \(heard.urls)") }
+        let urls = heard.urls.filter { $0 != P155.start }
+        if !urls.isEmpty { failures.append("onOpenURL got \(urls)") }
 
         // 4. / 4。
         isReading = false
