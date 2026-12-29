@@ -130,7 +130,7 @@ final class P155Heard: SwiftCrossUI.ObservableObject {  // qualified: AppKit bri
 }
 
 struct P155View: View {
-    @Environment(\.openURL) var openURL
+    // How the app reaches the share sheet, for `-p155 share`. / app 如何開啟分享表單，供 `-p155 share` 使用。
     @Environment(\.share) var share
 
     @State var page = 1
@@ -271,22 +271,24 @@ struct P155View: View {
             native.webpageURL = activity.webpageURL
             native.targetContentIdentifier = activity.targetContentIdentifier
             return [
-                ("openURL with the link, through iOS", { openURL(link) }),
+                // The action file opens it (`openurl`): iOS asks the user before an app may open its own link, and on a phone
+                // it activates no second scene. / 由動作檔開啟(`openurl`):app 開啟自己的連結之前,iOS 會先詢問使用者；手機上也不會啟用第二個 scene。
+                ("the link, opened from outside while the app runs", {}),
                 (
-                    "a scene session activation with the NSUserActivity, through iOS",
+                    "UISceneDelegate.scene(_:continue:), as iOS calls it",
                     {
-                        guard let session = UIApplication.shared.connectedScenes.first?.session else {
-                            throw P155Error("no scene")
-                        }
-                        nonisolated(unsafe) let failed: (any Error) -> Void = { P155.log("P155 activation: \($0)") }
-                        UIApplication.shared.requestSceneSessionActivation(
-                            session, userActivity: native, options: nil, errorHandler: failed)
+                        guard let scene = UIApplication.shared.connectedScenes.first, let delegate = scene.delegate,
+                            delegate.responds(to: #selector(UISceneDelegate.scene(_:continue:)))
+                        else { throw P155Error("no scene delegate that continues an activity") }
+                        delegate.scene?(scene, continue: native)
                     }
                 ),
             ]
         #elseif os(Android)
             // Several test apps have this scheme here; p155_android.zsh sends intents to this one.
             // 這裡有好幾支測試 app 使用這個 scheme;p155_android.zsh 會把 intent 送給這一支。
+            // It is read here only to check that it can be; Android itself brings it there.
+            // 這裡只讀取它以確認讀得到；由 Android 自己帶來的情況在那裡檢查。
             return [
                 (
                     "the link, read by the app itself",
@@ -352,8 +354,8 @@ struct P155View: View {
             self.page = 1
             heard.activities = []
             do { try way.bring() } catch { failures.append("\(way.name): \(error)") }
-            guard await wait(25, { !heard.activities.isEmpty }) else {
-                failures.append("\(way.name): no activity in 25 s")
+            guard await wait(60, { !heard.activities.isEmpty }) else {
+                failures.append("\(way.name): no activity in 60 s")
                 continue
             }
             try? await Task.sleep(nanoseconds: 1_000_000_000)

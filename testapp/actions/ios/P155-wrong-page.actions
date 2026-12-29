@@ -3,4 +3,6 @@ action,x,y,origin,button,key,micros,note,platform
 # other files means that the content was compared. / P155 在 ios 上，必須失敗的執行：預期第 7 頁時送入第 8 頁。本檔預期的就是 FAIL,所以其他檔案的 PASS 表示內容確實經過比較。
 # launch-args: -p155 wrong
 # expect: log-contains page is 8
-sleep,,,,,,26000000,let the app finish,ios
+sleep,,,,,,15000000,let the app advertise and turn to page 7; it then waits for the link,ios
+openurl,,,,,scui-testapp://continue-user-activity/dev.swiftcrossui.testapp.p155.reading?a=eyJ0IjoiZGV2LnN3aWZ0Y3Jvc3N1aS50ZXN0YXBwLnAxNTUucmVhZGluZyIsIm4iOiJQMTU1IHBhZ2UgNyBcdTdiMmMgNyBcdTk4MDEiLCJpIjp7InBhZ2UiOnsiaW50Ijo4fSwiem9vbSI6eyJkb3VibGUiOjEuNX0sImlzTmlnaHQiOnsiYm9vbCI6dHJ1ZX0sIm1hcmsiOnsic3RyaW5nIjoiYS9iICYgYz89JSsifSwib3BlbmVkIjp7ImRhdGUiOjE3OTgwMDAwMDB9LCJub3RlcyI6eyJhcnJheSI6W3siaW50IjoxfSx7ImludCI6Mn0seyJpbnQiOjN9XX19LCJ3IjoiaHR0cHM6Ly9leGFtcGxlLmNvbS9wMTU1LzciLCJjIjoicDE1NS1ib29rIn0,0,the activity's link while the app runs,ios
+sleep,,,,,,12000000,let the app go on with it and finish,ios
