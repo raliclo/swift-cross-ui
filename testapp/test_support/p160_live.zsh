@@ -119,6 +119,7 @@ start live live
 if expect "live: it is up" 'P160 LIVE READY' 60; then
     shot "$out/$name-live-1-before.png"
     size large
+    [[ $platform == macos ]] && { sleep 5; sample $pid 2 -file "$out/$name-live-sample.txt" > /dev/null 2>&1; }  # what it does then / 它此時在做什麼
     expect "live: the text grew" 'P160 (LIVE GREW|FAIL)' 40
     shot "$out/$name-live-2-large.png"
     size default

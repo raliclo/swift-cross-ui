@@ -1,3 +1,6 @@
+#if canImport(CGtk)
+    import CGtk
+#endif
 import DefaultBackend
 import Foundation
 @_spi(Backends) import SwiftCrossUI
@@ -93,6 +96,14 @@ enum P160 {
         return Double(shot.height - 1 - (last ?? 0)) * size.height / Double(shot.height)
     }
 
+    /// Why there may be nothing to read of a sample. / 樣本可能讀不到內容的原因。
+    @MainActor static var states: [String: @MainActor () -> String] = [:]
+    @MainActor
+    static func state(_ name: String) -> String {
+        let shot = takes[name]?()
+        return "\(shot.map { "\($0.width)x\($0.height), ink \(ink(name))" } ?? "no picture"), \(states[name]?() ?? "")"
+    }
+
     /// Where the core's sizes differ from UIKit's; empty on other platforms. / core 的尺寸與 UIKit 不同之處；其他平台為空。
     @MainActor
     static func differencesFromUIKit() -> [String] {
@@ -168,6 +179,14 @@ struct P160Sample<Content: SwiftCrossUI.View>: SwiftCrossUI.View {
             content.inspect(.afterUpdate) { (widget: DefaultBackend.Widget) in
                 guard let backend = backend as? DefaultBackend else { return }
                 P160.takes[name] = { backend.snapshotWidget(widget) }
+                #if canImport(CGtk)
+                    P160.states[name] = {
+                        let pointer = widget.widgetPointer
+                        let clock = gtk_widget_get_frame_clock(pointer)
+                        return "mapped \(gtk_widget_get_mapped(pointer)), frame \(clock.map { gdk_frame_clock_get_frame_counter($0) } ?? -1), "
+                            + "\(gtk_widget_get_width(pointer))x\(gtk_widget_get_height(pointer)), bodies \(P160Seen.bodies)"
+                    }
+                #endif
             }
         #endif
     }
@@ -366,7 +385,12 @@ struct P160View: SwiftCrossUI.View {
         }
         // The picture is of the last frame drawn; none is there between a change and the next frame. / 畫面取自最後畫出的一幀；在改變與下一幀之間沒有畫面。
         let changed = Date()
-        _ = await wait(10) { P160.ink("plain") > 0 && P160.ink("fixed") > 0 }
+        var polls = 0
+        _ = await wait(10) {
+            if polls % 8 == 0 { P160.log("P160 LIVE PICTURE: \(P160.state("plain")); fixed: \(P160.state("fixed"))") }
+            polls += 1
+            return P160.ink("plain") > 0 && P160.ink("fixed") > 0
+        }
         P160.log("P160 DRAWN after \(text(Date().timeIntervalSince(changed) - 1.5)) s more")
         let scale = width("metric") / 40
         P160.log("P160 LIVE CHANGED to \(P160Seen.size.map { "\($0)" } ?? "?"), scale \(text(scale)): \(now()); drawn \(text(ink.0)) to \(text(P160.ink("plain")))")
@@ -409,10 +433,10 @@ struct P160View: SwiftCrossUI.View {
 /// The text size the last body saw. / 最近一次 body 看到的文字大小。
 @MainActor
 enum P160Seen {
-    static var size: DynamicTypeSize?
+    static var size: DynamicTypeSize?, bodies = 0
 
     static func note(_ seen: DynamicTypeSize) -> String {
-        size = seen
+        (size, bodies) = (seen, bodies + 1)
         return "\(seen)"
     }
 }
