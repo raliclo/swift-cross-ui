@@ -1,0 +1,32 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Windows with GTK: L1 is held below L2 in the list. L2 has moved up and L1 is at the pointer.
+# P159,Windows with GTK:清單中的 L1 停在 L2 之下。L2 已上移,L1 位於指標處。
+# launch-args: -p159 lists-held
+# expect: log-contains P159 scene lists-held
+mouseup,313,481,client,left,,,the file before never let go,windows
+sleep,,,,,,2500000,let P159 lay out,windows
+move,213,79,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,213,79,client,left,,,L1 to below L2,windows
+sleep,,,,,,60000,,windows
+move,213,86,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,93,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,101,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,108,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,116,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,123,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,130,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,138,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,145,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,153,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,2000000,never let go: the screenshot shows the drag,windows

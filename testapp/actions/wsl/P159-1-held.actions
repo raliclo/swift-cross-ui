@@ -1,0 +1,31 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Linux with GTK: A1 is held below A3. A2 and A3 have moved up, the gap is empty and A1 is at the pointer.
+# P159,Linux with GTK:A1 停在 A3 之下。A2 與 A3 已上移,空位是空的,A1 位於指標處。
+# launch-args: -p159 held
+# expect: log-contains P159 scene held
+sleep,,,,,,2500000,let P159 lay out,gtk
+move,75,28,,,,,,gtk
+sleep,,,,,,200000,,gtk
+mousedown,75,28,,left,,,A1 to below A3,gtk
+sleep,,,,,,60000,,gtk
+move,75,40,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,53,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,66,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,79,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,92,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,105,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,118,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,131,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,144,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,157,,,,,,gtk
+sleep,,,,,,40000,,gtk
+sleep,,,,,,2000000,never let go: the screenshot shows the drag,gtk

@@ -1,0 +1,82 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Android: the control: the drags of file 3 with isEnabled false. The check must fail, with no move reported.
+# P159,Android:對照組:isEnabled 為 false 時做檔案 3 的拖動。檢查必須失敗,且沒有任何移動被回報。
+# launch-args: -p159 off
+# expect: log-contains P159 FAIL (events []; data A1 A2 A3 A4 | B1)
+sleep,,,,,,2500000,let P159 lay out,android
+mousedown,75,79,,left,,,A1 to below A3,android
+sleep,,,,,,800000,held until the item is lifted,android
+move,75,91,,,,,,android
+sleep,,,,,,40000,,android
+move,75,104,,,,,,android
+sleep,,,,,,40000,,android
+move,75,117,,,,,,android
+sleep,,,,,,40000,,android
+move,75,130,,,,,,android
+sleep,,,,,,40000,,android
+move,75,143,,,,,,android
+sleep,,,,,,40000,,android
+move,75,156,,,,,,android
+sleep,,,,,,40000,,android
+move,75,169,,,,,,android
+sleep,,,,,,40000,,android
+move,75,182,,,,,,android
+sleep,,,,,,40000,,android
+move,75,195,,,,,,android
+sleep,,,,,,40000,,android
+move,75,208,,,,,,android
+sleep,,,,,,40000,,android
+sleep,,,,,,400000,the others make room,android
+mouseup,75,208,,left,,,,android
+sleep,,,,,,1000000,,android
+mousedown,75,79,,left,,,A2 to below B1 in the other column,android
+sleep,,,,,,800000,held until the item is lifted,android
+move,92,80,,,,,,android
+sleep,,,,,,40000,,android
+move,109,82,,,,,,android
+sleep,,,,,,40000,,android
+move,126,84,,,,,,android
+sleep,,,,,,40000,,android
+move,143,85,,,,,,android
+sleep,,,,,,40000,,android
+move,160,87,,,,,,android
+sleep,,,,,,40000,,android
+move,177,89,,,,,,android
+sleep,,,,,,40000,,android
+move,194,90,,,,,,android
+sleep,,,,,,40000,,android
+move,211,92,,,,,,android
+sleep,,,,,,40000,,android
+move,228,94,,,,,,android
+sleep,,,,,,40000,,android
+move,245,96,,,,,,android
+sleep,,,,,,40000,,android
+sleep,,,,,,400000,the others make room,android
+mouseup,245,96,,left,,,,android
+sleep,,,,,,1000000,,android
+mousedown,75,79,,left,,,A3: a swipe that was not held first,android
+sleep,,,,,,60000,,android
+move,75,91,,,,,,android
+sleep,,,,,,40000,,android
+move,75,103,,,,,,android
+sleep,,,,,,40000,,android
+move,75,115,,,,,,android
+sleep,,,,,,40000,,android
+move,75,127,,,,,,android
+sleep,,,,,,40000,,android
+move,75,140,,,,,,android
+sleep,,,,,,40000,,android
+move,75,152,,,,,,android
+sleep,,,,,,40000,,android
+move,75,164,,,,,,android
+sleep,,,,,,40000,,android
+move,75,176,,,,,,android
+sleep,,,,,,40000,,android
+move,75,188,,,,,,android
+sleep,,,,,,40000,,android
+move,75,201,,,,,,android
+sleep,,,,,,40000,,android
+mouseup,75,201,,left,,,,android
+sleep,,,,,,1000000,,android
+click,160,413,,left,,,Check,android
+sleep,,,,,,1500000,let the verdict show,android

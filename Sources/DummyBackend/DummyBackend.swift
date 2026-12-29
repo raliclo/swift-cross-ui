@@ -386,6 +386,9 @@ public final class DummyBackend:
     /// 通知呼叫的紀錄;見 DummyBackend+Notifications.swift。
     public let notificationState = DummyNotificationState()
 
+    /// Where ``originInWindow(ofWidget:)`` starts to search. / ``originInWindow(ofWidget:)`` 開始尋找之處。
+    public weak var geometryRoot: Widget?
+
     public init() {}
 }
 

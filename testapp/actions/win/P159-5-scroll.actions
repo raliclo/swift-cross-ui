@@ -1,0 +1,35 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Windows with WinUI: a ScrollView scrolls to its end under a drag held at its edge.
+# P159,Windows with WinUI:拖動停在 ScrollView 的邊緣時,它會捲到底。
+# launch-args: -p159 scroll
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,windows
+move,150,28,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,150,28,client,left,,,S1 to the lower edge: the view scrolls to its end,windows
+sleep,,,,,,60000,,windows
+move,150,52,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,150,76,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,150,100,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,150,124,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,150,149,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,150,173,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,150,197,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,150,221,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,150,245,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,150,270,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,3500000,stay at the edge,windows
+mouseup,150,270,client,left,,,,windows
+sleep,,,,,,1000000,,windows
+click,160,302,client,left,,,Check,windows
+sleep,,,,,,1500000,let the verdict show,windows

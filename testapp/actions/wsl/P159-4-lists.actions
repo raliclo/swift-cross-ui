@@ -1,0 +1,91 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Linux with GTK: onMove and reorderable() in two lists; the first scrolls to its end under a drag held at its edge.
+# P159,Linux with GTK:兩個清單中的 onMove 與 reorderable();拖動停在第一個清單的邊緣時,它會捲到底。
+# launch-args: -p159 lists
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,gtk
+move,200,28,,,,,,gtk
+sleep,,,,,,200000,,gtk
+mousedown,200,28,,left,,,L1 to below L2,gtk
+sleep,,,,,,60000,,gtk
+move,200,35,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,42,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,50,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,57,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,65,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,72,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,79,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,87,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,94,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,102,,,,,,gtk
+sleep,,,,,,40000,,gtk
+sleep,,,,,,400000,the others make room,gtk
+mouseup,200,102,,left,,,,gtk
+sleep,,,,,,1000000,,gtk
+move,200,28,,,,,,gtk
+sleep,,,,,,200000,,gtk
+mousedown,200,28,,left,,,L2 to the lower edge: the list scrolls to its end,gtk
+sleep,,,,,,60000,,gtk
+move,200,44,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,60,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,76,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,92,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,109,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,125,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,141,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,157,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,173,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,190,,,,,,gtk
+sleep,,,,,,40000,,gtk
+sleep,,,,,,3500000,stay at the edge,gtk
+mouseup,200,190,,left,,,,gtk
+sleep,,,,,,1000000,,gtk
+move,200,228,,,,,,gtk
+sleep,,,,,,200000,,gtk
+mousedown,200,228,,left,,,R1 to below R2,gtk
+sleep,,,,,,60000,,gtk
+move,200,235,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,242,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,250,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,257,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,265,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,272,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,279,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,287,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,294,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,200,302,,,,,,gtk
+sleep,,,,,,40000,,gtk
+sleep,,,,,,400000,the others make room,gtk
+mouseup,200,302,,left,,,,gtk
+sleep,,,,,,1000000,,gtk
+click,200,340,,left,,,a click still selects R3,gtk
+sleep,,,,,,1000000,,gtk
+click,160,402,,left,,,Check,gtk
+sleep,,,,,,1500000,let the verdict show,gtk

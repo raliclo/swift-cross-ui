@@ -1,0 +1,35 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Windows with GTK: a ScrollView scrolls to its end under a drag held at its edge.
+# P159,Windows with GTK:拖動停在 ScrollView 的邊緣時,它會捲到底。
+# launch-args: -p159 scroll
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,windows
+move,163,79,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,163,79,client,left,,,S1 to the lower edge: the view scrolls to its end,windows
+sleep,,,,,,60000,,windows
+move,163,103,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,163,127,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,163,151,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,163,175,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,163,200,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,163,224,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,163,248,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,163,272,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,163,296,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,163,321,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,3500000,stay at the edge,windows
+mouseup,163,321,client,left,,,,windows
+sleep,,,,,,1000000,,windows
+click,173,353,client,left,,,Check,windows
+sleep,,,,,,1500000,let the verdict show,windows

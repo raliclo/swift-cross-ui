@@ -1,0 +1,29 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Android: A1 is held below A3. A2 and A3 have moved up, the gap is empty and A1 is at the pointer.
+# P159,Android:A1 停在 A3 之下。A2 與 A3 已上移,空位是空的,A1 位於指標處。
+# launch-args: -p159 held
+# expect: log-contains P159 scene held
+sleep,,,,,,2500000,let P159 lay out,android
+mousedown,75,79,,left,,,A1 to below A3,android
+sleep,,,,,,800000,held until the item is lifted,android
+move,75,91,,,,,,android
+sleep,,,,,,40000,,android
+move,75,104,,,,,,android
+sleep,,,,,,40000,,android
+move,75,117,,,,,,android
+sleep,,,,,,40000,,android
+move,75,130,,,,,,android
+sleep,,,,,,40000,,android
+move,75,143,,,,,,android
+sleep,,,,,,40000,,android
+move,75,156,,,,,,android
+sleep,,,,,,40000,,android
+move,75,169,,,,,,android
+sleep,,,,,,40000,,android
+move,75,182,,,,,,android
+sleep,,,,,,40000,,android
+move,75,195,,,,,,android
+sleep,,,,,,40000,,android
+move,75,208,,,,,,android
+sleep,,,,,,40000,,android
+sleep,,,,,,2000000,never let go: the screenshot shows the drag,android

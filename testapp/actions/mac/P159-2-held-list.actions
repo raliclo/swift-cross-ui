@@ -1,0 +1,32 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on macOS with AppKit: L1 is held below L2 in the list. L2 has moved up and L1 is at the pointer.
+# P159,macOS with AppKit:清單中的 L1 停在 L2 之下。L2 已上移,L1 位於指標處。
+# launch-args: -p159 lists-held
+# expect: log-contains P159 scene lists-held
+mouseup,300,458,frame,left,,,the file before never let go,macos
+sleep,,,,,,2500000,let P159 lay out,macos
+move,200,54,frame,,,,,macos
+sleep,,,,,,200000,,macos
+mousedown,200,54,frame,left,,,L1 to below L2,macos
+sleep,,,,,,60000,,macos
+move,200,61,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,68,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,75,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,82,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,89,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,96,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,103,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,110,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,117,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,124,frame,,,,,macos
+sleep,,,,,,40000,,macos
+sleep,,,,,,2000000,never let go: the screenshot shows the drag,macos

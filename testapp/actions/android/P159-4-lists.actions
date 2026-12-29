@@ -1,0 +1,85 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Android: onMove and reorderable() in two lists; the first scrolls to its end under a drag held at its edge.
+# P159,Android:兩個清單中的 onMove 與 reorderable();拖動停在第一個清單的邊緣時,它會捲到底。
+# launch-args: -p159 lists
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,android
+mousedown,200,77,,left,,,L1 to below L2,android
+sleep,,,,,,800000,held until the item is lifted,android
+move,200,84,,,,,,android
+sleep,,,,,,40000,,android
+move,200,91,,,,,,android
+sleep,,,,,,40000,,android
+move,200,98,,,,,,android
+sleep,,,,,,40000,,android
+move,200,105,,,,,,android
+sleep,,,,,,40000,,android
+move,200,112,,,,,,android
+sleep,,,,,,40000,,android
+move,200,119,,,,,,android
+sleep,,,,,,40000,,android
+move,200,126,,,,,,android
+sleep,,,,,,40000,,android
+move,200,133,,,,,,android
+sleep,,,,,,40000,,android
+move,200,140,,,,,,android
+sleep,,,,,,40000,,android
+move,200,147,,,,,,android
+sleep,,,,,,40000,,android
+sleep,,,,,,400000,the others make room,android
+mouseup,200,147,,left,,,,android
+sleep,,,,,,1000000,,android
+mousedown,200,77,,left,,,L2 to the lower edge: the list scrolls to its end,android
+sleep,,,,,,800000,held until the item is lifted,android
+move,200,93,,,,,,android
+sleep,,,,,,40000,,android
+move,200,109,,,,,,android
+sleep,,,,,,40000,,android
+move,200,126,,,,,,android
+sleep,,,,,,40000,,android
+move,200,142,,,,,,android
+sleep,,,,,,40000,,android
+move,200,159,,,,,,android
+sleep,,,,,,40000,,android
+move,200,175,,,,,,android
+sleep,,,,,,40000,,android
+move,200,191,,,,,,android
+sleep,,,,,,40000,,android
+move,200,208,,,,,,android
+sleep,,,,,,40000,,android
+move,200,224,,,,,,android
+sleep,,,,,,40000,,android
+move,200,241,,,,,,android
+sleep,,,,,,40000,,android
+sleep,,,,,,3500000,stay at the edge,android
+mouseup,200,241,,left,,,,android
+sleep,,,,,,1000000,,android
+mousedown,200,277,,left,,,R1 to below R2,android
+sleep,,,,,,800000,held until the item is lifted,android
+move,200,284,,,,,,android
+sleep,,,,,,40000,,android
+move,200,291,,,,,,android
+sleep,,,,,,40000,,android
+move,200,298,,,,,,android
+sleep,,,,,,40000,,android
+move,200,305,,,,,,android
+sleep,,,,,,40000,,android
+move,200,312,,,,,,android
+sleep,,,,,,40000,,android
+move,200,319,,,,,,android
+sleep,,,,,,40000,,android
+move,200,326,,,,,,android
+sleep,,,,,,40000,,android
+move,200,333,,,,,,android
+sleep,,,,,,40000,,android
+move,200,340,,,,,,android
+sleep,,,,,,40000,,android
+move,200,347,,,,,,android
+sleep,,,,,,40000,,android
+sleep,,,,,,400000,the others make room,android
+mouseup,200,347,,left,,,,android
+sleep,,,,,,1000000,,android
+click,200,381,,left,,,a click still selects R3,android
+sleep,,,,,,1000000,,android
+click,160,453,,left,,,Check,android
+sleep,,,,,,1500000,let the verdict show,android

@@ -1,0 +1,8 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on iOS: L1 is held below L2 in the list. L2 has moved up and L1 is at the pointer.
+# P159,iOS:清單中的 L1 停在 L2 之下。L2 已上移,L1 位於指標處。
+# launch-args: -p159 lists-held
+# expect: log-contains P159 midway shown L2 L1 L3 L4 data L1 L2 L3 L4
+sleep,,,,,,2500000,let P159 lay out,ios
+mousedown,200,125,client,left,,,L1 to below L2,ios
+mouseup,200,195,client,left,hold 2,800000,the app reads its window meanwhile,ios

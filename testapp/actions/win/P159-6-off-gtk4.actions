@@ -1,0 +1,91 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Windows with GTK: the control: the drags of file 3 with isEnabled false. The check must fail, with no move reported.
+# P159,Windows with GTK:對照組:isEnabled 為 false 時做檔案 3 的拖動。檢查必須失敗,且沒有任何移動被回報。
+# launch-args: -p159 off
+# expect: log-contains P159 FAIL (events []; data A1 A2 A3 A4 | B1)
+sleep,,,,,,2500000,let P159 lay out,windows
+move,88,79,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,88,79,client,left,,,A1 to below A3,windows
+sleep,,,,,,60000,,windows
+move,88,91,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,104,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,117,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,130,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,143,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,156,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,169,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,182,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,195,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,208,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,400000,the others make room,windows
+mouseup,88,208,client,left,,,,windows
+sleep,,,,,,1000000,,windows
+move,88,79,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,88,79,client,left,,,A2 to below B1 in the other column,windows
+sleep,,,,,,60000,,windows
+move,105,80,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,122,82,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,139,84,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,156,85,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,173,87,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,190,89,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,207,90,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,224,92,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,241,94,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,258,96,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,400000,the others make room,windows
+mouseup,258,96,client,left,,,,windows
+sleep,,,,,,1000000,,windows
+move,88,79,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,88,79,client,left,,,A3: taken back with Escape,windows
+sleep,,,,,,60000,,windows
+move,88,91,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,103,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,115,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,127,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,140,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,152,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,164,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,176,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,188,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,88,201,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,400000,,windows
+key,,,,,escape,,back to where it was,windows
+sleep,,,,,,400000,,windows
+mouseup,88,201,client,left,,,,windows
+sleep,,,,,,1000000,,windows
+click,173,413,client,left,,,Check,windows
+sleep,,,,,,1500000,let the verdict show,windows

@@ -1,0 +1,35 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on macOS with GTK: a ScrollView scrolls to its end under a drag held at its edge.
+# P159,macOS with GTK:拖動停在 ScrollView 的邊緣時,它會捲到底。
+# launch-args: -p159 scroll
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,macos
+move,150,56,frame,,,,,macos
+sleep,,,,,,200000,,macos
+mousedown,150,56,frame,left,,,S1 to the lower edge: the view scrolls to its end,macos
+sleep,,,,,,60000,,macos
+move,150,80,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,150,104,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,150,128,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,150,152,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,150,177,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,150,201,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,150,225,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,150,249,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,150,273,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,150,298,frame,,,,,macos
+sleep,,,,,,40000,,macos
+sleep,,,,,,3500000,stay at the edge,macos
+mouseup,150,298,frame,left,,,,macos
+sleep,,,,,,1000000,,macos
+click,160,330,frame,left,,,Check,macos
+sleep,,,,,,1500000,let the verdict show,macos

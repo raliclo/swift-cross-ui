@@ -1,0 +1,35 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Linux with GTK: a ScrollView scrolls to its end under a drag held at its edge.
+# P159,Linux with GTK:拖動停在 ScrollView 的邊緣時,它會捲到底。
+# launch-args: -p159 scroll
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,gtk
+move,150,28,,,,,,gtk
+sleep,,,,,,200000,,gtk
+mousedown,150,28,,left,,,S1 to the lower edge: the view scrolls to its end,gtk
+sleep,,,,,,60000,,gtk
+move,150,52,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,150,76,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,150,100,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,150,124,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,150,149,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,150,173,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,150,197,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,150,221,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,150,245,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,150,270,,,,,,gtk
+sleep,,,,,,40000,,gtk
+sleep,,,,,,3500000,stay at the edge,gtk
+mouseup,150,270,,left,,,,gtk
+sleep,,,,,,1000000,,gtk
+click,160,302,,left,,,Check,gtk
+sleep,,,,,,1500000,let the verdict show,gtk

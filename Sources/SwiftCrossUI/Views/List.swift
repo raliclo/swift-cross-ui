@@ -9,9 +9,21 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
     /// The current selection, if any.
     var selection: Binding<SelectionValue?>
     var rowContent: (Int) -> RowView
-    var associatedSelectionValue: (Int) -> SelectionValue
+    /// What selecting a row sets; `nil` when rows cannot be selected. / 選取某列時所設定的值；列不可選取時為 `nil`。
+    var associatedSelectionValue: (Int) -> SelectionValue?
+    /// What tells the rows apart. / 用來區別各列的值。
+    var rowID: (Int) -> AnyHashable
     var find: (SelectionValue) -> Int?
     var rowCount: Int
+    /// Set when the content is a ``DynamicViewContent`` whose rows can be dragged.
+    /// 當內容是各列可被拖動的 ``DynamicViewContent`` 時設定。
+    var reordering: Reordering?
+
+    struct Reordering {
+        var collectionID: AnyHashable?
+        var hasMoveModifier: Bool
+        var move: ((IndexSet, Int) -> Void)?
+    }
 
     /// Creates a list view.
     ///
@@ -131,6 +143,9 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
         associatedSelectionValue = { index in
             id(data[index])
         }
+        rowID = { index in
+            AnyHashable(id(data[index]))
+        }
         find = { selection in
             data.firstIndex { item in
                 id(item) == selection
@@ -152,7 +167,15 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
         _ children: Children,
         backend: Backend
     ) -> Backend.Widget {
-        backend.createSelectableListView()
+        let list = backend.createSelectableListView()
+        guard reordering?.hasMoveModifier == true,
+            let made = ReorderHosting.make(around: list, backend: backend)
+        else { return list }
+        let reordering = ListReordering()
+        reordering.host = made.host
+        children.reordering = reordering
+        children.listWidget = AnyWidget(list)
+        return made.widget
     }
 
     func computeLayout<Backend: BaseAppBackend>(
@@ -171,6 +194,8 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
         // 的原因。在兩條路徑之前就在此遮蔽，使節點建立與排版時看到同一個值——建立時看到 `false`、
         // 排版時看到 `true` 的列會被重建。
         let environment = environment.with(\.isListRowContent, true)
+        let widget: Backend.Widget = children.listWidget?.into() ?? widget
+        let arrangement = prepareReordering(children, environment: environment, backend: backend)
         // Padding that the backend could not remove (some frameworks have a small
         // constant amount of required padding within each row).
         let baseRowPadding = backend.baseItemPadding(ofSelectableListView: widget)
@@ -231,14 +256,17 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
             /// 建立(或重用)一列，並回傳它的 widget 與高度。
             @MainActor
             func buildRow(_ index: Int) -> (widget: AnyWidget, height: Int)? {
-                guard index >= 0, index < rowCount else { return nil }
+                guard index >= 0, index < arrangement.displayedCount else { return nil }
+                guard case .item(let row) = arrangement.entry(at: index) else {
+                    return buildGap(at: index)
+                }
                 var rowEnvironment = environment
                 // Native row requests are committed immediately, not cached size probes.
                 rowEnvironment.allowLayoutCaching = false
-                let rowView = padded(rowContent(index))
+                let rowView = padded(rowContent(row))
                 // The row's node is the one built for this element, wherever
                 // it was shown before. 這一列的節點是為這個元素建立的那一個，不論它之前顯示在哪裡。
-                let key = AnyHashable(associatedSelectionValue(index))
+                let key = rowID(row)
                 children.place(key, at: index)
                 let isNewNode = children.lazyNodes[key] == nil
                 let node: AnyViewGraphNode<PaddingModifierView<RowView>>
@@ -308,6 +336,31 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
                 }
                 return (widget, height)
             }
+            /// The empty row where the lifted one would land. / 被拿起的列會落下之處的空列。
+            @MainActor
+            func buildGap(at index: Int) -> (widget: AnyWidget, height: Int)? {
+                guard let reordering = children.reordering else { return nil }
+                children.vacate(index)
+                let gap: Backend.Widget
+                if let made = reordering.gapWidget {
+                    gap = made.into()
+                } else {
+                    gap = backend.createContainer()
+                    backend.show(widget: gap)
+                    reordering.gapWidget = AnyWidget(gap)
+                }
+                let padding = baseRowPadding.axisTotals.y
+                let height = max(1, LayoutSystem.roundSize(Double(reordering.gapHeight) - padding))
+                backend.setSize(
+                    of: gap,
+                    to: SIMD2(
+                        LayoutSystem.roundSize(children.committedRowWidth ?? proposedRowWidth ?? 1),
+                        height
+                    )
+                )
+                return (AnyWidget(gap), LayoutSystem.roundSize(Double(height) + padding))
+            }
+
 
             func install<B: BackendFeatures.LazyListRows>(_ lazy: B) {
                 let listView = widget as! B.Widget
@@ -357,13 +410,13 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
                 // 留著它們，直到造訪了夠多其他列為止。
                 if !children.lazyNodes.isEmpty {
                     children.retainLazyRows(
-                        present: Set((0..<rowCount).map { AnyHashable(associatedSelectionValue($0)) })
+                        present: Set((0..<rowCount).map(rowID))
                     )
                 }
 
                 lazy.setLazyRows(
                     ofSelectableListView: listView,
-                    count: rowCount,
+                    count: arrangement.displayedCount,
                     estimatedRowHeight: max(
                         minimumRowSize.y,
                         LazyRowEstimate.height(from: children.lazyHeights)
@@ -427,6 +480,9 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
             )
         }
 
+        if reordering?.collectionID != nil, environment.reorderController != nil {
+            logger.warnOnce("\(type(of: backend)) doesn't support reordering list rows; they can't be dragged")
+        }
         let rowViews = (0..<rowCount).map(rowContent).map(padded)
 
         if rowCount > children.nodes.count {
@@ -520,6 +576,8 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
         environment: EnvironmentValues,
         backend: Backend
     ) {
+        let outerWidget = widget
+        let widget: Backend.Widget = children.listWidget?.into() ?? widget
         let baseRowPadding = backend.baseItemPadding(ofSelectableListView: widget)
         let verticalBasePadding = baseRowPadding.axisTotals.y
 
@@ -538,14 +596,27 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
             // 在安裝執行之前設定，讓列以提交的寬度建立，即使 provider 來自未被提交的那一趟。
             children.committedRowWidth = committedWidth
             children.pendingLazyInstall?()
+            let arrangement = children.reordering?.arrangement ?? ReorderArrangement(count: rowCount)
+            // The index a row is shown at, which during a reordering drag is not its index
+            // in the data. / 某列被顯示的索引；在重新排序的拖動期間，它不是資料中的索引。
+            func shownSelection() -> Int? {
+                selection.wrappedValue.flatMap { find($0) }
+                    .flatMap { arrangement.displayedIndex(ofItem: $0) }
+            }
+            func dataIndex(ofShown shown: Int) -> Int? {
+                guard shown >= 0, shown < arrangement.displayedCount,
+                    case .item(let row) = arrangement.entry(at: shown), row < rowCount
+                else { return nil }
+                return row
+            }
             children.pendingLazyInstall = nil
             if let swipeBackend = backend as? any BackendFeatures.ListSwipeActions {
                 func setProvider<B: BackendFeatures.ListSwipeActions>(_ backend: B) {
                     backend.setSwipeActionsProvider(
                         ofSelectableListView: widget as! B.Widget
                     ) { [weak children] row, edge in
-                        guard let children, row >= 0, row < rowCount else { return nil }
-                        let key = AnyHashable(associatedSelectionValue(row))
+                        guard let children, let row = dataIndex(ofShown: row) else { return nil }
+                        let key = rowID(row)
                         return SwipeActionsConfiguration(
                             children.swipeActionGroups[key] ?? [],
                             edge: edge
@@ -571,11 +642,16 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
                 if children?.closeSwipedRows() == true {
                     backend.setSelectedItem(
                         ofSelectableListView: widget,
-                        toItemAt: selection.wrappedValue.flatMap { find($0) }
+                        toItemAt: shownSelection()
                     )
                     return
                 }
-                let chosen = associatedSelectionValue(selectedIndex)
+                guard let row = dataIndex(ofShown: selectedIndex),
+                    let chosen = associatedSelectionValue(row)
+                else {
+                    backend.setSelectedItem(ofSelectableListView: widget, toItemAt: shownSelection())
+                    return
+                }
                 selection.wrappedValue = chosen
                 // In a NavigationSplitView column, a chosen row moves a compact window to the
                 // next column; Back clears it again. / 在 NavigationSplitView 的欄裡，選中的列會讓
@@ -587,7 +663,16 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
             backend.updateSelectableListView(widget, environment: environment)
             backend.setSelectedItem(
                 ofSelectableListView: widget,
-                toItemAt: selection.wrappedValue.flatMap { find($0) }
+                toItemAt: shownSelection()
+            )
+            commitReordering(
+                outerWidget,
+                list: widget,
+                children: children,
+                size: layout.size.vector,
+                rowPadding: baseRowPadding,
+                environment: environment,
+                backend: backend
             )
             return
         }
@@ -625,7 +710,10 @@ public struct List<SelectionValue: Hashable, RowView: View>: TypeSafeView, View 
 
         backend.setSize(of: widget, to: layout.size.vector)
         backend.setSelectionHandler(forSelectableListView: widget) { selectedIndex in
-            let chosen = associatedSelectionValue(selectedIndex)
+            guard let chosen = associatedSelectionValue(selectedIndex) else {
+                backend.setSelectedItem(ofSelectableListView: widget, toItemAt: nil)
+                return
+            }
             selection.wrappedValue = chosen
             // In a NavigationSplitView column, a chosen row moves a compact window to the
             // next column; Back clears it again. / 在 NavigationSplitView 的欄裡，選中的列會讓
@@ -709,6 +797,11 @@ class ListViewChildren<RowView: View>: ViewGraphNodeChildren {
     /// Every row, when the backend takes them all at once.
     /// 當 backend 一次收下全部時，這裡是每一列。
     var nodes: [AnyViewGraphNode<RowView>]
+    /// The native list, when it is inside the target of a reordering drag, and what the drag
+    /// needs. / 當原生清單位於重新排序拖動的目標之內時，即為該清單;以及該拖動所需的東西。
+    var listWidget: AnyWidget?
+    var reordering: ListReordering?
+
 
     /// Rows built on demand, keyed by the id of the element each one shows,
     /// when the backend asks for them one at a time. Keyed by id rather than
@@ -875,6 +968,12 @@ class ListViewChildren<RowView: View>: ViewGraphNodeChildren {
         lazyKeyAtIndex[index] = key
         lazyIndexOfKey[key] = index
     }
+    /// The row at `index` is not one of the data any more. / 位於 `index` 的列不再是資料中的列。
+    func vacate(_ index: Int) {
+        guard let key = lazyKeyAtIndex.removeValue(forKey: index) else { return }
+        if lazyIndexOfKey[key] == index { lazyIndexOfKey[key] = nil }
+    }
+
 
     /// The backend unbound the row at `index`.
     ///
@@ -906,6 +1005,9 @@ class ListViewChildren<RowView: View>: ViewGraphNodeChildren {
     }
 
     private func forgetLazyRow(_ key: AnyHashable) {
+        // A lifted row is out of the list and still keeps its state.
+        // 被拿起的列不在清單中，但仍保有它的狀態。
+        guard reordering?.liftedID != key else { return }
         lazyNodes[key] = nil
         swipeHosts[key] = nil
         swipeActionGroups[key] = nil

@@ -1,0 +1,32 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Windows with WinUI: L1 is held below L2 in the list. L2 has moved up and L1 is at the pointer.
+# P159,Windows with WinUI:清單中的 L1 停在 L2 之下。L2 已上移,L1 位於指標處。
+# launch-args: -p159 lists-held
+# expect: log-contains P159 scene lists-held
+mouseup,300,430,client,left,,,the file before never let go,windows
+sleep,,,,,,2500000,let P159 lay out,windows
+move,200,28,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,200,28,client,left,,,L1 to below L2,windows
+sleep,,,,,,60000,,windows
+move,200,35,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,200,42,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,200,50,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,200,57,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,200,65,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,200,72,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,200,79,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,200,87,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,200,94,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,200,102,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,2000000,never let go: the screenshot shows the drag,windows

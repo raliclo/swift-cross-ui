@@ -121,22 +121,48 @@ extension WinUIBackend: BackendFeatures.LazyListRows {
         // content with the provider's widget -- it exists so the panel knows how
         // many rows there are and can size the scrollbar.
         //
-        // Rebuilt each call rather than diffed. A list whose count changed would
-        // otherwise keep stale trailing indices, and the cost is `count`
-        // appends of a boxed Int, which is bounded and one-time.
+        // Only the end is changed. Clearing the items instead scrolled the list back to the top
+        // and left its rows empty until WinUI prepared new containers, on every update of the
+        // view around it.
         //
         // item source 是 `count` 個輕量的索引值。WinUI 對它虛擬化:它持有全部 `count` 個(一個 boxed
         // Int 只有幾個位元組),但只為可見的那些實體化容器。所攜帶的值永遠不會被顯示——下方那個 update
         // callback 會把容器的內容換成 provider 的 widget——它存在只是為了讓面板知道共有幾列、好為捲軸定尺寸。
         //
-        // 每次呼叫都重建,而非做差異更新。否則一個列數改變了的清單會留著陳舊的尾端索引;而其代價是
-        // `count` 次「append 一個 boxed Int」,那是有上限且一次性的。
-        listView.items.clear()
-        if count > 0 {
-            for index in 0..<count {
-                listView.items.append(Int32(index))
-            }
+        // 只改動尾端。若改為清空各項目，清單會捲回頂端，且各列在 WinUI 準備好新容器之前都是空的——其外圍的 view 每次更新都會如此。
+        while listView.items.count > count {
+            listView.items.removeAtEnd()
         }
+        for index in listView.items.count..<max(count, listView.items.count) {
+            listView.items.append(Int32(index))
+        }
+        Self.refreshRealizedRows(of: listView, count: count)
+    }
+
+    /// Shows the provider's rows in the containers that already have one. A row follows its
+    /// element, so it may be in another container now, and XAML refuses an element that has a
+    /// parent: every container that changes lets go of its row first.
+    /// 在已有列的容器中顯示 provider 的各列。列跟著它的元素走，所以可能正在另一個容器中，而 XAML 會拒絕已有父層的元素：每個要改變的容器都先放開
+    /// 自己的列。
+    @MainActor
+    private static func refreshRealizedRows(of listView: CustomListView, count: Int) {
+        guard let provider = listView.lazyProvider else { return }
+        listView.realizedLazyRows = listView.realizedLazyRows.filter { $0 < count }
+        var changed: [(container: WinUI.ContentControl, row: WinUI.FrameworkElement?)] = []
+        for index in listView.realizedLazyRows.sorted() {
+            guard
+                let container = (try? listView.containerFromIndex(Int32(index)))
+                    as? WinUI.ContentControl
+            else {
+                listView.realizedLazyRows.remove(index)
+                continue
+            }
+            let row = provider(index)?.widget
+            if let shown = container.content as? WinUI.FrameworkElement, shown === row { continue }
+            changed.append((container, row))
+        }
+        for change in changed { change.container.content = nil }
+        for change in changed { change.container.content = change.row }
     }
 
     /// Subscribes `ContainerContentChanging`, at most once per list.
@@ -180,6 +206,7 @@ extension WinUIBackend: BackendFeatures.LazyListRows {
             if args.inRecycleQueue {
                 args.itemContainer?.content = nil
                 let index = Int(args.itemIndex)
+                listView.realizedLazyRows.remove(index)
                 WinUIBackend.traceLazyRow("recycle index=\(index)")
                 guard index >= 0, !WinUIBackend.lazyReleaseSuppressed else { return }
                 listView.lazyRowReleaseHandler?(index)
@@ -240,6 +267,7 @@ extension WinUIBackend: BackendFeatures.LazyListRows {
         // `ListViewItem` 的,而那些沒有 template。
         container.contentTemplate = nil
         container.content = row.widget
+        listView.realizedLazyRows.insert(index)
         container.horizontalContentAlignment = .left
         if let row = container as? WinUI.ListViewItem {
             listView.styleRow(row)

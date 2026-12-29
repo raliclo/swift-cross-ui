@@ -1,0 +1,91 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Windows with GTK: onMove and reorderable() in two lists; the first scrolls to its end under a drag held at its edge.
+# P159,Windows with GTK:兩個清單中的 onMove 與 reorderable();拖動停在第一個清單的邊緣時,它會捲到底。
+# launch-args: -p159 lists
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,windows
+move,213,79,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,213,79,client,left,,,L1 to below L2,windows
+sleep,,,,,,60000,,windows
+move,213,86,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,93,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,101,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,108,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,116,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,123,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,130,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,138,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,145,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,153,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,400000,the others make room,windows
+mouseup,213,153,client,left,,,,windows
+sleep,,,,,,1000000,,windows
+move,213,79,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,213,79,client,left,,,L2 to the lower edge: the list scrolls to its end,windows
+sleep,,,,,,60000,,windows
+move,213,95,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,111,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,127,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,143,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,160,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,176,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,192,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,208,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,224,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,241,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,3500000,stay at the edge,windows
+mouseup,213,241,client,left,,,,windows
+sleep,,,,,,1000000,,windows
+move,213,279,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,213,279,client,left,,,R1 to below R2,windows
+sleep,,,,,,60000,,windows
+move,213,286,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,293,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,301,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,308,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,316,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,323,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,330,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,338,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,345,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,213,353,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,400000,the others make room,windows
+mouseup,213,353,client,left,,,,windows
+sleep,,,,,,1000000,,windows
+click,213,391,client,left,,,a click still selects R3,windows
+sleep,,,,,,1000000,,windows
+click,173,453,client,left,,,Check,windows
+sleep,,,,,,1500000,let the verdict show,windows

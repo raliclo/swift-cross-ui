@@ -1,0 +1,31 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Windows with WinUI: A1 is held below A3. A2 and A3 have moved up, the gap is empty and A1 is at the pointer.
+# P159,Windows with WinUI:A1 停在 A3 之下。A2 與 A3 已上移,空位是空的,A1 位於指標處。
+# launch-args: -p159 held
+# expect: log-contains P159 scene held
+sleep,,,,,,2500000,let P159 lay out,windows
+move,75,28,client,,,,,windows
+sleep,,,,,,200000,,windows
+mousedown,75,28,client,left,,,A1 to below A3,windows
+sleep,,,,,,60000,,windows
+move,75,40,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,75,53,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,75,66,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,75,79,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,75,92,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,75,105,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,75,118,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,75,131,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,75,144,client,,,,,windows
+sleep,,,,,,40000,,windows
+move,75,157,client,,,,,windows
+sleep,,,,,,40000,,windows
+sleep,,,,,,2000000,never let go: the screenshot shows the drag,windows

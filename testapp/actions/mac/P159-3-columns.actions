@@ -1,0 +1,91 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on macOS with AppKit: A1 moves within its column, A2 goes to the other one, and Escape takes a third drag back.
+# P159,macOS with AppKit:A1 在自己的欄中移動,A2 移到另一欄,Escape 取消第三次拖動。
+# expect: log-contains P159 PASS
+mouseup,300,458,frame,left,,,the file before never let go,macos
+sleep,,,,,,2500000,let P159 lay out,macos
+move,75,56,frame,,,,,macos
+sleep,,,,,,200000,,macos
+mousedown,75,56,frame,left,,,A1 to below A3,macos
+sleep,,,,,,60000,,macos
+move,75,68,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,81,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,94,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,107,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,120,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,133,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,146,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,159,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,172,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,185,frame,,,,,macos
+sleep,,,,,,40000,,macos
+sleep,,,,,,400000,the others make room,macos
+mouseup,75,185,frame,left,,,,macos
+sleep,,,,,,1000000,,macos
+move,75,56,frame,,,,,macos
+sleep,,,,,,200000,,macos
+mousedown,75,56,frame,left,,,A2 to below B1 in the other column,macos
+sleep,,,,,,60000,,macos
+move,92,57,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,109,59,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,126,61,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,143,62,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,160,64,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,177,66,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,194,67,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,211,69,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,228,71,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,245,73,frame,,,,,macos
+sleep,,,,,,40000,,macos
+sleep,,,,,,400000,the others make room,macos
+mouseup,245,73,frame,left,,,,macos
+sleep,,,,,,1000000,,macos
+move,75,56,frame,,,,,macos
+sleep,,,,,,200000,,macos
+mousedown,75,56,frame,left,,,A3: taken back with Escape,macos
+sleep,,,,,,60000,,macos
+move,75,68,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,80,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,92,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,104,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,117,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,129,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,141,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,153,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,165,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,75,178,frame,,,,,macos
+sleep,,,,,,40000,,macos
+sleep,,,,,,400000,,macos
+key,,,,,escape,,back to where it was,macos
+sleep,,,,,,400000,,macos
+mouseup,75,178,frame,left,,,,macos
+sleep,,,,,,1000000,,macos
+click,160,390,frame,left,,,Check,macos
+sleep,,,,,,1500000,let the verdict show,macos

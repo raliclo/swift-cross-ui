@@ -1,0 +1,91 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on macOS with GTK: onMove and reorderable() in two lists; the first scrolls to its end under a drag held at its edge.
+# P159,macOS with GTK:兩個清單中的 onMove 與 reorderable();拖動停在第一個清單的邊緣時,它會捲到底。
+# launch-args: -p159 lists
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,macos
+move,200,56,frame,,,,,macos
+sleep,,,,,,200000,,macos
+mousedown,200,56,frame,left,,,L1 to below L2,macos
+sleep,,,,,,60000,,macos
+move,200,63,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,70,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,78,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,85,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,93,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,100,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,107,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,115,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,122,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,130,frame,,,,,macos
+sleep,,,,,,40000,,macos
+sleep,,,,,,400000,the others make room,macos
+mouseup,200,130,frame,left,,,,macos
+sleep,,,,,,1000000,,macos
+move,200,56,frame,,,,,macos
+sleep,,,,,,200000,,macos
+mousedown,200,56,frame,left,,,L2 to the lower edge: the list scrolls to its end,macos
+sleep,,,,,,60000,,macos
+move,200,72,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,88,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,104,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,120,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,137,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,153,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,169,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,185,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,201,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,218,frame,,,,,macos
+sleep,,,,,,40000,,macos
+sleep,,,,,,3500000,stay at the edge,macos
+mouseup,200,218,frame,left,,,,macos
+sleep,,,,,,1000000,,macos
+move,200,256,frame,,,,,macos
+sleep,,,,,,200000,,macos
+mousedown,200,256,frame,left,,,R1 to below R2,macos
+sleep,,,,,,60000,,macos
+move,200,263,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,270,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,278,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,285,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,293,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,300,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,307,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,315,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,322,frame,,,,,macos
+sleep,,,,,,40000,,macos
+move,200,330,frame,,,,,macos
+sleep,,,,,,40000,,macos
+sleep,,,,,,400000,the others make room,macos
+mouseup,200,330,frame,left,,,,macos
+sleep,,,,,,1000000,,macos
+click,200,368,frame,left,,,a click still selects R3,macos
+sleep,,,,,,1000000,,macos
+click,160,430,frame,left,,,Check,macos
+sleep,,,,,,1500000,let the verdict show,macos

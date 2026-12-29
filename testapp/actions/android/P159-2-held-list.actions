@@ -1,0 +1,29 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Android: L1 is held below L2 in the list. L2 has moved up and L1 is at the pointer.
+# P159,Android:清單中的 L1 停在 L2 之下。L2 已上移,L1 位於指標處。
+# launch-args: -p159 lists-held
+# expect: log-contains P159 scene lists-held
+sleep,,,,,,2500000,let P159 lay out,android
+mousedown,200,77,,left,,,L1 to below L2,android
+sleep,,,,,,800000,held until the item is lifted,android
+move,200,84,,,,,,android
+sleep,,,,,,40000,,android
+move,200,91,,,,,,android
+sleep,,,,,,40000,,android
+move,200,98,,,,,,android
+sleep,,,,,,40000,,android
+move,200,105,,,,,,android
+sleep,,,,,,40000,,android
+move,200,112,,,,,,android
+sleep,,,,,,40000,,android
+move,200,119,,,,,,android
+sleep,,,,,,40000,,android
+move,200,126,,,,,,android
+sleep,,,,,,40000,,android
+move,200,133,,,,,,android
+sleep,,,,,,40000,,android
+move,200,140,,,,,,android
+sleep,,,,,,40000,,android
+move,200,147,,,,,,android
+sleep,,,,,,40000,,android
+sleep,,,,,,2000000,never let go: the screenshot shows the drag,android

@@ -1,0 +1,8 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on iOS: A1 is held below A3. A2 and A3 have moved up, the gap is empty and A1 is at the pointer.
+# P159,iOS:A1 停在 A3 之下。A2 與 A3 已上移,空位是空的,A1 位於指標處。
+# launch-args: -p159 held
+# expect: log-contains P159 midway shown A2 A3 A1 A4 data A1 A2 A3 A4
+sleep,,,,,,2500000,let P159 lay out,ios
+mousedown,75,127,client,left,,,A1 to below A3,ios
+mouseup,75,256,client,left,hold 2,800000,the app reads its window meanwhile,ios

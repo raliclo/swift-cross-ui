@@ -473,11 +473,16 @@ final class ActionFileUITests: XCTestCase {
                         // dragged at the default speed did nothing to a window.
                         // mouseup 列上的 `micros` 是移動前要按住多久，拖曳會放慢。iPadOS 只有在按住之後
                         // 才開始移動或調整視窗;0.1 秒的按壓以預設速度拖曳，對視窗毫無作用。
+                        // `hold S` in the key column stays S seconds at the end, for a drag
+                        // that scrolls while it is held at an edge (P159).
+                        // key 欄的 `hold S` 在終點停留 S 秒，供停在邊緣時會捲動的拖曳使用(P159)。
+                        let words = action.key.split(separator: " ")
+                        let hold = words.first == "hold" && words.count > 1 ? Double(words[1]) ?? 0.3 : 0.3
                         start.press(
                             forDuration: action.microseconds / 1_000_000,
                             thenDragTo: target,
                             withVelocity: 300,
-                            thenHoldForDuration: 0.3
+                            thenHoldForDuration: hold
                         )
                         dragStart = nil
                     } else if let start = dragStart {

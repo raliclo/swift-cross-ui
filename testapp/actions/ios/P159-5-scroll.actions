@@ -1,0 +1,11 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on iOS: a ScrollView scrolls to its end under a drag held at its edge.
+# P159,iOS:拖動停在 ScrollView 的邊緣時,它會捲到底。
+# launch-args: -p159 scroll
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,ios
+mousedown,150,127,client,left,,,S1 to the lower edge: the view scrolls to its end,ios
+mouseup,150,369,client,left,hold 3.5,800000,stay at the edge,ios
+sleep,,,,,,1000000,,ios
+click,160,401,client,left,,,Check,ios
+sleep,,,,,,1500000,let the verdict show,ios

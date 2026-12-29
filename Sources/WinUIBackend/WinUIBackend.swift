@@ -2112,6 +2112,9 @@ extension WinUIBackend {
         /// 由 `setLazyRows` 設定。存在時,清單走 lazy 路徑:其內容逐可見列從這裡取得、而非取自一個
         /// eager 陣列,選取也改以索引定址、而不是把 `ListViewItem` 實例留在 `currentItems` 裡。
         var lazyProvider: ((Int) -> (widget: WinUI.FrameworkElement, height: Int)?)?
+        /// The rows whose containers show one of the provider's widgets.
+        /// 容器正顯示 provider 之 widget 的各列。
+        var realizedLazyRows: Set<Int> = []
 
         /// The `ContainerContentChanging` handler is attached at most once.
         /// Re-attaching on every `setLazyRows` would fire the provider N times

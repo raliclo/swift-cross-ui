@@ -172,6 +172,8 @@ extension ForEach: TypeSafeView, View where Child: View {
         environment: EnvironmentValues,
         backend: Backend
     ) -> ViewLayoutResult {
+        let environment = prepareReordering(children, environment: environment)
+
         func insertChild(_ child: Backend.Widget, atIndex index: Int) {
             children.queuedChanges.append(.insertChild(AnyWidget(child), index))
         }
@@ -323,6 +325,11 @@ extension ForEach: TypeSafeView, View where Child: View {
             children.layoutableChildren = zip(children.nodes, elements).map { (node, element) in
                 LayoutSystem.LayoutableChild(node) { child(element) }
             }
+        }
+        if let reordering = children.reordering, children.nodes.count == elements.count {
+            children.layoutableChildren = reordering.arranged(
+                children.nodes.isEmpty ? [] : children.layoutableChildren
+            )
         }
 
         // Before the overlap branch, and for the same reason it exists: a
@@ -507,6 +514,10 @@ extension ForEach: TypeSafeView, View where Child: View {
         environment: EnvironmentValues,
         backend: Backend
     ) {
+        let reordering = children.reordering
+        let rearranges = reordering?.needsRearranging(hasChanges: !children.queuedChanges.isEmpty) == true
+        if rearranges { reordering?.restore(widget, backend: backend) }
+
         // Departures go in front of the ones already committed, in container
         // order; the layout queued them from the highest index down.
         // 離場依容器順序放在已 commit 的離場之前;排版是從最高索引往下排入佇列的。
@@ -529,12 +540,34 @@ extension ForEach: TypeSafeView, View where Child: View {
             }
         }
         children.queuedChanges = []
+        if rearranges {
+            reordering?.rearrange(
+                widget,
+                widget: { TransitionLookup.outerWidget(of: children.nodes[$0]) },
+                backend: backend
+            )
+        }
         children.departing.commit(departures)
-        children.departing.liveCount = children.nodes.count
+        children.departing.liveCount = reordering?.arrangement.displayedCount ?? children.nodes.count
         children.departing.removeChild = { index in
             backend.remove(childAt: index, from: widget)
         }
         children.hasCommitted = true
+
+        reordering?.beginPlacing()
+        defer {
+            reordering?.endPlacing(
+                widget,
+                size: layout.size.vector,
+                widget: { [weak children] id in
+                    guard let children, let id = id.base as? ID,
+                        let index = children.identifierMap[id]
+                    else { return nil }
+                    return children.nodes[index].widget
+                },
+                backend: backend
+            )
+        }
 
         // The commit half of the overlap branch in `computeLayout`. Both are
         // needed: computing an overlap layout and then committing a stack one
@@ -614,6 +647,30 @@ extension ForEach: TypeSafeView, View where Child: View {
         // commit 之後保留 `layoutableChildren`。父層發現這個 view 已經是它提議的尺寸時，會沒有排版就再 commit 一次;
         // 清單若已清空，要重新分配空間的 stack 就會拿舊快取的索引去取它而中止(WinUI 上以 SCUI_P41_LOCALE=en_US
         // 啟動的 P41,2026-12-24)。`computeLayout` 每次都會重建它。
+    }
+
+    /// Takes the collection of ``DynamicViewContent/reorderable()`` out of the environment,
+    /// so that a `ForEach` inside a row is not one too, and gets its arrangement ready.
+    /// 把 ``DynamicViewContent/reorderable()`` 的集合從環境中取出，讓列中的 `ForEach` 不會也成為一個，並準備好它的排列。
+    @MainActor
+    private func prepareReordering(
+        _ children: Children,
+        environment: EnvironmentValues
+    ) -> EnvironmentValues {
+        guard let idKeyPath, let collectionID = environment.reorderableCollection?.id,
+            let controller = environment.reorderController
+        else {
+            children.reordering?.update(controller: nil, collectionID: "", ids: elements.map { _ in 0 })
+            return environment
+        }
+        let reordering = children.reordering ?? ReorderableItems()
+        children.reordering = reordering
+        reordering.update(
+            controller: controller,
+            collectionID: collectionID,
+            ids: elements.map { AnyHashable($0[keyPath: idKeyPath]) }
+        )
+        return environment.with(\.reorderableCollection, nil)
     }
 }
 
@@ -704,6 +761,9 @@ class ForEachViewChildren<
     /// Children created before the first commit appear, they are not inserted.
     /// 第一次 commit 之前建立的子元件是出現，而不是插入。
     var hasCommitted = false
+    /// Set once the items can be dragged; see ``DynamicViewContent/reorderable()``.
+    /// 項目可被拖動之後設定;見 ``DynamicViewContent/reorderable()``。
+    var reordering: ReorderableItems?
 
     /// A cache of the view's children, used when the ForEach's element
     /// identifiers haven't changed since the previous layout computation.

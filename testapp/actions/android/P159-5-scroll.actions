@@ -1,0 +1,33 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Android: a ScrollView scrolls to its end under a drag held at its edge.
+# P159,Android:拖動停在 ScrollView 的邊緣時,它會捲到底。
+# launch-args: -p159 scroll
+# expect: log-contains P159 PASS
+sleep,,,,,,2500000,let P159 lay out,android
+mousedown,150,79,,left,,,S1 to the lower edge: the view scrolls to its end,android
+sleep,,,,,,800000,held until the item is lifted,android
+move,150,103,,,,,,android
+sleep,,,,,,40000,,android
+move,150,127,,,,,,android
+sleep,,,,,,40000,,android
+move,150,151,,,,,,android
+sleep,,,,,,40000,,android
+move,150,175,,,,,,android
+sleep,,,,,,40000,,android
+move,150,200,,,,,,android
+sleep,,,,,,40000,,android
+move,150,224,,,,,,android
+sleep,,,,,,40000,,android
+move,150,248,,,,,,android
+sleep,,,,,,40000,,android
+move,150,272,,,,,,android
+sleep,,,,,,40000,,android
+move,150,296,,,,,,android
+sleep,,,,,,40000,,android
+move,150,321,,,,,,android
+sleep,,,,,,40000,,android
+sleep,,,,,,3500000,stay at the edge,android
+mouseup,150,321,,left,,,,android
+sleep,,,,,,1000000,,android
+click,160,353,,left,,,Check,android
+sleep,,,,,,1500000,let the verdict show,android

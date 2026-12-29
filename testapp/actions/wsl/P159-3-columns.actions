@@ -1,0 +1,91 @@
+action,x,y,origin,button,key,micros,note,platform
+# P159 on Linux with GTK: A1 moves within its column, A2 goes to the other one, and Escape takes a third drag back.
+# P159,Linux with GTK:A1 在自己的欄中移動,A2 移到另一欄,Escape 取消第三次拖動。
+# expect: log-contains P159 PASS
+mouseup,300,430,,left,,,the file before never let go,gtk
+sleep,,,,,,2500000,let P159 lay out,gtk
+move,75,28,,,,,,gtk
+sleep,,,,,,200000,,gtk
+mousedown,75,28,,left,,,A1 to below A3,gtk
+sleep,,,,,,60000,,gtk
+move,75,40,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,53,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,66,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,79,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,92,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,105,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,118,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,131,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,144,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,157,,,,,,gtk
+sleep,,,,,,40000,,gtk
+sleep,,,,,,400000,the others make room,gtk
+mouseup,75,157,,left,,,,gtk
+sleep,,,,,,1000000,,gtk
+move,75,28,,,,,,gtk
+sleep,,,,,,200000,,gtk
+mousedown,75,28,,left,,,A2 to below B1 in the other column,gtk
+sleep,,,,,,60000,,gtk
+move,92,29,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,109,31,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,126,33,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,143,34,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,160,36,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,177,38,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,194,39,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,211,41,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,228,43,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,245,45,,,,,,gtk
+sleep,,,,,,40000,,gtk
+sleep,,,,,,400000,the others make room,gtk
+mouseup,245,45,,left,,,,gtk
+sleep,,,,,,1000000,,gtk
+move,75,28,,,,,,gtk
+sleep,,,,,,200000,,gtk
+mousedown,75,28,,left,,,A3: taken back with Escape,gtk
+sleep,,,,,,60000,,gtk
+move,75,40,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,52,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,64,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,76,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,89,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,101,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,113,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,125,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,137,,,,,,gtk
+sleep,,,,,,40000,,gtk
+move,75,150,,,,,,gtk
+sleep,,,,,,40000,,gtk
+sleep,,,,,,400000,,gtk
+key,,,,,escape,,back to where it was,gtk
+sleep,,,,,,400000,,gtk
+mouseup,75,150,,left,,,,gtk
+sleep,,,,,,1000000,,gtk
+click,160,362,,left,,,Check,gtk
+sleep,,,,,,1500000,let the verdict show,gtk
