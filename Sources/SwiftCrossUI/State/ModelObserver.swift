@@ -237,7 +237,10 @@ extension ModelObserver {
         #if canImport(Observation)
             let observation = modelObservation
             if let current = observation.current {
-                let keep: Bool = ModelTracking.lock.withLock { !retrack && current.isLive }
+                // Kept too when it has fired and its report still waits for the main thread: a tracking of the
+                // reused body would read nothing and take its place, and the change was lost.
+                // 已觸發、回報仍在等主執行緒時也保留：對重用的 body 建立的追蹤什麼都讀不到，卻會取代它，那次改變就遺失了。
+                let keep = !retrack
                 // Also kept while it is still computing: a re-entrant computation
                 // of the same observer is part of it.
                 // 它仍在計算中時也保留：同一觀察者的重入計算屬於它的一部分。

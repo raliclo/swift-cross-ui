@@ -93,6 +93,20 @@
             #expect(observer.changes == 1)
         }
 
+        @Test("A re-layout between a change and its report does not lose the change")
+        func retrackFalseAfterAChange() async throws {
+            let backend = DummyBackend()
+            let model = Model()
+            let observer = Observer()
+            _ = observer.observe(with: backend) { model.a }
+            model.a += 1
+            // The report waits for the main thread; a window that becomes key lays its kept bodies out first (P162).
+            // 回報還在等主執行緒；成為 key 的視窗先排版了保存的 body(P162)。
+            _ = observer.observe(with: backend, retrack: false) { 0 }
+            try await settle()
+            #expect(observer.changes == 1)
+        }
+
         @Test("A child recomputing alone does not end its ancestor's tracking")
         func nested() async throws {
             let backend = DummyBackend()
