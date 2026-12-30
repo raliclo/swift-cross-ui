@@ -32,8 +32,36 @@ extension AppKitBackend {
     }
 }
 
+// Conforms through FullAppBackend, as in AppKitBackend+WebViewMediaCapture.swift.
+// 經由 FullAppBackend conform,同 AppKitBackend+WebViewMediaCapture.swift。
+extension AppKitBackend {
+    public func createWebPageView(events: WebPageEvents) -> Widget {
+        let webView = createWebView() as! CustomWKWebView
+        webView.pageDriver = WebKitPageDriver(webView: webView, events: events)
+        return webView
+    }
+
+    public func loadWebPage(_ view: Widget, _ load: WebPageLoad) {
+        (view as! CustomWKWebView).pageDriver?.load(load)
+    }
+
+    public func stopLoadingWebPage(_ view: Widget) {
+        (view as! CustomWKWebView).pageDriver?.stop()
+    }
+
+    public func evaluateWebPageScript(
+        _ view: Widget,
+        _ expression: String,
+        completion: @escaping @MainActor (Result<String, any Error>) -> Void
+    ) {
+        (view as! CustomWKWebView).pageDriver?.evaluate(expression, completion: completion)
+    }
+}
+
 final class CustomWKWebView: WKWebView {
     var strongNavigationDelegate = CustomWKNavigationDelegate()
+    /// Drives a ``WebPage``; `nil` for a web view of a plain URL. 驅動 ``WebPage``;只顯示 URL 的網頁視圖為 `nil`。
+    var pageDriver: WebKitPageDriver?
 }
 
 final class CustomWKNavigationDelegate: NSObject, WKNavigationDelegate {

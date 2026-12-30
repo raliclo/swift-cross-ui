@@ -3,7 +3,11 @@ package dev.swiftcrossui.androidbackend
 import android.app.Activity
 import android.graphics.Bitmap
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 
@@ -47,12 +51,93 @@ class CustomWebView(activity: Activity) : WebView(activity) {
     var loadingUrl: String? = null
         private set
 
+    /// What a WebPage hears: `invoke(WEB_PAGE, [this, kind, details...])`, all details strings. What the calls mean
+    /// together is worked out in Swift (AndroidBackend+WebPages.swift). Null for a web view of a plain URL.
+    /// WebPage 聽到的內容:`invoke(WEB_PAGE, [this, kind, details...])`,細節皆為字串。這些呼叫合起來的意義由 Swift 推斷
+    /// (AndroidBackend+WebPages.swift)。只顯示 URL 的網頁視圖為 null。
+    private var page: SwiftCallback? = null
+    private var decidesNavigations = false
+    var pageId = 0
+        private set
+
+    fun startPage(id: Int, callback: SwiftCallback?, decidesNavigations: Boolean) {
+        pageId = id
+        page = callback
+        this.decidesNavigations = decidesNavigations
+    }
+
+    private fun report(kind: String, vararg details: String) {
+        page?.invoke(SwiftCallback.WEB_PAGE, arrayOf<Any?>(this, kind, *details))
+    }
+
+    fun pageState(): Array<String> {
+        val list = copyBackForwardList()
+        val state = mutableListOf(url ?: "", title ?: "", list.currentIndex.toString())
+        for (index in 0 until list.size) {
+            val item = list.getItemAtIndex(index)
+            state += listOf(item.title ?: "", item.url ?: "", item.originalUrl ?: "")
+        }
+        return state.toTypedArray()
+    }
+
+    fun reloadPage(fromOrigin: Boolean) {
+        // Put back when the load ends. 載入結束時還原。
+        if (fromOrigin) settings.cacheMode = WebSettings.LOAD_NO_CACHE
+        reload()
+    }
+
+    fun evaluatePage(script: String, token: String) {
+        evaluateJavascript(script) { value -> report("value", token, value ?: "null") }
+    }
+
     init {
         webViewClient =
             object : WebViewClient() {
                 override fun onPageStarted(webView: WebView, url: String, favicon: Bitmap?) {
                     loadingUrl = url
                     onNavigate?.call()
+                    report("started", url)
+                }
+
+                // The WebView cannot wait for an answer: when the app decides, the navigation is dropped here and Swift
+                // makes it again once it is allowed. WebView 無法等待回答：由 app 決定時，導覽在此放棄，獲准後由 Swift 再進行。
+                override fun shouldOverrideUrlLoading(webView: WebView, request: WebResourceRequest): Boolean {
+                    if (page == null || !request.isForMainFrame) return false
+                    val url = request.url.toString()
+                    if (request.isRedirect && !decidesNavigations) report("redirected", url)
+                    if (!decidesNavigations) return false
+                    report("asked", url, request.hasGesture().toString(), request.isRedirect.toString())
+                    return true
+                }
+
+                override fun doUpdateVisitedHistory(webView: WebView, url: String, isReload: Boolean) {
+                    report("visited", url)
+                }
+
+                override fun onPageCommitVisible(webView: WebView, url: String) {
+                    report("visible", url)
+                }
+
+                override fun onPageFinished(webView: WebView, url: String) {
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    report("finished", url)
+                }
+
+                override fun onReceivedError(
+                    webView: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError,
+                ) {
+                    if (request.isForMainFrame) {
+                        report("failed", request.url.toString(), "${error.description} (${error.errorCode})")
+                    }
+                }
+
+                // False, the default, ends the app with the page's process. 預設的 false 會讓 app 隨頁面的行程一起結束。
+                override fun onRenderProcessGone(webView: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    if (page == null) return false
+                    report("gone")
+                    return true
                 }
             }
 
@@ -61,6 +146,14 @@ class CustomWebView(activity: Activity) : WebView(activity) {
         // WebChromeClient 是類別而非介面,SwiftCallback 無法扮演它；這個子類別只負責轉交。
         webChromeClient =
             object : WebChromeClient() {
+                override fun onProgressChanged(webView: WebView, newProgress: Int) {
+                    report("progress", newProgress.toString())
+                }
+
+                override fun onReceivedTitle(webView: WebView, title: String?) {
+                    report("title")
+                }
+
                 override fun onPermissionRequest(request: PermissionRequest) {
                     val callback = this@CustomWebView.onPermissionRequest
                     if (callback == null) {

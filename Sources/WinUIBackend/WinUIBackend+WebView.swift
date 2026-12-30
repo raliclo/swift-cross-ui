@@ -115,7 +115,14 @@ final class WebViewWidget: WinUI.Grid {
     /// `PermissionRequested` 的訂閱，與 widget 同壽。
     var permissionRegistration: WindowsFoundation.EventCleanup?
 
+    /// Drives a ``WebPage`` (WinUIBackend+WebPage.swift); `nil` for a web view of a plain URL.
+    /// 驅動 ``WebPage``(WinUIBackend+WebPage.swift);只顯示 URL 的網頁視圖為 `nil`。
+    var page: WebView2Page?
+
     private var startedCore = false
+    /// `Loaded` fires again each time the widget enters a tree, and a ``WebPage``'s widget moves between views.
+    /// widget 每次進入樹中都會再次觸發 `Loaded`,而 ``WebPage`` 的 widget 會在 view 之間移動。
+    private var requestedCore = false
     /// Held so the async operation is not released the moment the call that
     /// started it returns. See `beginEnsureCore`.
     /// 持有它，好讓那個非同步操作不會在「啟動它的那次呼叫」一回傳就被釋放。詳見 `beginEnsureCore`。
@@ -211,6 +218,8 @@ final class WebViewWidget: WinUI.Grid {
     /// completion handler 永遠不被呼叫。**一個強參照的代價不過是一個屬性。**
     @MainActor
     private func beginEnsureCore() {
+        guard !requestedCore else { return }
+        requestedCore = true
         let webViewThread = GetCurrentThreadId()
         logWebViewDiagnostic("WebView2: beginEnsureCore on thread \(webViewThread)")
         // Why WebView2 needs a single-threaded apartment when nothing else in
@@ -303,6 +312,7 @@ final class WebViewWidget: WinUI.Grid {
         }
         guard let promise = try? control.ensureCoreWebView2Async() else {
             logger.warning("WebView2: EnsureCoreWebView2Async threw immediately")
+            page?.fail("EnsureCoreWebView2Async threw")
             return
         }
         watchCore(promise)
@@ -339,10 +349,12 @@ final class WebViewWidget: WinUI.Grid {
                     "WebView2: the browser process did not start (status \(status))"
                 )
                 self?.releaseHeldSource()
+                self?.failPage("the browser process did not start (status \(status))")
                 return
             }
             logWebViewDiagnostic("WebView2: the browser process started")
             self?.listenForMediaCapture()
+            self?.startPage()
             self?.releaseHeldSource()
         }
     }

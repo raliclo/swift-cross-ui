@@ -1,0 +1,7 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P163 on ios: a WebPage loads, runs scripts, goes back and forward, is denied, fails, stops and moves to another WebView, all by itself.
+# Nothing is pressed. The screenshot shows "P163 PASS (9 steps)" and, under "The second WebView:", the green "Page Two, moved".
+# P163 在 ios 上:WebPage 自行載入、執行腳本、後退與前進、被拒絕、失敗、停止，並移到另一個 WebView。不按任何東西。截圖顯示「P163 PASS (9 steps)」,
+# 且「The second WebView:」下方是綠色的「Page Two, moved」。
+# expect: log-contains P163 PASS (9 steps)
+sleep,,,,,,30000000,let the page go through its steps,ios,

@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P163 on wsl, the control: the decider allows everything, so the load it should deny finishes. The check must see it.
+# P163 在 wsl 上的對照組:decider 全部允許，因此應被拒絕的載入會完成。檢查必須看得出來。
+# launch-args: -p163 blind
+# expect: log-contains P163 FAIL (deny: the denied load: it ended with
+sleep,,,,,,20000000,let the page come to the denied load,gtk,

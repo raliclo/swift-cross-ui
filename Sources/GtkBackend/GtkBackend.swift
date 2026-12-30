@@ -45,6 +45,7 @@ public final class GtkBackend:
     BackendFeatures.RadialGradients,
     BackendFeatures.AngularGradients,
     BackendFeatures.WebViews,
+    BackendFeatures.WebPages,
     BackendFeatures.HitTesting,
     BackendFeatures.DragAndDrop,
     BackendFeatures.Clipping,

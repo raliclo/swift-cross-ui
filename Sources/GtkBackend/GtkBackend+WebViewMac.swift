@@ -31,6 +31,8 @@
         private var webView: WKWebView?
         private var delegate: NavigationDelegate?
         private var pending: URL?
+        /// Drives a ``WebPage``; `nil` for a web view of a plain URL. 驅動 ``WebPage``;只顯示 URL 的網頁視圖為 `nil`。
+        private(set) var pageDriver: (any GtkWebPageDriver)?
         private var keyRoot: UInt = 0
 
         private final class NavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
@@ -89,6 +91,14 @@
                 }
             }
             return configuration
+        }
+
+        /// Hands the web view to a ``WebPage``, which loads whether or not GTK shows the box.
+        /// 把網頁視圖交給 ``WebPage``;不論 GTK 是否顯示該 box,它都會載入。
+        @MainActor
+        func startPage(_ events: WebPageEvents) {
+            guard let webView else { return }
+            pageDriver = WebKitPageDriver(webView: webView, events: events)
         }
 
         deinit {

@@ -35,6 +35,7 @@
 // 另一個需要對位的視窗。
 
 #include "include/gtk_helpers.h"
+#include "include/gtk_webpage.h"
 
 #ifndef G_OS_WIN32
 
@@ -406,6 +407,10 @@ static void host_destroyed(GtkWidget *widget, gpointer data) {
 
 gboolean scui_webview_is_compiled_in(void) {
     return TRUE;
+}
+
+GtkWidget *scui_webview_browser_widget(ScuiWebView *view) {
+    return view->web_view;
 }
 
 ScuiWebView *scui_webview_new(GtkWidget *host) {

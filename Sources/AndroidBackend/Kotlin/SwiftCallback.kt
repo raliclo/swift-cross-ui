@@ -378,5 +378,7 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val SURFACE_TEXTURE_UPDATED = 57
         const val PRE_DRAW = 58
         const val ACCESSIBILITY_ACTION = 59
+        // Sent by CustomWebView for a WebPage. 由 CustomWebView 為 WebPage 送出。
+        const val WEB_PAGE = 60
     }
 }

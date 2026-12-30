@@ -85,6 +85,7 @@ extension SwiftCallback {
         static let surfaceTextureUpdated = Event(rawValue: 57)
         static let preDraw = Event(rawValue: 58)
         static let accessibilityAction = Event(rawValue: 59)
+        static let webPage = Event(rawValue: 60)
     }
 
     /// The event and the callback's own arguments, boxed (an Int arrives as `java.lang.Integer`).

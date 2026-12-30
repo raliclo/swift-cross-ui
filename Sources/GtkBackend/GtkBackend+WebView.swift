@@ -131,7 +131,10 @@ final class WebViewHost: Gtk.Box {
     /// 時要顯示的提示。
     var mediaCapturePolicy = WebViewMediaCapturePolicy(handler: nil, onOutcome: nil)
     var mediaCapturePrompt: (@MainActor (WebViewMediaCaptureRequest, @escaping (Bool) -> Void) -> Void)?
-    private var view: OpaquePointer?
+    private(set) var view: OpaquePointer?
+    /// Drives a ``WebPage`` (GtkBackend+WebPage.swift); `nil` for a web view of a plain URL.
+    /// 驅動 ``WebPage``(GtkBackend+WebPage.swift);只顯示 URL 的網頁視圖為 `nil`。
+    var pageDriver: (any GtkWebPageDriver)?
 
     /// Holds the host weakly for the C callback, and is released by the C side
     /// when the widget is destroyed -- so neither side outlives the other.

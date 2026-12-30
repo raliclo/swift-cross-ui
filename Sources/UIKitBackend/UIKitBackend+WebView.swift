@@ -31,12 +31,38 @@
         }
     }
 
+    extension UIKitBackend: BackendFeatures.WebPages {
+        public func createWebPageView(events: WebPageEvents) -> Widget {
+            let widget = WebViewWidget()
+            widget.pageDriver = WebKitPageDriver(webView: widget.child, events: events)
+            return widget
+        }
+
+        public func loadWebPage(_ view: Widget, _ load: WebPageLoad) {
+            (view as! WebViewWidget).pageDriver?.load(load)
+        }
+
+        public func stopLoadingWebPage(_ view: Widget) {
+            (view as! WebViewWidget).pageDriver?.stop()
+        }
+
+        public func evaluateWebPageScript(
+            _ view: Widget,
+            _ expression: String,
+            completion: @escaping @MainActor (Result<String, any Error>) -> Void
+        ) {
+            (view as! WebViewWidget).pageDriver?.evaluate(expression, completion: completion)
+        }
+    }
+
     /// A wrapper for WKWebView. Acts as the web view's delegate as well.
     final class WebViewWidget: WrapperWidget<WKWebView>, WKNavigationDelegate {
         var onNavigate: ((URL) -> Void)?
         /// Set by `updateWebViewMediaCapture` (UIKitBackend+WebViewMediaCapture.swift).
         /// 由 `updateWebViewMediaCapture` 設定(UIKitBackend+WebViewMediaCapture.swift)。
         var mediaCapturePolicy = WebViewMediaCapturePolicy(handler: nil, onOutcome: nil)
+        /// Drives a ``WebPage``; `nil` for a web view of a plain URL. 驅動 ``WebPage``;只顯示 URL 的網頁視圖為 `nil`。
+        var pageDriver: WebKitPageDriver?
 
         init() {
             super.init(child: WKWebView(frame: .zero, configuration: .swiftCrossUI()))

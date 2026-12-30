@@ -17,6 +17,7 @@
 /// - ``BackendFeatures/CornerRadius``
 /// - ``BackendFeatures/WebViews``
 /// - ``BackendFeatures/WebViewMediaCapture``
+/// - ``BackendFeatures/WebPages``
 /// - ``BackendFeatures/Tables``
 /// - ``BackendFeatures/Gestures``
 /// - ``BackendFeatures/Tooltips``
@@ -79,6 +80,7 @@ public typealias FullAppBackend =
         & BackendFeatures.CornerRadius
         & BackendFeatures.WebViews
         & BackendFeatures.WebViewMediaCapture
+        & BackendFeatures.WebPages
         & BackendFeatures.Tables
         & BackendFeatures.Gestures
         & BackendFeatures.Tooltips

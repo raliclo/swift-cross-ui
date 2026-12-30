@@ -146,6 +146,7 @@ class _App<AppRoot: App> {
     func run() {
         backend.runMainLoop { [self] in
             selectGraphicsAdapter()
+            WebPages.install(backend)
 
             let baseEnvironment = EnvironmentValues(backend: backend)
             environment = backend.computeRootEnvironment(

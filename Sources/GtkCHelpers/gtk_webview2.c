@@ -39,6 +39,7 @@
 // controller 需要父 HWND。在那之前 navigate() 只記住 URI。
 
 #include "include/gtk_helpers.h"
+#include "include/gtk_webpage.h"
 
 #ifdef G_OS_WIN32
 #include <gdk/win32/gdkwin32.h>
@@ -80,6 +81,10 @@ struct ScuiWebView {
     ScuiWebViewNavigatedFunc callback;
     void *user_data;
     GDestroyNotify destroy_user_data;
+    // Set by scui_webview2_page_start for a WebPage. 由 scui_webview2_page_start 為 WebPage 設定。
+    gboolean has_page;
+    ScuiWebView2PageEvents page;
+    void *page_data;
     RECT last_bounds;
     int last_visible;
     guint timer;
@@ -103,6 +108,9 @@ static void webview_release(ScuiWebView *view) {
 // 記錄失敗,**並且**立刻寫進 host label。失敗是從 completion handler 非同步抵達的,只在 view
 // 更新時才檢查的呼叫端,通常永遠看不到它們。
 static void show_failure(ScuiWebView *view) {
+    if (view->host != NULL && view->has_page && view->failure != NULL) {
+        view->page.unavailable(view->failure, view->page_data);
+    }
     if (view->host != NULL && view->label != NULL && view->failure != NULL) {
         char *text = g_strdup_printf("WebView2 could not start: %s", view->failure);
         gtk_label_set_text(GTK_LABEL(view->label), text);
@@ -293,6 +301,362 @@ void scui_webview_set_permission_callback(
     view->destroy_permission_user_data = destroy;
 }
 
+// ---- A WebPage: what WebView2 reports, and its DevTools protocol. The rules are in
+// WebView2PageDriver.swift; this passes values across. A page's handlers check
+// `host`, which is NULL once the widget is gone. ----
+// ---- WebPage:WebView2 的回報與其 DevTools 協定。規則在 WebView2PageDriver.swift,這裡只傳遞值。頁面的 handler
+// 會檢查 `host`;widget 消失後它為 NULL。 ----
+
+static char *utf8_from(LPWSTR wide) {
+    if (wide == NULL) {
+        return NULL;
+    }
+    char *utf8 = g_utf16_to_utf8((gunichar2 *)wide, -1, NULL, NULL, NULL);
+    CoTaskMemFree(wide);
+    return utf8;
+}
+
+static wchar_t *wide_from(const char *utf8) {
+    return (wchar_t *)g_utf8_to_utf16(utf8, -1, NULL, NULL, NULL);
+}
+
+static ScuiWebView *page_view(void *self) {
+    ScuiWebView *view = ((Handler *)self)->owner;
+    return view->host != NULL && view->has_page ? view : NULL;
+}
+
+// ICoreWebView2NavigationStartingEventArgs3, which has NavigationKind. The IID is the
+// MIDL_INTERFACE uuid in WebView2.h. 具有 NavigationKind 的介面;IID 即 WebView2.h 中的 MIDL_INTERFACE uuid。
+static const GUID scui_iid_navigation_starting_args3 =
+    {0xddffe494, 0x4942, 0x4bd2, {0xab, 0x73, 0x35, 0xb8, 0xff, 0x40, 0xe1, 0x9f}};
+
+static HRESULT STDMETHODCALLTYPE page_starting_invoke(
+    void *self, ICoreWebView2 *sender, ICoreWebView2NavigationStartingEventArgs *args
+) {
+    (void)sender;
+    ScuiWebView *view = page_view(self);
+    if (view == NULL) {
+        return S_OK;
+    }
+    UINT64 id = 0;
+    LPWSTR wide = NULL;
+    BOOL redirected = FALSE, user = FALSE, has_body = FALSE;
+    ICoreWebView2NavigationStartingEventArgs_get_NavigationId(args, &id);
+    ICoreWebView2NavigationStartingEventArgs_get_Uri(args, &wide);
+    ICoreWebView2NavigationStartingEventArgs_get_IsRedirected(args, &redirected);
+    ICoreWebView2NavigationStartingEventArgs_get_IsUserInitiated(args, &user);
+    ICoreWebView2HttpRequestHeaders *headers = NULL;
+    if (SUCCEEDED(ICoreWebView2NavigationStartingEventArgs_get_RequestHeaders(args, &headers))
+        && headers != NULL)
+    {
+        // Only a request with a body names the type of one. 只有帶主體的請求才會寫明主體的型別。
+        ICoreWebView2HttpRequestHeaders_Contains(headers, L"Content-Type", &has_body);
+        ICoreWebView2HttpRequestHeaders_Release(headers);
+    }
+    COREWEBVIEW2_NAVIGATION_KIND kind = COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT;
+    ICoreWebView2NavigationStartingEventArgs3 *args3 = NULL;
+    if (SUCCEEDED(ICoreWebView2NavigationStartingEventArgs_QueryInterface(
+            args, &scui_iid_navigation_starting_args3, (void **)&args3
+        ))
+        && args3 != NULL)
+    {
+        ICoreWebView2NavigationStartingEventArgs3_get_NavigationKind(args3, &kind);
+        ICoreWebView2NavigationStartingEventArgs3_Release(args3);
+    }
+    char *uri = utf8_from(wide);
+    if (view->page.starting(
+            id, uri != NULL ? uri : "", (int)kind, redirected, user, has_body, view->page_data
+        ))
+    {
+        ICoreWebView2NavigationStartingEventArgs_put_Cancel(args, TRUE);
+    }
+    g_free(uri);
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE page_content_loading_invoke(
+    void *self, ICoreWebView2 *sender, ICoreWebView2ContentLoadingEventArgs *args
+) {
+    (void)sender;
+    ScuiWebView *view = page_view(self);
+    if (view != NULL) {
+        UINT64 id = 0;
+        BOOL is_error = FALSE;
+        ICoreWebView2ContentLoadingEventArgs_get_NavigationId(args, &id);
+        ICoreWebView2ContentLoadingEventArgs_get_IsErrorPage(args, &is_error);
+        view->page.content_loading(id, is_error, view->page_data);
+    }
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE page_completed_invoke(
+    void *self, ICoreWebView2 *sender, ICoreWebView2NavigationCompletedEventArgs *args
+) {
+    (void)sender;
+    ScuiWebView *view = page_view(self);
+    if (view != NULL) {
+        UINT64 id = 0;
+        BOOL is_success = FALSE;
+        COREWEBVIEW2_WEB_ERROR_STATUS status = COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN;
+        ICoreWebView2NavigationCompletedEventArgs_get_NavigationId(args, &id);
+        ICoreWebView2NavigationCompletedEventArgs_get_IsSuccess(args, &is_success);
+        ICoreWebView2NavigationCompletedEventArgs_get_WebErrorStatus(args, &status);
+        gboolean cancelled = status == COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED
+                             || status == COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED;
+        view->page.completed(id, is_success, cancelled, (int)status, view->page_data);
+    }
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE page_history_invoke(void *self, ICoreWebView2 *sender, IUnknown *args) {
+    (void)sender;
+    (void)args;
+    ScuiWebView *view = page_view(self);
+    if (view != NULL) {
+        view->page.history_changed(view->page_data);
+    }
+    return S_OK;
+}
+
+// SourceChanged and DocumentTitleChanged. SourceChanged 與 DocumentTitleChanged。
+static HRESULT STDMETHODCALLTYPE page_title_invoke(void *self, ICoreWebView2 *sender, IUnknown *args) {
+    (void)sender;
+    (void)args;
+    ScuiWebView *view = page_view(self);
+    if (view != NULL) {
+        view->page.source_or_title_changed(view->page_data);
+    }
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE page_process_failed_invoke(
+    void *self, ICoreWebView2 *sender, ICoreWebView2ProcessFailedEventArgs *args
+) {
+    (void)sender;
+    ScuiWebView *view = page_view(self);
+    COREWEBVIEW2_PROCESS_FAILED_KIND kind = COREWEBVIEW2_PROCESS_FAILED_KIND_UNKNOWN_PROCESS_EXITED;
+    if (view != NULL && SUCCEEDED(ICoreWebView2ProcessFailedEventArgs_get_ProcessFailedKind(args, &kind))
+        && (kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+            || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED))
+    {
+        view->page.process_failed(view->page_data);
+    }
+    return S_OK;
+}
+
+// Every handler interface is IUnknown and one Invoke, so they share this layout.
+// 每個 handler 介面都是 IUnknown 加一個 Invoke,因此共用這個佈局。
+typedef struct {
+    void *query, *add_ref, *release, *invoke;
+} HandlerVtbl;
+
+#define SCUI_PAGE_VTBL(name) \
+    static HandlerVtbl name##_vtbl = { \
+        (void *)handler_query, (void *)handler_add_ref, (void *)handler_release, (void *)name##_invoke, \
+    }
+
+SCUI_PAGE_VTBL(page_starting);
+SCUI_PAGE_VTBL(page_content_loading);
+SCUI_PAGE_VTBL(page_completed);
+SCUI_PAGE_VTBL(page_history);
+SCUI_PAGE_VTBL(page_title);
+SCUI_PAGE_VTBL(page_process_failed);
+
+// The registrations go with the ICoreWebView2; page_view covers what comes after the widget.
+// 註冊隨 ICoreWebView2 一起消失;widget 之後才到的事件由 page_view 處理。
+static void page_listen(ScuiWebView *view) {
+    EventRegistrationToken token;
+#define SCUI_PAGE_LISTEN(event, name) \
+    do { \
+        Handler *handler = handler_new(&name##_vtbl, view); \
+        HRESULT hr = ICoreWebView2_add_##event(view->webview, (void *)handler, &token); \
+        if (FAILED(hr)) { \
+            g_warning("WebView2: add_" #event " failed, HRESULT 0x%08lx", (unsigned long)hr); \
+        } \
+        handler_release(handler); \
+    } while (0)
+    SCUI_PAGE_LISTEN(NavigationStarting, page_starting);
+    SCUI_PAGE_LISTEN(ContentLoading, page_content_loading);
+    SCUI_PAGE_LISTEN(NavigationCompleted, page_completed);
+    SCUI_PAGE_LISTEN(HistoryChanged, page_history);
+    SCUI_PAGE_LISTEN(SourceChanged, page_title);
+    SCUI_PAGE_LISTEN(DocumentTitleChanged, page_title);
+    SCUI_PAGE_LISTEN(ProcessFailed, page_process_failed);
+#undef SCUI_PAGE_LISTEN
+}
+
+void scui_webview2_page_start(ScuiWebView *view, ScuiWebView2PageEvents events, void *user_data) {
+    view->page = events;
+    view->page_data = user_data;
+    view->has_page = TRUE;
+}
+
+char *scui_webview2_source(ScuiWebView *view) {
+    LPWSTR wide = NULL;
+    if (view->webview != NULL) {
+        ICoreWebView2_get_Source(view->webview, &wide);
+    }
+    return utf8_from(wide);
+}
+
+char *scui_webview2_title(ScuiWebView *view) {
+    LPWSTR wide = NULL;
+    if (view->webview != NULL) {
+        ICoreWebView2_get_DocumentTitle(view->webview, &wide);
+    }
+    return utf8_from(wide);
+}
+
+void scui_webview2_navigate_to_string(ScuiWebView *view, const char *html) {
+    wchar_t *wide = wide_from(html);
+    if (wide != NULL && view->webview != NULL) {
+        HRESULT hr = ICoreWebView2_NavigateToString(view->webview, wide);
+        if (FAILED(hr)) {
+            g_warning("WebView2: NavigateToString failed, HRESULT 0x%08lx", (unsigned long)hr);
+        }
+    }
+    g_free(wide);
+}
+
+void scui_webview2_stop(ScuiWebView *view) {
+    if (view->webview != NULL) {
+        ICoreWebView2_Stop(view->webview);
+    }
+}
+
+// A DevTools call. Its answer is always given: a browser that closes releases the
+// handler without calling it, and then it is NULL.
+// 一次 DevTools 呼叫，必定會有回答：瀏覽器關閉時會直接釋放 handler 而不呼叫它，此時回答為 NULL。
+typedef struct {
+    Handler base;
+    ScuiWebPageAnswerFunc answer;
+    void *user_data;
+} DevToolsCall;
+
+static void devtools_answer(DevToolsCall *call, const char *answer, const char *error) {
+    ScuiWebPageAnswerFunc function = call->answer;
+    call->answer = NULL;
+    if (function != NULL) {
+        function(answer, error, call->user_data);
+    }
+}
+
+static ULONG STDMETHODCALLTYPE devtools_call_release(void *self) {
+    if (((Handler *)self)->refs == 1) {
+        devtools_answer(self, NULL, "the browser closed");
+    }
+    return handler_release(self);
+}
+
+static HRESULT STDMETHODCALLTYPE devtools_call_invoke(void *self, HRESULT result, LPCWSTR json) {
+    char *text = json != NULL ? g_utf16_to_utf8((const gunichar2 *)json, -1, NULL, NULL, NULL) : NULL;
+    if (SUCCEEDED(result) && text != NULL) {
+        devtools_answer(self, text, NULL);
+    } else {
+        devtools_answer(self, NULL, text != NULL ? text : "the DevTools call failed");
+    }
+    g_free(text);
+    return S_OK;
+}
+
+static HandlerVtbl devtools_call_vtbl = {
+    (void *)handler_query, (void *)handler_add_ref, (void *)devtools_call_release,
+    (void *)devtools_call_invoke,
+};
+
+void scui_webview2_call_devtools(
+    ScuiWebView *view, const char *method, const char *parameters, ScuiWebPageAnswerFunc answer,
+    void *user_data
+) {
+    if (view->webview == NULL) {
+        answer(NULL, "the browser closed", user_data);
+        return;
+    }
+    DevToolsCall *call = g_new0(DevToolsCall, 1);
+    call->base.vtbl = &devtools_call_vtbl;
+    call->base.refs = 1;
+    call->base.owner = view;
+    webview_retain(view);
+    call->answer = answer;
+    call->user_data = user_data;
+    wchar_t *wide_method = wide_from(method);
+    wchar_t *wide_parameters = wide_from(parameters);
+    HRESULT hr = ICoreWebView2_CallDevToolsProtocolMethod(
+        view->webview, wide_method, wide_parameters, (void *)call
+    );
+    if (FAILED(hr)) {
+        g_warning("WebView2: %s failed, HRESULT 0x%08lx", method, (unsigned long)hr);
+    }
+    g_free(wide_method);
+    g_free(wide_parameters);
+    devtools_call_release(call);
+}
+
+typedef struct {
+    Handler base;
+    void (*event)(const char *parameters, void *user_data);
+    void *user_data;
+    GDestroyNotify destroy;
+} DevToolsListener;
+
+static ULONG STDMETHODCALLTYPE devtools_listener_release(void *self) {
+    DevToolsListener *listener = self;
+    if (listener->base.refs == 1) {
+        listener->destroy(listener->user_data);
+    }
+    return handler_release(self);
+}
+
+static HRESULT STDMETHODCALLTYPE devtools_listener_invoke(
+    void *self, ICoreWebView2 *sender, ICoreWebView2DevToolsProtocolEventReceivedEventArgs *args
+) {
+    (void)sender;
+    DevToolsListener *listener = self;
+    LPWSTR wide = NULL;
+    ICoreWebView2DevToolsProtocolEventReceivedEventArgs_get_ParameterObjectAsJson(args, &wide);
+    char *json = utf8_from(wide);
+    if (page_view(self) != NULL) {
+        listener->event(json != NULL ? json : "{}", listener->user_data);
+    }
+    g_free(json);
+    return S_OK;
+}
+
+static HandlerVtbl devtools_listener_vtbl = {
+    (void *)handler_query, (void *)handler_add_ref, (void *)devtools_listener_release,
+    (void *)devtools_listener_invoke,
+};
+
+void scui_webview2_listen_devtools(
+    ScuiWebView *view, const char *name, void (*event)(const char *parameters, void *user_data),
+    void *user_data, GDestroyNotify destroy
+) {
+    DevToolsListener *listener = g_new0(DevToolsListener, 1);
+    listener->base.vtbl = &devtools_listener_vtbl;
+    listener->base.refs = 1;
+    listener->base.owner = view;
+    webview_retain(view);
+    listener->event = event;
+    listener->user_data = user_data;
+    listener->destroy = destroy;
+    ICoreWebView2DevToolsProtocolEventReceiver *receiver = NULL;
+    wchar_t *wide = wide_from(name);
+    if (view->webview != NULL
+        && SUCCEEDED(ICoreWebView2_GetDevToolsProtocolEventReceiver(view->webview, wide, &receiver))
+        && receiver != NULL)
+    {
+        EventRegistrationToken token;
+        ICoreWebView2DevToolsProtocolEventReceiver_add_DevToolsProtocolEventReceived(
+            receiver, (void *)listener, &token
+        );
+        ICoreWebView2DevToolsProtocolEventReceiver_Release(receiver);
+    } else {
+        g_warning("WebView2: no receiver for %s", name);
+    }
+    g_free(wide);
+    devtools_listener_release(listener);
+}
+
 static void navigate_now(ScuiWebView *view, const char *uri) {
     wchar_t *wide = (wchar_t *)g_utf8_to_utf16(uri, -1, NULL, NULL, NULL);
     if (wide == NULL) {
@@ -348,6 +712,10 @@ static HRESULT STDMETHODCALLTYPE controller_completed_invoke(
     view->last_visible = -1;
     apply_bounds(view);
 
+    if (view->has_page) {
+        page_listen(view);
+        view->page.ready(view->page_data);
+    }
     if (view->pending_uri != NULL) {
         navigate_now(view, view->pending_uri);
         g_clear_pointer(&view->pending_uri, g_free);
@@ -650,6 +1018,18 @@ static gboolean tick(gpointer data) {
         }
     }
     if (view->state == SCUI_WV_READY) {
+        // A WebPage may be shown again in another window. WebPage 可能會在另一個視窗再次顯示。
+        if (view->has_page && gtk_widget_get_mapped(view->host)) {
+            GtkNative *native = gtk_widget_get_native(view->host);
+            GdkSurface *surface = native != NULL ? gtk_native_get_surface(native) : NULL;
+            HWND hwnd = surface != NULL ? gdk_win32_surface_get_handle(surface) : NULL;
+            if (hwnd != NULL && hwnd != view->parent
+                && SUCCEEDED(ICoreWebView2Controller_put_ParentWindow(view->controller, hwnd)))
+            {
+                view->parent = hwnd;
+                SetRectEmpty(&view->last_bounds);
+            }
+        }
         apply_bounds(view);
     }
     return G_SOURCE_CONTINUE;
@@ -680,6 +1060,10 @@ static void host_destroyed(GtkWidget *widget, gpointer data) {
     }
     if (view->destroy_permission_user_data != NULL) {
         view->destroy_permission_user_data(view->permission_user_data);
+    }
+    if (view->has_page) {
+        view->has_page = FALSE;
+        view->page.destroy(view->page_data);
     }
     view->permission_callback = NULL;
     view->permission_user_data = NULL;
@@ -784,6 +1168,52 @@ void scui_webview_permission_finish(ScuiWebViewPermission *request, gboolean all
 
 gboolean scui_webview_is_compiled_in(void) {
     return FALSE;
+}
+
+// Never called: without a web view there is no page (GtkBackend+WebPage.swift).
+// 永遠不會被呼叫：沒有網頁視圖就沒有頁面(GtkBackend+WebPage.swift)。
+void scui_webview2_page_start(ScuiWebView *view, ScuiWebView2PageEvents events, void *user_data) {
+    (void)view;
+    events.destroy(user_data);
+}
+
+char *scui_webview2_source(ScuiWebView *view) {
+    (void)view;
+    return NULL;
+}
+
+char *scui_webview2_title(ScuiWebView *view) {
+    (void)view;
+    return NULL;
+}
+
+void scui_webview2_navigate_to_string(ScuiWebView *view, const char *html) {
+    (void)view;
+    (void)html;
+}
+
+void scui_webview2_stop(ScuiWebView *view) {
+    (void)view;
+}
+
+void scui_webview2_call_devtools(
+    ScuiWebView *view, const char *method, const char *parameters, ScuiWebPageAnswerFunc answer,
+    void *user_data
+) {
+    (void)view;
+    (void)method;
+    (void)parameters;
+    answer(NULL, "this build has no WebView2", user_data);
+}
+
+void scui_webview2_listen_devtools(
+    ScuiWebView *view, const char *name, void (*event)(const char *parameters, void *user_data),
+    void *user_data, GDestroyNotify destroy
+) {
+    (void)view;
+    (void)name;
+    (void)event;
+    destroy(user_data);
 }
 
 #endif
