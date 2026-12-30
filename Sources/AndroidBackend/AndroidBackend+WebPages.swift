@@ -81,9 +81,10 @@ final class AndroidWebPage {
     private var replaced = 0
     /// The URL whose error page the WebView is showing or about to show. WebView 正在(或即將)顯示其錯誤頁的 URL。
     private var failedURL: String?
-    /// The same for a load that another has followed: its error page's calls still come, the "finished" included.
-    /// 同上，但之後已有另一次載入：其錯誤頁的呼叫(包括 "finished")仍會到達。
-    private var staleFailedURL: String?
+    /// The same for loads that another has followed, until that one commits. Known by URL and not counted: how many
+    /// "finished" an abandoned error page sends is not fixed.
+    /// 同上，但之後已有另一次載入，直到它 commit 為止。以 URL 辨認而不計數：被放棄的錯誤頁會送出幾個 "finished" 並不固定。
+    private var staleFailedURLs: Set<String> = []
     private var progress = 0.0
     /// The page's process is gone; this WebView cannot be used again. 頁面的行程消失了；這個 WebView 無法再使用。
     private var isGone = false
@@ -169,9 +170,9 @@ final class AndroidWebPage {
         lastNavigationID += 1
         current = Navigation(id: lastNavigationID, url: url)
         if let failedURL {
-            replaced += 1
-            staleFailedURL = failedURL == url ? nil : failedURL
+            if failedURL == url { replaced += 1 } else { staleFailedURLs.insert(failedURL) }
         }
+        staleFailedURLs.remove(url)
         failedURL = nil
         progress = 0
         events.navigation(.started(id: lastNavigationID))
@@ -189,11 +190,18 @@ final class AndroidWebPage {
 
     func heard(_ details: [String], from webView: CustomWebView) {
         let url = details.count > 1 ? details[1] : ""
-        if url == staleFailedURL, ["started", "visited", "visible"].contains(details[0]) { return }
+        #if SCUI_DEBUG
+            if ["asked", "redirected", "started", "visited", "visible", "finished", "failed"].contains(details[0]) {
+                let line = "web page: \(details[0]) \(url.suffix(24)); loading \(current?.url.suffix(24) ?? "nothing")"
+                FileHandle.standardOutput.write(Data("\(line), replaced \(replaced)\n".utf8))
+            }
+        #endif
+        if staleFailedURLs.contains(url), ["started", "visited", "visible", "finished"].contains(details[0]) { return }
         switch details[0] {
             case "asked":
                 asked(url, hasGesture: details[2] == "true", isRedirect: details[3] == "true", in: webView)
             case "redirected":
+                staleFailedURLs.remove(url)
                 if let current { events.navigation(.redirected(id: current.id)) }
             case "started":
                 // A navigation nobody here began: a link, or a script. 不是由這裡開始的導覽：連結或腳本。
@@ -255,6 +263,7 @@ final class AndroidWebPage {
                     return
                 }
                 replaced += 1
+                staleFailedURLs.remove(url)
                 current?.url = url
                 events.navigation(.redirected(id: redirected.id))
                 webView.loadUrl(url)
@@ -269,7 +278,7 @@ final class AndroidWebPage {
         current?.hasCommitted = true
         current?.url = url
         replaced = 0
-        staleFailedURL = nil
+        staleFailedURLs = []
         events.navigation(.committed(id: navigation.id))
     }
 
