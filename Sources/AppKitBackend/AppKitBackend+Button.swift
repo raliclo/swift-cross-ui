@@ -148,7 +148,8 @@ public final class NSCustomButton: NSView {
     }
 
     override public func accessibilityPerformPress() -> Bool {
-        self.action?()
+        guard isEnabled else { return false }
+        action?()
         return true
     }
 
@@ -413,10 +414,17 @@ public final class NSCustomButton: NSView {
         self.needsDisplay = true
     }
 
+    /// VoiceOver presses the inner button, which the pointer never reaches. VoiceOver 按下的是內層按鈕，指標從不會抵達它。
+    @objc private func innerButtonPressed() {
+        action?()
+    }
+
     fileprivate func setupButton() {
         button.title = ""
         button.isBordered = true
         button.bezelStyle = .flexiblePush
+        button.target = self
+        button.action = #selector(innerButtonPressed)
 
         button.translatesAutoresizingMaskIntoConstraints = false
 
