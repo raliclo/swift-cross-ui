@@ -90,6 +90,9 @@ final class AndroidWebPage {
     /// Counts what makes an earlier question to the app void. 計數，讓先前對 app 的詢問失效。
     private var generation = 0
     private var scripts: [String: @MainActor (String) -> Void] = [:]
+    /// The calls of ``evaluate(_:in:completion:)`` without an answer yet, by name.
+    /// 尚未得到回答的 ``evaluate(_:in:completion:)`` 呼叫，依名稱。
+    private var waiting: [String: @MainActor (Result<String, any Error>) -> Void] = [:]
 
     init(events: WebPageEvents) {
         self.events = events
@@ -218,6 +221,12 @@ final class AndroidWebPage {
                 publish(webView)
             case "value":
                 scripts.removeValue(forKey: url)?(details[2])
+            case "said":
+                // name:length:value; one that was cut short is left to the asking. 名稱:長度:值；被截短的留給反覆詢問處理。
+                let parts = url.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+                if parts.count == 3, Int(parts[1]) == parts[2].utf16.count {
+                    settle(String(parts[0]), .success(String(parts[2])))
+                }
             case "gone":
                 isGone = true
                 current = nil
@@ -333,48 +342,54 @@ final class AndroidWebPage {
 
     // MARK: Scripts
 
-    /// `evaluateJavascript` does not wait for a promise, so the promise leaves its value in the page under a name of
-    /// this call's own, and it is asked for until it is there. A `JavascriptInterface` would bring it at once, and
-    /// would be an object every page the app shows could call.
-    /// `evaluateJavascript` 不會等待 promise,所以 promise 把值以本次呼叫專屬的名稱留在頁面中，由這裡反覆詢問直到它出現。`JavascriptInterface`
-    /// 能立即送達，但它會是 app 所顯示的每個頁面都能呼叫的物件。
+    /// `evaluateJavascript` does not wait for a promise. The promise says its value on the console, under a name of this
+    /// call's own, and also leaves it in the page, where it is asked for until it is there: the console is prompt enough
+    /// for a script whose page navigates right after it (CI run 52782656757 lost that one by asking alone), and a page
+    /// may have replaced its console. A `JavascriptInterface` would be an object every page the app shows could call.
+    /// `evaluateJavascript` 不會等待 promise。promise 以本次呼叫專屬的名稱在 console 說出它的值，同時也留在頁面中，由這裡反覆詢問直到它出現:
+    /// console 夠即時，腳本之後頁面立刻導覽也來得及(CI run 52782656757 只靠詢問而遺失了它);而頁面可能換掉了自己的 console。
+    /// `JavascriptInterface` 則會是 app 所顯示的每個頁面都能呼叫的物件。
     func evaluate(
         _ expression: String,
         in webView: CustomWebView,
         completion: @escaping @MainActor (Result<String, any Error>) -> Void
     ) {
         let name = "__scui_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
-        run("(function(){window.\(name)=null;\(expression).then(function(v){window.\(name)=v});return 1})()", webView) {
-            [self] answer in
+        waiting[name] = completion
+        let kick = "(function(){window.\(name)=null;\(expression).then(function(v){window.\(name)=v;"
+            + "console.log('\(name):'+v.length+':'+v)});return 1})()"
+        run(kick, webView) { [self] answer in
             // What does not parse evaluates to null. 無法剖析的內容求值結果為 null。
             guard answer == "1" else {
-                completion(.failure(WebPage.JavaScriptError(message: "the script could not be run (SyntaxError?)")))
+                let message = "the script could not be run (SyntaxError?)"
+                settle(name, .failure(WebPage.JavaScriptError(message: message)))
                 return
             }
-            poll(name, delay: 5, in: webView, completion: completion)
+            ask(name, delay: 5, in: webView)
         }
     }
 
-    private func poll(
-        _ name: String,
-        delay: Int,
-        in webView: CustomWebView,
-        completion: @escaping @MainActor (Result<String, any Error>) -> Void
-    ) {
+    private func settle(_ name: String, _ result: Result<String, any Error>) {
+        waiting.removeValue(forKey: name)?(result)
+    }
+
+    /// Asks once more after an answer from the console, which takes the value out of the page.
+    /// 在 console 回答之後仍會再詢問一次，藉此把值從頁面移除。
+    private func ask(_ name: String, delay: Int, in webView: CustomWebView) {
         let question = "(function(){var v=window.\(name);if(v===undefined)return 0;if(v===null)return 1;"
             + "delete window.\(name);return v})()"
         run(question, webView) { [self] answer in
             switch JSONValue(json: answer) {
                 case .string(let value):
-                    completion(.success(value))
+                    settle(name, .success(value))
                 case .int(1):
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(delay))
-                        poll(name, delay: min(delay * 2, 100), in: webView, completion: completion)
+                        ask(name, delay: min(delay * 2, 100), in: webView)
                     }
                 default:
                     let message = "the page went away before the script finished"
-                    completion(.failure(WebPage.JavaScriptError(message: message)))
+                    settle(name, .failure(WebPage.JavaScriptError(message: message)))
             }
         }
     }

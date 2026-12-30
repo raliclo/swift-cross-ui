@@ -2,6 +2,7 @@ package dev.swiftcrossui.androidbackend
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.webkit.ConsoleMessage
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -148,6 +149,14 @@ class CustomWebView(activity: Activity) : WebView(activity) {
             object : WebChromeClient() {
                 override fun onProgressChanged(webView: WebView, newProgress: Int) {
                     report("progress", newProgress.toString())
+                }
+
+                // A script's value, sent by the wrapper in AndroidBackend+WebPages.swift; true keeps it out of logcat.
+                // 腳本的值，由 AndroidBackend+WebPages.swift 的包裝送出；回傳 true 讓它不進入 logcat。
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    if (page == null || !message.message().startsWith("__scui_")) return super.onConsoleMessage(message)
+                    report("said", message.message())
+                    return true
                 }
 
                 override fun onReceivedTitle(webView: WebView, title: String?) {

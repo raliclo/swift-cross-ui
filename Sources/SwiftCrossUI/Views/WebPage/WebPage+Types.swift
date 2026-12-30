@@ -111,10 +111,11 @@ extension WebPage {
     /// Asked about the page itself, not about frames inside it, except on Linux, where WebKitGTK does not say which frame
     /// a navigation is for. The Android WebView and WebView2 cannot wait for an answer: there the navigation is put off
     /// and made again once it is allowed, and a form sent with POST, which cannot be made again, goes ahead without
-    /// being asked about.
+    /// being asked about. So does a move through history that the page itself makes on Android.
     ///
     /// 決定頁面可以進行哪些導覽。只詢問頁面本身，不詢問其中的框架;Linux 除外，因為 WebKitGTK 不說明導覽屬於哪個框架。Android WebView 與
     /// WebView2 無法等待回答：在那裡導覽先被擱置，獲准後再重新進行；以 POST 送出的表單無法重來，因此不經詢問就繼續。
+    /// Android 上由頁面自己進行的歷史移動亦然。
     public protocol NavigationDeciding {
         @MainActor
         mutating func decidePolicy(for action: WebPage.NavigationAction) async -> WebPage.NavigationActionPolicy
