@@ -24,7 +24,7 @@ extension WinUIBackend: BackendFeatures.WebPages {
     public func evaluateWebPageScript(
         _ view: Widget,
         _ expression: String,
-        completion: @escaping @MainActor (Result<String, any Error>) -> Void
+        completion: @escaping @MainActor (Result<String, any Swift.Error>) -> Void
     ) {
         (view as! WebViewWidget).page?.driver.evaluate(expression, completion: completion)
     }

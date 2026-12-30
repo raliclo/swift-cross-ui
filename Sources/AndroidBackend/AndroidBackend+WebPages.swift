@@ -81,6 +81,9 @@ final class AndroidWebPage {
     private var replaced = 0
     /// The URL whose error page the WebView is showing or about to show. WebView 正在(或即將)顯示其錯誤頁的 URL。
     private var failedURL: String?
+    /// The same for a load that another has followed: its error page's calls still come, the "finished" included.
+    /// 同上，但之後已有另一次載入：其錯誤頁的呼叫(包括 "finished")仍會到達。
+    private var staleFailedURL: String?
     private var progress = 0.0
     /// The page's process is gone; this WebView cannot be used again. 頁面的行程消失了；這個 WebView 無法再使用。
     private var isGone = false
@@ -162,6 +165,10 @@ final class AndroidWebPage {
         if current != nil { replaced += 1 }
         lastNavigationID += 1
         current = Navigation(id: lastNavigationID, url: url)
+        if let failedURL {
+            replaced += 1
+            staleFailedURL = failedURL == url ? nil : failedURL
+        }
         failedURL = nil
         progress = 0
         events.navigation(.started(id: lastNavigationID))
@@ -179,6 +186,7 @@ final class AndroidWebPage {
 
     func heard(_ details: [String], from webView: CustomWebView) {
         let url = details.count > 1 ? details[1] : ""
+        if url == staleFailedURL, ["started", "visited", "visible"].contains(details[0]) { return }
         switch details[0] {
             case "asked":
                 asked(url, hasGesture: details[2] == "true", isRedirect: details[3] == "true", in: webView)
@@ -252,6 +260,7 @@ final class AndroidWebPage {
         current?.hasCommitted = true
         current?.url = url
         replaced = 0
+        staleFailedURL = nil
         events.navigation(.committed(id: navigation.id))
     }
 
