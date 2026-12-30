@@ -1379,6 +1379,7 @@ extension GtkBackend {
         }
 
         windows.append(window)
+        GtkAccessibilityBridge.start()
         // Super held, from the key events; see GtkHeldSuperKey.
         // 由按鍵事件得知的 Super 按住狀態；見 GtkHeldSuperKey。
         GtkHeldSuperKey.track(window)
@@ -4162,6 +4163,7 @@ extension GtkBackend {
     ) {
         let textView = textView as! CustomLabel
         textView.label = content
+        GtkAccessibilityElement.contentChanged(in: textView.widgetPointer)
         // No ellipsis on a single character: there is nothing to shorten, and
         // with `.end` GtkLabel answers two ways -- the "…" width (10) as its
         // minimum for no height, the glyph's (a space is 4) for a one-line

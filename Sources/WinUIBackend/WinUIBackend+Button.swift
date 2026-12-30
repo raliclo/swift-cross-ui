@@ -76,6 +76,14 @@ extension WinUIBackend {
     }
 }
 
+/// Runs a view-label button's action, for an accessibility element that stands for it. 執行 view-label 按鈕的動作，供代表它的無障礙元素使用。
+@MainActor
+func scuiPressButton(_ widget: WinUI.UIElement) -> Bool {
+    guard let button = widget as? ViewLabelCustomButton, button.enabled, let action = button.action else { return false }
+    action()
+    return true
+}
+
 /// Routes `.accessibilityLabel` to a view-label button, and reports whether
 /// `widget` was one.
 /// 把 `.accessibilityLabel` 交給 view-label 按鈕,並回報 `widget` 是否就是這種按鈕。

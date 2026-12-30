@@ -469,6 +469,9 @@ gboolean scui_window_place_in_work_area(GtkWidget *window, int x, int y);
 // 也就是它在 sRGB 的值。GTK 不為像素標記色彩空間;GtkBackend 為視窗標記。
 void *scui_window_native_macos(GtkWidget *window);
 
+// The HWND behind a GTK window; see gtk_window_native_windows.c. GTK 視窗背後的 HWND;見 gtk_window_native_windows.c。
+void *scui_window_native_windows(GtkWidget *window);
+
 // Keeps GDK's CVDisplayLink running while `keep` is 1 and lets GDK stop it
 // again at 0, on macOS; returns 1 if that is in effect, 0 elsewhere or if GDK's
 // imports could not be replaced. Implemented in gtk_display_link_macos.c.

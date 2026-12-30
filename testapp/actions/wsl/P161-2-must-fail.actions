@@ -1,0 +1,8 @@
+action,x,y,origin,button,key,micros,note,platform
+# P161 on wsl, the control: the same views without the modifiers. Every check must be seen to fail.
+# P161 在 wsl 上的對照組：相同的 view 但沒有這些 modifier。每一項檢查都必須被看見失敗。
+# launch-args: -p161 plain
+# expect: log-contains P161 FAIL (heading 2, combine, actions, adjust, contain, selected, roles, hidden, modal, escape)
+sleep,,,,,,3000000,let P161 render,gtk
+taplabel,,,,,Check,,read the tree and act through it,gtk
+sleep,,,,,,15000000,three readings and six actions,gtk

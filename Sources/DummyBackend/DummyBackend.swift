@@ -60,6 +60,8 @@ public final class DummyBackend:
         /// The last geometric transform, including transforms applied directly to native controls.
         /// 最後一次幾何變換，包含直接套在原生控制項上的變換。
         public var appliedGeometricEffect = SwiftCrossUI.AffineTransform.identity
+        /// What the accessibility modifiers set, by name. 無障礙 modifier 所設定的內容，以名稱為鍵。
+        public var accessibilityStrings: [String: String] = [:]
         public var naturalSize: SIMD2<Int> {
             SIMD2<Int>.zero
         }

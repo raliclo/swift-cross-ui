@@ -72,7 +72,13 @@ extension UIKitBackend: BackendFeatures.Accessibility {
     ///
     /// 沒有時為 `nil`,有多個時也為 `nil`,理由同 AppKit 那一版:有兩個以上時無從判斷指的是哪一個,
     /// 而猜測會靜默地把標籤放到錯的那一個上。
+    ///
+    /// An `AccessibilityElementWidget` is an element itself and reads its own content, so the search ends at one. Without that
+    /// a `.contain` group round one button gave the button its own label: "Sort" in place of "Newest" (P161).
+    /// `AccessibilityElementWidget` 本身就是元素，也會自行讀取內容，因此搜尋到它為止。否則只含一顆按鈕的 `.contain` 群組會把
+    /// 自己的標籤也寫到按鈕上：「Newest」變成「Sort」(P161)。
     private func namedChild(of view: UIView) -> UIView? {
+        if view is AccessibilityElementWidget { return nil }
         var found: UIView?
         for subview in view.subviews {
             // `TextView` joins the two UIKit classes: it is this backend's own
@@ -85,7 +91,7 @@ extension UIKitBackend: BackendFeatures.Accessibility {
             // VoiceOver **不會**讀到的那一個。
             let candidate: UIView? =
                 (subview is UIControl || subview is UILabel
-                    || subview is UIKitBackend.TextView)
+                    || subview is UIKitBackend.TextView || subview is AccessibilityElementWidget)
                 ? subview
                 : namedChild(of: subview)
             guard let candidate else { continue }

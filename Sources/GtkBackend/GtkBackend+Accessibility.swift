@@ -33,6 +33,8 @@ extension GtkBackend: BackendFeatures.Accessibility {
     /// `Delete` 與 `Volume` 就是如此——無條件隱藏會讓它們沒有名字。而加在容器上的 `.accessibilityLabel`
     /// 不應該把容器裡的控制項藏起來。
     public func setAccessibilityLabel(ofWidget widget: Widget, to label: String?) {
+        let widget = accessibilityTarget(of: widget)
+        guard keep(label, as: .label, of: widget) else { return }
         updateStringProperty(of: widget, GTK_ACCESSIBLE_PROPERTY_LABEL, to: label)
         #if os(Windows)
             // **AccessKit names a label from its value, not its label.** Its
@@ -61,7 +63,7 @@ extension GtkBackend: BackendFeatures.Accessibility {
         else { return }
         var child = gtk_widget_get_first_child(widget.widgetPointer)
         while let current = child {
-            setHiddenState(of: OpaquePointer(current), to: label != nil)
+            Self.setHides(current, label != nil, because: Self.hiddenByLabelKey)
             child = gtk_widget_get_next_sibling(current)
         }
     }
@@ -69,6 +71,8 @@ extension GtkBackend: BackendFeatures.Accessibility {
     /// `GTK_ACCESSIBLE_PROPERTY_DESCRIPTION`, the supplementary text.
     /// 補充說明文字,對應 `GTK_ACCESSIBLE_PROPERTY_DESCRIPTION`。
     public func setAccessibilityHint(ofWidget widget: Widget, to hint: String?) {
+        let widget = accessibilityTarget(of: widget)
+        guard keep(hint, as: .hint, of: widget) else { return }
         updateStringProperty(of: widget, GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, to: hint)
     }
 
@@ -86,6 +90,8 @@ extension GtkBackend: BackendFeatures.Accessibility {
     /// `VALUE_MAX`——供 slider 之類使用,而 `VALUE_TEXT` 是其餘一切的字串形式。若改把值塞進 description,
     /// 它會在錯誤的位置被播報,而且不會以「值」的方式更新。
     public func setAccessibilityValue(ofWidget widget: Widget, to value: String?) {
+        let widget = accessibilityTarget(of: widget)
+        guard keep(value, as: .value, of: widget) else { return }
         updateStringProperty(of: widget, GTK_ACCESSIBLE_PROPERTY_VALUE_TEXT, to: value)
     }
 
@@ -101,7 +107,13 @@ extension GtkBackend: BackendFeatures.Accessibility {
         // 用 `scui_gtype_boolean()`,不是 `G_TYPE_BOOLEAN`。G_TYPE_* 這組名稱是巨集,Swift 看不到,
         // 而那正是 drop target 早已有 `scui_gtype_string()` 的原因——此處是在它旁邊補上 boolean,
         // 而不是另外發明第二套機制。
-        setHiddenState(of: accessible(widget), to: hidden)
+        let widget = accessibilityTarget(of: widget)
+        // The reason stays on the widget: an element around it may hide it as well, and GTK forgets the state on mapping.
+        // 原因保存在 widget 上：外層的元素也可能隱藏它，而且 GTK 在 map 時會忘掉這個狀態。
+        Self.setHides(
+            widget.widgetPointer, hidden, because: GtkAccessibleItem.hiddenKey
+        )
+        GtkAccessibilityElement.contentChanged(in: widget.widgetPointer)
     }
 
     /// GtkAccessible has no identifier property. GTK's AT-SPI bridge reports a
@@ -122,13 +134,46 @@ extension GtkBackend: BackendFeatures.Accessibility {
         }
     }
 
-    private func setHiddenState(of target: OpaquePointer, to hidden: Bool) {
+    private static let hiddenByLabelKey = "scui-accessibility-label-hides"
+    private static let followsMappingKey = "scui-accessibility-follows-mapping"
+
+    /// **`gtk_widget_map` ends by setting HIDDEN to false itself** (`gtkwidget.c`, 4.14 and 4.24), after the "map" signal,
+    /// so a widget hidden before its window opened was back in the AT-SPI tree once shown (P161 on Ubuntu 24.04,
+    /// 2026-12-29). The state is given again from an idle callback after each mapping.
+    /// **`gtk_widget_map` 在最後會自行把 HIDDEN 設為 false**(`gtkwidget.c`,4.14 與 4.24),且在 "map" 訊號之後，因此在視窗開啟前就隱藏的 widget
+    /// 顯示後又回到 AT-SPI 樹中(P161 於 Ubuntu 24.04,2026-12-29)。每次 map 之後會在 idle callback 中再給一次這個狀態。
+    private static func followMapping(of widget: GtkWidgetPointer) {
+        guard g_object_get_data(widget.object, followsMappingKey) == nil else { return }
+        g_object_set_data(widget.object, followsMappingKey, UnsafeMutableRawPointer(bitPattern: 1))
+        let mapped: @convention(c) (gpointer?, gpointer?) -> Void = { widget, _ in
+            guard let widget else { return }
+            g_idle_add_full(
+                G_PRIORITY_HIGH,
+                { widget in
+                    MainActor.assumeIsolated {
+                        if let widget { GtkBackend.setHiddenState(of: widget.assumingMemoryBound(to: GtkWidget.self)) }
+                    }
+                    return 0
+                },
+                g_object_ref(widget),
+                { widget in if let widget { g_object_unref(widget) } }
+            )
+        }
+        g_signal_connect_data(
+            widget.object, "map", unsafeBitCast(mapped, to: GCallback.self), nil, nil, GConnectFlags(rawValue: 0)
+        )
+    }
+
+    private static func setHiddenState(of widget: GtkWidgetPointer) {
+        let hidden = [GtkAccessibleItem.hiddenKey, hiddenByElementKey, hiddenByLabelKey].contains {
+            g_object_get_data(widget.object, $0) != nil
+        }
         var state = GTK_ACCESSIBLE_STATE_HIDDEN
         var value = GValue()
         g_value_init(&value, scui_gtype_boolean())
         g_value_set_boolean(&value, hidden ? 1 : 0)
         defer { g_value_unset(&value) }
-        gtk_accessible_update_state_value(target, 1, &state, &value)
+        gtk_accessible_update_state_value(OpaquePointer(widget), 1, &state, &value)
     }
 
     /// Sets one string-valued accessible property, or clears it with `nil`.
@@ -155,7 +200,11 @@ extension GtkBackend: BackendFeatures.Accessibility {
         _ property: GtkAccessibleProperty,
         to text: String?
     ) {
-        let target = accessible(widget)
+        Self.setAccessible(widget.widgetPointer, property, to: text)
+    }
+
+    static func setAccessible(_ widget: GtkWidgetPointer, _ property: GtkAccessibleProperty, to text: String?) {
+        let target = OpaquePointer(widget)
         guard let text else {
             gtk_accessible_reset_property(target, property)
             return
@@ -168,6 +217,27 @@ extension GtkBackend: BackendFeatures.Accessibility {
         gtk_accessible_update_property_value(target, 1, &property, &value)
     }
 
+    /// Keeps `text` where `GtkAccessibleItem` reads it, since GTK does not give it back, and tells the element around it.
+    /// `false` when `widget` is an element itself, which then has told GTK already.
+    /// 把 `text` 存放在 `GtkAccessibleItem` 讀取之處(GTK 不會交回它),並告知外層的元素。`widget` 本身就是元素時回傳 `false`,此時它已經告訴 GTK 了。
+    private func keep(_ text: String?, as key: GtkAccessibleItem.Text, of widget: Widget) -> Bool {
+        GtkAccessibleItem.set(key, of: widget.widgetPointer, to: text)
+        GtkAccessibilityElement.contentChanged(in: widget.widgetPointer)
+        return GtkAccessibilityElement.of(widget.widgetPointer) == nil
+    }
+
+    private static let hiddenByElementKey = "scui-accessibility-element-hides"
+
+    /// An element that stands for `child` takes it out of the tree, whatever `accessibilityHidden(_:)` says about it.
+    /// 代表 `child` 的元素把它移出樹，不論 `accessibilityHidden(_:)` 對它怎麼說。
+    static func setElementHides(_ child: GtkWidgetPointer, _ hides: Bool) { setHides(child, hides, because: hiddenByElementKey) }
+
+    private static func setHides(_ widget: GtkWidgetPointer, _ hides: Bool, because key: String) {
+        guard hides != (g_object_get_data(widget.object, key) != nil) else { return }
+        g_object_set_data(widget.object, key, hides ? UnsafeMutableRawPointer(bitPattern: 1) : nil)
+        if hides { followMapping(of: widget) }
+        setHiddenState(of: widget)
+    }
     /// Every `GtkWidget` implements `GtkAccessible`, so this is the same pointer
     /// widened -- the cast every hand-written binding in this tree makes.
     /// 每一個 `GtkWidget` 都實作了 `GtkAccessible`,因此這只是同一個指標的放寬——與本樹每一份

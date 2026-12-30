@@ -144,6 +144,9 @@ class AndroidBackendHelpers: JavaObject {
     @JavaMethod
     func setHitTesting(_ view: AndroidKit.View?, _ allowsHitTesting: Bool)
 
+    @JavaMethod
+    func setAccessibilityHidden(_ view: AndroidKit.View?, _ hidden: Bool)
+
     /// contentShape: the region in pixels, flattened; `clear` removes it.
     /// contentShape:以像素表示、已展平的區域;`clear` 移除它。
     @JavaMethod

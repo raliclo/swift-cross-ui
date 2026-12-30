@@ -147,6 +147,10 @@ public struct PreferenceValues: Sendable {
     /// 其餘情況重設，所以 stack 不會拿走子元件的形狀。
     var contentShape: ContentShape? = nil
 
+    /// What the modifiers so far say about the accessibility element of one widget; it does not pass a container.
+    /// 目前為止的 modifier 對某個 widget 的無障礙元素所說的內容；不會穿過容器。
+    var accessibilityElement: AccessibilityElementDescription? = nil
+
     /// One entry per ``GridRow``, in declaration order, each listing that row's
     /// cells.
     ///

@@ -110,6 +110,8 @@ extension AppKitBackend {
 public final class NSCustomButton: NSView {
     fileprivate var action: (() -> Void)?
     fileprivate let button = NSButtonBackground()
+    /// The element of the accessibility tree. 無障礙樹上的元素。
+    var accessibilityButton: NSButton { button }
     fileprivate var buttonStyle: PrimitiveButtonStyle.Kind = .bordered {
         didSet { updateButtonAppearance() }
     }

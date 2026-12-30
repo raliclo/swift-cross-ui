@@ -1394,6 +1394,8 @@ class AndroidBackendHelpers {
         HitTesting.setHitTesting(view, allowsHitTesting)
     }
 
+    fun setAccessibilityHidden(view: android.view.View, hidden: Boolean) = AccessibilityHiding.setByApp(view, hidden)
+
     // contentShape: delegates to the ContentShapes object. / contentShape:委派給 ContentShapes 物件。
     fun setContentShape(
         view: android.view.View,

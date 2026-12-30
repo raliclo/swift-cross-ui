@@ -377,5 +377,6 @@ class SwiftCallback(private val handle: SwiftObject) :
         const val SURFACE_TEXTURE_DESTROYED = 56
         const val SURFACE_TEXTURE_UPDATED = 57
         const val PRE_DRAW = 58
+        const val ACCESSIBILITY_ACTION = 59
     }
 }

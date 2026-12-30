@@ -21,7 +21,7 @@ import GtkCHelpers
 ///
 /// 實作方式及「為何 `contains` 是正確的著手處」詳見 `gtk_passthrough_fixed.c`。已被賦予互動能力
 /// 的容器仍會攔截其範圍內的點，因此 stack 上的 `.onTapGesture` 仍能正常運作。
-public class PassthroughFixed: Fixed {
+open class PassthroughFixed: Fixed {
     public override init() {
         super.init(gtk_passthrough_fixed_new())
     }

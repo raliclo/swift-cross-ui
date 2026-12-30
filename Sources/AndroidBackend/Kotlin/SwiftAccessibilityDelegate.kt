@@ -69,15 +69,76 @@ class SwiftAccessibilityDelegate : View.AccessibilityDelegate() {
 
     fun clearViewIdResourceText() { viewIdResource = null }
 
+    /** Set for the host of a view with accessibility modifiers. 為帶有無障礙 modifier 的 view 的 host 設定。 */
+    var element: AccessibilityElement? = null
+        private set
+
+    private var silenced: List<View> = emptyList()
+    private var watchesAttachment = false
+
+    /** One call for all of it: seven JNI calls a commit would be seven for every element on screen. 一次呼叫全部設定，避免每個元素每次 commit 都有七次 JNI。 */
+    fun setElement(
+        host: View,
+        added: Int,
+        removed: Int,
+        level: Int,
+        behavior: Int,
+        adjustable: Boolean,
+        kinds: IntArray,
+        names: Array<String>,
+        callback: SwiftCallback,
+    ) {
+        val element = AccessibilityElement(added, removed, level, behavior, adjustable, kinds, names, callback)
+        this.element = element
+        element.updateChildren(host)
+        if (element.isModal && !watchesAttachment) {
+            watchesAttachment = true
+            host.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) { view.post { silenceOthers(view) } }
+
+                override fun onViewDetachedFromWindow(view: View) = restoreOthers()
+            })
+        }
+        silenceOthers(host)
+    }
+
+    /**
+     * While a modal element is on screen, the rest of its window is out of the tree. Android's own modals are windows of
+     * their own, so there is no property for one inside a window.
+     * modal 元素在畫面上時，同一視窗的其他部分離開樹。Android 自己的 modal 都是獨立視窗，因此沒有「視窗內的 modal」這個屬性。
+     */
+    private fun silenceOthers(host: View) {
+        val others = mutableListOf<View>()
+        if (element?.isModal == true && host.isAttachedToWindow) {
+            var view = host
+            while (true) {
+                val parent = view.parent as? android.view.ViewGroup ?: break
+                for (index in 0 until parent.childCount) {
+                    val sibling = parent.getChildAt(index)
+                    if (sibling !== view) others.add(sibling)
+                }
+                view = parent
+            }
+        }
+        if (others == silenced) return
+        for (view in others) AccessibilityHiding.addModal(view, 1)
+        restoreOthers()
+        silenced = others
+    }
+
+    private fun restoreOthers() {
+        for (view in silenced) AccessibilityHiding.addModal(view, -1)
+        silenced = emptyList()
+    }
+
     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(host, info)
-        // Written only when non-null. Assigning null unconditionally would clear whatever the
-        // platform had derived, turning "this modifier was not used" into "this node has no hint",
-        // and those are different answers.
-        // 只在非 null 時寫入。無條件指派 null 會清掉平台本來推導出的東西,把「沒有用到這個 modifier」
-        // 變成「這個節點沒有提示」——而那是兩個不同的答案。
         hint?.let { info.hintText = it }
         stateDescription?.let { info.stateDescription = it }
+        element?.describe(host, info)
         viewIdResource?.let { info.viewIdResourceName = it }
     }
+
+    override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean =
+        element?.perform(host, action, args) == true || super.performAccessibilityAction(host, action, args)
 }

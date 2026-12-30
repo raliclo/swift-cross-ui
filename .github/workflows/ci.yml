@@ -259,6 +259,10 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
       run: zsh testapp/test_support/ci_group.zsh --macos P151-P160
 
+    - name: P161-P170
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P161-P170,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos P161-P170
+
     - name: Launch P2 and P116 (AppKitBackend)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
       run: |
@@ -536,6 +540,10 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
       run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P151-P160
 
+    - name: P161-P170
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P161-P170,') }}
+      run: zsh testapp/test_support/ci_group.zsh --macos-gtk4 P161-P170
+
     # P136 across a rebuild: store with one build, read with a re-signed copy (new cdhash, as every ad-hoc
     # rebuild gets). The ad-hoc build must get SecureStorageError.accessDenied at once -- no keychain prompt,
     # no hang -- and still store, read back and remove (test_support/p136_rebuild_mac.zsh; 2026-12-19).
@@ -780,6 +788,10 @@ jobs:
     - name: P151-P160
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
       run: zsh testapp/test_support/ci_group.zsh --ios P151-P160
+
+    - name: P161-P170
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P161-P170,') }}
+      run: zsh testapp/test_support/ci_group.zsh --ios P161-P170
 
     # P2 must not reference Core Motion; P151 is the control. / P2 不可引用 Core Motion;P151 是對照組。
     - name: Core Motion is linked only where it is used (UIKitBackend)
@@ -1087,6 +1099,7 @@ jobs:
           case "$PART_APPS" in *" P138 "*) zsh testapp/test_support/p138_push_android.zsh ;; esac
           case "$PART_APPS" in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
           case "$PART_APPS" in *" P143 "*) adb shell dumpsys vibrator_manager > testapp/output/p143-vibrator.log ;; esac
+          case "$PART_APPS" in *" P161 "*) adb logcat -d | grep -a "P161 \|I Swift" | tail -400 > testapp/output/p161-android-trees.log ;; esac
           case "$PART_APPS" in *" P148 "*) zsh testapp/test_support/p148_android.zsh ;; esac  # Android's own permission dialog (P147); a PIN and fingers (P148) / Android 自己的權限對話框(P147);PIN 與指紋(P148)
           case "$PART_APPS" in *" P149 P150 "*) zsh testapp/test_support/p149_p150_android.zsh || touch testapp/output/group-failed ;; esac  # a choice made in the photo and contact pickers / 在照片與聯絡人選擇器中真的做出選擇
           case "$PART_APPS" in *" P151 "*) zsh testapp/test_support/p151_android.zsh || touch testapp/output/group-failed ;; esac  # nothing is read in the background / 背景中不讀取任何東西
@@ -1332,6 +1345,16 @@ jobs:
     - name: P151-P160
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
       run: zsh testapp/test_support/ci_group.zsh --linux P151-P160
+
+    # P161 reads its window over AT-SPI, whose bus and registry are this package. Only for it: the other apps have always run without.
+    # P161 經由 AT-SPI 讀取自己的視窗，其匯流排與 registry 來自此套件。只為它安裝：其他 app 一向在沒有它的環境執行。
+    - name: AT-SPI for P161
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P161 ') }}
+      run: sudo apt-get install -y --no-install-recommends at-spi2-core
+
+    - name: P161-P170
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P161-P170,') }}
+      run: zsh testapp/test_support/ci_group.zsh --linux P161-P170
 
     - name: Launch P2 and P116 (GtkBackend)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
@@ -1812,6 +1835,11 @@ jobs:
       shell: bash
       run: zsh testapp/test_support/ci_group.zsh --windows P151-P160
 
+    - name: P161-P170
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P161-P170,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows P161-P170
+
     # The runner has no motion sensors, which is what P151's row proves. This builds Microsoft's sample of a virtual
     # sensor driver, with P151's three poses in it, installs it and runs P151 again (p151_windows.ps1).
     # runner 沒有動作感測器,P151 那一列所證明的就是這個。這裡建置 Microsoft 的虛擬感測器 driver 範例(內含 P151 的三個姿勢)、安裝並再次執行 P151。
@@ -2231,6 +2259,11 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P151-P160,') }}
       shell: bash
       run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P151-P160
+
+    - name: P161-P170
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P161-P170,') }}
+      shell: bash
+      run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P161-P170
 
     # The runner has no motion sensors, which is what P151's row proves. This builds Microsoft's sample of a virtual
     # sensor driver, with P151's three poses in it, installs it and runs P151 again (p151_windows.ps1).

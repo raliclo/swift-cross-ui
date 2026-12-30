@@ -568,7 +568,7 @@ let package = Package(
             // 僅在 debug 功能開啟時才依賴 InputEvent。「連依賴一起移除」而非「只移除程式碼」，
             // 正是此邏輯必須位於 manifest 中的全部理由：SwiftPM 無法讓 target 帶條件，但 manifest
             // 本身就是 Swift，因此該清單可由環境變數建構，release 建置根本不會連結該模組。
-            dependencies: ["SwiftCrossUI", "Gtk", "CGtk", "DebugFeatures", "NotificationProviders", "WindowsPush", "CWindowsInputPane"]
+            dependencies: ["SwiftCrossUI", "Gtk", "CGtk", "DebugFeatures", "NotificationProviders", "WindowsPush", "CWindowsInputPane", "CWindowsAccessibility"]
                 + (debugFeaturesEnabled ? ["InputEvent"] : []),
             swiftSettings: debugSwiftSettings
         ),
@@ -680,7 +680,7 @@ let package = Package(
                 "NotificationProviders",
                 "WindowsPush",
                 "WinUIInterop",
-                "CWindowsInputPane",
+                "CWindowsInputPane", "CWindowsAccessibility",
                 // Added 2026-09-09 so this backend can say when a platform call
                 // failed, instead of swallowing it with `try?`. GtkBackend has
                 // had it since diagnostics were introduced; this is task #48
@@ -759,6 +759,18 @@ let package = Package(
             name: "CWindowsInputPane",
             linkerSettings: [
                 .linkedLibrary("runtimeobject", .when(platforms: [.windows])),
+                .linkedLibrary("user32", .when(platforms: [.windows])),
+            ]
+        ),
+        // UI Automation for WinUIBackend and GtkBackend on Windows; empty off Windows.
+        // Windows 上供 WinUIBackend 與 GtkBackend 使用的 UI Automation;非 Windows 平台為空。
+        .target(
+            name: "CWindowsAccessibility",
+            linkerSettings: [
+                .linkedLibrary("uiautomationcore", .when(platforms: [.windows])),
+                .linkedLibrary("runtimeobject", .when(platforms: [.windows])),
+                .linkedLibrary("ole32", .when(platforms: [.windows])),
+                .linkedLibrary("oleaut32", .when(platforms: [.windows])),
                 .linkedLibrary("user32", .when(platforms: [.windows])),
             ]
         ),

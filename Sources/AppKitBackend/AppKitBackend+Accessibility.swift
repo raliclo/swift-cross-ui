@@ -47,6 +47,7 @@ extension AppKitBackend: BackendFeatures.Accessibility {
     /// 這場競賽,而不是去贏它。
     public func setAccessibilityLabel(ofWidget widget: Widget, to label: String?) {
     // swiftlint:enable line_length
+        widget.accessibilitySaid.label = label
         if let button = widget as? NSCustomButton {
             button.accessibilityLabelOverride = label
         } else {
@@ -93,6 +94,7 @@ extension AppKitBackend: BackendFeatures.Accessibility {
     }
 
     public func setAccessibilityHint(ofWidget widget: Widget, to hint: String?) {
+        widget.accessibilitySaid.hint = hint
         if let button = widget as? NSCustomButton {
             button.accessibilityHintOverride = hint
         } else {
@@ -101,6 +103,7 @@ extension AppKitBackend: BackendFeatures.Accessibility {
     }
 
     public func setAccessibilityValue(ofWidget widget: Widget, to value: String?) {
+        widget.accessibilitySaid.value = value
         if let button = widget as? NSCustomButton {
             button.accessibilityValueOverride = value
         } else {
@@ -144,6 +147,9 @@ extension AppKitBackend: BackendFeatures.Accessibility {
     public func setAccessibilityHidden(ofWidget widget: Widget, to hidden: Bool) {
         widget.setAccessibilityElement(!hidden)
         widget.setAccessibilityChildren(hidden ? [] : nil)
+        // Also read by an AccessibilityElementView around it. 外層的 AccessibilityElementView 也會讀取它。
+        widget.setAccessibilityHidden(hidden)
+        widget.accessibilitySaid.isHidden = hidden
     }
 
     /// On the widget and on the element the accessibility tree actually lists

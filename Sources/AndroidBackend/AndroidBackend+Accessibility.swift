@@ -32,6 +32,19 @@ class SwiftAccessibilityDelegate: JavaObject {
 
     @JavaMethod
     func clearViewIdResourceText()
+
+    @JavaMethod
+    func setElement(
+        _ host: AndroidKit.View?,
+        _ added: Int32,
+        _ removed: Int32,
+        _ level: Int32,
+        _ behavior: Int32,
+        _ adjustable: Bool,
+        _ kinds: [Int32],
+        _ names: [String],
+        _ callback: SwiftCallback?
+    )
 }
 
 extension AndroidBackend: BackendFeatures.Accessibility {
@@ -116,7 +129,7 @@ extension AndroidBackend: BackendFeatures.Accessibility {
     ///
     /// 重複使用而非替換,如此設定提示才不會靜默地丟掉片刻前設定的值——那兩個 modifier 是各自
     /// 獨立的 view,彼此並不知道對方存在。
-    private func delegate(for widget: Widget) -> SwiftAccessibilityDelegate {
+    func delegate(for widget: Widget) -> SwiftAccessibilityDelegate {
         if let existing = widget.getAccessibilityDelegate()?.as(SwiftAccessibilityDelegate.self) {
             return existing
         }
@@ -149,11 +162,9 @@ extension AndroidBackend: BackendFeatures.Accessibility {
     /// 永遠抵達不了的 view——即使那個旗標已設在正確的容器上,它仍顯示 `decorative` 存在。
     /// compressed 的那一份才是回答這個問題的那一份。
     public func setAccessibilityHidden(ofWidget widget: Widget, to hidden: Bool) {
-        widget.setImportantForAccessibility(
-            hidden
-                ? Self.importantForAccessibilityNoHideDescendants
-                : Self.importantForAccessibilityAuto
-        )
+        // Kept apart from what an element or a modal beside this widget hides: AccessibilityElements.kt.
+        // 與元素或旁邊的 modal 所隱藏的分開保存：見 AccessibilityElements.kt。
+        helpers.setAccessibilityHidden(widget, hidden)
     }
 
     /// Through the delegate, as the hint is: the view id resource name lives on
@@ -167,17 +178,4 @@ extension AndroidBackend: BackendFeatures.Accessibility {
             delegate.clearViewIdResourceText()
         }
     }
-
-    /// `View.IMPORTANT_FOR_ACCESSIBILITY_AUTO`.
-    ///
-    /// Spelled out because the constants are not in the generated bindings and
-    /// a bare `0` and `4` at the call site would say nothing about which
-    /// behaviour was meant.
-    /// `View.IMPORTANT_FOR_ACCESSIBILITY_AUTO`。
-    ///
-    /// 寫成具名常數,因為這些常數不在產生出來的綁定裡;而呼叫處光禿禿的 `0` 與 `4`,說不出所指的
-    /// 是哪一種行為。
-    private static let importantForAccessibilityAuto: Int32 = 0
-    /// `View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`.
-    private static let importantForAccessibilityNoHideDescendants: Int32 = 4
 }
