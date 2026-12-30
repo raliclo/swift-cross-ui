@@ -32,6 +32,50 @@ public final class AccessibilityRotorSearch {
     }
 }
 
+/// The rotors of one element where the platform has no rotor: two actions each, "Flagged: next" and "Flagged: previous".
+/// The backend lists ``names`` among the element's actions and, when one runs, moves the screen reader to where
+/// ``step(_:from:element:)`` leads. A rotor stops at its ends, as VoiceOver's does.
+/// 平台沒有 rotor 時，一個元素的 rotor:每個 rotor 各有兩個動作,「Flagged: next」與「Flagged: previous」。backend 把 ``names`` 列入元素的動作，並在其中之一執行時，把螢幕閱讀器移到
+/// ``step(_:from:element:)`` 所指之處。rotor 到兩端為止，與 VoiceOver 的相同。
+@MainActor
+@_spi(Backends)
+public final class AccessibilityRotorActions {
+    public var rotors: [AccessibilityElementProperties.Rotor] = []
+    /// The entry each rotor reached last, by the rotor's name. 每個 rotor 最後抵達的站，以 rotor 的名稱為鍵。
+    private var places: [String: (index: Int, label: String)] = [:]
+
+    public nonisolated init() {}
+
+    public var names: [String] { rotors.flatMap { ["\($0.name): next", "\($0.name): previous"] } }
+
+    /// Runs the action at `action` in ``names``: the entry it leads to that is there, or `nil` past the last one.
+    ///
+    /// - Parameter entry: The entry the action was run on, if the reader is on one; otherwise the rotor goes on from where it was.
+    ///
+    /// 執行 ``names`` 中第 `action` 個動作：所通往且存在的站，超過最後一站時為 `nil`。`entry` 為動作執行時閱讀器所在的站(若在某一站上);否則從 rotor 上次的位置繼續。
+    public func step<Element>(
+        _ action: Int, from entry: Int? = nil, element: (AnyWidget) -> Element?
+    ) -> (entry: Int, element: Element)? {
+        guard action >= 0, rotors.indices.contains(action / 2) else { return nil }
+        let rotor = rotors[action / 2]
+        let forward = action % 2 == 0
+        var place = entry
+        if place == nil, let last = places[rotor.name] {
+            let isThere = rotor.entries.indices.contains(last.index) && rotor.entries[last.index].label == last.label
+            place = isThere ? last.index : rotor.entries.firstIndex { $0.label == last.label }
+        }
+        var index = (place ?? (forward ? -1 : rotor.entries.count)) + (forward ? 1 : -1)
+        while rotor.entries.indices.contains(index) {
+            if let widget = rotor.entries[index].target(), let found = element(widget) {
+                places[rotor.name] = (index, rotor.entries[index].label)
+                return (index, found)
+            }
+            index += forward ? 1 : -1
+        }
+        return nil
+    }
+}
+
 #if os(macOS)
     import AppKit
 

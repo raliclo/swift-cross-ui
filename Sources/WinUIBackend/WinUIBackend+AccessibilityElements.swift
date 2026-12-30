@@ -24,18 +24,25 @@ extension WinUIBackend: BackendFeatures.AccessibilityElements {
 ///
 /// UI Automation (`uiautomationclient.h`, SDK 26100) has no property for `playsSound`, `startsMediaSession`,
 /// `allowsDirectInteraction`, `causesPageTurn` and `isSummaryElement`, no list of named actions and no rotor. Each named
-/// action, and each step of an adjustable element, is a button inside the element, as a spinner's two are.
+/// action, and each step of an adjustable element, is a button inside the element, as a spinner's two are. A rotor is two
+/// buttons more, which move the keyboard focus to the entry: Narrator follows it, and UI Automation gives a provider no
+/// other way to move a reader. `FlowsTo` would need every entry found, and so scrolled to, before anybody asks, and
+/// `ICustomNavigationProvider` changes the order everything is read in, not where to go next in one list.
 ///
 /// 帶有無障礙 modifier 的 view 的元素。Canvas 沒有 automation peer,因此這個類別自行建立；app 沒有說明的部分，在 UI Automation 詢問時從內部的 view 讀出。
 /// UI Automation(`uiautomationclient.h`,SDK 26100)對 `playsSound`、`startsMediaSession`、`allowsDirectInteraction`、`causesPageTurn` 與
 /// `isSummaryElement` 沒有屬性，沒有具名動作的清單，也沒有 rotor。每個具名動作，以及可調整元素的每個步驟，都是元素內的一顆按鈕，如同 spinner 的兩顆。
+/// rotor 是另外兩顆按鈕，把鍵盤焦點移到那一站：朗讀程式會跟隨焦點，而 UI Automation 沒有給 provider 其他移動閱讀器的方法。`FlowsTo` 必須在任何人詢問之前就找到每一站，也就會先捲動到每一站;
+/// `ICustomNavigationProvider` 改變的是所有內容的閱讀順序，而不是某一份清單中的下一站。
 final class AccessibilityElementCanvas: WinUI.Canvas {
     @MainActor fileprivate var properties = AccessibilityElementProperties()
     @MainActor private weak var peer: AccessibilityElementPeer?
     @MainActor private var announced: String?
+    @MainActor private let rotorActions = AccessibilityRotorActions()
 
     @MainActor func update(_ properties: AccessibilityElementProperties) {
         self.properties = properties
+        rotorActions.rotors = properties.rotors
         guard properties.traits(base: []).contains(.updatesFrequently) else { return }
         let label = label
         if let announced, announced != label { try? peer?.raiseAutomationEvent(.liveRegionChanged) }
@@ -151,7 +158,41 @@ final class AccessibilityElementCanvas: WinUI.Canvas {
             actions.append((name: "Increment", perform: { adjust(.increment) }))
             actions.append((name: "Decrement", perform: { adjust(.decrement) }))
         }
+        for (index, name) in rotorActions.names.enumerated() {
+            actions.append((name: name, perform: { [weak self] in self?.runRotorAction(index) }))
+        }
         return actions
+    }
+
+    @MainActor private func runRotorAction(_ action: Int) {
+        let found = rotorActions.step(action) { widget -> Item? in
+            let widget: WinUI.FrameworkElement = widget.into()
+            return Self.items(in: widget).first
+        }
+        guard let found else { return }
+        if !Self.moveFocus(to: found.element.element) {
+            // Said at least, by the element the action is on. 至少由動作所在的元素說出來。
+            try? peer?.raiseNotificationEvent(.other, .importantMostRecent, found.element.label ?? "", "scui-rotor")
+        }
+    }
+
+    /// Also to one that does not take the focus, such as a text: it is a tab stop for as long as it has it, as
+    /// `tabindex="-1"` lets one be on the web. 也能移到不接受焦點的元素，例如文字：它只在持有焦點期間是 tab stop,如同網頁上的 `tabindex="-1"`。
+    @MainActor private static func moveFocus(to element: WinUI.UIElement) -> Bool {
+        if (try? element.focus(.programmatic)) == true { return true }
+        guard !element.isTabStop else { return false }
+        element.isTabStop = true
+        guard (try? element.focus(.programmatic)) == true else {
+            element.isTabStop = false
+            return false
+        }
+        nonisolated(unsafe) var handler: EventCleanup?
+        handler = element.lostFocus.addHandler { sender, _ in
+            (sender as? WinUI.UIElement)?.isTabStop = false
+            handler?.dispose()
+            handler = nil
+        }
+        return true
     }
 }
 

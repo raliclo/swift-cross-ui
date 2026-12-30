@@ -552,6 +552,33 @@ if [ -n "$action_file" ]; then
         ANDROID_SERIAL="$serial" "$adb" shell pm grant "$package_id" "$permission"
     done
 fi
+# `# accessibility-service: TestScreenReader` in an action file: that service of the app is on during the replay (P161). A
+# force-stop of the app, as the one above and the sweep's after each file, turns it off again.
+# 動作檔中的 `# accessibility-service: TestScreenReader`:重放期間開啟 app 的那個服務(P161)。對 app 執行 force-stop(如上方那次，以及 sweep 在每個檔案之後的那次)會再把它關閉。
+if [ -n "$action_file" ]; then
+    service="$(grep -m1 -E '^# *accessibility-service:' "$action_file" | sed -E 's/^# *accessibility-service: *//' || true)"
+    if [ -n "$service" ]; then
+        print "==> Accessibility service: $service"
+        # Again until it holds: just after an install and a force-stop the system may not know the service yet, or still be
+        # taking it off the list, and then it writes the setting back without it (updateServicesLocked, AOSP 16).
+        # 重複設定直到生效：剛安裝並 force-stop 之後，系統可能還不認識這個服務，或正要把它從清單移除，並把少了它的設定寫回去(AOSP 16 的 updateServicesLocked)。
+        for i in {1..15}; do
+            ANDROID_SERIAL="$serial" "$adb" shell settings delete secure enabled_accessibility_services > /dev/null || true
+            ANDROID_SERIAL="$serial" "$adb" shell settings put secure enabled_accessibility_services "$package_id/dev.swiftcrossui.testapp.$service"
+            for j in {1..4}; do
+                sleep 1
+                accessibility="$(ANDROID_SERIAL="$serial" "$adb" shell dumpsys accessibility || true)"
+                [[ "$accessibility" == *touchExplorationEnabled=true* ]] && break 2
+            done
+        done
+        if [[ "$accessibility" == *touchExplorationEnabled=true* ]]; then print "==> $service explores by touch"
+        else
+            print -u2 "!! $service does not explore by touch"
+            print -r -- "$accessibility" | head -60 || true
+            ANDROID_SERIAL="$serial" "$adb" logcat -d | grep -aE "$service|AccessibilityManager|AccessibilityService" | tail -30 || true
+        fi
+    fi
+fi
 # Stylus handwriting off. With it on, Gboard answers a synthesised tap in a text
 # field with a full-screen "Try out your stylus" sheet, and seven captures of
 # the 2026-10-02 sweep (P2 P9 P15 P21 P31 P32 P36) photographed that sheet.
@@ -922,6 +949,7 @@ if [ -n "$action_file" ] && [ -f "$action_file" ]; then
             print -r -- "==> expect: MET -- the run logged \"$expected_text\""
         else
             print -u2 -r -- "!! expect: UNMET -- the run never logged \"$expected_text\""
+            grep -aE " I Swift |TestScreenReader" <<< "$app_log" | tail -80 | cut -c1-240 >&2 || true
             expect_unmet=$((expect_unmet + 1))
         fi
     done < <(grep -E '^# expect: log-contains ' "$action_file" || true)

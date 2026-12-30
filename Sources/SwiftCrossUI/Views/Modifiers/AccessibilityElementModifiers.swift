@@ -68,9 +68,11 @@ extension View {
         accessibilityElement { $0.adjust = handler }
     }
 
-    /// Adds a rotor: a list of places inside this view that VoiceOver goes through. Only Apple's platforms have one; the
-    /// other platforms' screen readers go through headings, links and controls, which traits mark.
-    /// 加入 rotor:VoiceOver 可逐一前往的、這個 view 內的位置清單。只有 Apple 平台有它；其他平台的螢幕閱讀器依標題、連結與控制項移動，由特徵標示。
+    /// Adds a rotor: a list of places inside this view that a screen reader goes through. VoiceOver has it in its rotor. The
+    /// other platforms have no rotor an app can add to, so there it is two actions of this view, "<label>: next" and
+    /// "<label>: previous", which move the screen reader to the place.
+    /// 加入 rotor:螢幕閱讀器可逐一前往的、這個 view 內的位置清單。VoiceOver 會列在它的轉子中。其他平台沒有 app 可以加入的 rotor,因此在那裡是這個 view 的兩個動作,
+    /// 「<label>: next」與「<label>: previous」,把螢幕閱讀器移到該處。
     public func accessibilityRotor(
         _ label: String,
         @AccessibilityRotorEntryBuilder entries: () -> [AccessibilityRotorEntry]

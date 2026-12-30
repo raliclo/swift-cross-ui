@@ -10,6 +10,7 @@
 #include <wrl/client.h>
 
 #include <string>
+#include <vector>
 
 using Microsoft::WRL::ComPtr;
 
@@ -77,7 +78,9 @@ void read(IUIAutomationTreeWalker *walker, IUIAutomationElement *element, int de
                          separator + std::to_string(selected) + separator + std::to_string(toggle) + separator +
                          std::to_string(number(element, UIA_LiveSettingPropertyId)) + separator + (invoke ? "1" : "0") +
                          separator + std::to_string(frame.left) + "," + std::to_string(frame.top) + "," +
-                         std::to_string(frame.right - frame.left) + "," + std::to_string(frame.bottom - frame.top);
+                         std::to_string(frame.right - frame.left) + "," + std::to_string(frame.bottom - frame.top) + separator +
+                         std::to_string(number(element, UIA_IsEnabledPropertyId)) + separator +
+                         std::to_string(number(element, UIA_HasKeyboardFocusPropertyId));
     line(context, result.c_str());
     ComPtr<IUIAutomationElement> child;
     walker->GetFirstChildElement(element, &child);
@@ -118,29 +121,39 @@ extern "C" int32_t scui_uia_read(void *hwnd, void (*line)(void *, const char *),
     });
 }
 
-extern "C" int32_t scui_uia_invoke(void *hwnd, const char *name) {
-    int length = MultiByteToWideChar(CP_UTF8, 0, name, -1, nullptr, 0);
-    std::wstring wide(length, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, name, -1, &wide[0], length);
+extern "C" int32_t scui_uia_invoke(void *hwnd, const char *name, const char *inside) {
     return withWindow(hwnd, [&](IUIAutomation *automation, IUIAutomationElement *window) -> HRESULT {
-        VARIANT value;
-        value.vt = VT_BSTR;
-        value.bstrVal = SysAllocString(wide.c_str());
-        ComPtr<IUIAutomationCondition> condition;
-        HRESULT hr = automation->CreatePropertyCondition(UIA_NamePropertyId, value, &condition);
-        SysFreeString(value.bstrVal);
-        if (FAILED(hr)) return hr;
-        ComPtr<IUIAutomationElementArray> elements;
-        hr = window->FindAll(TreeScope_Descendants, condition.Get(), &elements);
-        if (FAILED(hr)) return hr;
-        int count = 0;
-        if (elements) elements->get_Length(&count);
-        for (int index = 0; index < count; ++index) {
-            ComPtr<IUIAutomationElement> element;
-            if (FAILED(elements->GetElement(index, &element))) continue;
-            if (auto invoke = pattern<IUIAutomationInvokePattern>(element.Get(), UIA_InvokePatternId)) return invoke->Invoke();
-            if (auto item = pattern<IUIAutomationSelectionItemPattern>(element.Get(), UIA_SelectionItemPatternId))
-                return item->Select();
+        // Every element below `top` called `text`. `top` 之下每個名稱為 `text` 的元素。
+        auto called = [&](IUIAutomationElement *top, const char *text) {
+            int length = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
+            std::wstring wide(length, L'\0');
+            MultiByteToWideChar(CP_UTF8, 0, text, -1, &wide[0], length);
+            VARIANT value;
+            value.vt = VT_BSTR;
+            value.bstrVal = SysAllocString(wide.c_str());
+            std::vector<ComPtr<IUIAutomationElement>> found;
+            ComPtr<IUIAutomationCondition> condition;
+            ComPtr<IUIAutomationElementArray> elements;
+            int count = 0;
+            if (SUCCEEDED(automation->CreatePropertyCondition(UIA_NamePropertyId, value, &condition)) &&
+                SUCCEEDED(top->FindAll(TreeScope_Descendants, condition.Get(), &elements)) && elements)
+                elements->get_Length(&count);
+            SysFreeString(value.bstrVal);
+            for (int index = 0; index < count; ++index) {
+                ComPtr<IUIAutomationElement> element;
+                if (SUCCEEDED(elements->GetElement(index, &element))) found.push_back(element);
+            }
+            return found;
+        };
+        std::vector<ComPtr<IUIAutomationElement>> places;
+        if (inside && *inside) places = called(window, inside);
+        if (places.empty()) places.push_back(window);
+        for (auto &place : places) {
+            for (auto &element : called(place.Get(), name)) {
+                if (auto invoke = pattern<IUIAutomationInvokePattern>(element.Get(), UIA_InvokePatternId)) return invoke->Invoke();
+                if (auto item = pattern<IUIAutomationSelectionItemPattern>(element.Get(), UIA_SelectionItemPatternId))
+                    return item->Select();
+            }
         }
         return UIA_E_ELEMENTNOTAVAILABLE;
     });

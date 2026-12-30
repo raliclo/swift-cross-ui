@@ -47,8 +47,10 @@ import Foundation
 //   selected  pressing "Favorite" selects it
 //   roles     a link, an image and a toggle
 //   hidden    a text with accessibilityHidden is not in the tree
+//   disabled  a button that disables itself, in a group with modifiers, reads as disabled; an action the group dropped is gone
 //   modal     a modal panel takes the rest out or says it is modal, and its escape action closes it
-//   rotor     on macOS and iOS "Flagged" goes to Message 1, Message 3 and no further. The other three have no rotors.
+//   rotor     "Flagged" goes to Message 1, Message 3 and no further: the rotor itself on macOS and iOS, elsewhere the actions
+//             "Flagged: next" and "Flagged: previous", after each of which the platform says where the reader is
 // `-p161 plain`: the same views without the modifiers, where every one of them must FAIL.
 //
 // Logs "P161 PASS (...)" or "P161 FAIL (...)".
@@ -58,7 +60,8 @@ import Foundation
 // AccessibilityNodeInfo;Linux 從另一個執行緒經由 D-Bus 使用 AT-SPI;Windows 從另一個執行緒作為 UI Automation 的用戶端。按下「Check」後預期：
 // 「Inbox」是第 2 級標題且「Plain」不再是按鈕；兩段文字加一顆按鈕的一列合為一個元素,「Ann」不再單獨存在；其「Mark as read」與「Reply」都會執行;
 // 「Rating」藏起星號，調整一步使「3 of 5」變為「4 of 5」;「Filters」是群組且兩顆按鈕在其中,「Sort」是只有一顆按鈕的群組；按下「Favorite」使它被選取；連結、圖片與切換各一；「Decoration」不在樹中；modal 面板讓其餘
-// 內容離開或表明自己是 modal,其 escape 動作會關閉它；在 macOS 與 iOS 上「Flagged」rotor 依序通往 Message 1、Message 3 後結束，其他三者沒有 rotor。
+// 內容離開或表明自己是 modal,其 escape 動作會關閉它；帶有 modifier 的群組中的按鈕停用後讀作停用，而群組不再提供的動作也消失；「Flagged」依序通往 Message 1、Message 3 後結束:macOS 與 iOS 上是 rotor 本身，
+// 其他平台是「Flagged: next」與「Flagged: previous」兩個動作，每次之後由平台說出閱讀器的位置。
 // `-p161 plain`:相同的 view 但沒有這些 modifier,每一項都必須 FAIL。
 //
 // Build this file as a standalone app target.
@@ -101,12 +104,16 @@ struct P161Element: Sendable {
     var level = 0
     var isSelected = false
     var isModal = false
+    var isEnabled = true
+    /// The screen reader's place: the keyboard focus, or on Android the accessibility focus. 螢幕閱讀器的位置：鍵盤焦點；在 Android 上為無障礙焦點。
+    var isFocused = false
     /// "press", "increment", "decrement", and the names of named actions. 以及具名動作的名稱。
     var actions: [String] = []
 
     var line: String {
         String(repeating: "  ", count: depth) + "\(role)\(level > 0 ? " \(level)" : "") \"\(label)\""
             + (value.isEmpty ? "" : " = \(value)") + (isSelected ? " selected" : "") + (isModal ? " modal" : "")
+            + (isEnabled ? "" : " disabled") + (isFocused ? " focused" : "")
             + (actions.isEmpty ? "" : " [\(actions.joined(separator: ", "))]")
     }
 }
@@ -118,7 +125,7 @@ enum P161Tree {
     static var read: (@MainActor () async -> [P161Element])?
     /// Does `action` on the element called `label`. 對名稱為 `label` 的元素執行 `action`。
     static var perform: (@MainActor (_ label: String, _ action: String) async -> Bool)?
-    /// Where a rotor leads, in order; nil where the platform has none. rotor 依序通往之處；平台沒有 rotor 時為 nil。
+    /// Where a rotor leads, in order; nil where it is two actions instead. rotor 依序通往之處；以兩個動作代替時為 nil。
     static var rotor: (@MainActor (_ name: String) -> [String])?
 }
 
@@ -183,6 +190,7 @@ enum P161Tree {
             read.depth = depth
             read.isSelected = (attribute(element, "AXSelected") as? Bool) ?? false
             read.isModal = depth > 0 && (attribute(element, "AXModal") as? Bool) ?? false
+            read.isEnabled = (attribute(element, "AXEnabled") as? Bool) ?? true
             if visit(element, read) { return true }
             for child in attribute(element, "AXChildren") as? [AXUIElement] ?? [] {
                 if walk(child, depth + 1, visit) { return true }
@@ -213,6 +221,7 @@ enum P161Tree {
                     )
                     read.isSelected = node.isAccessibilitySelected()
                     read.isModal = node.isAccessibilityModal()
+                    read.isEnabled = node.isAccessibilityEnabled()
                 }
                 read.depth = depth
                 if !read.role.isEmpty, visit(node, read) { return true }
@@ -391,7 +400,7 @@ enum P161Tree {
                 let name = string(g_variant_get_child_value(item, 0))
                 let plain = name.hasPrefix("action.") ? String(name.dropFirst(7)) : name
                 return switch plain {
-                    case "Activate", "click", "activate": "press"
+                    case "Activate", "Click", "click", "activate": "press"
                     case "Increment": "increment"
                     case "Decrement": "decrement"
                     default: plain
@@ -431,6 +440,8 @@ enum P161Tree {
             if let low = states.first {
                 element.isModal = low & (1 << 16) != 0
                 element.isSelected = low & (1 << 23) != 0
+                element.isEnabled = low & (1 << 8 | 1 << 24) != 0
+                element.isFocused = low & (1 << 12) != 0
             }
             element.actions = actions(bus, of)
             if visit(of, element) { return true }
@@ -495,12 +506,14 @@ enum P161Tree {
             var elements: [P161Element] = []
             for line in lines.all {
                 let fields = line.split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
-                guard fields.count == 13 else { continue }
+                guard fields.count == 15 else { continue }
                 var element = P161Element(depth: Int(fields[0]) ?? 0, label: fields[2])
                 element.value = fields[3].isEmpty ? fields[4] : fields[3]
                 element.level = Int(fields[6]) ?? 0
                 element.isModal = fields[7] == "1"
                 element.isSelected = fields[8] == "1"
+                element.isEnabled = fields[13] == "1"
+                element.isFocused = fields[14] == "1"
                 element.role =
                     switch Int(fields[1]) ?? 0 {
                         case _ where element.level > 0: "heading"
@@ -539,7 +552,7 @@ enum P161Tree {
                 guard let window = window() else { return false }
                 let name = action == "press" ? label : action == "increment" ? "Increment" : action
                 return await P161.inBackground {
-                    let result = scui_uia_invoke(UnsafeMutableRawPointer(bitPattern: window), name)
+                    let result = scui_uia_invoke(UnsafeMutableRawPointer(bitPattern: window), name, action == "press" ? "" : label)
                     if result < 0 { P161.log("P161 invoke \(name): HRESULT \(String(UInt32(bitPattern: result), radix: 16))") }
                     return result >= 0
                 }
@@ -629,6 +642,12 @@ enum P161Tree {
 
         @JavaMethod
         func isSelected() -> Bool
+
+        @JavaMethod
+        func isEnabled() -> Bool
+
+        @JavaMethod
+        func isAccessibilityFocused() -> Bool
     }
 
     @JavaClass("android.view.View")
@@ -676,6 +695,8 @@ enum P161Tree {
                 element.value = text(node.getStateDescription())
                 element.isSelected = node.isSelected()
                 element.isModal = node.getPaneTitle() != nil
+                element.isEnabled = node.isEnabled()
+                element.isFocused = node.isAccessibilityFocused()
                 element.actions = actions(node).map(\.name)
                 let role = text(node.getExtras()?.getCharSequence("AccessibilityNodeInfo.roleDescription"))
                 let className = text(node.getClassName())
@@ -744,6 +765,7 @@ enum P161Tree {
                 let traits = view.accessibilityTraits
                 element.isSelected = traits.contains(.selected)
                 element.isModal = view.accessibilityViewIsModal
+                element.isEnabled = !traits.contains(.notEnabled)
                 element.role =
                     if isGroup { "group" }
                     else if traits.contains(.header) { "heading" }
@@ -787,7 +809,14 @@ enum P161Tree {
                     _ = walk(window, 0) { view, element in
                         guard element.label == label else { return false }
                         switch action {
-                            case "press": done = view.accessibilityActivate()
+                            case "press":
+                                done = view.accessibilityActivate()
+                                // A plain button answers false, and VoiceOver taps it. 一般按鈕回答 false,由 VoiceOver 點按它。
+                                if !done, let control = view as? UIControl, control.isEnabled {
+                                    control.sendActions(for: .primaryActionTriggered)
+                                    control.sendActions(for: .touchUpInside)
+                                    done = true
+                                }
                             case "Dismiss": done = view.accessibilityPerformEscape()
                             case "increment":
                                 view.accessibilityIncrement()
@@ -869,7 +898,16 @@ struct P161App: App {
         WindowGroup(P161.title) {
             P161View()
         }
-        .defaultSize(width: 420, height: 560)
+        .defaultSize(width: 420, height: 600)
+    }
+}
+
+/// Disables itself, so that nothing round it is updated. 自己停用自己，因此外層不會更新。
+struct P161Archive: SwiftCrossUI.View {
+    @State var isArchived = false
+
+    var body: some SwiftCrossUI.View {
+        Button("Archive") { isArchived = true }.disabled(isArchived)
     }
 }
 
@@ -878,6 +916,7 @@ struct P161View: SwiftCrossUI.View {
     @State var rating = 3
     @State var isFavorite = false
     @State var isQuiet = false
+    @State var isBusy = false
     @State var showsPanel = false
     @State var events: [String] = []
 
@@ -930,6 +969,14 @@ struct P161View: SwiftCrossUI.View {
                 ForEach([1, 2, 3], id: \.self) { index in Text("Message \(index)").id(index) }
             }
             .unlessPlain { $0.accessibilityRotor("Flagged", entries: [1, 3], entryID: \.self, entryLabel: \.description) }
+            HStack {
+                P161Archive()
+                Button("Delete") {}
+            }
+            .unlessPlain {
+                $0.accessibilityAddTraits(.startsMediaSession)
+                    .accessibilityActions { if !isBusy { Button("Star") {} } }
+            }
             Text("Decoration").unlessPlain { $0.accessibilityHidden(true) }
             if showsPanel {
                 VStack(alignment: .leading) {
@@ -963,6 +1010,22 @@ struct P161View: SwiftCrossUI.View {
         return done
     }
 
+    /// Next, three times, and previous: where the platform says the reader is after each. An action is run where the reader is,
+    /// if that element has it, as a screen reader lists only those. 「下一站」三次與「上一站」一次：每次之後平台所說的閱讀器位置。若閱讀器所在的元素有該動作，就在那裡執行，因為螢幕閱讀器只列出那裡的動作。
+    func runRotorActions() async -> [String] {
+        var stops: [String] = []
+        var place = ""
+        for action in ["Flagged: next", "Flagged: next", "Flagged: next", "Flagged: previous"] {
+            _ = await act(place, action)
+            let tree = await P161Tree.read?() ?? []
+            let focused = tree.last { $0.isFocused }
+            P161.log("P161 the reader is on: \(focused?.line.drop { $0 == " " } ?? "nothing")")
+            stops.append(focused?.label ?? "")
+            place = focused?.actions.contains("Flagged: next") == true ? focused?.label ?? "" : ""
+        }
+        return stops
+    }
+
     func check() async {
         var passed: [String] = []
         var failed: [String] = []
@@ -981,12 +1044,15 @@ struct P161View: SwiftCrossUI.View {
         expect("combine", named(row, in: first) != nil && named("Ann", in: first) == nil && named("Reply", in: first) == nil)
         _ = await act(row, "Mark as read")
         _ = await act(row, "Reply")
-        expect("actions", events == ["read", "reply"])
+        // Asked later: GTK waits 250 ms in each button a press goes through. 稍後才檢查：按下每經過一顆按鈕,GTK 都會等 250 ms。
 
         let ratingBefore = named("Rating", in: first)?.value
         _ = await act("Rating", "increment")
         _ = await act("Favorite", "press")
+        isBusy = true
+        _ = await act("Archive", "press")
         let second = await read("after the actions")
+        expect("actions", events == ["read", "reply"])
         let ratingAfter = named("Rating", in: second)?.value
         expect("adjust", ratingBefore == "3 of 5" && ratingAfter == "4 of 5" && named("★", in: first) == nil)
 
@@ -1007,6 +1073,16 @@ struct P161View: SwiftCrossUI.View {
         )
 
         expect("hidden", !first.isEmpty && named("Decoration", in: first) == nil)
+        func offersStar(_ tree: [P161Element]) -> Bool { tree.contains { $0.label == "Star" || $0.actions.contains("Star") } }
+        P161.log(
+            "P161 Archive reads as disabled: \(named("Archive", in: second)?.isEnabled == false); "
+                + "Star before: \(offersStar(first)), after: \(offersStar(second))"
+        )
+        expect(
+            "disabled",
+            named("Archive", in: first)?.isEnabled == true && named("Archive", in: second)?.isEnabled == false
+                && offersStar(first) && !offersStar(second)
+        )
 
         showsPanel = true
         let third = await read("with the panel")
@@ -1015,13 +1091,15 @@ struct P161View: SwiftCrossUI.View {
         _ = await act("Delete everything?, This cannot be undone.", "Dismiss")
         expect("escape", !showsPanel)
 
+        let stops: [String]
         if let rotor = P161Tree.rotor {
-            let stops = rotor("Flagged")
-            P161.log("P161 rotor \"Flagged\": \(stops)")
+            stops = rotor("Flagged")
             expect("rotor", stops == ["Message 1", "Message 3"])
         } else {
-            P161.log("P161 rotor: \(P161Tree.source) has none")
+            stops = await runRotorActions()
+            expect("rotor", stops == ["Message 1", "Message 3", "Message 3", "Message 1"])
         }
+        P161.log("P161 rotor \"Flagged\": \(stops)")
         let verdict = failed.isEmpty
             ? "P161 PASS (\(passed.joined(separator: ", ")))" : "P161 FAIL (\(failed.joined(separator: ", ")))"
         P161.log(verdict)

@@ -11,10 +11,12 @@
     /// without it Narrator finds an empty window.
     ///
     /// UI Automation has no list of named actions, so each is a button inside the element, as are the two steps of an
-    /// adjustable one -- the way a spinner has its two. It has no rotor either: Narrator's views are a fixed list.
+    /// adjustable one -- the way a spinner has its two. It has no rotor either: Narrator's views are a fixed list. So a rotor
+    /// is two buttons more, which move the keyboard focus; a focus event is what Narrator follows.
     ///
     /// GTK 視窗的 UI Automation 樹。GTK 在此的做法是 AccessKit,而 gvsbuild 的 GTK 沒有開啟這個建置選項；少了它，朗讀程式只找得到一個空視窗。UI Automation 沒有
-    /// 具名動作的清單，因此每個動作是元素內的一顆按鈕，可調整元素的兩個步驟亦然——如同 spinner 的兩顆按鈕。它也沒有 rotor:朗讀程式的檢視是固定清單。
+    /// 具名動作的清單，因此每個動作是元素內的一顆按鈕，可調整元素的兩個步驟亦然——如同 spinner 的兩顆按鈕。它也沒有 rotor:朗讀程式的檢視是固定清單。因此 rotor 是另外兩顆按鈕，會移動
+    /// 鍵盤焦點；朗讀程式跟隨的就是焦點事件。
     @MainActor
     enum GtkUIAutomation {
         private static var identifiers: [GtkWidgetPointer: UInt64] = [:]
@@ -52,6 +54,7 @@
                 window, "map", unsafeBitCast(mapped, to: GCallback.self), nil, nil, GConnectFlags(rawValue: 0)
             )
             let widget = window.assumingMemoryBound(to: GtkWidget.self)
+            followFocus(of: widget)
             if gtk_widget_get_mapped(widget) != 0 { install(on: widget) }
         }
 
@@ -64,11 +67,7 @@
                     nonisolated(unsafe) var result: UnsafeMutablePointer<UInt64>?
                     MainActor.assumeIsolated {
                         let nodes = GtkUIAutomation.children(of: node, in: window!.assumingMemoryBound(to: GtkWidget.self))
-                        count?.pointee = Int32(nodes.count)
-                        let bytes = max(nodes.count, 1) * MemoryLayout<UInt64>.stride
-                        guard let memory = malloc(bytes)?.assumingMemoryBound(to: UInt64.self) else { return }
-                        for (index, node) in nodes.enumerated() { memory[index] = node }
-                        result = memory
+                        result = GtkUIAutomation.copy(nodes, count: count)
                     }
                     return result
                 },
@@ -81,12 +80,31 @@
                 },
                 perform: { _, node, what in
                     MainActor.assumeIsolated { GtkUIAutomation.perform(node, what) ? 1 : 0 }
+                },
+                focus: { window, count in
+                    nonisolated(unsafe) let window = window
+                    nonisolated(unsafe) let count = count
+                    nonisolated(unsafe) var result: UnsafeMutablePointer<UInt64>?
+                    MainActor.assumeIsolated {
+                        let path = GtkUIAutomation.focusPath(in: window!.assumingMemoryBound(to: GtkWidget.self))
+                        result = GtkUIAutomation.copy(path, count: count)
+                    }
+                    return result
                 }
             )
             let result = scui_uia_provide(handle, window, source)
             if result < 0 {
                 DebugFeatures.log("GtkBackend.Accessibility: UI Automation provider failed, HRESULT \(result)")
             }
+        }
+
+        /// For the caller to free. 由呼叫者釋放。
+        private static func copy(_ nodes: [UInt64], count: UnsafeMutablePointer<Int32>?) -> UnsafeMutablePointer<UInt64>? {
+            count?.pointee = Int32(nodes.count)
+            let bytes = max(nodes.count, 1) * MemoryLayout<UInt64>.stride
+            guard let memory = malloc(bytes)?.assumingMemoryBound(to: UInt64.self) else { return nil }
+            for (index, node) in nodes.enumerated() { memory[index] = node }
+            return memory
         }
 
         // MARK: Nodes / 節點
@@ -115,7 +133,7 @@
                 actions.append(("Increment", { adjust(.increment) }))
                 actions.append(("Decrement", { adjust(.decrement) }))
             }
-            return actions
+            return actions + item.rotorActions
         }
 
         private static func children(of node: UInt64, in window: GtkWidgetPointer) -> [UInt64] {
@@ -167,6 +185,8 @@
             described.is_dialog = item.traits.contains(.isModal) ? 1 : 0
             described.is_live = item.traits.contains(.updatesFrequently) ? 1 : 0
             described.can_press = item.canPress ? 1 : 0
+            described.has_focus = hasFocus(item, in: window) ? 1 : 0
+            described.can_focus = gtk_widget_get_focusable(item.widget)
             result.pointee = described
             return true
         }
@@ -191,13 +211,58 @@
         private static func perform(_ node: UInt64, _ what: Int32) -> Bool {
             guard let item = item(node) else { return false }
             if node & 0xFF != 0 {
+                // UI Automation moves the focus to an element before it invokes it, and these buttons have none to take.
+                // UI Automation 在叫用元素之前會先把焦點移過去，而這些按鈕沒有焦點可拿。
+                guard what != Int32(SCUI_AX_FOCUS) else { return true }
                 let actions = actions(of: item)
                 let index = Int(node & 0xFF) - 1
                 guard actions.indices.contains(index) else { return false }
                 actions[index].perform()
                 return true
             }
+            if what == Int32(SCUI_AX_FOCUS) {
+                GtkAccessibleFocus.move(to: item.widget)
+                return true
+            }
             return item.press()
+        }
+
+        // MARK: Focus / 焦點
+
+        /// Whether `item` is what has the focus: its widget, or one inside it that it stands for. `item` 是否持有焦點：它的 widget,或它所代表的內部 widget。
+        private static func hasFocus(_ item: GtkAccessibleItem, in window: GtkWidgetPointer) -> Bool {
+            guard let focus = gtk_root_get_focus(OpaquePointer(window)) else { return false }
+            return focus == item.widget || item.role != .group && gtk_widget_is_ancestor(focus, item.widget) != 0
+        }
+
+        /// The nodes from the window down to the one with the focus. 從視窗往下到持有焦點的節點。
+        private static func focusPath(in window: GtkWidgetPointer) -> [UInt64] {
+            func find(_ items: [GtkAccessibleItem]) -> [UInt64] {
+                for item in items {
+                    let inside = find(item.children)
+                    if !inside.isEmpty || hasFocus(item, in: window) { return [identifier(of: item.widget)] + inside }
+                }
+                return []
+            }
+            return find(GtkAccessibleItem.children(of: window).flatMap { GtkAccessibleItem.tree(at: $0) })
+        }
+
+        private static func followFocus(of window: GtkWidgetPointer) {
+            let moved: @convention(c) (GtkWidgetPointer?, OpaquePointer?, gpointer?) -> Void = { window, _, _ in
+                nonisolated(unsafe) let window = window
+                MainActor.assumeIsolated {
+                    guard let window, gtk_window_is_active(UnsafeMutableRawPointer(window).assumingMemoryBound(to: GtkWindow.self)) != 0,
+                        let handle = scui_window_native_windows(window)
+                    else { return }
+                    scui_uia_focus_changed(handle)
+                }
+            }
+            for signal in ["notify::focus-widget", "notify::is-active"] {
+                g_signal_connect_data(
+                    UnsafeMutableRawPointer(window), signal, unsafeBitCast(moved, to: GCallback.self), nil, nil,
+                    GConnectFlags(rawValue: 0)
+                )
+            }
         }
 
         static func liveTextChanged(_ widget: GtkWidgetPointer) {

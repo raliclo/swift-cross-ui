@@ -1,11 +1,15 @@
 import AndroidKit
-import SwiftCrossUI
+@_spi(Backends) import SwiftCrossUI
 import SwiftJava
 
 /// The app's closures for one element; the callback Kotlin holds reads them from here, so a commit makes no new Java object.
 /// 一個元素的 closure;Kotlin 持有的 callback 由此讀取，因此 commit 不會產生新的 Java 物件。
 private final class AccessibilityActions {
     var properties = AccessibilityElementProperties()
+
+    let rotors = AccessibilityRotorActions()
+    /// Where the indices of the rotor actions start: ROTOR in AccessibilityElements.kt. rotor 動作的索引起點：即 AccessibilityElements.kt 的 ROTOR。
+    static let rotor: Int32 = 1 << 16
 
     /// An index into the actions, or the direction of an adjustment below zero. 動作的索引；小於零時為調整的方向。
     @MainActor
@@ -29,19 +33,39 @@ extension AndroidBackend: BackendFeatures.AccessibilityElements {
         insert(child, into: element, at: 0)
         setPosition(ofChildAt: 0, in: element, to: .zero)
         let actions = AccessibilityActions()
-        let callback = SwiftCallback(environment: Self.env) { event, args in
-            if event == .accessibilityAction, let index = args.first??.as(JavaInteger.self)?.intValue() {
-                MainActor.assumeIsolated { actions.perform(Int(index)) }
+        let callback = SwiftCallback(environment: Self.env) { [weak element] event, args in
+            guard event == .accessibilityAction, let index = args.first??.as(JavaInteger.self)?.intValue() else { return nil }
+            let entry = args.dropFirst().first??.as(JavaInteger.self)?.intValue() ?? -1
+            nonisolated(unsafe) let element = element
+            let done = MainActor.assumeIsolated {
+                guard index >= AccessibilityActions.rotor else {
+                    actions.perform(Int(index))
+                    return true
+                }
+                guard let element else { return false }
+                return AndroidBackend.runRotorAction(
+                    Int(index - AccessibilityActions.rotor), from: entry < 0 ? nil : Int(entry), of: actions, on: element
+                )
             }
-            return nil
+            return SwiftCallback.boolean(done, environment: AndroidBackend.env)
         }
         Self.accessibilityActions.set((actions, callback), for: element)
         return element
     }
 
+    /// False when the rotor has no further entry. rotor 沒有下一站時回傳 false。
+    private static func runRotorAction(
+        _ action: Int, from entry: Int?, of actions: AccessibilityActions, on element: Widget
+    ) -> Bool {
+        guard let found = actions.rotors.step(action, from: entry, element: { $0.into() as Widget }) else { return false }
+        let delegate = element.getAccessibilityDelegate()?.as(SwiftAccessibilityDelegate.self)
+        return delegate?.moveToRotorEntry(found.element, Int32(found.entry)) ?? false
+    }
+
     public func updateAccessibilityElement(_ element: Widget, to properties: AccessibilityElementProperties) {
         guard let (actions, callback) = Self.accessibilityActions.value(for: element) else { return }
         actions.properties = properties
+        actions.rotors.rotors = properties.rotors
         let behavior: Int32 =
             switch properties.childBehavior {
                 case .some(.ignore): 0
@@ -65,6 +89,7 @@ extension AndroidBackend: BackendFeatures.AccessibilityElements {
                 }
             },
             properties.actions.map(\.kind.name),
+            actions.rotors.names,
             callback
         )
     }

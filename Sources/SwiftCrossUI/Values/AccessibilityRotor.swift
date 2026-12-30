@@ -10,6 +10,25 @@ public struct AccessibilitySystemRotor: Hashable, Sendable {
 
     package var kind: Kind
 
+    /// What the actions that stand for it are called where there is no rotor. 在沒有 rotor 的平台上，代表它的動作所用的名稱。
+    package var name: String {
+        switch kind {
+            case .links(true): "Visited links"
+            case .links: "Links"
+            case .headings(let level?) where level != .unspecified: "Level \(level.rawValue) headings"
+            case .headings: "Headings"
+            case .boldText: "Bold text"
+            case .italicText: "Italic text"
+            case .underlineText: "Underlined text"
+            case .misspelledWords: "Misspelled words"
+            case .images: "Images"
+            case .textFields: "Text fields"
+            case .tables: "Tables"
+            case .lists: "Lists"
+            case .landmarks: "Landmarks"
+        }
+    }
+
     public static func links(visited: Bool) -> AccessibilitySystemRotor {
         AccessibilitySystemRotor(kind: .links(visited: visited))
     }

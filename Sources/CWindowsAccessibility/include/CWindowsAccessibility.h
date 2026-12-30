@@ -26,6 +26,7 @@ enum {
     SCUI_AX_INCREMENT = 1,
     SCUI_AX_DECREMENT = 2,
     SCUI_AX_SELECT = 3,
+    SCUI_AX_FOCUS = 4,
 };
 
 // `state` answers 1 for on or selected; `value` returns a malloc'ed UTF-8 string or NULL. `release` ends the use of
@@ -64,6 +65,8 @@ typedef struct {
     int32_t is_enabled;
     int32_t is_live;
     int32_t can_press;
+    int32_t has_focus;
+    int32_t can_focus;
     double x, y, width, height;
 } scui_uia_node;
 
@@ -73,25 +76,31 @@ typedef struct {
     // 0 when the node is gone. 節點已不存在時為 0。
     int32_t (*describe)(void *window, uint64_t node, scui_uia_node *into);
     int32_t (*perform)(void *window, uint64_t node, int32_t what);
+    // The nodes from the window down to the one with the focus, as `children` returns them. 從視窗往下到持有焦點的節點，回傳方式同 `children`。
+    uint64_t *(*focus)(void *window, int32_t *count);
 } scui_uia_source;
 
 // Answers WM_GETOBJECT for `hwnd` from `source`, called on the window's thread with `window`. An HRESULT.
 // 以 `source` 回答 `hwnd` 的 WM_GETOBJECT,在視窗的執行緒上以 `window` 呼叫。回傳 HRESULT。
 int32_t scui_uia_provide(void *hwnd, void *window, scui_uia_source source);
 
+// The focus is at another node, which `focus` answers. 焦點移到另一個節點，由 `focus` 回答。
+void scui_uia_focus_changed(void *hwnd);
+
 // The text of a node with updatesFrequently changed. 帶有 updatesFrequently 的節點的文字改變了。
 void scui_uia_live_changed(void *hwnd, uint64_t node);
 
 // Walks the window's control view and hands over a line per element, its fields separated by U+001F:
-// depth, control type, name, value, item status, help, heading level, dialog, selected, toggle, live, invoke, frame.
+// depth, control type, name, value, item status, help, heading level, dialog, selected, toggle, live, invoke, frame,
+// enabled, focused.
 // Call it on a thread that is not the window's, which has to answer meanwhile. An HRESULT.
 // 走訪視窗的 control view,每個元素交出一行，欄位以 U+001F 分隔：深度、控制項類型、名稱、值、item status、說明、標題層級、對話框、選取、切換、live、可叫用、
-// frame。必須在視窗執行緒以外的執行緒上呼叫，因為視窗執行緒在此期間要回答。回傳 HRESULT。
+// frame、啟用、焦點。必須在視窗執行緒以外的執行緒上呼叫，因為視窗執行緒在此期間要回答。回傳 HRESULT。
 int32_t scui_uia_read(void *hwnd, void (*line)(void *context, const char *text), void *context);
 
-// Invokes the first element called `name` through its Invoke pattern, or selects it. An HRESULT.
-// 透過 Invoke pattern 叫用第一個名稱為 `name` 的元素，或選取它。回傳 HRESULT。
-int32_t scui_uia_invoke(void *hwnd, const char *name);
+// Invokes the first element called `name` through its Invoke pattern, or selects it: in the elements called `inside`, or in the window when there is none. An HRESULT.
+// 透過 Invoke pattern 叫用第一個名稱為 `name` 的元素，或選取它：在名稱為 `inside` 的元素之內尋找，沒有這種元素時在整個視窗內尋找。回傳 HRESULT。
+int32_t scui_uia_invoke(void *hwnd, const char *name, const char *inside);
 
 #ifdef __cplusplus
 }

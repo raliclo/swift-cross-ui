@@ -27,8 +27,29 @@ final class AccessibilityElementWidget: BaseViewWidget {
         }
     }
     private var rotorSearches: [AccessibilityRotorSearch] = []
-    /// The traits the elements inside had before this one's were passed on to them. 內部元素在收到這個元素的特徵之前所具有的特徵。
-    private var ownTraits = NSMapTable<UIView, NSNumber>.weakToStrongObjects()
+    /// What the elements inside were given by this one. 這個元素交給內部元素的內容。
+    private var passedOn = NSMapTable<UIView, PassedOn>.weakToStrongObjects()
+
+    /// What one element inside had before, and what it was given. 某個內部元素原有的，以及它被交付的內容。
+    @MainActor private final class PassedOn {
+        var own: UIAccessibilityTraits
+        var written: UIAccessibilityTraits
+        /// Traits set from outside stay as they were set, so the state of a control is written with them.
+        /// 從外部設定的特徵會維持設定時的樣子，因此控制項的狀態要一併寫入。
+        var enabling: NSKeyValueObservation?
+
+        init(own: UIAccessibilityTraits) {
+            self.own = own
+            written = own
+        }
+
+        /// Again whenever the control is enabled or disabled. 控制項啟用或停用時會再次呼叫。
+        func write(to view: UIView) {
+            var traits = written
+            if let control = view as? UIControl, !control.isEnabled { traits.insert(.notEnabled) }
+            view.accessibilityTraits = traits
+        }
+    }
 
     // MARK: What is inside / 內容
 
@@ -130,18 +151,37 @@ final class AccessibilityElementWidget: BaseViewWidget {
     }
 
     /// A container has no traits in UIKit, so without `accessibilityElement(children:)` they go to each element inside, as
-    /// SwiftUI's do. UIKit 的容器沒有特徵，因此沒有 `accessibilityElement(children:)` 時，特徵交給其中的每個元素，與 SwiftUI 相同。
+    /// SwiftUI's do; what is no longer passed on is taken back.
+    /// UIKit 的容器沒有特徵，因此沒有 `accessibilityElement(children:)` 時，特徵交給其中的每個元素，與 SwiftUI 相同;不再交付的會收回。
     private func passTraitsOn() {
-        guard properties.childBehavior == nil, keepsChildren else { return }
-        for view in content where !(view is AccessibilityElementWidget) {
-            let own = ownTraits.object(forKey: view)?.uint64Value ?? view.accessibilityTraits.rawValue
-            ownTraits.setObject(NSNumber(value: own), forKey: view)
-            var traits = UIAccessibilityTraits(rawValue: own)
-            traits.formUnion(Self.traits(properties.traits(base: [])))
-            traits.subtract(Self.traits(properties.removedTraits))
-            view.accessibilityTraits = traits
-            let actions = ownActions
-            if !actions.isEmpty { view.accessibilityCustomActions = actions }
+        let added = Self.traits(properties.traits(base: [])), removed = Self.traits(properties.removedTraits)
+        let actions = ownActions
+        let passes = properties.childBehavior == nil && !(added.isEmpty && removed.isEmpty && actions.isEmpty) && keepsChildren
+        let targets = passes ? content.filter { !($0 is AccessibilityElementWidget) } : []
+
+        for case let view as UIView in passedOn.keyEnumerator().allObjects where !targets.contains(view) {
+            guard let passed = passedOn.object(forKey: view) else { continue }
+            passed.written = passed.own
+            passed.write(to: view)
+            view.accessibilityCustomActions = nil
+            passedOn.removeObject(forKey: view)
+        }
+
+        for view in targets {
+            var current = view.accessibilityTraits
+            if view is UIControl { current.remove(.notEnabled) }
+            let passed = passedOn.object(forKey: view) ?? PassedOn(own: current)
+            // The widget set its own again, as a picker's button does. widget 重新設定了自己的特徵，如 picker 的按鈕。
+            if current != passed.written { passed.own = current.subtracting(passed.written.subtracting(passed.own)) }
+            passed.written = passed.own.union(added).subtracting(removed)
+            passed.write(to: view)
+            view.accessibilityCustomActions = actions.isEmpty ? nil : actions
+            if passed.enabling == nil, let control = view as? UIControl {
+                passed.enabling = control.observe(\.isEnabled) { [weak passed] control, _ in
+                    MainActor.assumeIsolated { passed?.write(to: control) }
+                }
+            }
+            passedOn.setObject(passed, forKey: view)
         }
     }
 

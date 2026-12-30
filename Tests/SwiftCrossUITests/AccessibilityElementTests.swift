@@ -129,6 +129,37 @@ struct AccessibilityElementTests {
         #expect(log.lines == ["prepared"])
     }
 
+    @Test("Where there is no rotor, two actions go through the entries and stop at the ends")
+    func rotorActions() throws {
+        func rotor(_ ids: [Int]) throws -> AccessibilityElementProperties.Rotor {
+            let element = try element(
+                of: VStack {
+                    Text("first").id(1)
+                    Text("third").id(3)
+                }
+                .accessibilityRotor("Flagged", entries: ids, entryID: \.self, entryLabel: \.description)
+            )
+            return element.properties.rotors[0]
+        }
+        let actions = AccessibilityRotorActions()
+        actions.rotors = [try rotor([1, 2, 3]), .init(label: "", system: .headings(level: .h2), entries: [])]
+        #expect(actions.names == ["Flagged: next", "Flagged: previous", "Level 2 headings: next", "Level 2 headings: previous"])
+        func step(_ action: Int, from entry: Int? = nil) -> String? {
+            actions.step(action, from: entry) { ($0.into() as DummyBackend.Widget as? DummyBackend.TextView)?.content }?.element
+        }
+        #expect(step(0) == "first")
+        #expect(step(0) == "third")
+        #expect(step(0) == nil)
+        #expect(step(1) == "first")
+        #expect(step(1) == nil)
+        #expect(step(1, from: 2) == "first")
+        #expect(step(2) == nil && step(9) == nil)
+        // The place is kept by its label when the entries before it go away. 前面的站消失時，以標籤保持位置。
+        #expect(step(0) == "third")
+        actions.rotors = [try rotor([3])]
+        #expect(step(0) == nil)
+    }
+
     @Test("Changed properties reach the same element")
     func update() throws {
         func view(_ isSelected: Bool) -> some View {

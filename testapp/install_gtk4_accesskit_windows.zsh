@@ -88,9 +88,15 @@ fi
 # 1. vcvars64.bat 只在它自己的 cmd 行程內生效,因此 dump 一次再讀進來;路徑取 8.3 短檔名(Git Bash 會把
 #    含空白路徑所需的引號跳脫掉)。2. 用 bundle 自帶的 pkgconf,而非 PATH 上那支會以 ':' 切分搜尋路徑的
 #    pkg-config。3. 把 C:/gtk4/bin 放進 PATH 以取得 bundle 的**工具**。
-vcvars=$(cygpath -d 'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat' 2>/dev/null || true)
+# Any edition and year, through vswhere: a CI runner has Enterprise. 經由 vswhere 尋找任何版本與年份:CI runner 上的是 Enterprise。
+studio='C:\Program Files\Microsoft Visual Studio\2022\Community'
+vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+if [[ ! -d "$(cygpath -u "$studio")" && -x "$vswhere" ]]; then
+    studio="$("$vswhere" -latest -products '*' -property installationPath | tr -d '\r')"
+fi
+vcvars=$(cygpath -d "$studio\\VC\\Auxiliary\\Build\\vcvars64.bat" 2>/dev/null || true)
 if [[ -z "$vcvars" ]]; then
-    printf 'Visual Studio 2022 Community with the C++ toolset is required.\n' >&2
+    printf 'Visual Studio with the C++ toolset is required.\n' >&2
     exit 3
 fi
 env_dump="${TMPDIR:-/tmp}/scui-msvc-env.txt"
@@ -107,6 +113,8 @@ converted=$(printf '%s' "${win_path%$'\r'}" | tr ';' '\n' | while read -r entry;
 done | paste -sd: -)
 
 bundle_unix=$(cygpath -u "$bundle")
+# Visual Studio's own clang-cl, where none is on PATH, and on CI, whose other clang is too old for its STL. PATH 上沒有 clang-cl 時使用 Visual Studio 自己的；CI 上亦然，因為那裡另一個 clang 對其 STL 而言太舊。
+[[ -z "${CI:-}" ]] && command -v clang-cl > /dev/null || converted="$(cygpath -u "$studio")/VC/Tools/Llvm/x64/bin:$converted"
 export PATH="${bundle_unix}/bin:$HOME/.cargo/bin:${converted}:$PATH"
 # The bundle's lib directory for the LINKER: several of its .pc files still name
 # the machine gvsbuild built them on (`C:/gtk-build/...`), so `-ljpeg` arrives as

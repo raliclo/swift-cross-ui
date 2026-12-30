@@ -1,7 +1,7 @@
 action,x,y,origin,button,key,micros,note,platform
 # P161 on ios: the platform's own accessibility tree has the traits, levels, children and actions the modifiers give, and acting through it works.
 # P161 在 ios 上：平台自己的無障礙樹具有各 modifier 給予的特徵、層級、子元件與動作，且透過它操作有效。
-# expect: log-contains P161 PASS (heading 2, combine, actions, adjust, contain, selected, roles, hidden, modal, escape, rotor)
+# expect: log-contains P161 PASS (heading 2, combine, actions, adjust, contain, selected, roles, hidden, disabled, modal, escape, rotor)
 sleep,,,,,,3000000,let P161 render,ios
 taplabel,,,,,Check,,read the tree and act through it,ios
 sleep,,,,,,15000000,three readings and six actions,ios

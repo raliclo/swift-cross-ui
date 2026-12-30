@@ -95,7 +95,7 @@ struct GtkAccessibleItem {
         var result: [GtkWidgetPointer] = []
         var child = gtk_widget_get_first_child(widget)
         while let current = child {
-            result.append(current)
+            if g_object_get_data(current.object, standInKey) == nil { result.append(current) }
             child = gtk_widget_get_next_sibling(current)
         }
         return result

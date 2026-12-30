@@ -232,7 +232,7 @@ rsync -a --delete --include '*/' --include '*.kt' --exclude '*' \
 firebase_config="${SCUI_FIREBASE_CONFIG:-}"
 [[ -z "$firebase_config" || -f "$firebase_config" ]] || die "SCUI_FIREBASE_CONFIG=$firebase_config is not a file"
 handoff=""; [[ "$app" == P155 ]] && handoff=1  # uses .userActivity / 使用 .userActivity
-gradle_props=("${(@f)$(python3 - "$settings_toml" "$project/src/main/AndroidManifest.xml" "${firebase_config:+1}" "$handoff" <<'EOF'
+gradle_props=("${(@f)$(python3 - "$settings_toml" "$project/src/main/AndroidManifest.xml" "${firebase_config:+1}" "$handoff" "$app" <<'EOF'
 import sys, tomllib, pathlib
 settings = tomllib.load(open(sys.argv[1], "rb"))
 manifest = pathlib.Path(sys.argv[2])
@@ -275,6 +275,16 @@ assistant = """        <service android:name=".TestAssistant" android:exported="
             </intent-filter>
         </service>
 """ if len(sys.argv) > 4 and sys.argv[4] == "1" else ""
+# P161's screen reader (TestScreenReader.java), in a process of its own so that turning it on does not start the app.
+# P161 的螢幕閱讀器(TestScreenReader.java),位於自己的行程，讓開啟它時不會啟動 app。
+screen_reader = """        <service android:name=".TestScreenReader" android:exported="true" android:process=":reader"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/test_screen_reader" />
+        </service>
+""" if len(sys.argv) > 5 and sys.argv[5] == "P161" else ""
 permissions = "".join(
     f'    <uses-permission android:name="{p if "." in p else "android.permission." + p}" />\n'
     for p in settings.get("permissions", []))
@@ -363,7 +373,7 @@ text = f'''<?xml version="1.0" encoding="utf-8"?>
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/scui_share_paths" />
         </provider>
-{firebase_service}{assistant}    </application>
+{firebase_service}{assistant}{screen_reader}    </application>
 </manifest>
 '''
 if not manifest.exists() or manifest.read_text() != text:

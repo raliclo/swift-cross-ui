@@ -752,6 +752,7 @@ if [ -n "$expect_source" ] && [ -f "$expect_source" ]; then
             print -r -- "==> expect: MET -- the run logged \"$expected_text\""
         else
             print -u2 -r -- "!! expect: UNMET -- the run never logged \"$expected_text\""
+            tail -120 "$app_stdout" | cut -c1-240 >&2
             expect_unmet=$((expect_unmet + 1))
         fi
     done < <(grep -E '^# expect: log-contains ' "$expect_source" || true)

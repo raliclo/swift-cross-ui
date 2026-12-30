@@ -43,8 +43,12 @@ class SwiftAccessibilityDelegate: JavaObject {
         _ adjustable: Bool,
         _ kinds: [Int32],
         _ names: [String],
+        _ rotors: [String],
         _ callback: SwiftCallback?
     )
+
+    @JavaMethod
+    func moveToRotorEntry(_ target: AndroidKit.View?, _ entry: Int32) -> Bool
 }
 
 extension AndroidBackend: BackendFeatures.Accessibility {

@@ -33,6 +33,23 @@ enum GtkAccessibilityBridge {
         #endif
     }
 
+    /// ``gtkHasItsOwn(_:)`` for every window of this process. 對此行程的所有視窗而言的 ``gtkHasItsOwn(_:)``。
+    static let usesAccessKit: Bool = {
+        guard let widget = gtk_label_new(nil) else { return false }
+        g_object_ref_sink(UnsafeMutableRawPointer(widget))
+        defer { g_object_unref(UnsafeMutableRawPointer(widget)) }
+        return gtkHasItsOwn(widget)
+    }()
+
+    /// Whether a rotor has to be actions: everywhere but in GtkBackend's own bridge to NSAccessibility. rotor 是否必須以動作呈現：除了 GtkBackend 自己通往 NSAccessibility 的橋接以外皆是。
+    static var needsRotorActions: Bool {
+        #if os(macOS)
+            return usesAccessKit
+        #else
+            return true
+        #endif
+    }
+
     /// Whether this GTK was built with AccessKit, which then has the window already. 這個 GTK 建置時是否帶有 AccessKit,若有，視窗已由它負責。
     static func gtkHasItsOwn(_ window: GtkWidgetPointer) -> Bool {
         guard let context = gtk_accessible_get_at_context(OpaquePointer(window)) else { return false }

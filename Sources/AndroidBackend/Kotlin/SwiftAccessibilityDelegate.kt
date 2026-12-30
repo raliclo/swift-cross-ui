@@ -2,6 +2,7 @@ package dev.swiftcrossui.androidbackend
 
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import java.lang.ref.WeakReference
 
 /**
  * Carries the accessibility properties Android keeps on the NODE rather than on the view.
@@ -73,6 +74,17 @@ class SwiftAccessibilityDelegate : View.AccessibilityDelegate() {
     var element: AccessibilityElement? = null
         private set
 
+    /** The rotor this view is an entry of, once an action led here: that of `rotor`'s element, which each commit replaces. 動作抵達此處之後，此 view 所屬的 rotor:即 `rotor` 的元素的，該元素每次 commit 都會更換。 */
+    class RotorStop(private val rotor: WeakReference<SwiftAccessibilityDelegate>, val entry: Int) {
+        val element get() = rotor.get()?.element
+    }
+
+    var rotorStop: RotorStop? = null
+        get() = field.takeIf { element?.hasRotors != true }
+
+    fun moveToRotorEntry(target: View, entry: Int): Boolean =
+        element?.moveTo(target, RotorStop(WeakReference(this), entry)) == true
+
     private var silenced: List<View> = emptyList()
     private var watchesAttachment = false
 
@@ -86,9 +98,10 @@ class SwiftAccessibilityDelegate : View.AccessibilityDelegate() {
         adjustable: Boolean,
         kinds: IntArray,
         names: Array<String>,
+        rotors: Array<String>,
         callback: SwiftCallback,
     ) {
-        val element = AccessibilityElement(added, removed, level, behavior, adjustable, kinds, names, callback)
+        val element = AccessibilityElement(added, removed, level, behavior, adjustable, kinds, names, rotors, callback)
         this.element = element
         element.updateChildren(host)
         if (element.isModal && !watchesAttachment) {
@@ -136,9 +149,12 @@ class SwiftAccessibilityDelegate : View.AccessibilityDelegate() {
         hint?.let { info.hintText = it }
         stateDescription?.let { info.stateDescription = it }
         element?.describe(host, info)
+        rotorStop?.element?.describeRotors(info)
         viewIdResource?.let { info.viewIdResourceName = it }
     }
 
     override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean =
-        element?.perform(host, action, args) == true || super.performAccessibilityAction(host, action, args)
+        element?.perform(host, action, args) == true ||
+            rotorStop?.let { it.element?.runRotorAction(action, it.entry) } == true ||
+            super.performAccessibilityAction(host, action, args)
 }

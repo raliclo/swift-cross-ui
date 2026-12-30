@@ -18,7 +18,11 @@ extension BackendFeatures {
     /// | default action | press | `accessibilityActivate` | `ACTION_CLICK` | an action | Invoke |
     /// | named action | custom action | custom action | custom action | an action | a button inside |
     /// | adjust | increment, decrement | the same | scroll forward, backward | two actions | two buttons inside |
-    /// | rotor | custom rotor | custom rotor | none | none | none |
+    /// | rotor | custom rotor | custom rotor | two actions, accessibility focus | two actions, focus | two buttons inside, focus |
+    ///
+    /// Where there is no rotor an app can make, each one is two actions, "Flagged: next" and "Flagged: previous", which take
+    /// the screen reader to the entry; see ``AccessibilityRotorActions``.
+    /// 在沒有 app 可自訂的 rotor 的平台上，每個 rotor 是兩個動作,「Flagged: next」與「Flagged: previous」,把螢幕閱讀器帶到那一站；見 ``AccessibilityRotorActions``。
     ///
     /// GTK reaches AT-SPI by itself. On macOS and Windows it needs AccessKit, which the usual builds leave out; there
     /// GtkBackend shows its own tree to NSAccessibility (as AppKit's column) and UI Automation.
@@ -62,6 +66,8 @@ public struct AccessibilityElementProperties: Sendable {
         public var label: String
         public var system: AccessibilitySystemRotor?
         public var entries: [Entry]
+
+        var name: String { system?.name ?? label }
     }
 
     public var addedTraits: AccessibilityTraits = []

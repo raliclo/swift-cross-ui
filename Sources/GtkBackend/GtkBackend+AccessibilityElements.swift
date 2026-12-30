@@ -40,12 +40,19 @@ final class AccessibilityElementFixed: PassthroughFixed {
 ///
 /// GTK (4.22 source, `gtkatspicontext.c`) passes a role, a name, a description, a value text, a level, `selected` and
 /// `modal` on to AT-SPI, and a widget's own action group as its actions. AT-SPI has no field for `playsSound`,
-/// `startsMediaSession`, `allowsDirectInteraction`, `causesPageTurn` and `isSummaryElement`, and none for rotors; a text
+/// `startsMediaSession`, `allowsDirectInteraction`, `causesPageTurn` and `isSummaryElement`; a text
 /// with `updatesFrequently` is announced when it changes.
+///
+/// AT-SPI has no rotors either, so each is two actions, which move the keyboard focus. That is what Orca goes by, and
+/// nothing else is left: GTK answers `GrabFocus` and `ScrollTo` of `org.a11y.atspi.Component` with "not supported" (4.22
+/// source, `gtkatspicomponent.c`), and has no call for a focus that is only the reader's. A text takes the focus for as
+/// long as it has it, as `tabindex="-1"` lets one on the web.
 ///
 /// 帶有無障礙 modifier 的 view 所產生的一個元素，由其 widget 持有。GTK(4.22 原始碼 `gtkatspicontext.c`)會把角色、名稱、說明、值文字、層級、`selected`
 /// 與 `modal` 傳給 AT-SPI,並以 widget 自己的 action group 作為動作。AT-SPI 對 `playsSound`、`startsMediaSession`、`allowsDirectInteraction`、
-/// `causesPageTurn` 與 `isSummaryElement` 沒有欄位，對 rotor 也沒有；帶有 `updatesFrequently` 的文字在改變時會被宣讀。
+/// `causesPageTurn` 與 `isSummaryElement` 沒有欄位；帶有 `updatesFrequently` 的文字在改變時會被宣讀。
+/// AT-SPI 也沒有 rotor,因此每個 rotor 是兩個動作，移動鍵盤焦點。Orca 依此移動，而且沒有別的途徑:GTK 對 `org.a11y.atspi.Component` 的 `GrabFocus` 與 `ScrollTo` 都回答「不支援」
+/// (4.22 原始碼 `gtkatspicomponent.c`),也沒有「只屬於閱讀器的焦點」的呼叫。文字只在持有焦點期間可以取得焦點，如同網頁上的 `tabindex="-1"`。
 @MainActor
 final class GtkAccessibilityElement {
     private static let key = "scui-accessibility-element"
@@ -55,7 +62,10 @@ final class GtkAccessibilityElement {
     /// The widget holds this object, so it outlives it. widget 持有這個物件，因此比它活得久。
     let widget: GtkWidgetPointer
     var properties = AccessibilityElementProperties() {
-        didSet { updateRotors() }
+        didSet {
+            updateRotors()
+            rotorActions.rotors = properties.rotors
+        }
     }
     private(set) var rotorSearches: [AccessibilityRotorSearch] = []
 
@@ -172,6 +182,21 @@ final class GtkAccessibilityElement {
             + buttons.map { button in (button.label ?? "", { _ = button.press() }) }
     }
 
+    let rotorActions = AccessibilityRotorActions()
+
+    /// Goes to the entry a rotor action leads to; the reader is there when GTK has moved the focus. The entry gets the actions
+    /// too, since a screen reader lists those of the element it is on.
+    /// 前往 rotor 動作所通往的站；GTK 移動焦點後，閱讀器就在那裡。該站也會得到這些動作，因為螢幕閱讀器列出的是它所在元素的動作。
+    fileprivate func runRotorAction(_ action: Int, from entry: Int?) {
+        let found = rotorActions.step(action, from: entry) { widget -> GtkWidgetPointer? in
+            let widget: Gtk.Widget = widget.into()
+            return GtkAccessibleItem.leaves(at: widget.widgetPointer).first?.widget
+        }
+        guard let found else { return }
+        GtkRotorStop.set(entry: found.entry, of: self, at: found.element)
+        GtkAccessibleFocus.move(to: found.element)
+    }
+
     private func updateRotors() {
         if rotorSearches.map(\.rotor.label) == properties.rotors.map(\.label),
             rotorSearches.map(\.rotor.system) == properties.rotors.map(\.system)
@@ -277,28 +302,62 @@ final class GtkAccessibilityElement {
             actions.append(("Increment", { adjust(.increment) }))
             actions.append(("Decrement", { adjust(.decrement) }))
         }
-        return actions
+        return actions + GtkRotorStop.actions(at: widget)
     }
 
     /// AT-SPI lists a widget's own action group, as "action." and the name. AT-SPI 會列出 widget 自己的 action group,名稱為 "action." 加上動作名。
-    private func refreshActions() {
+    fileprivate func refreshActions() {
         let names = listed.map(\.name)
+        refreshStandIns(names)
         guard names != shownActions else { return }
         shownActions = names
+        Self.show(names, on: widget) { [weak self] in self?.listed ?? [] }
+    }
+
+    /// `actions` is asked when one runs, so the closures are the last commit's. `actions` 在執行時才詢問，因此 closure 是最後一次 commit 的。
+    fileprivate static func show(
+        _ names: [String], on widget: GtkWidgetPointer,
+        actions: @escaping @MainActor () -> [(name: String, perform: @MainActor () -> Void)]
+    ) {
         guard !names.isEmpty else {
             gtk_widget_insert_action_group(widget, "action", nil)
             return
         }
         let group = Gtk.GSimpleActionGroup()
         for name in names where !name.isEmpty {
-            let action = Gtk.GSimpleAction(name: name) { [weak self] in
-                // The closures are this commit's, not those of the commit that made the group. closure 是此次 commit 的，而非建立群組那次的。
-                self?.listed.first { $0.name == name }?.perform()
-            }
-            group.addAction(action)
+            group.addAction(Gtk.GSimpleAction(name: name) { actions().first { $0.name == name }?.perform() })
         }
         gtk_widget_insert_action_group(widget, "action", group.actionGroupPointer)
         g_object_unref(UnsafeMutableRawPointer(group.actionGroupPointer))
+    }
+
+    // MARK: AccessKit
+
+    private var standIns: [GtkWidgetPointer] = []
+    private var shownStandIns: [String] = []
+
+    /// GTK's AccessKit backend (4.22 source, `gtkaccesskitcontext.c`) offers a click on a GtkButton, a GtkModelButton, a
+    /// GtkSwitch and a GtkExpander, has the other actions as still to do, and never reads an action group. So there each
+    /// action is a GtkButton inside the element that cannot be seen, clicked or tabbed to, as the buttons for the
+    /// actions are in WinUIBackend and in GtkBackend's own bridge.
+    /// GTK 的 AccessKit backend(4.22 原始碼 `gtkaccesskitcontext.c`)只為 GtkButton、GtkModelButton、GtkSwitch 與 GtkExpander 提供 click,其他動作仍列為待辦，也從不讀取
+    /// action group。因此在那裡，每個動作是元素內一顆看不見、點不到、也無法以 Tab 抵達的 GtkButton,如同 WinUIBackend 與 GtkBackend 自己的橋接以按鈕代表動作。
+    private func refreshStandIns(_ names: [String]) {
+        guard GtkAccessibilityBridge.usesAccessKit else { return }
+        // Two elements with one name would be the same to a reader: the press is called what the element is. 按下的動作以元素的名稱命名。
+        let labels = names.enumerated().map { $0.offset == 0 && canPress ? label ?? $0.element : $0.element }
+        guard labels != shownStandIns else { return }
+        shownStandIns = labels
+        let fixed = UnsafeMutableRawPointer(widget).assumingMemoryBound(to: GtkFixed.self)
+        for button in standIns { gtk_fixed_remove(fixed, button) }
+        standIns = labels.enumerated().map { index, label in
+            let button = GtkAccessibleItem.makeStandIn(label) { [weak self] in
+                guard let self, listed.indices.contains(index) else { return }
+                listed[index].perform()
+            }
+            gtk_fixed_put(fixed, button, 0, 0)
+            return button
+        }
     }
 
     private func setRole(_ role: GtkAccessibleRole) {
@@ -343,4 +402,128 @@ final class GtkAccessibilityElement {
             case .progress: GTK_ACCESSIBLE_ROLE_PROGRESS_BAR
         }
     }
+}
+
+/// An entry a rotor action led to. 某個 rotor 動作所通往的站。
+@MainActor
+private final class GtkRotorStop {
+    private static let key = "scui-accessibility-rotor-stop"
+
+    private weak var element: GtkAccessibilityElement?
+    private var entry: Int
+
+    private init(entry: Int, of element: GtkAccessibilityElement) {
+        self.entry = entry
+        self.element = element
+    }
+
+    private static func of(_ widget: GtkWidgetPointer) -> GtkRotorStop? {
+        g_object_get_data(widget.object, key).map { Unmanaged.fromOpaque($0).takeUnretainedValue() }
+    }
+
+    static func set(entry: Int, of element: GtkAccessibilityElement, at widget: GtkWidgetPointer) {
+        let stop = Unmanaged.passRetained(GtkRotorStop(entry: entry, of: element)).toOpaque()
+        g_object_set_data_full(widget.object, key, stop) { pointer in
+            if let pointer { Unmanaged<GtkRotorStop>.fromOpaque(pointer).release() }
+        }
+        if let own = GtkAccessibilityElement.of(widget) {
+            own.refreshActions()
+        } else {
+            nonisolated(unsafe) let widget = widget
+            GtkAccessibilityElement.show(actions(at: widget).map(\.name), on: widget) { actions(at: widget) }
+        }
+    }
+
+    /// The rotor actions at `widget`: those of its own element, or of the rotor it is an entry of. `widget` 處的 rotor 動作：自己的元素的，或它所屬 rotor 的。
+    static func actions(at widget: GtkWidgetPointer) -> [(name: String, perform: @MainActor () -> Void)] {
+        var actions: [(name: String, perform: @MainActor () -> Void)] = []
+        func add(_ element: GtkAccessibilityElement?, from entry: Int?) {
+            guard let element, GtkAccessibilityBridge.needsRotorActions else { return }
+            for (index, name) in element.rotorActions.names.enumerated() {
+                actions.append((name, { [weak element] in element?.runRotorAction(index, from: entry) }))
+            }
+        }
+        add(GtkAccessibilityElement.of(widget), from: nil)
+        if let stop = of(widget) { add(stop.element, from: stop.entry) }
+        return actions
+    }
+}
+
+extension GtkAccessibleItem {
+    /// The actions that stand for rotors, for the bridges that have none. 代表 rotor 的動作，供沒有 rotor 的橋接使用。
+    var rotorActions: [(name: String, perform: @MainActor () -> Void)] { GtkRotorStop.actions(at: widget) }
+}
+
+/// Moves the keyboard focus to any widget, also one that does not take it, such as a text. 把鍵盤焦點移到任何 widget,包括平常不接受焦點的，例如文字。
+@MainActor
+enum GtkAccessibleFocus {
+    private static let key = "scui-accessibility-focus-watched"
+    /// Can be focused only while it is. 只在持有焦點期間可以取得焦點。
+    private static var borrower: GtkWidgetReference?
+
+    static func move(to widget: GtkWidgetPointer) {
+        guard let root = gtk_widget_get_root(widget), gtk_widget_grab_focus(widget) == 0 else { return }
+        let object = UnsafeMutableRawPointer(root).assumingMemoryBound(to: CGtk.GObject.self)
+        if g_object_get_data(object, key) == nil {
+            g_object_set_data(object, key, UnsafeMutableRawPointer(root))
+            let moved: @convention(c) (OpaquePointer?, OpaquePointer?, gpointer?) -> Void = { root, _, _ in
+                nonisolated(unsafe) let root = root
+                MainActor.assumeIsolated {
+                    guard let borrower = GtkAccessibleFocus.borrower?.pointer, gtk_root_get_focus(root) != borrower else { return }
+                    GtkAccessibleFocus.borrower = nil
+                    gtk_widget_set_focusable(borrower, 0)
+                }
+            }
+            g_signal_connect_data(
+                UnsafeMutableRawPointer(root), "notify::focus-widget", unsafeBitCast(moved, to: GCallback.self), nil, nil,
+                GConnectFlags(rawValue: 0)
+            )
+        }
+        gtk_widget_set_focusable(widget, 1)
+        // Not `grab_focus`, which a GtkLabel refuses unless its text can be selected. 不用 `grab_focus`:除非文字可選取,GtkLabel 會拒絕它。
+        gtk_root_set_focus(root, widget)
+        borrower = GtkWidgetReference(widget)
+    }
+}
+
+extension GtkAccessibleItem {
+    static let standInKey = "scui-accessibility-stand-in"
+    private static var hasStandInStyle = false
+
+    /// A button only an assistive technology finds. 只有輔助技術找得到的按鈕。
+    static func makeStandIn(_ label: String, perform: @escaping @MainActor () -> Void) -> GtkWidgetPointer {
+        if !hasStandInStyle, let display = gdk_display_get_default() {
+            hasStandInStyle = true
+            let provider = gtk_css_provider_new()
+            gtk_css_provider_load_from_string(
+                provider, "button.scui-stand-in { min-width: 0; min-height: 0; padding: 0; margin: 0; border: none; }"
+            )
+            gtk_style_context_add_provider_for_display(
+                display, OpaquePointer(provider), guint(GTK_STYLE_PROVIDER_PRIORITY_APPLICATION)
+            )
+        }
+        let button = gtk_button_new()!
+        g_object_set_data(button.object, standInKey, UnsafeMutableRawPointer(button))
+        gtk_widget_add_css_class(button, "scui-stand-in")
+        gtk_widget_set_size_request(button, 1, 1)
+        gtk_widget_set_opacity(button, 0)
+        gtk_widget_set_can_target(button, 0)
+        gtk_widget_set_focusable(button, 0)
+        GtkBackend.setAccessible(button, GTK_ACCESSIBLE_PROPERTY_LABEL, to: label)
+        let clicked: @convention(c) (OpaquePointer?, gpointer?) -> Void = { _, data in
+            nonisolated(unsafe) let action = Unmanaged<StandInAction>.fromOpaque(data!).takeUnretainedValue()
+            MainActor.assumeIsolated { action.perform() }
+        }
+        g_signal_connect_data(
+            UnsafeMutableRawPointer(button), "clicked", unsafeBitCast(clicked, to: GCallback.self),
+            Unmanaged.passRetained(StandInAction(perform)).toOpaque(),
+            { data, _ in if let data { Unmanaged<StandInAction>.fromOpaque(data).release() } }, GConnectFlags(rawValue: 0)
+        )
+        return button
+    }
+}
+
+private final class StandInAction {
+    let perform: @MainActor () -> Void
+    init(_ perform: @escaping @MainActor () -> Void) { self.perform = perform }
 }

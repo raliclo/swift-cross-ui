@@ -152,6 +152,8 @@ class Provider final : public IRawElementProviderSimple,
             case UIA_ItemStatusPropertyId: setString(value, node.value); break;
             case UIA_AutomationIdPropertyId: setString(value, node.automation_id); break;
             case UIA_IsEnabledPropertyId: setBool(value, node.is_enabled != 0); break;
+            case UIA_HasKeyboardFocusPropertyId: setBool(value, node.has_focus != 0 && ::GetFocus() == window->hwnd); break;
+            case UIA_IsKeyboardFocusablePropertyId: setBool(value, node.can_focus != 0); break;
             case UIA_IsControlElementPropertyId:
             case UIA_IsContentElementPropertyId: setBool(value, true); break;
             case UIA_HeadingLevelPropertyId:
@@ -232,7 +234,7 @@ class Provider final : public IRawElementProviderSimple,
         *roots = nullptr;
         return S_OK;
     }
-    HRESULT STDMETHODCALLTYPE SetFocus() override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE SetFocus() override { return id == 0 ? S_OK : perform(SCUI_AX_FOCUS); }
     HRESULT STDMETHODCALLTYPE get_FragmentRoot(IRawElementProviderFragmentRoot **root) override {
         ComPtr<Provider> top = this;
         while (top->parent) top = top->parent;
@@ -263,8 +265,24 @@ class Provider final : public IRawElementProviderSimple,
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetFocus(IRawElementProviderFragment **fragment) override {
-        *fragment = nullptr;
+        ComPtr<Provider> focus = focused();
+        *fragment = focus ? static_cast<IRawElementProviderFragment *>(focus.Detach()) : nullptr;
         return S_OK;
+    }
+
+    // The provider of the focused node, for the window's; null when nothing in it has the focus. 持有焦點的節點的 provider,由視窗的 provider 呼叫；其中沒有焦點時為 null。
+    ComPtr<Provider> focused() {
+        if (window->gone) return nullptr;
+        int32_t count = 0;
+        uint64_t *path = window->source.focus(window->context, &count);
+        ComPtr<Provider> found = count > 0 ? this : nullptr;
+        for (int32_t index = 0; path && index < count; ++index) {
+            ComPtr<Provider> child;
+            child.Attach(new Provider(window, path[index], found.Get()));
+            found = child;
+        }
+        free(path);
+        return found;
     }
 
     // Patterns
@@ -357,6 +375,15 @@ extern "C" int32_t scui_uia_provide(void *handle, void *context, scui_uia_source
         return HRESULT_FROM_WIN32(GetLastError());
     }
     return S_OK;
+}
+
+extern "C" void scui_uia_focus_changed(void *handle) {
+    auto found = g_windows.find(static_cast<HWND>(handle));
+    if (found == g_windows.end() || !UiaClientsAreListening()) return;
+    ComPtr<Provider> root;
+    root.Attach(new Provider(found->second, 0, nullptr));
+    ComPtr<Provider> focus = root->focused();
+    if (focus) UiaRaiseAutomationEvent(focus.Get(), UIA_AutomationFocusChangedEventId);
 }
 
 extern "C" void scui_uia_live_changed(void *handle, uint64_t node) {

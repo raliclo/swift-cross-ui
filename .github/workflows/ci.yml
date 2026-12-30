@@ -45,11 +45,17 @@ on:
         type: choice
         options: [all, macos, macos-gtk, ios, android, linux, windows, windows-gtk]
         default: all
+      accesskit:
+        # windows-gtk only: builds GTK with AccessKit, which no published build has, and runs P161 on it as well.
+        # 只用於 windows-gtk:建置帶有 AccessKit 的 GTK(沒有任何已發布的版本有),並在其上再跑一次 P161。
+        description: 'windows-gtk: P161 also on a GTK with AccessKit (builds GTK)'
+        type: boolean
+        default: false
 
 # Runs that ask for different apps or platforms go on side by side; the same request again replaces the older run.
 # 要求不同 app 或平台的執行可以同時進行；同樣的要求再送一次則取代較舊的執行。
 concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.only }}-${{ inputs.apps }}
+  group: ci-${{ github.ref }}-${{ inputs.only }}-${{ inputs.apps }}${{ inputs.accesskit && '-accesskit' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -1099,7 +1105,7 @@ jobs:
           case "$PART_APPS" in *" P138 "*) zsh testapp/test_support/p138_push_android.zsh ;; esac
           case "$PART_APPS" in *" P137 "*) zsh testapp/test_support/p137_tap_android.zsh;; esac  # real taps on a shown notification, warm and cold / 對已顯示通知的真實點擊，執行中與冷啟動
           case "$PART_APPS" in *" P143 "*) adb shell dumpsys vibrator_manager > testapp/output/p143-vibrator.log ;; esac
-          case "$PART_APPS" in *" P161 "*) adb logcat -d | grep -a "P161 \|I Swift" | tail -400 > testapp/output/p161-android-trees.log ;; esac
+          case "$PART_APPS" in *" P161 "*) adb logcat -d | grep -a "P161 \|I Swift" | tail -600 > testapp/output/p161-android-trees.log; adb shell pm list packages | grep -i -e talkback -e accessibility ;; esac
           case "$PART_APPS" in *" P148 "*) zsh testapp/test_support/p148_android.zsh ;; esac  # Android's own permission dialog (P147); a PIN and fingers (P148) / Android 自己的權限對話框(P147);PIN 與指紋(P148)
           case "$PART_APPS" in *" P149 P150 "*) zsh testapp/test_support/p149_p150_android.zsh || touch testapp/output/group-failed ;; esac  # a choice made in the photo and contact pickers / 在照片與聯絡人選擇器中真的做出選擇
           case "$PART_APPS" in *" P151 "*) zsh testapp/test_support/p151_android.zsh || touch testapp/output/group-failed ;; esac  # nothing is read in the background / 背景中不讀取任何東西
@@ -1356,6 +1362,13 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P161-P170,') }}
       run: zsh testapp/test_support/ci_group.zsh --linux P161-P170
 
+    # What Orca says when a rotor action of P161 moves the focus. / P161 的 rotor 動作移動焦點時,Orca 說了什麼。
+    - name: P161 with Orca
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P161 ') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends orca speech-dispatcher dbus-daemon
+        xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" dbus-run-session -- zsh testapp/test_support/p161_orca.zsh testapp/output/P161
+
     - name: Launch P2 and P116 (GtkBackend)
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && (contains(matrix.apps, ' P2 ') || contains(matrix.apps, ' P116 ')) }}
       run: |
@@ -1530,6 +1543,7 @@ jobs:
           testapp/output/sweep-linux/*.log
           testapp/output/sweep-linux/*-desktop.png
           testapp/output/sweep-linux/*-behind.png
+          testapp/output/p161-orca*.log
           testapp/output/p143-vibrator/*.log
           testapp/output/p144-targets/*.log
           testapp/output/p144-targets/*.txt
@@ -2264,6 +2278,18 @@ jobs:
       if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.groups, 'P161-P170,') }}
       shell: bash
       run: zsh testapp/test_support/ci_group.zsh --windows-gtk4 P161-P170
+
+    # test_common.zsh takes C:/gtk4-accesskit over the bundle once it is there (gtk_runtime.zsh); the same exe runs on both.
+    # C:/gtk4-accesskit 一旦存在,test_common.zsh 就會優先使用它(gtk_runtime.zsh);同一個 exe 在兩者上都能執行。
+    - name: P161 on a GTK with AccessKit
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.accesskit && contains(matrix.apps, ' P161 ') }}
+      shell: bash
+      run: |
+        python -m pip install --quiet meson ninja
+        git clone --quiet --depth 1 --branch develop https://github.com/raliclo/gtk.git "$(cygpath -u "$RUNNER_TEMP")/gtk-source"
+        zsh testapp/install_gtk4_accesskit_windows.zsh --source "$(cygpath -m "$RUNNER_TEMP")/gtk-source" > testapp/output/gtk4-accesskit-build.log 2>&1 || { tail -60 testapp/output/gtk4-accesskit-build.log; exit 1; }
+        tail -5 testapp/output/gtk4-accesskit-build.log
+        PART_APPS=" P161 " zsh testapp/test_support/ci_group.zsh --windows-gtk4 P161-P170
 
     # The runner has no motion sensors, which is what P151's row proves. This builds Microsoft's sample of a virtual
     # sensor driver, with P151's three poses in it, installs it and runs P151 again (p151_windows.ps1).

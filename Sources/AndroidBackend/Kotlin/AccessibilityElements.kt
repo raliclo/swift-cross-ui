@@ -56,11 +56,11 @@ object AccessibilityHiding {
  *
  * Android has no field for these, each checked in the SDK 36 `AccessibilityNodeInfo` reference: a heading's level (it is
  * in the role description), `playsSound`, `startsMediaSession`, `allowsDirectInteraction`, `causesPageTurn`,
- * `isSummaryElement`, and app-made rotors (TalkBack's reading controls are a fixed list).
+ * `isSummaryElement`, and app-made rotors (TalkBack's reading controls are a fixed list), which are actions here.
  *
  * 帶有無障礙 modifier 的 view 的元素，由其 host 的 `SwiftAccessibilityDelegate` 持有。TalkBack 每次停留時都會要求一個 node,app 沒有說明的部分就在那一刻從
  * 內部的 view 讀出。Android 對以下各項沒有欄位(逐一查過 SDK 36 的 `AccessibilityNodeInfo` 參考文件):標題層級(寫在角色說明裡)、`playsSound`、
- * `startsMediaSession`、`allowsDirectInteraction`、`causesPageTurn`、`isSummaryElement`,以及 app 自訂的 rotor(TalkBack 的閱讀控制是固定清單)。
+ * `startsMediaSession`、`allowsDirectInteraction`、`causesPageTurn`、`isSummaryElement`,以及 app 自訂的 rotor(TalkBack 的閱讀控制是固定清單),在此以動作呈現。
  */
 class AccessibilityElement(
     private val added: Int,
@@ -70,6 +70,7 @@ class AccessibilityElement(
     private val adjustable: Boolean,
     private val kinds: IntArray,
     private val names: Array<String>,
+    private val rotors: Array<String>,
     private val callback: SwiftCallback,
 ) {
     private class Item(val view: View, val info: AccessibilityNodeInfo) {
@@ -196,12 +197,13 @@ class AccessibilityElement(
         for ((index, button) in buttons.withIndex()) {
             info.addAction(AccessibilityAction(FIRST_BUTTON + index, button.label ?: ""))
         }
+        describeRotors(info)
         if (adjustable) {
             info.isScrollable = true
             info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
             info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
         }
-        info.isScreenReaderFocusable = !keeps || kinds.isNotEmpty() || adjustable || traits != 0
+        info.isScreenReaderFocusable = !keeps || kinds.isNotEmpty() || adjustable || traits != 0 || rotors.isNotEmpty()
     }
 
     private fun run(kind: Int): Boolean {
@@ -213,6 +215,38 @@ class AccessibilityElement(
 
     private fun send(index: Int) {
         callback.invoke(SwiftCallback.ACCESSIBILITY_ACTION, arrayOf<Any?>(index))
+    }
+
+    // Rotors: two actions each, "Flagged: next" and "Flagged: previous". Swift finds the entry, and `moveTo` takes the
+    // accessibility focus there, which is TalkBack's place in the window. The entry offers the actions as well, since TalkBack
+    // lists those of the view it is on. / rotor:每個 rotor 兩個動作,「Flagged: next」與「Flagged: previous」。由 Swift 找出那一站,`moveTo` 把無障礙焦點帶到那裡，也就是 TalkBack 在視窗中的位置。
+    // 該站也提供這些動作，因為 TalkBack 列出的是它所在 view 的動作。
+
+    val hasRotors get() = rotors.isNotEmpty()
+
+    fun describeRotors(info: AccessibilityNodeInfo) {
+        for ((index, name) in rotors.withIndex()) info.addAction(AccessibilityAction(FIRST_ROTOR + index, name))
+    }
+
+    /** `entry` is where the action was run, if on an entry. False when it leads nowhere. `entry` 為動作執行所在的站(若在某一站上)。沒有下一站時回傳 false。 */
+    fun runRotorAction(action: Int, entry: Int?): Boolean {
+        if (action !in FIRST_ROTOR until FIRST_ROTOR + rotors.size) return false
+        return callback.invoke(
+            SwiftCallback.ACCESSIBILITY_ACTION, arrayOf<Any?>(ROTOR + action - FIRST_ROTOR, entry ?: -1)
+        ) == true
+    }
+
+    fun moveTo(target: View, entry: SwiftAccessibilityDelegate.RotorStop): Boolean {
+        val found = mutableListOf<Item>()
+        collect(target, found)
+        val stop = found.firstOrNull()?.view ?: return false
+        val delegate = stop.accessibilityDelegate as? SwiftAccessibilityDelegate
+            ?: SwiftAccessibilityDelegate().takeIf { stop.accessibilityDelegate == null }?.also { stop.accessibilityDelegate = it }
+        delegate?.rotorStop = entry
+        // Refused while no service explores by touch; a switch or a keyboard goes by the input focus.
+        // 沒有以觸控探索的服務時會被拒絕；開關控制與鍵盤依輸入焦點移動。
+        if (!stop.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)) stop.requestFocus()
+        return true
     }
 
     fun perform(host: View, action: Int, arguments: android.os.Bundle?): Boolean {
@@ -230,6 +264,7 @@ class AccessibilityElement(
                 return buttons[action - FIRST_BUTTON].view
                     .performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null)
             in FIRST_ACTION until FIRST_ACTION + kinds.size -> { send(action - FIRST_ACTION); return true }
+            in FIRST_ROTOR until FIRST_ROTOR + rotors.size -> return runRotorAction(action, null)
         }
         return action in FORWARDED && sole?.performAccessibilityAction(action, arguments) == true
     }
@@ -249,10 +284,12 @@ class AccessibilityElement(
         const val SHOW_MENU = 3
         const val INCREMENT = -1
         const val DECREMENT = -2
+        const val ROTOR = 1 shl 16
 
         // An action id of the app's own has something in its top byte. app 自己的動作編號，最高位元組不為零。
         const val FIRST_ACTION = 0x7E000000
         const val FIRST_BUTTON = 0x7E010000
+        const val FIRST_ROTOR = 0x7E020000
 
         val FORWARDED = setOf(
             AccessibilityNodeInfo.ACTION_CLICK,
