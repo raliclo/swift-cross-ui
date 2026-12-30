@@ -79,12 +79,12 @@ final class AndroidWebPage {
     /// Loads replaced before they finished, whose "finished" is still to come.
     /// 在完成之前被取代、其 "finished" 尚未到達的載入數。
     private var replaced = 0
-    /// The URL whose error page the WebView is showing or about to show. WebView 正在(或即將)顯示其錯誤頁的 URL。
-    private var failedURL: String?
-    /// The same for loads that another has followed, until that one commits. Known by URL and not counted: how many
-    /// "finished" an abandoned error page sends is not fixed.
-    /// 同上，但之後已有另一次載入，直到它 commit 為止。以 URL 辨認而不計數：被放棄的錯誤頁會送出幾個 "finished" 並不固定。
-    private var staleFailedURLs: Set<String> = []
+    /// The URLs that failed since a page last committed, and whether each one's "finished" has come. The calls of an error
+    /// page are started, failed, finished, visited, visible, so they go on after its "finished" and into the next load
+    /// (CI run 52833158031 took a late "visited" for the commit of the load after it).
+    /// 自上次有頁面 commit 以來失敗的 URL,以及各自的 "finished" 是否已到達。錯誤頁的呼叫依序為 started、failed、finished、visited、visible,
+    /// 因此在它的 "finished" 之後仍會繼續，並延續到下一次載入期間(CI run 52833158031 把遲來的 "visited" 當成了下一次載入的 commit)。
+    private var failedURLs: [String: Bool] = [:]
     private var progress = 0.0
     /// The page's process is gone; this WebView cannot be used again. 頁面的行程消失了；這個 WebView 無法再使用。
     private var isGone = false
@@ -169,11 +169,7 @@ final class AndroidWebPage {
         if current != nil { replaced += 1 }
         lastNavigationID += 1
         current = Navigation(id: lastNavigationID, url: url)
-        if let failedURL {
-            if failedURL == url { replaced += 1 } else { staleFailedURLs.insert(failedURL) }
-        }
-        staleFailedURLs.remove(url)
-        failedURL = nil
+        if failedURLs.removeValue(forKey: url) == false { replaced += 1 }
         progress = 0
         events.navigation(.started(id: lastNavigationID))
     }
@@ -196,29 +192,33 @@ final class AndroidWebPage {
                 FileHandle.standardOutput.write(Data("\(line), replaced \(replaced)\n".utf8))
             }
         #endif
-        if staleFailedURLs.contains(url), ["started", "visited", "visible", "finished"].contains(details[0]) { return }
+        if failedURLs[url] != nil, ["started", "visited", "visible", "finished"].contains(details[0]) {
+            if details[0] == "finished" { failedURLs[url] = true }
+            publish(webView)
+            return
+        }
         switch details[0] {
             case "asked":
                 asked(url, hasGesture: details[2] == "true", isRedirect: details[3] == "true", in: webView)
             case "redirected":
-                staleFailedURLs.remove(url)
+                failedURLs[url] = nil
                 if let current { events.navigation(.redirected(id: current.id)) }
             case "started":
                 // A navigation nobody here began: a link, or a script. 不是由這裡開始的導覽：連結或腳本。
-                if url != failedURL, current == nil || (current?.hasCommitted == true && current?.url != url) {
+                if current == nil || (current?.hasCommitted == true && current?.url != url) {
                     begin(url)
                 }
                 publish(webView)
             case "visited":
-                if url != failedURL { commit(url) }
+                commit(url)
                 publish(webView)
             case "visible":
-                if url != failedURL, current?.url == url { commit(url) }
+                if current?.url == url { commit(url) }
             case "finished":
                 finished(url, in: webView)
             case "failed":
                 if current == nil { begin(url) }
-                failedURL = url
+                failedURLs[url] = false
                 fail(details[2], in: webView)
             case "progress":
                 if current != nil, let percent = Double(url) {
@@ -263,7 +263,7 @@ final class AndroidWebPage {
                     return
                 }
                 replaced += 1
-                staleFailedURLs.remove(url)
+                failedURLs[url] = nil
                 current?.url = url
                 events.navigation(.redirected(id: redirected.id))
                 webView.loadUrl(url)
@@ -278,16 +278,11 @@ final class AndroidWebPage {
         current?.hasCommitted = true
         current?.url = url
         replaced = 0
-        staleFailedURLs = []
+        failedURLs = [:]
         events.navigation(.committed(id: navigation.id))
     }
 
     private func finished(_ url: String, in webView: CustomWebView) {
-        if url == failedURL {
-            failedURL = nil
-            publish(webView)
-            return
-        }
         guard let navigation = current else {
             publish(webView)
             return
