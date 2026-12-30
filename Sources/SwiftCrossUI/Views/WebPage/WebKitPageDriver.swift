@@ -17,6 +17,10 @@
         private var navigationID = 0
         /// The navigation that has finished and is not reported yet. 已完成但尚未回報的導覽。
         private var finishedID: Int?
+        /// Stopped, and nothing has been asked for since. A WKWebView stopped while its delegate is still being asked
+        /// about the load goes on saying it is loading, for good (WebKitPageTests.stopping).
+        /// 已停止，之後沒有新的要求。在 delegate 仍被詢問該次載入時停止 WKWebView,它會一直說自己在載入中(WebKitPageTests.stopping)。
+        private var isStopped = false
         /// Numbers for the entries of the back-forward list, which have none. 前後清單的項目沒有號碼，這裡為它們編號。
         private var itemIDs: [(item: WKBackForwardListItem, id: Int)] = []
         private var nextItemID = 0
@@ -54,7 +58,7 @@
                 WebPageState(
                     url: webView.url,
                     title: webView.title ?? "",
-                    isLoading: webView.isLoading,
+                    isLoading: webView.isLoading && !isStopped,
                     estimatedProgress: webView.estimatedProgress,
                     history: itemIDs.map {
                         .init(id: $0.id, title: $0.item.title, url: $0.item.url, initialURL: $0.item.initialURL)
@@ -66,6 +70,7 @@
 
         public func load(_ load: WebPageLoad) {
             guard let webView else { return }
+            isStopped = false
             switch load {
                 case .url(let url) where url.isFileURL:
                     // A plain request for a file gives WebKit no access to its folder. 以一般 request 載入檔案時,WebKit 無法存取其資料夾。
@@ -83,6 +88,8 @@
 
         public func stop() {
             webView?.stopLoading()
+            isStopped = true
+            publish()
         }
 
         public func evaluate(
@@ -132,6 +139,7 @@
 
         public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             reportFinish()
+            isStopped = false
             self.navigation = navigation
             navigationID += 1
             events.navigation(.started(id: navigationID))

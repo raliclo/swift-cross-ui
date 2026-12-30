@@ -320,6 +320,7 @@ struct WebView2PageDriverTests {
             page.stopLoading()
             await #expect(throws: WebPage.NavigationError.self) { try await events(load) }
             try await Task.sleep(for: .milliseconds(300))
+            #expect(!page.isLoading)
             #expect(try await page.callJavaScript("return document.title") as? String == "One")
         }
 
