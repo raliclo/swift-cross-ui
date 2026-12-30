@@ -416,6 +416,7 @@ public final class NSCustomButton: NSView {
 
     /// VoiceOver presses the inner button, which the pointer never reaches. VoiceOver 按下的是內層按鈕，指標從不會抵達它。
     @objc private func innerButtonPressed() {
+        guard isEnabled else { return }
         action?()
     }
 
@@ -473,11 +474,13 @@ private final class NSButtonBackground: NSButton {
 
 extension PrimitiveButtonStyle.Kind {
     @MainActor fileprivate func applyModifications(_ button: NSCustomButton) {
+        // In every style: the hidden button is still the one VoiceOver finds.
+        // 每種樣式皆然：隱藏的按鈕仍是 VoiceOver 找到的那一顆。
+        button.button.isEnabled = button.isEnabled
         button.button.isHidden = true
         switch self {
             case .bordered:
                 button.button.isHidden = false
-                button.button.isEnabled = button.isEnabled
                 button.button.isHighlighted = button.isHighlighted
             case .plain, .borderless:
                 button.alphaValue = button.isEnabled

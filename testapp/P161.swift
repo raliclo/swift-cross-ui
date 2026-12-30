@@ -47,7 +47,7 @@ import Foundation
 //   selected  pressing "Favorite" selects it
 //   roles     a link, an image and a toggle
 //   hidden    a text with accessibilityHidden is not in the tree
-//   disabled  a button that disables itself, in a group with modifiers, reads as disabled; an action the group dropped is gone
+//   disabled  a button that disables itself, in a group with modifiers, reads as disabled; so does a plain-styled one, and a press does not run it; an action the group dropped is gone
 //   modal     a modal panel takes the rest out or says it is modal, and its escape action closes it
 //   rotor     "Flagged" goes to Message 1, Message 3 and no further: the rotor itself on macOS and iOS, elsewhere the actions
 //             "Flagged: next" and "Flagged: previous", after each of which the platform says where the reader is
@@ -917,6 +917,7 @@ struct P161View: SwiftCrossUI.View {
     @State var isFavorite = false
     @State var isQuiet = false
     @State var isBusy = false
+    @State var hasErased = false
     @State var showsPanel = false
     @State var events: [String] = []
 
@@ -972,6 +973,7 @@ struct P161View: SwiftCrossUI.View {
             HStack {
                 P161Archive()
                 Button("Delete") {}
+                Button("Erase") { hasErased = true }.buttonStyle(.plain).disabled(true)
             }
             .unlessPlain {
                 $0.accessibilityAddTraits(.startsMediaSession)
@@ -1051,6 +1053,7 @@ struct P161View: SwiftCrossUI.View {
         _ = await act("Favorite", "press")
         isBusy = true
         _ = await act("Archive", "press")
+        _ = await act("Erase", "press")
         let second = await read("after the actions")
         expect("actions", events == ["read", "reply"])
         let ratingAfter = named("Rating", in: second)?.value
@@ -1076,11 +1079,13 @@ struct P161View: SwiftCrossUI.View {
         func offersStar(_ tree: [P161Element]) -> Bool { tree.contains { $0.label == "Star" || $0.actions.contains("Star") } }
         P161.log(
             "P161 Archive reads as disabled: \(named("Archive", in: second)?.isEnabled == false); "
+                + "Erase: \(named("Erase", in: second)?.isEnabled == false), run: \(hasErased); "
                 + "Star before: \(offersStar(first)), after: \(offersStar(second))"
         )
         expect(
             "disabled",
             named("Archive", in: first)?.isEnabled == true && named("Archive", in: second)?.isEnabled == false
+                && named("Erase", in: second)?.isEnabled == false && !hasErased
                 && offersStar(first) && !offersStar(second)
         )
 
