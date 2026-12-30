@@ -64,6 +64,8 @@ public final class WebPage {
     /// Asked for, and the engine has not started it. 已要求，引擎尚未開始。
     @ObservationIgnored private var issued: PageNavigation?
     @ObservationIgnored private var active: PageNavigation?
+    /// How often the app has stopped loading. app 停止載入的次數。
+    @ObservationIgnored private var stops = 0
     @ObservationIgnored private var listeners: [Int: NavigationEvents.Continuation] = [:]
     @ObservationIgnored private var nextListener = 0
 
@@ -122,6 +124,7 @@ public final class WebPage {
     /// 停止載入。進行中那次載入的序列會丟出錯誤;``navigations`` 繼續。
     public func stopLoading() {
         waitingLoad = nil
+        stops += 1
         engine?.stop()
         let cancelled = NavigationError.failedProvisionalNavigation(CancellationError())
         issued?.end(throwing: cancelled)
@@ -236,8 +239,11 @@ public final class WebPage {
     private func decide(_ action: NavigationAction) async -> Bool {
         // A copy, so that two questions at once are not two writes at once. 用副本，讓同時的兩個詢問不會是同時的兩次寫入。
         guard var decider = navigationDecider else { return true }
+        let stops = stops
         let policy = await decider.decidePolicy(for: action)
         navigationDecider = decider
+        // Stopped while the decider was thinking. 在 decider 思考期間被停止。
+        if stops != self.stops { return false }
         if policy == .cancel, let issued {
             issued.end(throwing: NavigationError.failedProvisionalNavigation(CancellationError()))
             self.issued = nil

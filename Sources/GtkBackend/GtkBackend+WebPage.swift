@@ -121,6 +121,10 @@ private final class DriverBox<Driver: AnyObject> {
         private var navigationID = 0
         /// Finished, and waiting for the title; see ``loadChanged(_:_:)``. 已完成，正在等標題；見 ``loadChanged(_:_:)``。
         private var finishedID: Int?
+        /// Stopped, and nothing has been asked for since. WebKitGTK goes on saying it is loading when it is stopped
+        /// before the load began (CI run 52765166954).
+        /// 已停止，之後沒有新的要求。在載入開始之前被停止時,WebKitGTK 會一直說它在載入中(CI run 52765166954)。
+        private var isStopped = false
 
         init(_ view: OpaquePointer, events: WebPageEvents) {
             self.events = events
@@ -176,6 +180,7 @@ private final class DriverBox<Driver: AnyObject> {
             if event != SCUI_WEBKIT_FINISHED { reportFinish() }
             switch event {
                 case SCUI_WEBKIT_STARTED:
+                    isStopped = false
                     navigationID += 1
                     events.navigation(.started(id: navigationID))
                 case SCUI_WEBKIT_REDIRECTED:
@@ -219,7 +224,7 @@ private final class DriverBox<Driver: AnyObject> {
                 WebPageState(
                     url: scui_webkit_page_uri(page).flatMap { URL(string: String(cString: $0)) },
                     title: scui_webkit_page_title(page).map { String(cString: $0) } ?? "",
-                    isLoading: scui_webkit_page_is_loading(page) != 0,
+                    isLoading: !isStopped && scui_webkit_page_is_loading(page) != 0,
                     estimatedProgress: scui_webkit_page_progress(page),
                     history: history,
                     currentIndex: currentIndex
@@ -248,6 +253,7 @@ private final class DriverBox<Driver: AnyObject> {
                 events.navigation(.failed(id: navigationID, WebPageLoadError(failure)))
                 return
             }
+            isStopped = false
             switch load {
                 case .url(let url): scui_webkit_page_load_uri(page, url.absoluteString)
                 case .html(let html, let baseURL): scui_webkit_page_load_html(page, html, baseURL.absoluteString)
@@ -257,7 +263,10 @@ private final class DriverBox<Driver: AnyObject> {
         }
 
         func stop() {
-            if let page { scui_webkit_page_stop(page) }
+            guard let page else { return }
+            scui_webkit_page_stop(page)
+            isStopped = true
+            publish()
         }
 
         func evaluate(
