@@ -46,9 +46,12 @@
                 }
             }
 
+            // `.open` hands over the user's own file, for an app that writes to it; `.import` hands over a copy.
+            // `.open` 給的是使用者自己的檔案，供會寫入的 app 使用；`.import` 給的是副本。
+            let opensInPlace = openDialogOptions.opensInPlace
             let pickerController = UIDocumentPickerViewController(
                 documentTypes: allowedTypes,
-                in: .import
+                in: opensInPlace ? .open : .import
             )
 
             pickerController.allowsMultipleSelection = openDialogOptions.allowMultipleSelections
@@ -58,7 +61,14 @@
                 fileDialogOptions.allowOtherContentTypes
                     || fileDialogOptions.allowedContentTypes.count > 1
 
-            let delegate = FilePickerDelegate(resultHandler: handleResult)
+            let delegate = FilePickerDelegate { result in
+                if opensInPlace, case .success(let urls) = result {
+                    // Held for as long as the app runs: the document is saved to this file later.
+                    // 在 app 執行期間一直保持：文件之後會存回這個檔案。
+                    for url in urls { _ = url.startAccessingSecurityScopedResource() }
+                }
+                handleResult(result)
+            }
             pickerController.delegate = delegate
             self.filePickerDelegates.setObject(delegate, forKey: pickerController)
 

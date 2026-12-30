@@ -38,6 +38,8 @@ public struct PresentSingleFileOpenDialogAction: Sendable {
     ///     `allowedContentTypes` 為空時不使用。
     /// - Returns: The URL of the user's chosen file, or `nil` if the user
     ///   cancelled the dialog.
+    ///   - opensInPlace: Whether the app will write to the files; without it iOS may hand out copies.
+    ///     app 是否會寫入這些檔案；否則 iOS 可能給的是副本。
     public func callAsFunction(
         title: String = "Open",
         message: String = "",
@@ -47,7 +49,8 @@ public struct PresentSingleFileOpenDialogAction: Sendable {
         allowSelectingFiles: Bool = true,
         allowSelectingDirectories: Bool = false,
         allowedContentTypes: [ContentType] = [],
-        allowOtherContentTypes: Bool = false
+        allowOtherContentTypes: Bool = false,
+        opensInPlace: Bool = false
     ) async -> URL? {
         guard let backend = backend as? any BackendFeatures.FileOpenDialogs else {
             logger.warnOnce("\(type(of: backend)) does not support file open dialogs")
@@ -71,7 +74,8 @@ public struct PresentSingleFileOpenDialogAction: Sendable {
                         openDialogOptions: OpenDialogOptions(
                             allowSelectingFiles: allowSelectingFiles,
                             allowSelectingDirectories: allowSelectingDirectories,
-                            allowMultipleSelections: false
+                            allowMultipleSelections: false,
+                            opensInPlace: opensInPlace
                         ),
                         window: window
                     ) { result in

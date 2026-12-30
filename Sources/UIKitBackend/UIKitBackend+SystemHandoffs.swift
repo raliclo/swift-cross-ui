@@ -105,7 +105,14 @@
                     at: staging,
                     withIntermediateDirectories: true
                 )
-                try Data().write(to: placeholder)
+                // The finished document when there is one: a file the user agrees to replace is then replaced by it, and
+                // not by an empty one that a failed write would leave.
+                // 有完成的文件時就用它：使用者同意取代的檔案會直接被它取代，而不是先被空檔取代，再因寫入失敗而留下空檔。
+                if let contents = saveDialogOptions.contents {
+                    try FileManager.default.copyItem(at: contents, to: placeholder)
+                } else {
+                    try Data().write(to: placeholder)
+                }
             } catch {
                 logger.error(
                     "could not stage the file to export",

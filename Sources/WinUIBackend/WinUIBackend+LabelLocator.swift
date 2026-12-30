@@ -43,7 +43,9 @@ import WinUI
                 nonisolated(unsafe) var place: (x: Double, y: Double)?
                 self.runInMainThread {
                     defer { done.signal() }
-                    guard let root = window.content, let xamlRoot = root.xamlRoot else {
+                    // Once the latest window is closed, the one still open. / 最新的視窗關閉之後，改找仍開著的那個。
+                    let open = window.isClosed ? self.windows.last : window
+                    guard let root = open?.content, let xamlRoot = root.xamlRoot else {
                         return
                     }
                     func find(_ element: WinUI.DependencyObject) -> WinUI.FrameworkElement? {

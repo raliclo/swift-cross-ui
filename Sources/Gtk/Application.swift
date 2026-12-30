@@ -72,6 +72,22 @@ public class Application: GObject, GActionMap {
         g_application_quit(UnsafeMutablePointer(OpaquePointer(applicationPointer)))
     }
 
+    /// Asks the session to wait before it ends, showing `reason`. Returns 0 where no session manager answers.
+    /// 請求工作階段在結束前等待，並顯示 `reason`。沒有 session manager 回應時回傳 0。
+    public func inhibitSessionEnd(of window: Window, because reason: String) -> UInt32 {
+        gtk_application_inhibit(
+            applicationPointer,
+            UnsafeMutableRawPointer(window.widgetPointer).assumingMemoryBound(to: GtkWindow.self),
+            GTK_APPLICATION_INHIBIT_LOGOUT,
+            reason
+        )
+    }
+
+    /// Takes back ``inhibitSessionEnd(of:because:)``. 收回 ``inhibitSessionEnd(of:because:)``。
+    public func allowSessionEnd(_ cookie: UInt32) {
+        gtk_application_uninhibit(applicationPointer, cookie)
+    }
+
     public init(applicationId: String, flags: GApplicationFlags = .init(rawValue: 0)) {
         super.init(
             gtk_application_new(applicationId, flags)

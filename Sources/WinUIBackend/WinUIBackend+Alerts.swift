@@ -1,3 +1,4 @@
+import Foundation
 import DebugFeatures
 @_spi(Backends) import SwiftCrossUI
 import WinUI
@@ -101,6 +102,7 @@ extension WinUIBackend: BackendFeatures.AlertMessages {
                     restoreCovered()
                     return
                 }
+                DebugFeatures.log("WinUIBackend.Alert: shows “\(title ?? "")” \(Date())")
                 isShowing = true
                 promise.completed = { [weak self] operation, status in
                     guard let self else { return }

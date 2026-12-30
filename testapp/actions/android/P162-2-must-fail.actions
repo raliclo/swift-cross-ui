@@ -1,0 +1,14 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P162 on android, the control: the broken writer writes straight onto the user's file, so half a document is left. The check must see it.
+# P162 在 android 上的對照組：會失敗的 writer 直接寫進使用者的檔案，因此只剩下半份文件。檢查必須看得出來。
+# launch-args: -p162 naive
+# expect: log-contains P162 FAIL (the failed save left 24 of 49 bytes
+sleep,,,,,,3000000,let the document window lay out,android,
+taplabel,,,,,Write first,,into the app's folder without a dialog,android,
+sleep,,,,,,2500000,,android,
+taplabel,,,,,Write again,,,android,
+sleep,,,,,,2500000,,android,
+taplabel,,,,,Write half,,half of the document replaces the file,android,
+sleep,,,,,,2000000,,android,
+taplabel,,,,,Done,,the verdict,android,
+sleep,,,,,,2000000,hold for the capture,android,

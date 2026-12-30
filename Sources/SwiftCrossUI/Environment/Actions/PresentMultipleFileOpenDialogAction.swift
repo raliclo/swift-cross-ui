@@ -53,6 +53,8 @@ public struct PresentMultipleFileOpenDialogAction: Sendable {
     ///     `DocumentGroup` 請傳 `openDocument.readableContentTypes`。
     ///   - allowOtherContentTypes:是否仍可選擇其他型別的檔案(儲存時：是否可用其他副檔名)。
     ///     `allowedContentTypes` 為空時不使用。
+    ///   - opensInPlace: Whether the app will write to the files; without it iOS may hand out copies.
+    ///     app 是否會寫入這些檔案；否則 iOS 可能給的是副本。
     @MainActor
     public func callAsFunction(
         title: String = "Open",
@@ -63,7 +65,8 @@ public struct PresentMultipleFileOpenDialogAction: Sendable {
         allowSelectingFiles: Bool = true,
         allowSelectingDirectories: Bool = false,
         allowedContentTypes: [ContentType] = [],
-        allowOtherContentTypes: Bool = false
+        allowOtherContentTypes: Bool = false,
+        opensInPlace: Bool = false
     ) async -> [URL]? {
         guard let backend = backend as? any BackendFeatures.FileOpenDialogs else {
             logger.warnOnce("\(type(of: backend)) does not support file open dialogs")
@@ -89,7 +92,8 @@ public struct PresentMultipleFileOpenDialogAction: Sendable {
                         openDialogOptions: OpenDialogOptions(
                             allowSelectingFiles: allowSelectingFiles,
                             allowSelectingDirectories: allowSelectingDirectories,
-                            allowMultipleSelections: true
+                            allowMultipleSelections: true,
+                            opensInPlace: opensInPlace
                         ),
                         window: window
                     ) { result in

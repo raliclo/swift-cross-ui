@@ -89,7 +89,7 @@ extension GtkBackend: BackendFeatures.StandardCommands {
                     gtk_window_maximize(pointer(active))
                 }
             case .bringAllToFront: for window in windows { window.present() }
-            case .quit: gtkApp.quit()
+            case .quit: requestQuit()
             case .about:
                 let name = ProcessInfo.processInfo.processName
                 let dialog = gtk_about_dialog_new()

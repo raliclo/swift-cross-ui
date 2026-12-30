@@ -48,6 +48,8 @@ open class ScuiWindowActivity : ScuiActivity() {
         setContentView(content)
         contentView = content
         ScuiWindows.activities[token] = this
+        // First, so that it is asked last (DocumentWindows.kt). 最先加入，因此最後才被詢問(DocumentWindows.kt)。
+        ScuiDocumentWindows.activityCreated(this, token)
         // Closable, minimizable and resizable, set before the activity existed (WindowBehaviors.kt).
         // 在 activity 存在之前就設定的 closable、minimizable 與 resizable(WindowBehaviors.kt)。
         ScuiWindowBehaviors.activityCreated(this, token)
@@ -103,6 +105,7 @@ open class ScuiWindowActivity : ScuiActivity() {
             ScuiWindows.onResized.remove(token)
             ScuiWindowBehaviors.windowClosed(this, token)
             ScuiBackNavigation.windowClosed(this, token)
+            ScuiDocumentWindows.windowClosed(token)
             ScuiWindows.onClosed.remove(token)?.call()
         }
         super.onDestroy()

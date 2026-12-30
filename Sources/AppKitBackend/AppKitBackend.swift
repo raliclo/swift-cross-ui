@@ -3124,6 +3124,26 @@ extension Notification.Name {
 
 final class NSCustomApplicationDelegate: NSObject, NSApplicationDelegate {
     var onOpenURLs: (([URL]) -> Void)?
+    /// Asked before the app ends: Command-Q, the Dock, logging out. app 結束之前會被詢問:Command-Q、Dock、登出。
+    var onQuitRequest: (@MainActor (_ reply: @escaping @MainActor (Bool) -> Void) -> Void)?
+    private var isAskingToQuit = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let onQuitRequest else { return .terminateNow }
+        // The reply may come before this returns, and AppKit takes one reply for each `.terminateLater`.
+        // 回答可能在此函式返回之前就到，而 AppKit 對每個 `.terminateLater` 只收一個回答。
+        guard !isAskingToQuit else { return .terminateCancel }
+        isAskingToQuit = true
+        var immediate: Bool?
+        var hasReturned = false
+        onQuitRequest { [weak self] mayQuit in
+            self?.isAskingToQuit = false
+            if hasReturned { sender.reply(toApplicationShouldTerminate: mayQuit) } else { immediate = mayQuit }
+        }
+        hasReturned = true
+        guard let immediate else { return .terminateLater }
+        return immediate ? .terminateNow : .terminateCancel
+    }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         onOpenURLs?(urls)

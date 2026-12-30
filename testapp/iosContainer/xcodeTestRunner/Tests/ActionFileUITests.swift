@@ -393,6 +393,8 @@ final class ActionFileUITests: XCTestCase {
                     let match = candidates.first { $0.exists && $0.isHittable }
                         ?? candidates.first { $0.waitForExistence(timeout: 3) }
                     guard let element = match else {
+                        // What is on the screen instead, for the log. 改為在 log 中記下畫面上有什麼。
+                        print("-actionfile: on the screen instead:\n\(frontApp.debugDescription)")
                         throw ActionFileError.unsupported(
                             "taplabel '\(action.key)': no hittable element with that label",
                             action.line

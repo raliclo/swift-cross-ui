@@ -15,7 +15,7 @@ import WinUI
 /// those, and quits by itself.
 ///
 /// The app ends without asking the windows to close, as `g_application_quit`
-/// does: a quit is not a close request.
+/// does: a quit is not a close request. Documents with unsaved changes are asked about first (`requestQuit`).
 ///
 /// Ctrl+Q 結束程式，與 GtkBackend(#478)以及 AppKit 的 Cmd+Q 相同。
 ///
@@ -26,7 +26,7 @@ import WinUI
 /// app 若把 Ctrl+Q 給了自己選單列中的項目，就由該項目保有：此時不碰這個按鍵，由 WinUI 觸發該項目。標準的 Quit 項目也屬於這種，
 /// 它自己會結束程式。
 ///
-/// 結束時不要求各視窗關閉，與 `g_application_quit` 相同：結束程式不是關閉請求。
+/// 結束時不要求各視窗關閉，與 `g_application_quit` 相同：結束程式不是關閉請求。有未儲存變更的文件會先詢問(`requestQuit`)。
 @MainActor
 enum WinUIQuitShortcut {
     /// Whether a message is Ctrl+Q with no other modifier. AltGr arrives as
@@ -52,7 +52,7 @@ enum WinUIQuitShortcut {
         // After the hook has returned, not inside it.
         // 在 hook 返回之後才執行，不在其中執行。
         DispatchQueue.main.async {
-            MainActor.assumeIsolated { try? WinUI.Application.current?.exit() }
+            MainActor.assumeIsolated { WinUIBackend.requestQuit() }
         }
         return true
     }

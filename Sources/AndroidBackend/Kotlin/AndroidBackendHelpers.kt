@@ -1544,7 +1544,12 @@ class AndroidBackendHelpers {
         val uri: Uri,
         val resolver: android.content.ContentResolver,
     ) {
-        val copy = StagedFileCopy(file) { resolver.openOutputStream(uri, "wt") }
+        val copy =
+            StagedFileCopy(
+                file,
+                openCurrent = { resolver.openInputStream(uri) },
+                openOutput = { resolver.openOutputStream(uri, "wt") },
+            )
     }
 
     // Copies `file` into the document at `uri` each time the app finishes writing it.

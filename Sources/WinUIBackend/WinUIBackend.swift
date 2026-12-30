@@ -4120,6 +4120,9 @@ public class CustomWindow: WinUI.Window {
     /// for the user's gestures and not for `close()`. / 使用者能否關閉視窗(`setBehaviors`)。停用系統選單的 Close 會讓按鈕變灰，
     /// 但 Alt-F4 照樣關閉了視窗，所以也取消 `closing`;它只在使用者的手勢時發生，`close()` 不會。
     var isClosable = true
+    /// Asked when the user closes the window; see WinUIBackend+Documents.swift. 使用者關閉視窗時詢問的對象；見 WinUIBackend+Documents.swift。
+    var mayClose: (@MainActor () -> Bool)?
+    var hasUnsavedDocument = false
     /// The last scale factor read while the window had a handle; what
     /// `scaleFactor` answers once it has none. 視窗還有 handle 時最後讀到的縮放比例;沒有 handle 之後 `scaleFactor` 回答這個值。
     private var lastScaleFactor: Double = 1
@@ -4290,7 +4293,10 @@ public class CustomWindow: WinUI.Window {
         // https://github.com/thebrowsercompany/swift-winrt/issues/199#issuecomment-2611006020
         cachedAppWindow = appWindow
         cachedAppWindow.closing.addHandler { [weak self] _, args in
-            guard let self, !self.isClosable else { return }
+            guard let self else { return }
+            let mayClose = self.mayClose  // sendable, which self is not / 可跨 actor 傳遞，self 則不行
+            let asked = { () -> Bool in MainActor.assumeIsolated { mayClose?() ?? true } }
+            guard !self.isClosable || !asked() else { return }
             args?.cancel = true
         }
         installSizeLimitHandler()
@@ -4361,6 +4367,16 @@ public class CustomWindow: WinUI.Window {
         // so the environment is recomputed with `scaleFactor` already current.
         // 視窗移到另一個縮放比例的顯示器，或在設定中改了縮放。於主佇列下一輪回報——那時預設處理已把視窗依新的 DPI
         // 調整好大小——因此重新計算 environment 時，`scaleFactor` 已是新值。
+        // Windows is about to shut down or log out: not while a document has unsaved changes. The reason is shown
+        // beside the app's name (WinUIBackend+Documents.swift), and the user may go on regardless.
+        // Windows 即將關機或登出：文件有未儲存的變更時先不要。理由會顯示在 app 名稱旁(WinUIBackend+Documents.swift),使用者仍可選擇繼續。
+        if message == UINT(WM_QUERYENDSESSION), let hwnd,
+           let window = CustomWindow.windowsByHWND[Int(bitPattern: hwnd)],
+           MainActor.assumeIsolated({ window.hasUnsavedDocument })
+        {
+            return 0
+        }
+
         // Back from a device that sends WM_APPCOMMAND; the other Back inputs are
         // taken before dispatch, see WinUIBackend+BackNavigation.swift.
         // 來自送出 WM_APPCOMMAND 之裝置的返回；其他返回輸入在派送之前就接下，見 WinUIBackend+BackNavigation.swift。

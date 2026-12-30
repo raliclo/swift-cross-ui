@@ -272,6 +272,10 @@ public final class GtkBackend:
     /// All current windows associated with the application. Doesn't include the
     /// precreated window until it gets 'created' via `createWindow`.
     var windows: [Window] = []
+    /// Asked before the app quits; see GtkBackend+Documents.swift. 結束程式之前詢問的對象；見 GtkBackend+Documents.swift。
+    var quitRequestHandler: (@MainActor (_ reply: @escaping @MainActor (Bool) -> Void) -> Void)?
+    /// The session's wait for a window with unsaved changes. 為有未儲存變更的視窗所做的工作階段等待。
+    var sessionInhibitions: [ObjectIdentifier: UInt32] = [:]
 
     /// The buttons currently packed into a window's header bar, keyed by window
     /// identity, held so that their handlers survive.
@@ -2023,7 +2027,7 @@ extension GtkBackend {
     ///
     /// `g_application_quit` rather than closing windows one by one. Closing them
     /// runs each close handler, and an app that vetoes a close would refuse the
-    /// shortcut -- which is the behaviour of a close request, not of a quit.
+    /// shortcut -- which is the behaviour of a close request, not of a quit. Only unsaved documents are asked about first (`requestQuit`).
     ///
     /// Ctrl-Q 結束程式，這是 GTK 的慣例，也是 issue #478。
     ///
@@ -2034,10 +2038,10 @@ extension GtkBackend {
     /// 無論哪個視窗取得焦點都有效，對日後才建立的視窗亦然。
     ///
     /// 使用 `g_application_quit` 而非逐一關閉視窗。逐一關閉會執行每個 close handler，而會否決關閉
-    /// 的 app 將因此拒絕此捷徑——那是「關閉請求」的行為，不是「結束程式」的行為。
+    /// 的 app 將因此拒絕此捷徑——那是「關閉請求」的行為，不是「結束程式」的行為。只有未儲存的文件會先被詢問(`requestQuit`)。
     private func installQuitShortcut() {
         let action = GSimpleAction(name: "quit") { [weak self] in
-            self?.gtkApp.quit()
+            self?.requestQuit()
         }
         gtkApp.addAction(action)
         quitAction = action
@@ -2705,6 +2709,7 @@ extension GtkBackend {
                 Unmanaged<ThreadActionContext>.fromOpaque(context).release()
             }
         )
+        Self.wakeMainLoop()
     }
 
     static func runInMainThread(
@@ -2740,6 +2745,18 @@ extension GtkBackend {
                 Unmanaged<ThreadActionContext>.fromOpaque(context).release()
             }
         )
+        wakeMainLoop()
+    }
+
+    /// Makes GLib look at a source just added. GLib does that by itself for a source from another thread only. On macOS a
+    /// main-actor task runs inside the wait of GLib's own loop, so what it handed to `runInMainThread` stayed there until
+    /// the next event: after Cmd-Q the question about unsaved changes did not come up (P162, run 52696820116).
+    /// 讓 GLib 處理剛加入的來源。只有從其他執行緒加入時，GLib 才會自己這麼做。在 macOS 上,main actor 的 task 是在 GLib 自己的迴圈等待期間執行的，
+    /// 它交給 `runInMainThread` 的工作會停在那裡，直到下一個事件:Cmd-Q 之後，關於未儲存變更的詢問沒有出現(P162)。
+    private nonisolated static func wakeMainLoop() {
+        #if os(macOS)
+            g_main_context_wakeup(nil)
+        #endif
     }
 
     public func computeRootEnvironment(defaultEnvironment: EnvironmentValues) -> EnvironmentValues {

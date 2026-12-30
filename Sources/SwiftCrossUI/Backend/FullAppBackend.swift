@@ -119,6 +119,7 @@ public typealias FullAppBackend =
         & BackendFeatures.SheetBackNavigation
         & BackendFeatures.SearchFields
         & BackendFeatures.ListSwipeActions
+        & BackendFeatures.DocumentWindows
 
 /// A typealias for ``FullAppBackend``.
 ///

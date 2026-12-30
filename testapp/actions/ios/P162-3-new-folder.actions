@@ -1,0 +1,10 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P162 on ios: the first save asks for a folder the app has just made inside Documents.
+# P162 在 ios 上：第一次存檔要求的是 app 剛在 Documents 中建立的資料夾。
+# launch-args: -p162 subfolder
+# expect: log-contains P162 step: saved
+sleep,,,,,,3000000,let the document window lay out,ios,
+taplabel,,,,,Write first,,an untitled document,ios,
+sleep,,,,,,7000000,let the export browser open,ios,
+taplabel,,,,,Save,,in the export browser: Untitled.txt,ios,
+sleep,,,,,,4000000,let the file be written and read back,ios,

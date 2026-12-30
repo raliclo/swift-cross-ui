@@ -1,89 +1,118 @@
 import Foundation
+import Observation
 
 /// A scene that gives each open document a window of its own.
 ///
 /// ```swift
 /// var body: some Scene {
-///     DocumentGroup(newDocument: TextFile()) { document in
-///         EditorView(document: document)
+///     DocumentGroup { note in
+///         NoteEditor(note: note)
+///     } makeDocument: { configuration, context in
+///         Note()
 ///     }
 /// }
 /// ```
 ///
-/// The editor closure receives a `Binding`, so writing through it is what marks
-/// the document changed -- there is no separate "mark dirty" call to forget.
+/// `Note` is an `@Observable` class that conforms to ``Document``. A ``FileDocument``, the older kind, is a value, and
+/// its editor receives a binding.
 ///
-/// **WHAT THIS DOES AND DOES NOT DO, said here rather than discovered.** It
-/// opens one untitled document at launch; `openDocument(url)` opens a file in
-/// a window of its own (present `chooseFile(allowedContentTypes:
-/// openDocument.readableContentTypes)` first); `saveDocument()` writes a
-/// window's document back, through the save dialog when it has no file yet.
-/// It does NOT yet
-/// do: autosave, versions, the "unsaved changes" prompt on close, or reopening
-/// the documents that were open last time. Those are each a decision about
-/// behaviour rather than plumbing, and a scene that silently did half of them
-/// would be worse than one that says which half it does.
+/// **What it does.** At launch it opens one untitled document, or, in a group that only views, a window that asks for
+/// a file. The File menu has New, Open…, Save and Save As…, which are also `newDocument()`, `openDocument()` and
+/// `saveDocument()` in the environment. Opening and saving go through the system's own dialogs. A document with unsaved
+/// changes is marked in its title bar, and closing its window or quitting asks: Save, Don't Save or Cancel. On iOS and
+/// Android, where the system ends an app without asking, a document that has a file is saved when the app leaves the
+/// screen. A file that is already open is brought to the front, not opened twice, and one that something else
+/// changed is not replaced without asking.
 ///
-/// 一個「讓每份開啟的文件各自擁有一個視窗」的 scene。
+/// **What it does not do.** It keeps no versions, does not reopen the documents of the last session, and on iOS and
+/// Android does not keep an untitled document that was never saved when the system ends the app.
 ///
-/// 那個編輯器 closure 收到的是一個 `Binding`,因此「透過它寫入」本身就是「文件被改動了」——不存在
-/// 另一個「標記為已修改」的呼叫可以忘記。
+/// 一個「讓每份開啟的文件各自擁有一個視窗」的 scene。`Note` 是符合 ``Document`` 的 `@Observable` class;較舊的 ``FileDocument`` 是值型別，其編輯器收到 binding。
 ///
-/// **它做什麼、不做什麼,在此處說明,而不是留給人去發現。** 它會在啟動時開啟一份未命名文件;`openDocument(url)`
-/// 在獨立視窗開啟檔案(先呈現 `chooseFile(allowedContentTypes: openDocument.readableContentTypes)`);
-/// `saveDocument()` 把視窗的文件寫回，尚無檔案時經由儲存對話框。它**尚未**做:自動儲存、版本、關閉時的
-/// 「尚未儲存」提示，
-/// 以及「重新開啟上次開著的那些文件」。這些每一項都是關於**行為**的決定、而非管線問題;而一個
-/// 「默默做了其中一半」的 scene,會比一個「說清楚自己做了哪一半」的更糟。
-public struct DocumentGroup<Document: FileDocument, Content: View>: Scene {
+/// **它做什麼。** 啟動時開啟一份未命名文件；只供檢視的 group 則開啟一個請使用者選檔案的視窗。File 選單有 New、Open…、Save 與 Save As…,在
+/// environment 中即 `newDocument()`、`openDocument()` 與 `saveDocument()`。開啟與儲存都經由系統自己的對話框。有未儲存變更的文件會在標題列標記，
+/// 關閉視窗或結束程式時會詢問:Save、Don't Save 或 Cancel。iOS 與 Android 的系統不詢問就會結束 app,因此 app 離開畫面時會儲存已有檔案的文件。
+/// 已開啟的檔案會被帶到最前面，不會開第二次；被別的東西改過的檔案，未經詢問不會被取代。
+///
+/// **它不做什麼。** 不保留版本、不重新開啟上次的文件；在 iOS 與 Android 上，系統結束 app 時不會保留從未儲存過的未命名文件。
+public struct DocumentGroup<Document, Content: View>: Scene {
     public typealias Node = DocumentGroupNode<Document, Content>
 
-    var newDocument: () -> Document
-    var editor: (Binding<Document>) -> Content
+    let kind: DocumentKind<Content>
+}
 
-    /// Creates a document group.
+extension DocumentGroup where Document: SwiftCrossUI.Document & Observable, Document.Reader.Source == URL,
+    Document.Writer.Destination == URL
+{
+    /// Creates a group whose documents can be edited.
+    ///
+    /// - Parameters:
+    ///   - allowCreating: Whether there is a "New"; without it the group only opens files.
+    ///   - editor: The view for one document.
+    ///   - makeDocument: Makes an empty document. When there is a file, it is then read into it.
+    ///
+    /// 建立一個文件可供編輯的 group。`allowCreating`:是否有「新增」;沒有時只能開啟檔案。`makeDocument`:建立空文件；有檔案時，隨後把它讀進去。
+    @MainActor
+    public init(
+        allowCreating: Bool = true,
+        @ViewBuilder editor: @escaping (_ document: Document) -> Content,
+        makeDocument: @escaping @MainActor (
+            _ configuration: URLDocumentConfiguration, _ context: DocumentCreationContext
+        ) async throws -> Document
+    ) {
+        kind = .editor(allowsCreating: allowCreating, make: makeDocument, content: editor)
+    }
+}
+
+extension DocumentGroup where Document: ReadableDocument & Observable, Document.Reader.Source == URL {
+    /// Creates a group whose documents are only shown. 建立一個文件只供檢視的 group。
+    @MainActor
+    public init(
+        @ViewBuilder viewer: @escaping (_ document: Document) -> Content,
+        makeReadableDocument: @escaping @MainActor (
+            _ configuration: URLDocumentConfiguration, _ context: DocumentCreationContext
+        ) async throws -> Document
+    ) {
+        kind = .viewer(make: makeReadableDocument, content: viewer)
+    }
+}
+
+extension DocumentGroup where Document: FileDocument {
+    /// Creates a group for a value document, whose editor receives the document and where it is stored.
+    /// 為值型別的文件建立 group,編輯器會收到文件與其存放位置。
+    @MainActor
+    public init(
+        newDocument: @escaping @autoclosure () -> Document,
+        @ViewBuilder editor: @escaping (FileDocumentConfiguration<Document>) -> Content
+    ) {
+        kind = .fileDocument(new: { newDocument() }, content: editor)
+    }
+
+    /// Creates a group for a value document.
     ///
     /// - Parameters:
     ///   - newDocument: An empty document, for "New". An `@autoclosure` so each
     ///     new window gets its own value rather than every window sharing the
     ///     one that was written at the call site.
-    ///   - editor: The view for one document.
+    ///   - editor: The view for one document. Writing through the binding is what marks the document changed.
+    ///
+    /// 為值型別的文件建立 group。`newDocument` 是「新增」用的空文件，以 `@autoclosure` 讓每個新視窗得到自己的值。透過 binding 寫入就會把文件標記為已修改。
+    @MainActor
+    @_disfavoredOverload
     public init(
         newDocument: @escaping @autoclosure () -> Document,
         @ViewBuilder editor: @escaping (Binding<Document>) -> Content
     ) {
-        self.newDocument = newDocument
-        self.editor = editor
-    }
-}
-
-/// One open document: its value, where it came from, and its window.
-///
-/// A class because the window's content closure captures it and writes through
-/// it. A struct would be copied into that closure and the edit would land in the
-/// copy -- the document on screen would change and the one being saved would
-/// not.
-///
-/// 一份開啟中的文件:它的值、它來自哪裡,以及它的視窗。
-///
-/// 使用 class,因為那個視窗的內容 closure 會捕捉它並透過它寫入。若是 struct,它會被複製進那個
-/// closure,而編輯會落在那份副本上——螢幕上的文件會改變,而被儲存的那一份不會。
-@MainActor
-final class OpenDocument<Document: FileDocument> {
-    var document: Document
-    /// Where it was read from, or `nil` for an untitled document.
-    /// 它是從哪裡讀進來的；未命名文件為 `nil`。
-    var url: URL?
-
-    init(document: Document, url: URL?) {
-        self.document = document
-        self.url = url
+        kind = .fileDocument(new: { newDocument() }) { editor($0.$document) }
     }
 
-    /// What the window is called: the file's name, or "Untitled".
-    /// 這個視窗叫什麼：檔案的名字，或「Untitled」。
-    var title: String {
-        url?.lastPathComponent ?? "Untitled"
+    /// Creates a group that only shows value documents. 建立一個只供檢視值型別文件的 group。
+    @MainActor
+    public init(
+        viewing documentType: Document.Type,
+        @ViewBuilder viewer: @escaping (FileDocumentConfiguration<Document>) -> Content
+    ) {
+        kind = .fileDocument(new: nil, content: viewer)
     }
 }
 
@@ -142,13 +171,15 @@ final class DocumentWindowSceneNode<Content: View>: SceneGraphNode {
 }
 
 /// The ``SceneGraphNode`` corresponding to a ``DocumentGroup``.
-public final class DocumentGroupNode<Document: FileDocument, Content: View>: SceneGraphNode {
+public final class DocumentGroupNode<Document, Content: View>: SceneGraphNode {
     public typealias NodeScene = DocumentGroup<Document, Content>
+    private typealias Window = WindowReference<DocumentWindowScene<DocumentWindowContent<Content>>>
 
     private var scene: DocumentGroup<Document, Content>
-    private var documents: [UUID: OpenDocument<Document>] = [:]
-    private var windows: [UUID: WindowReference<DocumentWindowScene<DocumentEditorHost<Content>>>] =
-        [:]
+    private var environment: EnvironmentValues
+    private var windows: [ObjectIdentifier: (document: OpenDocument<Content>, window: Window)] = [:]
+    /// Makes the window of a document; set by `init`, which knows the backend. 建立文件的視窗；由知道 backend 的 `init` 設定。
+    private var openWindow: (@MainActor (OpenDocument<Content>) -> Void)?
 
     public init<Backend: BaseAppBackend>(
         from scene: DocumentGroup<Document, Content>,
@@ -156,14 +187,21 @@ public final class DocumentGroupNode<Document: FileDocument, Content: View>: Sce
         environment: EnvironmentValues
     ) {
         self.scene = scene
+        self.environment = environment
+        openWindow = { [weak self] document in self?.makeWindow(for: document, backend: backend) }
+        register(with: environment)
+        DocumentCommands.connect(environment.documentRegistry, to: backend)
 
         SceneLaunch.register(environment.defaultLaunchBehavior, opensAlone: true) { [self] in
-            self.open(
-                document: scene.newDocument(),
-                at: nil,
-                backend: backend,
-                environment: environment
-            )
+            if self.scene.kind.allowsCreating {
+                self.openNew(source: nil)
+            } else {
+                // A group that cannot make a document shows where to choose one.
+                // 無法建立文件的 group 會顯示讓人選擇檔案的視窗。
+                self.openWindow?(
+                    OpenDocument(kind: self.scene.kind, configuration: URLDocumentConfiguration())
+                )
+            }
         }
     }
 
@@ -182,173 +220,196 @@ public final class DocumentGroupNode<Document: FileDocument, Content: View>: Sce
         backend: Backend,
         environment: EnvironmentValues
     ) {
-        // Installed on every update rather than once, for the reason
-        // `SettingsNode` records: the closures capture `scene`, and `scene` is
-        // replaced whenever the app's body is recomputed.
-        // 每次更新都重新安裝，而非只安裝一次，理由與 `SettingsNode` 所記載的相同：這些 closure 捕捉了
-        // `scene`，而 `scene` 會在 app 的 body 被重新計算時被替換。
-        let registry = environment.documentRegistry
-        registry.newDocument = { [weak self] in
-            guard let self else { return }
-            self.open(
-                document: self.scene.newDocument(),
-                at: nil,
-                backend: backend,
-                environment: environment
-            )
-        }
-        registry.readableContentTypes = Document.readableContentTypes
-        registry.writableContentTypes = Document.writableContentTypes
-        registry.openDocument = { [weak self] url in
-            guard let self else { return }
-            do {
-                let data = try Data(contentsOf: url)
-                let document = try Document(data: data)
-                self.open(document: document, at: url, backend: backend, environment: environment)
-            } catch {
-                // Reported rather than swallowed. A file that is not what it
-                // claims to be is ordinary, and an open that silently does
-                // nothing is indistinguishable from a menu item that is broken.
-                // 回報而非吞掉。「一個檔案並不是它所宣稱的東西」是常態，而一次「靜默地什麼都沒做」的
-                // 開啟，與一個壞掉的選單項目無從分辨。
-                logger.warning(
-                    "could not open document",
-                    metadata: ["url": "\(url.path)", "error": "\(error)"]
-                )
-            }
-        }
-
-        for (id, window) in windows {
-            window.update(
-                windowScene(for: id, backend: backend, environment: environment),
-                backend: backend,
-                environment: environment
-            )
+        self.environment = environment
+        register(with: environment)
+        for (document, window) in windows.values {
+            window.update(windowScene(for: document, backend: backend), backend: backend, environment: environment)
         }
     }
 
-    /// The readable content types, for whoever presents the open dialog.
-    /// 可讀取的內容型別，供呈現開啟對話框的一方使用。
-    static var readableContentTypes: [ContentType] { Document.readableContentTypes }
+    /// Installed on every update rather than once, for the reason `SettingsNode` records: the closures use `scene`,
+    /// which is replaced whenever the app's body is recomputed.
+    /// 每次更新都重新安裝，而非只安裝一次，理由與 `SettingsNode` 所記載的相同：這些 closure 使用 `scene`,而它會在 app 的 body 重新計算時被替換。
+    private func register(with environment: EnvironmentValues) {
+        environment.documentRegistry.baseEnvironment = environment
+        var new: (@MainActor (DocumentCreationSource?) -> Void)?
+        if scene.kind.allowsCreating {
+            new = { [weak self] source in self?.openNew(source: source) }
+        }
+        environment.documentRegistry.register(
+            DocumentRegistry.Group(
+                key: ObjectIdentifier(self),
+                readableContentTypes: scene.kind.readableContentTypes,
+                writableContentTypes: scene.kind.writableContentTypes,
+                new: new,
+                open: { [weak self] url in
+                    guard let self else { return }
+                    try await self.openFile(url)
+                }
+            )
+        )
+    }
+
+    private func openNew(source: DocumentCreationSource?) {
+        let document = OpenDocument(
+            kind: scene.kind, configuration: URLDocumentConfiguration(creationSource: source)
+        )
+        // The window comes first: with no window at all, GTK ends the app before a document is made.
+        // 視窗先出現：完全沒有視窗時,GTK 會在文件建立之前就結束 app。
+        let isReady = document.makeNow()
+        openWindow?(document)
+        guard !isReady else { return }
+        Task {
+            do {
+                try await document.load(from: nil)
+                document.host?.refresh()
+            } catch {
+                logger.warning("could not create a document", metadata: ["error": "\(error)"])
+                await self.report("A new document could not be created.", error, over: document)
+            }
+        }
+    }
+
+    private func openFile(_ url: URL) async throws {
+        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        if let open = windows.values.first(where: {
+            $0.document.fileURL?.resolvingSymlinksInPath().standardizedFileURL.path == path
+        }) {
+            open.document.bringToFront()
+            return
+        }
+        let document = OpenDocument(kind: scene.kind, configuration: URLDocumentConfiguration())
+        try await document.load(from: url)
+        openWindow?(document)
+    }
+
+    /// Reads a file into the window that asked for one. 把檔案讀進那個要求選檔的視窗。
+    private func choose(for document: OpenDocument<Content>) async {
+        guard let environment = document.host?.environment() else { return }
+        guard let url = await environment.openDocument.chooseFile() else { return }
+        do {
+            try await document.load(from: url)
+            document.host?.refresh()
+        } catch {
+            logger.warning("could not open document", metadata: ["url": "\(url.path)", "error": "\(error)"])
+            await report("“\(url.lastPathComponent)” could not be opened.", error, over: document)
+        }
+    }
+
+    private func report(_ title: String, _ error: any Error, over document: OpenDocument<Content>) async {
+        guard let environment = document.host?.environment() else { return }
+        _ = await environment.presentAlert(title, message: error.documentDescription, choices: ["OK"])
+    }
 
     private func windowScene<Backend: BaseAppBackend>(
-        for id: UUID,
-        backend: Backend,
-        environment: EnvironmentValues
-    ) -> DocumentWindowScene<DocumentEditorHost<Content>> {
-        let editor = scene.editor
+        for document: OpenDocument<Content>,
+        backend: Backend
+    ) -> DocumentWindowScene<DocumentWindowContent<Content>> {
+        let mark = document.isChanged
+            ? (backend as? any BackendFeatures.DocumentWindows)?.unsavedDocumentMark ?? "" : ""
         return DocumentWindowScene(
-            title: documents[id]?.title ?? "Untitled",
+            title: mark + document.displayName,
             content: { [weak self] in
-                DocumentEditorHost(
-                    content: editor(
-                        Binding(
-                            get: { self?.documents[id]?.document ?? Document() },
-                            set: { newValue in
-                                self?.documents[id]?.document = newValue
-                                // The document is not @State, so nothing else
-                                // tells the window its content changed. Without
-                                // this an edit stayed invisible until some other
-                                // update reached the window -- on macOS opening a
-                                // second document did, which hid the defect; on
-                                // iPhone, with one window, the text never showed
-                                // (P62, 2026-10-01). Deferred, because the setter
-                                // runs inside the editor's own event handler.
-                                // 文件不是 @State,所以沒有別的東西會告訴視窗內容變了。少了這段,一次編輯會
-                                // 一直看不見,直到別的更新抵達該視窗——在 macOS 上開第二份文件正好會觸發,
-                                // 於是把缺陷藏了起來;在只有一個視窗的 iPhone 上,文字從未出現(P62,
-                                // 2026-10-01)。延後執行,因為 setter 是在編輯器自己的事件處理中被呼叫的。
-                                backend.runInMainThread {
-                                    guard let self, let window = self.windows[id] else { return }
-                                    window.update(
-                                        self.windowScene(
-                                            for: id,
-                                            backend: backend,
-                                            environment: environment
-                                        ),
-                                        backend: backend,
-                                        environment: environment
-                                    )
-                                }
-                            }
-                        )
-                    ),
-                    store: self?.saveStore(for: id, backend: backend, environment: environment)
+                DocumentWindowContent(
+                    document: document,
+                    choose: { Task { await self?.choose(for: document) } }
                 )
             }
         )
     }
 
-    /// The save half of a document window: its URL, its name, and the write,
-    /// which also gives the window the file's name. `nil` once the document is
-    /// gone (its window closed).
-    /// 文件視窗的存檔部分：它的 URL、名字，以及寫出——寫出後視窗也改用該檔名。文件已不在(視窗已關)時為 `nil`。
-    private func saveStore<Backend: BaseAppBackend>(
-        for id: UUID,
-        backend: Backend,
-        environment: EnvironmentValues
-    ) -> DocumentSaveStore? {
-        guard documents[id] != nil else { return nil }
-        return DocumentSaveStore(
-            url: { [weak self] in self?.documents[id]?.url },
-            suggestedName: { [weak self] in
-                let title = self?.documents[id]?.title ?? "Untitled"
-                guard self?.documents[id]?.url == nil,
-                      let fileExtension = Document.writableContentTypes.first?.fileExtensions.first
-                else { return title }
-                return "\(title).\(fileExtension)"
-            },
-            writableContentTypes: Document.writableContentTypes,
-            write: { [weak self] url in
-                guard let self, let open = self.documents[id] else { return }
-                try open.document.data().write(to: url, options: .atomic)
-                open.url = url
-                self.windows[id]?.update(
-                    self.windowScene(for: id, backend: backend, environment: environment),
-                    backend: backend,
-                    environment: environment
-                )
-            }
-        )
-    }
-
-    private func open<Backend: BaseAppBackend>(
-        document: Document,
-        at url: URL?,
-        backend: Backend,
-        environment: EnvironmentValues
-    ) {
-        let id = UUID()
-        documents[id] = OpenDocument(document: document, url: url)
-
-        let reference = WindowReference(
-            scene: windowScene(for: id, backend: backend, environment: environment),
+    private func makeWindow<Backend: BaseAppBackend>(for document: OpenDocument<Content>, backend: Backend) {
+        let id = ObjectIdentifier(document)
+        let reference = Window(
+            scene: windowScene(for: document, backend: backend),
             backend: backend,
             environment: environment,
             onClose: { [weak self] in
+                document.host?.closed()
+                self?.environment.documentRegistry.remove(document)
                 self?.windows[id] = nil
-                self?.documents[id] = nil
+                document.closed()
             },
             // The id a backend restores a window's frame by. Per DOCUMENT rather
             // than per document group: two open files should not fight over one
             // remembered frame, and a file reopened later lands where it was.
             // backend 用來還原視窗框的 id。以**文件**為單位而非以 document group 為單位：兩個開啟的
             // 檔案不該爭奪同一個被記住的框，而一個稍後重新開啟的檔案應該落在它原來的位置。
-            id: url?.path ?? "swiftcrossui.document.\(id.uuidString)"
+            id: document.fileURL?.path ?? "swiftcrossui.document.\(UUID().uuidString)"
         )
-        windows[id] = reference
+        windows[id] = (document, reference)
+        environment.documentRegistry.add(document)
+
+        document.host = OpenDocument.Host(
+            refresh: { [weak self, weak reference] in
+                backend.runInMainThread {
+                    guard let self, let reference, self.windows[id] != nil else { return }
+                    DocumentCommands.show(document.fileURL, isChanged: document.isChanged, in: reference.window, backend)
+                    reference.update(
+                        self.windowScene(for: document, backend: backend),
+                        backend: backend,
+                        environment: self.environment
+                    )
+                }
+            },
+            close: { [weak reference] in
+                guard let window = reference?.window else { return }
+                DocumentCommands.close(window, backend)
+            },
+            closed: { [weak reference] in
+                guard let window = reference?.window else { return }
+                DocumentCommands.show(nil, isChanged: false, in: window, backend)
+            },
+            bringToFront: { [weak reference] in
+                guard let window = reference?.window as? Backend.Window else { return }
+                backend.activate(window: window)
+            },
+            environment: { [weak self, weak reference] in
+                (self?.environment ?? EnvironmentValues(backend: backend)).with(\.window, reference?.window)
+            }
+        )
+        // Before the first update, which shows the window: Android hands these to the activity it starts.
+        // 在會顯示視窗的第一次更新之前:Android 把這些交給它所啟動的 activity。
+        DocumentCommands.askBeforeClosing(reference.window, backend, document)
         reference.update(nil, backend: backend, environment: environment)
+        DocumentCommands.show(document.fileURL, isChanged: document.isChanged, in: reference.window, backend)
     }
 }
-/// The editor of one document window, with that window's save store in its
-/// environment -- which is how ``SaveDocumentAction`` knows which document it
-/// saves.
-/// 一個文件視窗的編輯器，其 environment 中帶著該視窗的存檔資料——``SaveDocumentAction`` 就是靠這個知道要存哪份文件。
-struct DocumentEditorHost<Content: View>: View {
-    var content: Content
-    var store: DocumentSaveStore?
+
+/// What a document window shows: the app's view, or, until there is a document, why there is none.
+/// 文件視窗所顯示的內容:app 的 view;還沒有文件時，則說明原因。
+struct DocumentWindowContent<Content: View>: View {
+    var document: OpenDocument<Content>
+    var choose: @MainActor () -> Void
 
     var body: some View {
-        content.environment(\.documentSaveStore, UncheckedSendable(wrappedValue: store))
+        if let handle = document.handle {
+            DocumentEditorHost(content: handle.content(), document: document)
+        } else if document.kind.allowsCreating {
+            ProgressView()
+        } else {
+            Button("Open…") { choose() }.padding(40)
+        }
+    }
+}
+
+/// The app's view of a document, with that document in its environment -- which is how ``SaveDocumentAction`` knows
+/// what to save, and the menus which document is in front.
+/// app 為文件提供的 view,environment 中帶著該文件——``SaveDocumentAction`` 靠它知道要存什麼，選單靠它知道哪份文件在最前面。
+struct DocumentEditorHost<Content: View>: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.self) private var environment
+
+    var content: Content
+    var document: any AnyOpenDocument
+
+    var body: some View {
+        content
+            .environment(\.openedDocument, UncheckedSendable(wrappedValue: document))
+            .onChange(of: scenePhase, initial: true) {
+                if scenePhase == .active {
+                    environment.documentRegistry.front = document
+                }
+            }
     }
 }

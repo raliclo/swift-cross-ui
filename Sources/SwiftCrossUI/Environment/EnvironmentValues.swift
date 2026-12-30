@@ -355,7 +355,8 @@ public struct EnvironmentValues {
     public var dismissWindow: DismissWindowAction {
         DismissWindowAction(
             backend: backend,
-            window: MainActorBox(value: window)
+            window: MainActorBox(value: window),
+            document: openedDocument.wrappedValue
         )
     }
 
@@ -870,7 +871,7 @@ extension EnvironmentValues {
 
     /// Backing store for ``EnvironmentValues/documentRegistry``.
     /// 與 `settingsRegistryStore` 相同的裝箱理由：`EnvironmentValues` 是值型別。
-    @Entry private var documentRegistryStore = UncheckedSendable(
+    @Entry internal var documentRegistryStore = UncheckedSendable(
         wrappedValue: DocumentRegistry()
     )
 
@@ -899,8 +900,12 @@ extension EnvironmentValues {
     /// The document of the window a view is in, set by ``DocumentGroup``; `nil`
     /// outside a document window.
     /// view 所在視窗的文件，由 ``DocumentGroup`` 設定；不在文件視窗中時為 `nil`。
-    @Entry internal var documentSaveStore: UncheckedSendable<DocumentSaveStore?> =
+    @Entry internal var openedDocument: UncheckedSendable<(any AnyOpenDocument)?> =
         UncheckedSendable(wrappedValue: nil)
+
+    /// Where the file dialogs of a view start; see ``View/fileDialogDefaultDirectory(_:)``.
+    /// view 的檔案對話框從哪裡開始；見 ``View/fileDialogDefaultDirectory(_:)``。
+    @Entry internal var fileDialogDefaultDirectory: URL? = nil
 
     /// Where a ``DocumentGroup`` leaves "new" and "open".
     /// ``DocumentGroup`` 存放「新增」與「開啟」之處。

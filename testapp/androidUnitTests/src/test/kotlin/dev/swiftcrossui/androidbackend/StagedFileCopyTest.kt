@@ -90,6 +90,33 @@ class StagedFileCopyTest {
         assertEquals("retry open", saved.toString("UTF-8"))
     }
 
+    @Test fun aWriteThatFailsHalfWayPutsTheOldContentsBack() = withStagedFile { file ->
+        var document = "the old contents".toByteArray()
+        var room = 5
+        val copy = StagedFileCopy(
+            file,
+            openCurrent = { document.inputStream() },
+            openOutput = {
+                // As "wt" does: opening empties the document. 與 "wt" 相同：開啟就會清空文件。
+                document = byteArrayOf()
+                object : OutputStream() {
+                    override fun write(value: Int) {
+                        if (room-- == 0) throw IOException("disk full")
+                        document += value.toByte()
+                    }
+                }
+            },
+        )
+        file.writeText("the new contents")
+        assertThrows(IOException::class.java) { copy.copy(force = true) }
+        assertEquals("the old contents", document.toString(Charsets.UTF_8))
+        val left = file.parentFile!!.listFiles { _, name -> name.startsWith(".before-") }!!
+        assertEquals("No copy is left behind", 0, left.size)
+        room = 1000
+        copy.copy(force = true)
+        assertEquals("the new contents", document.toString(Charsets.UTF_8))
+    }
+
     @Test fun copiesLargeFilesInBoundedChunks() = withStagedFile { file ->
         val bytes = ByteArray(3 * 65_536 + 17) { (it % 251).toByte() }
         file.writeBytes(bytes)

@@ -1112,6 +1112,7 @@ jobs:
           case "$PART_APPS" in *" P153 "*) zsh testapp/test_support/p152_android.zsh --check || touch testapp/output/group-failed ;; esac  # the wrong picture; no camera in the background / 錯誤的畫面；背景中沒有相機
           case "$PART_APPS" in *" P155 "*) zsh testapp/test_support/p155_android.zsh || touch testapp/output/group-failed ;; esac  # activities brought by Android itself / 由 Android 自己帶來的活動
           case "$PART_APPS" in *" P160 "*) zsh testapp/test_support/p160_live.zsh android || touch testapp/output/group-failed ;; esac  # the system's font size changes / 系統字型大小改變
+          case "$PART_APPS" in *" P162 "*) zsh testapp/test_support/p162_android.zsh || touch testapp/output/group-failed ;; esac  # documents in the storage of another app, through the system's dialogs / 經系統對話框、位於別的 app 儲存區中的文件
           test ! -e testapp/output/group-failed  # last, so the checks above still ran / 放在最後，上面的檢查才都有執行
 
     # P155 once more on API 37, the first Android with Continue On: Android takes the activity and asks for it.

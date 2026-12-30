@@ -1,0 +1,14 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P162 on ios, the control: the broken writer writes straight onto the user's file, so half a document is left. The check must see it.
+# P162 在 ios 上的對照組：會失敗的 writer 直接寫進使用者的檔案，因此只剩下半份文件。檢查必須看得出來。
+# launch-args: -p162 naive
+# expect: log-contains P162 FAIL (the failed save left 24 of 49 bytes
+sleep,,,,,,3000000,let the document window lay out,ios,
+taplabel,,,,,Write first,,into the app's folder without a dialog,ios,
+sleep,,,,,,2500000,,ios,
+taplabel,,,,,Write again,,,ios,
+sleep,,,,,,2500000,,ios,
+taplabel,,,,,Write half,,half of the document replaces the file,ios,
+sleep,,,,,,2000000,,ios,
+taplabel,,,,,Done,,the verdict,ios,
+sleep,,,,,,2000000,hold for the capture,ios,

@@ -260,6 +260,9 @@ for f in "${files[@]}"; do
         [ -f "$replay_source" ] && cp "$replay_source" "$run_dir/$stem-actionfile.log"
     else
         replay_source="$log"
+        # Kept by file: the next one writes over it. 依動作檔保留：下一個會覆寫它。
+        app_stdout="$output_dir/${app:l}-ios-stdout.log"
+        [ -f "$app_stdout" ] && cp "$app_stdout" "$run_dir/$stem-stdout.log"
     fi
     replay=fail
     replay_note=""

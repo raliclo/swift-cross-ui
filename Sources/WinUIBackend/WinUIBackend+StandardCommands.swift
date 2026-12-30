@@ -73,9 +73,9 @@ extension WinUIBackend: BackendFeatures.StandardCommands {
                     }
                 }
             case .close:
-                if let active { close(window: active) }
+                if let active, active.mayClose?() ?? true { close(window: active) }
             case .closeAll:
-                for window in windows { close(window: window) }
+                for window in windows where window.mayClose?() ?? true { close(window: window) }
             case .minimize:
                 if let active { try? presenter(active)?.minimize() }
             case .zoom:
@@ -88,7 +88,7 @@ extension WinUIBackend: BackendFeatures.StandardCommands {
             case .bringAllToFront:
                 for window in windows { activate(window: window) }
             case .quit:
-                try? WinUI.Application.current?.exit()
+                Self.requestQuit()
             case .about:
                 showInformation("About \(ProcessInfo.processInfo.processName)", in: active)
             case .hide:

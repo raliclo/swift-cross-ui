@@ -1,0 +1,38 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P162 on win (P162-1-save-and-close-gtk4.actions): save through the system dialog; save again; a save that fails half way; export; then close other.txt with unsaved
+# changes: Cancel keeps its window and Save writes it. The app compares the bytes on the disk after each step.
+# P162 在 win 上：經系統對話框存檔、再存一次、寫到一半失敗的存檔、匯出，然後在 other.txt 有未儲存變更時關閉：Cancel 保留視窗，Save 寫入。每一步之後 app 都比對磁碟上的位元組。
+# expect: log-contains P162 PASS (saved, saved again, a failed save kept the file, exported, Cancel kept the window, saved on close)
+sleep,,,,,,3000000,let the document window lay out,windows,
+taplabel,,,,,Write first,,an untitled document,windows,
+sleep,,,,,,4000000,let the save dialog appear,windows,
+key,,,,,return,,accept Untitled.txt,windows,
+sleep,,,,,,3500000,let the file be written and read back,windows,
+taplabel,,,,,Write again,,no dialog this time,windows,
+sleep,,,,,,2500000,,windows,
+taplabel,,,,,Write half,,the writer fails and the user is told,windows,
+sleep,,,,,,2500000,let the alert open,windows,
+taplabel,,,,,OK,,the alert says that the file could not be saved,windows,
+sleep,,,,,,2000000,,windows,
+taplabel,,,,,Export,,fileExporter,windows,
+sleep,,,,,,4000000,let the save dialog appear,windows,
+key,,,,,return,,accept Copy.txt,windows,
+sleep,,,,,,3500000,let the file be written and read back,windows,
+taplabel,,,,,Open other,,a window for other.txt; it changes the document,windows,
+sleep,,,,,,3500000,let the window open,windows,
+focus,,,,,,,send the rest to the second window,windows,• other.txt
+sleep,,,,,,800000,,windows,
+keydown,,,,,option,,,windows,
+key,,,,,f4,,close it with unsaved changes,windows,
+keyup,,,,,option,,,windows,
+sleep,,,,,,2500000,let the question open,windows,
+taplabel,,,,,Cancel,,keeps the window,windows,
+sleep,,,,,,1500000,,windows,
+taplabel,,,,,Still here,,the window is there and takes input,windows,
+sleep,,,,,,800000,,windows,
+keydown,,,,,option,,,windows,
+key,,,,,f4,,close it again,windows,
+keyup,,,,,option,,,windows,
+sleep,,,,,,2500000,let the question open,windows,
+taplabel,,,,,Save,,writes other.txt and closes; the app judges,windows,
+sleep,,,,,,3500000,let the window go and the verdict be logged,windows,

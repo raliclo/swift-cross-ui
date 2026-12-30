@@ -31,6 +31,9 @@ public struct PresentFileSaveDialogAction: Sendable {
     ///     `DocumentGroup` 請傳 `openDocument.readableContentTypes`。
     ///   - allowOtherContentTypes:是否仍可選擇其他型別的檔案(儲存時：是否可用其他副檔名)。
     ///     `allowedContentTypes` 為空時不使用。
+    ///   - contents: The finished file, for a system whose dialog puts it in place itself (iOS); write the
+    ///     destination afterwards all the same.
+    ///     已寫好的檔案，供由對話框自行放置檔案的系統(iOS)使用；之後仍要照常寫入目的地。
     /// - Returns: The URL of the user's chosen save destination, or `nil` if
     ///   the user cancelled the dialog.
     public func callAsFunction(
@@ -42,7 +45,8 @@ public struct PresentFileSaveDialogAction: Sendable {
         nameFieldLabel: String? = nil,
         defaultFileName: String? = nil,
         allowedContentTypes: [ContentType] = [],
-        allowOtherContentTypes: Bool = false
+        allowOtherContentTypes: Bool = false,
+        contents: URL? = nil
     ) async -> URL? {
         guard let backend = backend as? any BackendFeatures.FileSaveDialogs else {
             logger.warnOnce("\(type(of: backend)) does not support file save dialogs")
@@ -65,7 +69,8 @@ public struct PresentFileSaveDialogAction: Sendable {
                         ),
                         saveDialogOptions: SaveDialogOptions(
                             nameFieldLabel: nameFieldLabel,
-                            defaultFileName: defaultFileName
+                            defaultFileName: defaultFileName,
+                            contents: contents
                         ),
                         window: window
                     ) { result in

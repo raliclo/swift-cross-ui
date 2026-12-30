@@ -195,7 +195,10 @@ extension Commands {
         let multipleWindows = (backend as? any BaseAppBackend)?.supportsMultipleWindows ?? false
         let scenes = WindowOpeners.defaults()
         let newWindow = multipleWindows ? scenes.newWindow : nil
-        let sceneItems = multipleWindows ? scenes.items : [:]
+        // Documents have a File menu on every platform; the scenes only where there can be several windows.
+        // 文件在每個平台都有 File 選單；場景則只在可以有多個視窗的平台上才有。
+        let sceneItems = (multipleWindows ? scenes.items : [:])
+            .merging(WindowOpeners.documentItems()) { $0 + $1 }
         if let backend = backend as? any BackendFeatures.CommandLayouts {
             var layout = layout(
                 appName: appName,
@@ -242,6 +245,13 @@ enum WindowOpeners {
     }
 
     static var entries: [Entry] = []
+    /// The app's ``DocumentGroup``s, for New, Open… and Save. app 的 ``DocumentGroup``,供 New、Open… 與 Save 使用。
+    static var documents: DocumentRegistry?
+
+    static func documentItems() -> [CommandGroupPlacement: [ResolvedMenu.Item]] {
+        guard let documents else { return [:] }
+        return DocumentCommands.menuItems(for: documents, isNewFirst: !entries.contains(where: \.isGroup))
+    }
 
     static func register(
         key: String,
