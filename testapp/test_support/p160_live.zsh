@@ -46,8 +46,11 @@ case "$platform" in
         codesign --force --sign - "$bundle"
         app="$bundle/Contents/MacOS/debugTarget" ;;
     ios)
-        device="${IOS_SIM_DEVICE:-swift-cross-ui}" bundle=dev.swiftcrossui.testapp.debugTarget
-        xcrun simctl install "$device" "$testapp/output/P160-ios.app"
+        device="${IOS_SIM_DEVICE:-swift-cross-ui}" app="$testapp/output/P160-ios.app"
+        # The app's own identifier. test_ios.zsh installs every app as "debugTarget", so that one is whichever app ran last.
+        # app 自己的識別碼。test_ios.zsh 把每個 app 都以「debugTarget」安裝，因此那個是最後執行的 app。
+        bundle="$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" || exit 1
+        xcrun simctl install "$device" "$app" || { print "::error::P160 is not installed"; exit 1; }
         size() { xcrun simctl ui "$device" content_size "$([[ $1 == large ]] && print accessibility-medium || print large)"; }
         shot() { xcrun simctl io "$device" screenshot --type=png "$1" > /dev/null 2>&1; } ;;
     android)
