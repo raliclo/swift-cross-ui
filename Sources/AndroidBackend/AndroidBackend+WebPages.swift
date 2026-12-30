@@ -85,6 +85,9 @@ final class AndroidWebPage {
     /// 自上次有頁面 commit 以來失敗的 URL,以及各自的 "finished" 是否已到達。錯誤頁的呼叫依序為 started、failed、finished、visited、visible,
     /// 因此在它的 "finished" 之後仍會繼續，並延續到下一次載入期間(CI run 52833158031 把遲來的 "visited" 當成了下一次載入的 commit)。
     private var failedURLs: [String: Bool] = [:]
+    /// The URL of a load that ended by the document's own word, while its "finished" may still come.
+    /// 依文件自己的說法結束、而其 "finished" 仍可能到達的載入之 URL。
+    private var unheardURL: String?
     private var progress = 0.0
     /// The page's process is gone; this WebView cannot be used again. 頁面的行程消失了；這個 WebView 無法再使用。
     private var isGone = false
@@ -170,6 +173,10 @@ final class AndroidWebPage {
         lastNavigationID += 1
         current = Navigation(id: lastNavigationID, url: url)
         if failedURLs.removeValue(forKey: url) == false { replaced += 1 }
+        if unheardURL == url {
+            replaced += 1
+            unheardURL = nil
+        }
         progress = 0
         events.navigation(.started(id: lastNavigationID))
     }
@@ -210,10 +217,10 @@ final class AndroidWebPage {
                 }
                 publish(webView)
             case "visited":
-                commit(url)
+                commit(url, in: webView)
                 publish(webView)
             case "visible":
-                if current?.url == url { commit(url) }
+                if current?.url == url { commit(url, in: webView) }
             case "finished":
                 finished(url, in: webView)
             case "failed":
@@ -273,25 +280,55 @@ final class AndroidWebPage {
         }
     }
 
-    private func commit(_ url: String) {
+    private func commit(_ url: String, in webView: CustomWebView) {
         guard let navigation = current, !navigation.hasCommitted else { return }
         current?.hasCommitted = true
         current?.url = url
         replaced = 0
         failedURLs = [:]
         events.navigation(.committed(id: navigation.id))
+        watch(navigation.id, in: webView)
+    }
+
+    /// `onPageFinished` can stay away: Chromium's AwWebContentsObserver sends it only if loading stops at the URL that
+    /// finished last, which an error page still ending can spoil (CI run 52845849219). So the document is asked too.
+    /// `onPageFinished` 可能不會到達:Chromium 的 AwWebContentsObserver 只在「停止載入時的 URL」等於「最後完成的 URL」時才送出它，而尚在
+    /// 結束中的錯誤頁會破壞這個條件(CI run 52845849219)。因此也直接詢問文件。
+    private func watch(_ id: Int, in webView: CustomWebView) {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let self, current?.id == id else { return }
+            run("document.readyState", webView) { [weak self] answer in
+                guard let self, let navigation = current, navigation.id == id else { return }
+                guard answer == "\"complete\"" else {
+                    watch(id, in: webView)
+                    return
+                }
+                unheardURL = navigation.url
+                end(navigation, in: webView)
+            }
+        }
+    }
+
+    private func end(_ navigation: Navigation, in webView: CustomWebView) {
+        current = nil
+        progress = 1
+        publish(webView)
+        events.navigation(.finished(id: navigation.id))
     }
 
     private func finished(_ url: String, in webView: CustomWebView) {
+        let isUnheard = url == unheardURL
+        if isUnheard { unheardURL = nil }
         guard let navigation = current else {
             publish(webView)
             return
         }
         if navigation.hasCommitted {
-            current = nil
-            progress = 1
-            publish(webView)
-            events.navigation(.finished(id: navigation.id))
+            end(navigation, in: webView)
+        } else if isUnheard {
+            // The load before this one. 這是前一次載入的。
+            return
         } else if replaced > 0 {
             replaced -= 1
         } else {
