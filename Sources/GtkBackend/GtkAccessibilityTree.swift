@@ -51,7 +51,9 @@ struct GtkAccessibleItem {
         return traits.contains(.isButton) || role == .toggle || role == .checkBox || role == .comboBox
     }
 
+    /// False on a disabled widget: `gtk_widget_activate` runs a button all the same. 元件停用時回傳 false:`gtk_widget_activate` 仍會執行停用的按鈕。
     func press() -> Bool {
+        guard isEnabled else { return false }
         if let element { return element.press() }
         return canPress && gtk_widget_activate(widget) != 0
     }
@@ -62,7 +64,7 @@ struct GtkAccessibleItem {
         guard role == .slider, Self.isA(widget, gtk_range_get_type()) else { return nil }
         let widget = widget
         return { direction in
-            guard let adjustment = gtk_range_get_adjustment(widget.range) else { return }
+            guard gtk_widget_is_sensitive(widget) != 0, let adjustment = gtk_range_get_adjustment(widget.range) else { return }
             let step = gtk_adjustment_get_step_increment(adjustment)
             let sign: Double = direction == .increment ? 1 : -1
             gtk_adjustment_set_value(adjustment, gtk_adjustment_get_value(adjustment) + sign * step)
