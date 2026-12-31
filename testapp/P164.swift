@@ -199,8 +199,8 @@ final class P164 {
         guard !hasStarted else { return }
         hasStarted = true
         Task {
-            try? await Task.sleep(for: .seconds(75))
-            judge("no end after 75 s, at: \(step)")
+            try? await Task.sleep(for: .seconds(180))
+            judge("no end after 180 s, at: \(step)")
         }
         do {
             try await step("look") {
@@ -279,7 +279,8 @@ final class P164 {
         status = "Waiting for the keys"
         Self.log("P164 waits for the keys")
         try await step("typed") {
-            try await self.wait("x", seconds: 40) { self.shows(content("x")) }
+            // On iOS the app runs before the XCUITest runner does, which has taken 30 s to start. / 在 iOS 上 app 比 XCUITest runner 先執行，後者曾花 30 秒才啟動。
+            try await self.wait("x", seconds: 120) { self.shows(content("x")) }
             try await Task.sleep(for: .milliseconds(300))
             try self.check(first + [x] + rest)
         }
