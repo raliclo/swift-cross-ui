@@ -35,7 +35,9 @@ void scui_text_buffer_watch(GtkTextBuffer *buffer, scui_text_event changed, scui
                             scui_text_event release, void *context);
 
 // Offsets are in characters (code points), as GtkTextIter counts them. / 位移以字元(code point)計，與 GtkTextIter 相同。
-void scui_text_buffer_replace(GtkTextBuffer *buffer, int start, int end, const char *text);
+// The caret goes after the text only with `moves_caret`; otherwise it and the selection stay with the text around them.
+// 只有 `moves_caret` 時插入點才移到文字之後;否則插入點與選取都跟著周圍的文字。
+void scui_text_buffer_replace(GtkTextBuffer *buffer, int start, int end, const char *text, int moves_caret);
 void scui_text_buffer_set_style(GtkTextBuffer *buffer, int start, int end, const scui_text_style *style);
 void scui_text_buffer_each_style(GtkTextBuffer *buffer, scui_text_style_run run, void *context);
 void scui_text_buffer_get_selection(GtkTextBuffer *buffer, int *start, int *end);

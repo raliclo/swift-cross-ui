@@ -37,7 +37,9 @@ extension Font.Resolved {
         }
 
         if isItalic {
-            let descriptor = uiFont.fontDescriptor.withSymbolicTraits(.traitItalic)
+            // The traits it has as well, or a bold font would come out regular. / 連同既有的特徵一起，否則粗體會變成一般字重。
+            let traits = uiFont.fontDescriptor.symbolicTraits.union(.traitItalic)
+            let descriptor = uiFont.fontDescriptor.withSymbolicTraits(traits)
             return UIFont(
                 descriptor: descriptor ?? uiFont.fontDescriptor,
                 size: CGFloat(pointSize)

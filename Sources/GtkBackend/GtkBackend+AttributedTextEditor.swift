@@ -117,7 +117,7 @@ final class AttributedTextView: Gtk.TextView {
         TextUndoHistory.install(on: self) { [weak self] text in
             guard let self else { return }
             let change = TextChange(from: self.buffer.text, to: text, caret: nil)
-            self.replace(change.old, with: change.inserted(in: text))
+            self.replace(change.old, with: change.inserted(in: text), movesCaret: true)
         }
         let link = Link()
         link.view = self
@@ -170,11 +170,11 @@ final class AttributedTextView: Gtk.TextView {
         body()
     }
 
-    /// Replaces characters and puts the caret after them. / 取代字元，並把插入點放到其後。
-    func replace(_ range: Swift.Range<Int>, with text: String) {
+    /// Replaces characters; with `movesCaret` the caret goes after them. / 取代字元;`movesCaret` 時插入點移到其後。
+    func replace(_ range: Swift.Range<Int>, with text: String, movesCaret: Bool = false) {
         let offsets = CharacterOffsets(buffer.text)
         scui_text_buffer_replace(
-            textBuffer, offsets.character(range.lowerBound), offsets.character(range.upperBound), text
+            textBuffer, offsets.character(range.lowerBound), offsets.character(range.upperBound), text, movesCaret ? 1 : 0
         )
     }
 }

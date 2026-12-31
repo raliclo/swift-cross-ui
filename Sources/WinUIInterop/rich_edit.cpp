@@ -557,7 +557,9 @@ extern "C" int scui_rich_edit_set_typing_style(void *box, const scui_rich_text_s
 extern "C" int scui_rich_edit_each_style(void *box, int length, scui_rich_edit_run run, void *context) {
     for (INT32 start = 0; start < length;) {
         Ref<TextRange> place;
-        HRESULT result = range(box, start, start + 1, place);
+        // From an empty range: the end of a range that already ends with a run would move over the next one.
+        // 從空的範圍開始：若範圍的結尾已是一段的結尾，移動它會越過下一段。
+        HRESULT result = range(box, start, start, place);
         if (FAILED(result)) return result;
         INT32 moved = 0;
         INT32 end = 0;

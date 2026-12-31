@@ -11,6 +11,12 @@ extension WinUIBackend: BackendFeatures.AttributedTextEditors {
         let editor = AttributedRichEditBox()
         editor.prepare()
         configureTextEditor(editor)
+        // Applying its template, the control gives its font family and size to all of the text.
+        // 控制項套用 template 時，會把自己的字型與大小套用到整段文字。
+        editor.loaded.addHandler { [weak editor] _, _ in
+            let handlers = editor?.handlers
+            MainActor.assumeIsolated { handlers?.lookLost() }
+        }
         return editor
     }
 

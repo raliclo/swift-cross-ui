@@ -162,7 +162,11 @@ final class AttributedTextEditorController {
         AttributedTextEditorHandlers(
             textChanged: { [weak self] in self?.textChanged(isUndo: $0) },
             selectionChanged: { [weak self] in self?.selectionChanged() },
-            format: { [weak self] in self?.format($0) }
+            format: { [weak self] in self?.format($0) },
+            lookLost: { [weak self] in
+                self?.forgetLook()
+                self?.updateStyles()
+            }
         )
     }
 

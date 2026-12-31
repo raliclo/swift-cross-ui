@@ -187,17 +187,21 @@ final class AttributedTextInputHooks: TextInputHooks {
     override func textEdited(_ view: SwiftEditText, isUndo: Bool) {
         guard isReporting else { return }
         hasContent = true
+        let handlers = handlers
         MainActor.assumeIsolated { handlers?.textChanged(isUndo) }
     }
 
     override func selectionChanged(_ view: SwiftEditText) {
         guard isReporting else { return }
+        let handlers = handlers
         MainActor.assumeIsolated { handlers?.selectionChanged() }
     }
 
     override func formatChosen(_ view: SwiftEditText, index: Int32) {
         let formats: [AttributedTextFormat] = [.bold, .italic, .underline]
-        MainActor.assumeIsolated { handlers?.format(formats[Int(index)]) }
+        let format = formats[Int(index)]
+        let handlers = handlers
+        MainActor.assumeIsolated { handlers?.format(format) }
     }
 
     override func keyEvent(_ view: SwiftEditText, _ event: AndroidView.KeyEvent) -> Bool {

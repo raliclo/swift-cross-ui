@@ -63,15 +63,19 @@ public struct AttributedTextEditorHandlers: Sendable {
     public var selectionChanged: @MainActor () -> Void
     /// The user asked for a format. / 使用者要求套用格式。
     public var format: @MainActor (AttributedTextFormat) -> Void
+    /// The control lost the look it was given, and gets it again. / 控制項失去了設定給它的外觀，需要重新設定。
+    public var lookLost: @MainActor () -> Void
 
     public init(
         textChanged: @escaping @MainActor (_ isUndo: Bool) -> Void,
         selectionChanged: @escaping @MainActor () -> Void,
-        format: @escaping @MainActor (AttributedTextFormat) -> Void
+        format: @escaping @MainActor (AttributedTextFormat) -> Void,
+        lookLost: @escaping @MainActor () -> Void
     ) {
         self.textChanged = textChanged
         self.selectionChanged = selectionChanged
         self.format = format
+        self.lookLost = lookLost
     }
 }
 

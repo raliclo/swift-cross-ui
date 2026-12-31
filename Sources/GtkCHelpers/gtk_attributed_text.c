@@ -76,14 +76,17 @@ void scui_text_buffer_watch(GtkTextBuffer *buffer, scui_text_event changed, scui
     g_object_set_data_full(G_OBJECT(buffer), "scui-text-watch", self, free_watch);
 }
 
-void scui_text_buffer_replace(GtkTextBuffer *buffer, int start, int end, const char *text) {
+// Collapsing the selection to put it back afterwards would lose it on X11: that gives up PRIMARY and claims it again, and
+// the notice of the loss, which arrives later, makes the buffer drop the selection it has by then.
+// 先收起選取、之後再放回，在 X11 上會失去它：那會放棄 PRIMARY 再重新取得，而稍後才到的「已失去」通知會讓 buffer 丟掉當時的選取。
+void scui_text_buffer_replace(GtkTextBuffer *buffer, int start, int end, const char *text, int moves_caret) {
     GtkTextIter from, to;
     gtk_text_buffer_get_iter_at_offset(buffer, &from, start);
     gtk_text_buffer_get_iter_at_offset(buffer, &to, end);
     gtk_text_buffer_begin_user_action(buffer);
     gtk_text_buffer_delete(buffer, &from, &to);
     gtk_text_buffer_insert(buffer, &from, text, -1);
-    gtk_text_buffer_place_cursor(buffer, &from);
+    if (moves_caret) gtk_text_buffer_place_cursor(buffer, &from);
     gtk_text_buffer_end_user_action(buffer);
 }
 
