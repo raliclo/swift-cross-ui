@@ -7,4 +7,5 @@ action,x,y,origin,button,key,micros,note,platform
 # expect: log-contains taplabel "Requested: dark   Resolved: dark" is at
 sleep,,,,,,1500000,let P15 lay out,windows
 taplabel,,,,,"Requested: dark   Resolved: dark",,the scheme asked for is the one in force,windows
+taplabel,,,,,Focus ring,,the press above took the focus; this brings the ring back,windows
 sleep,,,,,,500000,settle,windows
