@@ -245,21 +245,52 @@ final class AttributedUITextView: UITextView {
         compositionEnded?()
     }
 
+    // Command-B, -I and -U: as key commands, as the system menu's own actions, and as plain key presses. Which of them a
+    // hardware key takes depends on the device and on what else claims it, and one press can take two; it counts once.
+    // Command-B、-I、-U:作為 key command、系統選單自己的 action,以及一般按鍵。實體按鍵走哪一條取決於裝置與是否有其他對象先取用，而同一次按下
+    // 可能走兩條;只算一次。
+    private static let formatKeys: [(String, AttributedTextFormat, Selector)] = [
+        ("b", .bold, #selector(toggleBoldface(_:))),
+        ("i", .italic, #selector(toggleItalics(_:))),
+        ("u", .underline, #selector(toggleUnderline(_:))),
+    ]
+    private var lastFormat: (format: AttributedTextFormat, time: CFTimeInterval)?
+
+    private func toggle(_ chosen: AttributedTextFormat) {
+        let now = CACurrentMediaTime()
+        defer { lastFormat = (chosen, now) }
+        if let lastFormat, lastFormat.format == chosen, now - lastFormat.time < 0.1 { return }
+        format?(chosen)
+    }
+
     override var keyCommands: [UIKeyCommand]? {
-        let own = ["b", "i", "u"].map { key in
-            let command = UIKeyCommand(input: key, modifierFlags: .command, action: #selector(formatKeyPressed))
+        let own = Self.formatKeys.map { key, _, action in
+            let command = UIKeyCommand(input: key, modifierFlags: .command, action: action)
             command.wantsPriorityOverSystemBehavior = true
             return command
         }
         return (super.keyCommands ?? []) + own
     }
 
-    @objc private func formatKeyPressed(_ command: UIKeyCommand) {
-        switch command.input {
-            case "b": format?(.bold)
-            case "i": format?(.italic)
-            case "u": format?(.underline)
-            default: break
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        // From a key only: in the edit menu they are in the Format menu already. / 只限按鍵：編輯選單中已有 Format 選單。
+        if Self.formatKeys.contains(where: { $0.2 == action }) { return sender is UIKeyCommand }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    override func toggleBoldface(_ sender: Any?) { toggle(.bold) }
+    override func toggleItalics(_ sender: Any?) { toggle(.italic) }
+    override func toggleUnderline(_ sender: Any?) { toggle(.underline) }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        let modifiers: UIKeyModifierFlags = [.command, .shift, .alternate, .control]
+        for press in presses {
+            guard let key = press.key, key.modifierFlags.intersection(modifiers) == .command,
+                  let format = Self.formatKeys.first(where: { $0.0 == key.charactersIgnoringModifiers.lowercased() })
+            else { continue }
+            toggle(format.1)
+            return
         }
+        super.pressesBegan(presses, with: event)
     }
 }

@@ -110,8 +110,14 @@ extension WinUIBackend: BackendFeatures.AttributedTextEditors {
 
     public func attributedTextEditorHeight(_ editor: Widget, width: Int) -> Int {
         let editor = editor as! AttributedRichEditBox
+        // A size that was set would be the answer. / 已設定的大小會成為答案。
+        let set = (editor.width, editor.height)
+        editor.width = .nan
+        editor.height = .nan
         try? editor.measure(WindowsFoundation.Size(width: Float(width), height: .infinity))
         let height = Int(editor.desiredSize.height.rounded(.up))
+        editor.width = set.0
+        editor.height = set.1
         try? editor.invalidateMeasure()
         guard height == 0, let environment = editor.environment else { return height }
         // Without its template, before it is in a window, it measures nothing. / 進入視窗之前沒有 template,量不出大小。
