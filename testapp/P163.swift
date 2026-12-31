@@ -3,6 +3,10 @@ import Foundation
 import Observation
 import SwiftCrossUI
 
+#if os(macOS)
+    import AppKit
+#endif
+
 // P163: a WebPage the app loads, drives and observes, in WebView(page).
 //
 // The app writes its own pages to a folder and needs no network. By itself, one step after another:
@@ -337,6 +341,24 @@ final class P163 {
         let kept = try await page.callJavaScript("return window.keep")
         try expect(number(kept) == 7, "after the move the script's value is \(String(describing: kept))")
         try expect(page.title == "Two", "after the move the title is \"\(page.title)\"")
+        #if os(macOS)
+            // A web view put into the frame of a GTK window made AppKit draw the title over the buttons (macOS 27.0.1).
+            // 網頁視圖若放進 GTK 視窗的外框,AppKit 會把標題畫在按鈕上(macOS 27.0.1)。
+            for window in NSApplication.shared.windows where window.isVisible && window.title.hasPrefix("P163") {
+                func title(in view: NSView) -> NSTextField? {
+                    // The app's own text says the same as the title. app 自己的文字與標題相同。
+                    if view === window.contentView { return nil }
+                    if let field = view as? NSTextField, field.stringValue == window.title { return field }
+                    return view.subviews.lazy.compactMap(title(in:)).first
+                }
+                guard let button = window.standardWindowButton(.zoomButton), let frame = window.contentView?.superview,
+                    let field = title(in: frame)
+                else { throw Failure(description: "the window has no title or no buttons") }
+                let left = field.convert(field.bounds, to: nil).minX, right = button.convert(button.bounds, to: nil).maxX
+                Self.log("P163 the title starts at \(left), the buttons end at \(right)")
+                try expect(left >= right, "the title starts at \(left), over the buttons, which end at \(right)")
+            }
+        #endif
     }
 }
 

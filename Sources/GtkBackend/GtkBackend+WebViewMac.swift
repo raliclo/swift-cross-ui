@@ -12,14 +12,14 @@
     /// (gtk_webkit.c) found nothing and P27 and P38 showed "WebKitGTK could not
     /// start" (2026-10-16). The engine macOS does have is WebKit.
     ///
-    /// **A sibling of GDK's view, not a subview.** GDK's content view hosts its own
-    /// layer, and AppKit does not support subviews of a layer-hosting view: added
-    /// there, the page loaded (P38 reported the navigation) and never showed.
+    /// **A subview of GDK's view, over its tiles.** GDK draws in sublayers of that view's layer, so without a
+    /// `zPosition` of its own the page loaded and never showed. As a sibling, in the frame view, it showed, but AppKit
+    /// (macOS 27.0.1) then replaced the title bar and drew the title over the buttons (P163's last step checks this).
     ///
     /// macOS 的 ``GtkWebEngine``:WebKit 本身，覆蓋在 GTK box 上。Homebrew 沒有 macOS 版的 WebKitGTK,Linux 的
-    /// dlopen 路線找不到任何東西,P27 與 P38 顯示「WebKitGTK could not start」(2026-10-16)。**是 GDK view 的兄弟，
-    /// 而不是子視圖**:GDK 的 content view 自己承載 layer,AppKit 不支援 layer-hosting view 的子視圖；放在那裡時頁面
-    /// 有載入(P38 回報了導覽)卻從未顯示。
+    /// dlopen 路線找不到任何東西,P27 與 P38 顯示「WebKitGTK could not start」(2026-10-16)。**是 GDK view 的子視圖，位於其圖塊
+    /// 之上**:GDK 在該 view 的 layer 的 sublayer 中繪製，所以沒有自己的 `zPosition` 時，頁面有載入卻從未顯示。放在外框 view 當兄弟時看得到，但
+    /// AppKit(macOS 27.0.1)會換掉標題列，把標題畫在按鈕上(P163 的最後一步檢查這件事)。
     ///
     /// `@unchecked Sendable`: touched only on GTK's thread, which on macOS is the
     /// main thread WebKit requires. 只在 GTK 的執行緒上被觸碰，在 macOS 上就是 WebKit 要求的主執行緒。
@@ -117,9 +117,9 @@
                     let rootWidget = UnsafeMutablePointer<GtkWidget>(bitPattern: rootAddress),
                     let nativeWindow = scui_window_native_macos(rootWidget),
                     let content = Unmanaged<NSWindow>.fromOpaque(nativeWindow).takeUnretainedValue()
-                        .contentView,
-                    let frameView = content.superview
+                        .contentView
                 else { return }
+
                 // GTK counts y from the top; AppKit from the bottom unless flipped.
                 // GTK 的 y 由上往下;AppKit 由下往上，除非是 flipped。
                 let inContent = NSRect(
@@ -128,10 +128,14 @@
                     width: frame.width,
                     height: frame.height
                 )
-                if webView.superview !== frameView {
-                    frameView.addSubview(webView, positioned: .above, relativeTo: content)
+                if webView.superview !== content {
+                    content.addSubview(webView)
+                    // Over the tiles GDK draws in: they are sublayers of the same layer.
+                    // 位於 GDK 繪製所用的圖塊之上：它們是同一個 layer 的 sublayer。
+                    webView.wantsLayer = true
+                    webView.layer?.zPosition = 1
                 }
-                webView.frame = content.convert(inContent, to: frameView)
+                webView.frame = inContent
                 if keyRoot != rootAddress {
                     keyRoot = rootAddress
                     routeKeys(on: rootWidget)
