@@ -1,3 +1,4 @@
+import DummyBackend
 import Foundation
 import Testing
 
@@ -196,6 +197,88 @@ struct WebView2PageDriverTests {
         driver.evaluate("(") { results.append($0) }
         #expect((try? results[0].get()) == "{}")
         #expect(throws: WebPage.JavaScriptError(message: "SyntaxError: x")) { try results[1].get() }
+    }
+}
+
+/// ``WebPage`` with an engine that asks the app as soon as a load is asked for, as those of Android and WebView2 do.
+/// 以「一被要求載入就詢問 app」的引擎測試 ``WebPage``,Android 與 WebView2 的引擎即是如此。
+@MainActor
+private final class PageStub {
+    static var all: [ObjectIdentifier: PageStub] = [:]
+    let widget = DummyBackend().createContainer()
+    let events: WebPageEvents
+    var asked = 0
+    var started: [String] = []
+
+    init(events: WebPageEvents) {
+        self.events = events
+        Self.all[ObjectIdentifier(widget)] = self
+    }
+}
+
+extension DummyBackend: BackendFeatures.WebPages {
+    public func createWebPageView(events: WebPageEvents) -> Widget { PageStub(events: events).widget }
+
+    public func loadWebPage(_ view: Widget, _ load: WebPageLoad) {
+        guard let stub = PageStub.all[ObjectIdentifier(view)], case .url(let url) = load else { return }
+        stub.asked += 1
+        let id = stub.asked
+        stub.events.decide?(WebPage.NavigationAction(url: url, navigationType: .other)) { allowed in
+            guard allowed, id == stub.asked else { return }
+            stub.started.append(url.absoluteString)
+            stub.events.navigation(.started(id: id))
+            stub.events.navigation(.committed(id: id))
+            stub.events.navigation(.finished(id: id))
+        }
+    }
+
+    public func stopLoadingWebPage(_ view: Widget) {}
+
+    public func evaluateWebPageScript(
+        _ view: Widget,
+        _ expression: String,
+        completion: @escaping @MainActor (Result<String, any Error>) -> Void
+    ) {}
+}
+
+@MainActor
+@Suite("WebPage decisions", .timeLimit(.minutes(1)))
+struct WebPageDecisionTests {
+    struct DenyA: WebPage.NavigationDeciding {
+        mutating func decidePolicy(for action: WebPage.NavigationAction) async -> WebPage.NavigationActionPolicy {
+            guard action.request.url?.host == "a" else {
+                try? await Task.sleep(for: .milliseconds(100))
+                return .allow
+            }
+            return .cancel
+        }
+    }
+
+    private func events(_ sequence: WebPage.NavigationEvents) async throws -> [WebPage.NavigationEvent] {
+        var events: [WebPage.NavigationEvent] = []
+        for try await event in sequence { events.append(event) }
+        return events
+    }
+
+    @Test("Denying a load that was replaced leaves the one that replaced it")
+    func deniedLate() async throws {
+        let page = WebPage(navigationDecider: DenyA())
+        _ = page.engine(on: DummyBackend())
+        let first = page.load(URL(string: "http://a/"))
+        let second = page.load(URL(string: "http://b/"))
+        await #expect(throws: WebPage.NavigationError.self) { try await events(first) }
+        #expect(try await events(second) == [.startedProvisionalNavigation, .committed, .finished])
+    }
+
+    @Test("Stopping before the decider has heard of a load ends it")
+    func stoppedAtOnce() async throws {
+        let page = WebPage(navigationDecider: DenyA())
+        let widget = page.engine(on: DummyBackend()).widget as! DummyBackend.Widget
+        let load = page.load(URL(string: "http://b/"))
+        page.stopLoading()
+        await #expect(throws: WebPage.NavigationError.self) { try await events(load) }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(PageStub.all[ObjectIdentifier(widget)]?.started == [])
     }
 }
 

@@ -211,8 +211,11 @@ public final class WebPage {
         var decide: (@MainActor (NavigationAction, @escaping @MainActor (Bool) -> Void) -> Void)?
         if navigationDecider != nil {
             decide = { [weak self] action, answer in
+                // Now, not when the task runs: by then the app may have stopped this load or asked for another one.
+                // 在此刻取得，而非 task 執行時：到那時 app 可能已停止這次載入，或要求了另一次。
+                let load = self?.issued, stops = self?.stops
                 Task { @MainActor in
-                    let isAllowed = await self?.decide(action) ?? false
+                    let isAllowed = await self?.decide(action, for: load, stops) ?? false
                     answer(isAllowed)
                 }
             }
@@ -236,15 +239,15 @@ public final class WebPage {
         return engine
     }
 
-    private func decide(_ action: NavigationAction) async -> Bool {
+    private func decide(_ action: NavigationAction, for load: PageNavigation?, _ stops: Int?) async -> Bool {
         // A copy, so that two questions at once are not two writes at once. 用副本，讓同時的兩個詢問不會是同時的兩次寫入。
         guard var decider = navigationDecider else { return true }
-        let stops = stops
+        if stops != self.stops { return false }
         let policy = await decider.decidePolicy(for: action)
         navigationDecider = decider
         // Stopped while the decider was thinking. 在 decider 思考期間被停止。
         if stops != self.stops { return false }
-        if policy == .cancel, let issued {
+        if policy == .cancel, let issued, issued === load {
             issued.end(throwing: NavigationError.failedProvisionalNavigation(CancellationError()))
             self.issued = nil
         }
