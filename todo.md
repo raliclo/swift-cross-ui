@@ -35,8 +35,8 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   GTK:P80-cursor 是 WinUI 的位置；每一點都讀到 arrow 卻仍算通過(run 51517319098)。需要 -gtk4 對應檔與 expect 行。
 - [x] WinUI: the title bar stayed white in dark mode, and dark content and menu bars were unreadable (P15, P71, P92). Title bar black in CI run 51536688241, the rest in 51516663051.
   WinUI:深色模式下標題列仍是白色，深色內容與選單列無法辨讀(P15、P71、P92)。CI run 51536688241 中標題列為黑色，其餘見 51516663051。
-- [ ] P13-zorder on WinUI: Reverse was off the bottom of the screen and Tab did not reach it; P13 now draws it beside the title and every platform finds it by label. Passes on windows, windows-gtk and macos (runs 51552305109, 51552309968, 51552320677); macos-gtk got no runner.
-  WinUI 的 P13-zorder:Reverse 在螢幕下緣之外，Tab 也到不了；P13 現在把它畫在標題旁，各平台都以標籤找它。windows、windows-gtk、macos 已通過(run 51552305109、51552309968、51552320677);macos-gtk 沒有分配到 runner。
+- [x] P13-zorder on WinUI: Reverse was off the bottom of the screen and Tab did not reach it; P13 now draws it beside the title and every platform finds it by label. Passes on windows, windows-gtk and macos (runs 51552305109, 51552309968, 51552320677); macos-gtk too (run 52391644293).
+  WinUI 的 P13-zorder:Reverse 在螢幕下緣之外，Tab 也到不了；P13 現在把它畫在標題旁，各平台都以標籤找它。windows、windows-gtk、macos 已通過(run 51552305109、51552309968、51552320677);macos-gtk 也已通過(run 52391644293)。
 - [ ] The Windows replayer moves the pointer to the screen edge when a target is off the screen, and still reports `replayed` (Win32Synthesiser). It should fail.
   Windows 重放程式在目標位於螢幕之外時，把指標停在螢幕邊緣，仍回報 `replayed`(Win32Synthesiser)。應該要失敗。
 - [ ] WinUI: three more colours are looked up in `Application.resources`, so they may ignore a colour scheme set on the view: the sidebar background, the destructive label, the focus stroke. Not checked on screen.
