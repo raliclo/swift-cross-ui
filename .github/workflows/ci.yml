@@ -1376,6 +1376,30 @@ jobs:
         case "$PART_APPS" in *" P2 "*) xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh testapp/test_support/ci_launch_check.zsh 20 - testapp/output/P2 ;; esac
         case "$PART_APPS" in *" P116 "*) xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh testapp/test_support/ci_launch_check.zsh 20 appear-to-hop testapp/output/P116 ;; esac
 
+    # These two run before any step installs a desktop portal: with one there, an app under Xvfb waits for it, about
+    # 50 s a launch, and the ten seconds below ended before P132 drew anything (runs 52966433323, 52981560615).
+    # 這兩步要在任何步驟安裝桌面 portal 之前執行：有了 portal,Xvfb 之下的 app 會等它，每次啟動約 50 秒，下面的十秒在 P132 畫出任何東西之前
+    # 就結束了(run 52966433323、52981560615)。
+    # GtkBackend keeps the font and attribute part of its text key per label; with the rows' fonts
+    # flipping every tick, SCUI_TEXT_CACHE_CHECK=1 rebuilds it on each reuse. Equality forced true
+    # reported 46592 differences (2026-12-02). / GtkBackend 依 label 保留文字鍵中的字型與屬性部分；各列字型每個 tick 交替時，
+    # SCUI_TEXT_CACHE_CHECK=1 在每次沿用時重建。把相等比較強制為真時回報了 46592 處不同(2026-12-02)。
+    - name: Text key style matches a fresh build (GtkBackend, Linux)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
+      run: |
+        t=testapp/output/text-cache-linux.txt
+        xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh -c 'GDK_BACKEND=x11 SCUI_TEXT_CACHE_CHECK=1 P132_BENCH=plain:8:busy:420x760 P132_BENCH_FONTS=1 timeout 10 testapp/output/P132' > "$t" 2>&1 || true
+        grep -a "text-cache: DIFFERENT" "$t" | head -5 || true
+        grep -a "text-cache: style checks" "$t" | tail -1
+        grep -a "text-cache: style checks" "$t" | tail -1 | grep -qE "style checks [1-9][0-9]* different 0$"
+
+    # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
+    # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
+    - name: P132 bench (log only)
+      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
+      continue-on-error: true
+      run: xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh -c 'openbox >/dev/null 2>&1 & sleep 2; GDK_BACKEND=x11 zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-linux.log 60 testapp/output/P132'
+
     # P138 push delivery: KUnifiedPush as the D-Bus distributor (ntfy.sh behind it) on a private session bus, a push
     # POSTed to the endpoint P138 got, which must reach .onRemoteNotification; a wait with nothing sent comes first and
     # must see none. Installed only here, so the sweep above ran with no distributor (P138 answered .serviceUnavailable).
@@ -1511,26 +1535,6 @@ jobs:
         for app in 30 39; do
           case "$PART_APPS" in *" P$app "*) python3 testapp/test_support/check_effects_screenshot.py testapp/output/screenshots/p$app-*-final-*.png;; esac
         done
-
-    # GtkBackend keeps the font and attribute part of its text key per label; with the rows' fonts
-    # flipping every tick, SCUI_TEXT_CACHE_CHECK=1 rebuilds it on each reuse. Equality forced true
-    # reported 46592 differences (2026-12-02). / GtkBackend 依 label 保留文字鍵中的字型與屬性部分；各列字型每個 tick 交替時，
-    # SCUI_TEXT_CACHE_CHECK=1 在每次沿用時重建。把相等比較強制為真時回報了 46592 處不同(2026-12-02)。
-    - name: Text key style matches a fresh build (GtkBackend, Linux)
-      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
-      run: |
-        t=testapp/output/text-cache-linux.txt
-        xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh -c 'GDK_BACKEND=x11 SCUI_TEXT_CACHE_CHECK=1 P132_BENCH=plain:8:busy:420x760 P132_BENCH_FONTS=1 timeout 10 testapp/output/P132' > "$t" 2>&1 || true
-        grep -a "text-cache: DIFFERENT" "$t" | head -5 || true
-        grep -a "text-cache: style checks" "$t" | tail -1
-        grep -a "text-cache: style checks" "$t" | tail -1 | grep -qE "style checks [1-9][0-9]* different 0$"
-
-    # A log, not a verdict: what blending over the window costs on this runner (2026-12-02).
-    # 只是紀錄，不是判定：在這台 runner 上，於視窗之上混合的成本(2026-12-02)。
-    - name: P132 bench (log only)
-      if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(matrix.apps, ' P132 ') }}
-      continue-on-error: true
-      run: xvfb-run --auto-servernum -s "-screen 0 1920x1080x24" zsh -c 'openbox >/dev/null 2>&1 & sleep 2; GDK_BACKEND=x11 zsh testapp/test_support/ci_p132_bench.zsh testapp/output/p132-bench-linux.log 60 testapp/output/P132'
 
     - name: Upload Linux captures and logs
       if: always()
