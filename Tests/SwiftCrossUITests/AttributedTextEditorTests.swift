@@ -308,6 +308,23 @@ struct AttributedTextEditorTests {
         #expect(harness.editor.text == "a\nb👩‍👩‍👧👩‍👩‍👦c" && harness.controlMatches)
     }
 
+    @Test("Letters that only differ in how they are composed keep their places")
+    func composedAndDecomposed() {
+        var text = AttributedString("caf\u{E9} x")
+        text[text.range(utf16: 5..<6)].font = .system(size: 16, weight: .bold)
+        let harness = Harness(text)
+        func isSame() -> Bool {
+            harness.controlMatches && harness.text.utf16.elementsEqual(harness.editor.text.utf16)
+        }
+        // Swift strings that look the same are equal, though the offsets after them are not. / 看起來相同的 Swift 字串相等，但其後的位移不同。
+        harness.select(3..<4)
+        harness.type("e\u{301}")
+        #expect(isSame() && harness.isBold(6) && !harness.isBold(5))
+        harness.select(3..<5)
+        harness.type("\u{E9}", isUndo: true)
+        #expect(isSame() && harness.isBold(5) && !harness.isBold(4))
+    }
+
     @Test("The caret says which of several equal letters is new")
     func changes() {
         #expect(TextChange(from: "aaa", to: "aaaa", caret: 1) == TextChange(old: 0..<0, new: 0..<1))

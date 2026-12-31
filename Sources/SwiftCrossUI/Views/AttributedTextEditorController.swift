@@ -111,10 +111,10 @@ final class AttributedTextEditorController {
     private func show(_ new: AttributedString, on surface: any AttributedTextSurface, isFirst: Bool) {
         let newPlain = String(new.characters)
         let old = surface.text
-        if old != newPlain {
+        if !old.hasSameUnits(as: newPlain) {
             let change = TextChange(from: old, to: newPlain, caret: nil)
             surface.replaceText(in: change.old, with: change.inserted(in: newPlain))
-            if isFirst || old != plain { shown = [ShownRun(count: old.utf16.count, style: nil)] }
+            if isFirst || !old.hasSameUnits(as: plain) { shown = [ShownRun(count: old.utf16.count, style: nil)] }
             replaceShown(change.old, count: change.new.count)
             let caret = isFirst ? newPlain.utf16.count..<newPlain.utf16.count : change.moved(selection)
             if surface.selection != caret { surface.setSelection(caret) }
@@ -174,7 +174,7 @@ final class AttributedTextEditorController {
         guard hasContent, let surface else { return }
         let newPlain = surface.text
         let caret = surface.selection
-        guard newPlain != plain else {
+        guard !newPlain.hasSameUnits(as: plain) else {
             // A composition that ended as it began, or the selected text replaced with the same text.
             // 組字結束後與開始前相同，或選取的文字被相同的文字取代。
             if caret != selection {
@@ -194,7 +194,7 @@ final class AttributedTextEditorController {
         let new: AttributedString
         if inserted.isEmpty {
             new = AttributedString()
-        } else if isUndo, let before = past[newPlain] {
+        } else if isUndo, let before = past[newPlain], String(before.characters).hasSameUnits(as: newPlain) {
             new = AttributedString(before[before.range(utf16: change.new)])
         } else {
             new = AttributedString(
@@ -221,7 +221,7 @@ final class AttributedTextEditorController {
         let range = surface.selection
         // A control may move the caret before it says the text changed; that report brings the selection too.
         // 控制項可能先移動插入點，再回報文字變更;那次回報會連同選取一起處理。
-        guard range != selection, surface.text == plain else { return }
+        guard range != selection, surface.text.hasSameUnits(as: plain) else { return }
         selection = range
         typingAttributes = nil
         updateTypingStyle()
@@ -445,6 +445,12 @@ final class AttributedTextEditorController {
         let lower = isBefore ? new.upperBound : moved(range.lowerBound)
         return lower..<max(lower, moved(range.upperBound))
     }
+}
+
+extension String {
+    /// Whether two texts have the same offsets. `==` also holds for a letter with its accent as one character and as two.
+    /// 兩段文字的位移是否相同。對於把重音併成一個字元與拆成兩個的字母，`==` 同樣成立。
+    fileprivate func hasSameUnits(as other: String) -> Bool { utf16.elementsEqual(other.utf16) }
 }
 
 extension Font.Weight {
