@@ -19,6 +19,7 @@ action,x,y,origin,button,key,micros,note,platform
 # 會用到剪貼簿，結束時內容是 hello。logcat 的「[P94] editor」各行應依序如上，視窗最後顯示 editor: hello、changes: 8;
 # 第四次 Undo 不得多出一行。這些按鍵自 2026-10-14 起才到得了 EditText:AndroidSynthesiser 現在會像 view root 一樣，
 # 把按住 Control 而沒被處理的按鍵當成快捷鍵再送一次;在那之前同樣的各列只會留下 changes: 0。
+# expect: log-contains P94 PASS
 sleep,,,,,,2500000,let P94 lay out,android
 click,206,205,,left,,,the text editor,android
 sleep,,,,,,1000000,,android

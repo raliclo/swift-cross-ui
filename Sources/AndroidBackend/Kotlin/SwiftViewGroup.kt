@@ -56,7 +56,7 @@ import dev.swiftcrossui.androidbackend.SwiftHooks.TOUCH
  * 它的 LayoutParams 型別的子類別(2026-12-17)。
  */
 open class SwiftViewGroup(context: Context, val handle: SwiftObject?, hooks: Int) :
-    FrameLayout(context) {
+    FrameLayout(context), ChildMover {
     /** 0 when there is no Swift object; every hook then calls `super`. 沒有 Swift 物件時為 0,所有 hook 都呼叫 `super`。 */
     private val handlePointer: Long = handle?.pointerValue ?: 0L
 
@@ -106,6 +106,18 @@ open class SwiftViewGroup(context: Context, val handle: SwiftObject?, hooks: Int
     override fun generateDefaultLayoutParams(): FrameLayout.LayoutParams =
         (if (on(LAYOUT_PARAMS)) swiftDefaultLayoutParams(handlePointer) else fillLayoutParams())
             as FrameLayout.LayoutParams
+
+    // ---- a child handed over with its focus, see ChildMover
+    // ---- 連同焦點一起交出的子 view,見 ChildMover
+    override fun release(child: android.view.View) = detachViewFromParent(child)
+
+    override fun adopt(child: android.view.View, params: ViewGroup.LayoutParams) =
+        attachViewToParent(child, -1, params)
+
+    fun newScrollView(vertical: Boolean): FrameLayout =
+        if (vertical) MovingScrollView(context) else MovingHorizontalScrollView(context)
+
+    fun moveChild(child: android.view.View, from: ViewGroup, to: ViewGroup) = ChildMoves.move(child, from, to)
 
     fun fillLayoutParams(): ViewGroup.LayoutParams =
         FrameLayout.LayoutParams(

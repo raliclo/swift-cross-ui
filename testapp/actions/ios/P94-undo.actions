@@ -20,11 +20,18 @@ action,x,y,origin,button,key,micros,note,platform
 # iPhone 上的 P94(UIKitBackend):TextEditor 一次復原一個變更，也能重做。編輯器起始為 hello;只用按鍵;會用到剪貼簿，
 # 結束時內容是 hello。p94-ios-stdout.log 的「[P94] editor」各行應依序如上。第二次貼上得到「hello hello」:UITextView 會在
 # 兩個貼上的字之間加一個空白(smart insert),那是 UIKit 的行為。第四次 Undo 不得多出一行。
+# Seen in CI on 2027-01-01 after P21: the first Command-A never reached the app, so every later step had nothing to act on.
+# 2027-01-01 在 CI 上於 P21 之後所見：第一個 Command-A 沒有抵達 app,之後每一步都沒有對象可作用。
+# expect: log-contains P94 PASS
 sleep,,,,,,2500000,let P94 lay out,ios
 click,196,216,client,left,,,the text editor,ios
 sleep,,,,,,1000000,,ios
 keydown,,,,,command,,,ios
-key,,,,,a,,select all,ios
+key,,,,,a,,"select all; the simulator can lose the first hardware key while it leaves the software keyboard, so it is sent twice",ios
+keyup,,,,,command,,,ios
+sleep,,,,,,700000,,ios
+keydown,,,,,command,,,ios
+key,,,,,a,,select all again -- no change if the first one arrived,ios
 keyup,,,,,command,,,ios
 sleep,,,,,,700000,,ios
 keydown,,,,,command,,,ios

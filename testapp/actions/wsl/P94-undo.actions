@@ -16,6 +16,7 @@ action,x,y,origin,button,key,micros,note,platform
 # 在這個平台上跑過。焦點以 Tab 移到編輯器(視窗裡唯一的控制項),所以不需要座標;若 Tab 到不了，請在那邊量出編輯器
 # 的位置改用點擊。按鍵是 Ctrl。編輯器起始為 hello;會用到剪貼簿，結束時內容是 hello。p94-undo.log 的 editor 各行
 # 應依序如上;第四次 Undo 不得多出一行，兩次 Redo 給出最後兩行。
+# expect: log-contains P94 PASS
 sleep,,,,,,2500000,let the window settle and take the foreground,gtk
 key,,,,,tab,,focus the text editor -- see the header if it does not,gtk
 sleep,,,,,,500000,,gtk

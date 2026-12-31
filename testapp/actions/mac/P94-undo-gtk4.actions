@@ -10,6 +10,7 @@ action,x,y,origin,button,key,micros,note,platform
 # one step; c comes 1.5 s later and is its own.
 # macOS 上 GtkBackend 的 P94:TextEditor 一次復原一個變更。編輯器起始為 hello;只用按鍵;會用到剪貼簿，結束時內容是
 # hello。p94-undo.log 的 editor 各行應依序如上;第四次 Undo 不得多出一行;a 與 b 連打算一步，c 隔 1.5 秒自成一步。
+# expect: log-contains P94 PASS
 sleep,,,,,,1500000,let the window settle,macos
 click,160,200,frame,left,,,the text editor,macos
 sleep,,,,,,500000,,macos

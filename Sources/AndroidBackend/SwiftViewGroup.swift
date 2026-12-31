@@ -169,6 +169,13 @@ class SwiftViewGroup: AndroidKit.ViewGroup {
     func fillLayoutParams() -> AndroidKit.ViewGroup.LayoutParams?
 
     @JavaMethod
+    func newScrollView(_ vertical: Bool) -> AndroidKit.FrameLayout?
+
+    /// Moves a child that holds the focus, keeping it; see ChildMover.kt. 搬移持有焦點的子 view 並保留焦點；見 ChildMover.kt。
+    @JavaMethod
+    func moveChild(_ child: AndroidKit.View?, _ from: AndroidKit.ViewGroup?, _ to: AndroidKit.ViewGroup?)
+
+    @JavaMethod
     func superDraw(_ canvas: AndroidGraphics.Canvas?)
 
     @JavaMethod

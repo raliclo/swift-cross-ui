@@ -186,6 +186,7 @@ def main():
     core = shared or mode in ("all", "smoke")
     print(f"core={str(core).lower()}")
     print(f"core tests: {core}", file=sys.stderr)
+    jobs = 0
     for platform, (folder, build, replay, setup) in PLATFORMS.items():
         in_smoke = smoke(platform)
         files = files_by_app(folder, platform, apps)
@@ -205,6 +206,11 @@ def main():
             print(f"{platform:12} {index}/{len(parts)} {title:10} about {minutes} min: "
                   f"{len(members)} apps: {' '.join(members)}", file=sys.stderr)
         print(f"{platform}={json.dumps(entries)}")
+        jobs += len(entries)
+    # A run that tests nothing used to end green: `changed` on develop itself finds no change.
+    # 什麼都沒測的一次執行以前會顯示成功：在 develop 本身上，`changed` 找不到任何變動。
+    if not jobs:
+        sys.exit(f"nothing to test for apps={mode!r} only={args.only!r}; use smoke, all or a list of apps")
 
 
 main()

@@ -70,6 +70,18 @@ struct P94App: App {
 struct P94View: View {
     @State var editor = "hello"
     @State var changes = 0
+    @State var seen: [String] = []
+
+    /// Cut, two pastes, three Undos (a fourth has nothing left) and two Redos. UIKit puts a space
+    /// between two pasted words, so spaces do not count.
+    /// 剪下、兩次貼上、三次 Undo(第四次已無可復原)與兩次 Redo。UIKit 會在兩個貼上的字之間加空白，所以不計空白。
+    static let expected = ["", "hello", "hellohello", "hello", "", "hello", "", "hello"]
+
+    func judge() {
+        seen.append(editor.filter { $0 != " " })
+        guard seen.count == Self.expected.count else { return }
+        P94Log.log(seen == Self.expected ? "P94 PASS" : "P94 FAIL (changes: \(seen))")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -85,6 +97,7 @@ struct P94View: View {
         .onChange(of: editor) {
             changes += 1
             P94Log.log("editor \(editor)")
+            judge()
         }
     }
 }

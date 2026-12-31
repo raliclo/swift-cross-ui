@@ -12,6 +12,7 @@ action,x,y,origin,button,key,micros,note,platform
 # 內容是 hello。p94-undo.log 的 editor 各行應依序如上;第四次 Undo 不得多出一行，兩次 Redo 給出最後兩行。
 # 2026-10-14 之前合成器以 NSEvent.keyEvent 建立按鍵事件，合成的 Shift-Command-Z 到不了 Edit > Redo
 # (queue 第 14 項);現在 Command 組合鍵改由 CGEvent 建立。
+# expect: log-contains P94 PASS
 sleep,,,,,,1500000,let the window settle,macos
 click,160,200,frame,left,,,the text editor,macos
 sleep,,,,,,500000,,macos

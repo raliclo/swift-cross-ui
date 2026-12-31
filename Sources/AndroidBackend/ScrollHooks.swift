@@ -66,12 +66,12 @@ final class ScrollHooks: SwiftViewGroupHooks {
         // 垂直拖曳，因為只有在子元件已開始 nested scroll 時它才會讓開。P34 在 2026-09-30 呈現了這一點：
         // 在它 360 點高的清單裡拖曳，移動的是整個頁面(標題 y 404 -> 109),而清單頂端仍是「Row 0」。
         // 啟用之後，內層先捲，捲不動的部分——在任一端——再交給頁面。
-        let vertical = AndroidKit.ScrollView(context, environment: environment)
+        let vertical = AndroidKit.ScrollView(javaHolder: container.newScrollView(true)!.javaHolder)
         vertical.setLayoutParams(container.fillLayoutParams())
         vertical.setNestedScrollingEnabled(true)
         hooks.spareVertical = vertical
 
-        let horizontal = AndroidKit.HorizontalScrollView(context, environment: environment)
+        let horizontal = AndroidKit.HorizontalScrollView(javaHolder: container.newScrollView(false)!.javaHolder)
         horizontal.setLayoutParams(container.fillLayoutParams())
         horizontal.setNestedScrollingEnabled(true)
         hooks.spareHorizontal = horizontal
@@ -173,19 +173,35 @@ final class ScrollHooks: SwiftViewGroupHooks {
             depth == 0
                 ? container
                 : AndroidKit.FrameLayout(javaHolder: view(atDepth: depth - 1, in: container)!.javaHolder)
-        let child = scrollView.getChildAt(0)
-        scrollView.removeView(child)
-        parent.removeView(scrollView)
-        parent.addView(child)
-        stack.remove(at: depth)
+        guard let child = scrollView.getChildAt(0) else { return }
+        defer { stack.remove(at: depth) }
+        // Taking out the child that holds the focus would clear it: the letters typed next
+        // reached nothing once the keyboard changed the height (P117). Both views are in the
+        // window at that moment, so the child never leaves it.
+        // 把持有焦點的子 view 拿出來會清掉焦點：鍵盤一改變高度，接著打的字就沒有去處(P117)。那一刻兩個 view 都在視窗裡，
+        // 所以子 view 從不離開視窗。
+        if child.hasFocus() {
+            container.moveChild(child, scrollView, parent)
+            parent.removeView(scrollView)
+        } else {
+            scrollView.removeView(child)
+            parent.removeView(scrollView)
+            parent.addView(child)
+        }
     }
 
     /// The scroll view wraps whatever the container holds. 捲動視圖包住容器原本裝的東西。
     private func mount(_ scrollView: AndroidKit.FrameLayout, as axis: Axis, in container: SwiftViewGroup) {
-        let ownChild = container.getChildAt(0)
-        container.removeView(ownChild)
-        scrollView.addView(ownChild)
-        container.addView(scrollView)
+        guard let ownChild = container.getChildAt(0) else { return }
+        // As in `unmount`. 與 `unmount` 相同。
+        if ownChild.hasFocus() {
+            container.addView(scrollView)
+            container.moveChild(ownChild, container, scrollView)
+        } else {
+            container.removeView(ownChild)
+            scrollView.addView(ownChild)
+            container.addView(scrollView)
+        }
         stack.insert(axis, at: 0)
     }
 
