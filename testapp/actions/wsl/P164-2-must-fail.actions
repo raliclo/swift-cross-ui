@@ -1,0 +1,6 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P164 on wsl, the control: the app leaves "bold" plain. Reading the native control must find it.
+# P164 在 wsl 上的對照組:app 讓「bold」維持一般外觀。讀取原生控制項必須看得出來。
+# launch-args: -p164 blind
+# expect: log-contains P164 FAIL (look: "bold": the weight is regular)
+sleep,,,,,,8000000,let the app read its editor,gtk,

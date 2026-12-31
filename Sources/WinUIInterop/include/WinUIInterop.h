@@ -214,6 +214,53 @@ int scui_effect_set_property(void *effect, unsigned index, void *propertyValue);
 int scui_effect_set_source(void *effect, unsigned index, void *source);
 int scui_ensure_system_dispatcher_queue(void);
 int scui_window_enable_alpha(void *window);
+
+// The RichEditBox of an attributed TextEditor (rich_edit.cpp). `box` is an IRichEditBox that is not counted: it lives as
+// long as `inner`. Offsets are in UTF-16 code units, lines end in \n. Every int returned is an HRESULT.
+// 帶屬性 TextEditor 的 RichEditBox(rich_edit.cpp)。`box` 是不計數的 IRichEditBox,與 `inner` 同壽命。位移以 UTF-16 碼元計,行以 \n 結尾。
+// 回傳的每個 int 都是 HRESULT。
+typedef struct {
+    float size;       // XAML pixels / XAML 像素
+    int weight;       // 100...900
+    int italic;
+    int monospaced;
+    int underline;    // a Microsoft.UI.Text.UnderlineType: 1 none, 2 single, 5 dotted, 6 dash, 7 dash dot, 8 dash dot dot
+    int strikethrough;
+    unsigned foreground; // ARGB; RichEdit ignores the alpha / RichEdit 忽略 alpha
+    int has_background;
+    unsigned background;
+} scui_rich_text_style;
+
+enum {
+    SCUI_RICH_EDIT_TEXT = 0,
+    SCUI_RICH_EDIT_SELECTION = 1,
+    SCUI_RICH_EDIT_PASTE = 2, // the box pastes nothing itself / box 自己不貼上任何內容
+    SCUI_RICH_EDIT_COMPOSITION_STARTED = 3,
+    SCUI_RICH_EDIT_COMPOSITION_ENDED = 4,
+};
+enum { SCUI_RICH_EDIT_CUT = 0, SCUI_RICH_EDIT_COPY = 1, SCUI_RICH_EDIT_PASTE_TEXT = 2 };
+typedef void (*scui_rich_edit_event)(void *context, int event);
+typedef void (*scui_rich_edit_run)(void *context, int start, int end, const scui_rich_text_style *style);
+
+// `outer` is the IInspectable the box is aggregated into; `inner` is returned with a reference.
+// `outer` 是聚合這個 box 的 IInspectable;`inner` 帶一個參照回傳。
+int scui_rich_edit_create(void *outer, void **inner, void **box);
+// `release` gives `context` back once no event can come. / 不會再有事件時以 `release` 歸還 `context`。
+int scui_rich_edit_prepare(void *box, scui_rich_edit_event event, void (*release)(void *context), void *context);
+// free() the text. / 文字以 free() 釋放。
+int scui_rich_edit_get_text(void *box, wchar_t **text, int *length);
+int scui_rich_edit_replace(void *box, int start, int end, const wchar_t *text, int length);
+int scui_rich_edit_set_style(void *box, int start, int end, const scui_rich_text_style *style);
+int scui_rich_edit_set_typing_style(void *box, const scui_rich_text_style *style);
+int scui_rich_edit_each_style(void *box, int length, scui_rich_edit_run run, void *context);
+int scui_rich_edit_get_selection(void *box, int *start, int *end);
+int scui_rich_edit_set_selection(void *box, int start, int end);
+// The character at a point in the box, or -1. / box 內某點的字元，或 -1。
+int scui_rich_edit_index_at(void *box, float x, float y);
+int scui_rich_edit_clipboard(void *box, int command);
+int scui_rich_edit_begin_updates(void *box);
+int scui_rich_edit_end_updates(void *box);
+int scui_rich_edit_set_input_scope(void *box, void *scope);
 #ifdef __cplusplus
 }
 #endif

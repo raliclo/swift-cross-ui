@@ -34,4 +34,5 @@ object SwiftHooks {
     const val KEY_PRE_IME = 1 shl 19
     /** [SwiftLinearLayout] only: onViewAdded / onViewRemoved. 僅 [SwiftLinearLayout]:onViewAdded / onViewRemoved。 */
     const val CHILD_CHANGED = 1 shl 20
+    const val SELECTION_CHANGED = 1 shl 21
 }

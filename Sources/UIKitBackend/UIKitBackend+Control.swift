@@ -62,7 +62,7 @@ final class TextFieldWidget: WrapperWidget<UITextField>, UITextFieldDelegate, Ke
     }
 }
 
-final class TextEditorWidget: WrapperWidget<UITextView>, UITextViewDelegate, KeyboardAvoidingWidget {
+class TextEditorWidget: WrapperWidget<UITextView>, UITextViewDelegate, KeyboardAvoidingWidget {
     var ignoresKeyboard = false
     var onChange: ((String) -> Void)?
     var isEditable: Bool = true {
@@ -77,8 +77,8 @@ final class TextEditorWidget: WrapperWidget<UITextView>, UITextViewDelegate, Key
         }
     }
 
-    init() {
-        super.init(child: UITextView())
+    init(textView: UITextView = UITextView()) {
+        super.init(child: textView)
         child.delegate = self
     }
 
@@ -572,10 +572,14 @@ extension UIKitBackend {
 
     public func createTextEditor() -> Widget {
         let widget = TextEditorWidget()
+        configureTextEditor(widget)
+        return widget
+    }
+
+    func configureTextEditor(_ widget: TextEditorWidget) {
         widget.child.backgroundColor = .clear
         widget.child.textContainer.lineFragmentPadding = 0
         widget.child.textContainerInset = .zero
-        return widget
     }
 
     public func updateTextEditor(
@@ -585,10 +589,15 @@ extension UIKitBackend {
     ) {
         let textEditorWidget = textEditor as! TextEditorWidget
 
-        textEditorWidget.isEditable = environment.isEnabled
         textEditorWidget.child.font = environment.resolvedFont.uiFont
         textEditorWidget.child.textColor = UIKitBackend.resolvedForegroundColor(environment)
         textEditorWidget.onChange = onChange
+        applyTextEditorEnvironment(environment, to: textEditorWidget)
+    }
+
+    /// All of the environment but the font and colour of the text. / 環境中除文字的字型與顏色以外的部分。
+    func applyTextEditorEnvironment(_ environment: EnvironmentValues, to textEditorWidget: TextEditorWidget) {
+        textEditorWidget.isEditable = environment.isEnabled
 
         let (keyboardType, contentType) = splitTextContentType(environment.textContentType)
         if environment.keyboardType == nil {

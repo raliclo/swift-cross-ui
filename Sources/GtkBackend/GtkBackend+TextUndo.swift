@@ -1,72 +1,6 @@
 import CGtk
-import Foundation
 import Gtk
-import SwiftCrossUI
-
-/// The steps of a text's undo history: what Undo and Redo move through.
-///
-/// Every change is a step, except that a run of single characters typed or
-/// erased within a second of each other is one. It holds no widget, so the rule
-/// can be tested without GTK (`GtkTextUndoTests`).
-///
-/// 一段文字的復原歷史中的各步:Undo 與 Redo 就在其間移動。每次變更是一步，只有彼此相隔不到一秒、一次一個字元的
-/// 輸入或刪除算同一步。它不持有任何 widget,所以這條規則不需要 GTK 就能測(`GtkTextUndoTests`)。
-struct TextUndoSteps {
-    private(set) var steps: [String]
-    private(set) var index = 0
-    private var lastChange = Date.distantPast
-    private var lastWasTyping = false
-    /// The first value set from the app is where the history starts, not a step.
-    /// app 第一次設定的值是歷史的起點，不是一步。
-    private var hasBaseline = false
-
-    init(_ text: String) {
-        steps = [text]
-    }
-
-    var current: String { steps[index] }
-
-    mutating func record(_ text: String, fromApp: Bool = false, at now: Date = Date()) {
-        guard text != steps[index] else { return }
-        if fromApp, !hasBaseline {
-            hasBaseline = true
-            steps = [text]
-            index = 0
-            return
-        }
-        hasBaseline = true
-        let typing = abs(text.count - steps[index].count) == 1
-        if typing, lastWasTyping, index == steps.count - 1, index > 0,
-           now.timeIntervalSince(lastChange) < 1
-        {
-            steps[index] = text
-        } else {
-            steps.removeSubrange((index + 1)...)
-            steps.append(text)
-            index += 1
-        }
-        lastWasTyping = typing
-        lastChange = now
-    }
-
-    /// The text one step back, or nil at the start.
-    /// 往回一步的文字;已在起點時為 nil。
-    mutating func undo() -> String? {
-        guard index > 0 else { return nil }
-        index -= 1
-        lastWasTyping = false
-        return steps[index]
-    }
-
-    /// The text one step forward, or nil at the end.
-    /// 往前一步的文字;已在終點時為 nil。
-    mutating func redo() -> String? {
-        guard index < steps.count - 1 else { return nil }
-        index += 1
-        lastWasTyping = false
-        return steps[index]
-    }
-}
+@_spi(Backends) import SwiftCrossUI
 
 /// Undo and redo for a text field and for a text editor, kept by the framework.
 ///
@@ -94,7 +28,8 @@ final class TextUndoHistory {
     /// Puts a step's text into the widget and the caret at its end.
     /// 把某一步的文字放進 widget,並把游標移到結尾。
     private let show: (String) -> Void
-    private var applying = false
+    /// Whether Undo or Redo is changing the text now. / 目前是否由 Undo 或 Redo 變更文字。
+    private(set) var isApplying = false
 
     private init(text: String, show: @escaping (String) -> Void) {
         steps = TextUndoSteps(text)
@@ -112,7 +47,7 @@ final class TextUndoHistory {
     }
 
     static func install(on textView: Gtk.TextView) {
-        let history = TextUndoHistory(text: textView.buffer.text) { [weak textView] text in
+        install(on: textView) { [weak textView] text in
             guard let textView else { return }
             textView.buffer.text = text
             let buffer: UnsafeMutablePointer<GtkTextBuffer> = textView.buffer.gobjectPointer.cast()
@@ -120,6 +55,10 @@ final class TextUndoHistory {
             gtk_text_buffer_get_end_iter(buffer, &end)
             gtk_text_buffer_place_cursor(buffer, &end)
         }
+    }
+
+    static func install(on textView: Gtk.TextView, show: @escaping (String) -> Void) {
+        let history = TextUndoHistory(text: textView.buffer.text, show: show)
         gtk_text_buffer_set_enable_undo(textView.buffer.gobjectPointer.cast(), 0)
         history.attach(to: textView)
     }
@@ -164,7 +103,7 @@ final class TextUndoHistory {
     }
 
     func record(_ text: String, fromApp: Bool = false) {
-        guard !applying else { return }
+        guard !isApplying else { return }
         steps.record(text, fromApp: fromApp)
     }
 
@@ -177,8 +116,8 @@ final class TextUndoHistory {
     }
 
     private func apply(_ text: String) {
-        applying = true
+        isApplying = true
         show(text)
-        applying = false
+        isApplying = false
     }
 }

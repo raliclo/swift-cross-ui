@@ -2,7 +2,12 @@ package dev.swiftcrossui.androidbackend
 
 import android.content.Context
 import android.graphics.Canvas
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.ActionMode
 import android.view.KeyEvent
+import android.view.Menu
+import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -11,6 +16,7 @@ import dev.swiftcrossui.androidbackend.SwiftHooks.INPUT_CONNECTION
 import dev.swiftcrossui.androidbackend.SwiftHooks.KEY
 import dev.swiftcrossui.androidbackend.SwiftHooks.KEY_PRE_IME
 import dev.swiftcrossui.androidbackend.SwiftHooks.ON_DRAW
+import dev.swiftcrossui.androidbackend.SwiftHooks.SELECTION_CHANGED
 import dev.swiftcrossui.androidbackend.SwiftHooks.TEXT_CHANGED
 import dev.swiftcrossui.androidbackend.SwiftHooks.TOUCH
 
@@ -81,6 +87,54 @@ class SwiftEditText(context: Context, val handle: SwiftObject?, hooks: Int) :
         else connection
     }
 
+    override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+        super.onSelectionChanged(selStart, selEnd)
+        if (on(SELECTION_CHANGED)) swiftSelectionChanged(handlePointer)
+    }
+
+    /** Whether Undo or Redo is running. Undo 或 Redo 是否正在執行。 */
+    private var isUndoing = false
+
+    /** Every way to undo ends here: the menu, Ctrl+Z and an input method. 每種復原方式最後都到這裡：選單、Ctrl+Z 與輸入法。 */
+    override fun onTextContextMenuItem(id: Int): Boolean {
+        isUndoing = id == android.R.id.undo || id == android.R.id.redo
+        try {
+            return super.onTextContextMenuItem(id)
+        } finally {
+            isUndoing = false
+        }
+    }
+
+    /**
+     * Reports each edit once it is complete, when spans and text may be changed again, and adds a format item per title
+     * to the menu of a selection. 每次編輯完成後才回報(此時可以再變更 span 與文字),並在選取的選單中為每個標題加入一個格式項目。
+     */
+    fun startAttributedEditing(formats: Array<String>) {
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(text: Editable?) = swiftTextEdited(handlePointer, isUndoing)
+        })
+        customSelectionActionModeCallback = object : ActionMode.Callback {
+            private val group = generateViewId()
+
+            override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+                if (isEnabled) formats.forEachIndexed { index, title -> menu.add(group, index, 200 + index, title) }
+                return true
+            }
+
+            override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
+
+            override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+                if (item.groupId != group) return false
+                swiftFormat(handlePointer, item.itemId)
+                return true
+            }
+
+            override fun onDestroyActionMode(mode: ActionMode) {}
+        }
+    }
+
     // Implemented in SwiftEditText.swift. 實作於 SwiftEditText.swift。
     private external fun swiftTextChanged(
         handle: Long,
@@ -89,6 +143,12 @@ class SwiftEditText(context: Context, val handle: SwiftObject?, hooks: Int) :
         lengthBefore: Int,
         lengthAfter: Int,
     )
+
+    private external fun swiftTextEdited(handle: Long, isUndo: Boolean)
+
+    private external fun swiftSelectionChanged(handle: Long)
+
+    private external fun swiftFormat(handle: Long, index: Int)
 
     private external fun swiftOnDraw(handle: Long, canvas: Canvas)
 

@@ -18,6 +18,7 @@
 /// - ``BackendFeatures/WebViews``
 /// - ``BackendFeatures/WebViewMediaCapture``
 /// - ``BackendFeatures/WebPages``
+/// - ``BackendFeatures/AttributedTextEditors``
 /// - ``BackendFeatures/Tables``
 /// - ``BackendFeatures/Gestures``
 /// - ``BackendFeatures/Tooltips``
@@ -81,6 +82,7 @@ public typealias FullAppBackend =
         & BackendFeatures.WebViews
         & BackendFeatures.WebViewMediaCapture
         & BackendFeatures.WebPages
+        & BackendFeatures.AttributedTextEditors
         & BackendFeatures.Tables
         & BackendFeatures.Gestures
         & BackendFeatures.Tooltips

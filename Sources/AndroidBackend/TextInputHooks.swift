@@ -20,12 +20,12 @@ import SwiftJava
 /// 只有三個 hook 跨 JNI,各自只在需要時:`onTextChanged` 一直都要;EditText 在第一次繪製之前會以空字串呼叫它好幾次，
 /// 所以要等欄位畫過之後才回報變更，而且 Swift 自己設定的文字(`setText(_:_:)`)從不回報。`onDraw` 只到第一次繪製為止：
 /// 位元在那裡清掉，欄位不必每畫一幀就跨一次 JNI。`onTouchEvent` 只在長按拖曳選取開啟時(`setLongPressSelection`)。
-final class TextInputHooks: SwiftEditTextHooks {
-    let hooks: SwiftHooks = [.textChanged, .onDraw]
+class TextInputHooks: SwiftEditTextHooks {
+    let hooks: SwiftHooks
 
     /// The mask in force; `hooks` is only the one the field starts with.
     /// 目前生效的遮罩;`hooks` 只是欄位一開始的那個。
-    private var mask: SwiftHooks = [.textChanged, .onDraw]
+    private var mask: SwiftHooks
 
     /// A `SecureField`: the input type goes through `applyInputType(_:_:)`'s password rule.
     /// `SecureField`:輸入類型經過 `applyInputType(_:_:)` 的密碼規則。
@@ -37,9 +37,20 @@ final class TextInputHooks: SwiftEditTextHooks {
     private var hasBeenRendered = false
     private var isSettingText = false
 
-    init(isSecure: Bool) {
+    /// Whether a change is the user's. / 某次變更是否來自使用者。
+    var isReporting: Bool { !isSettingText && hasBeenRendered }
+
+    init(isSecure: Bool, hooks: SwiftHooks = [.textChanged, .onDraw]) {
         self.isSecure = isSecure
+        self.hooks = hooks
+        mask = hooks
     }
+
+    // For AttributedTextInputHooks to override. / 供 AttributedTextInputHooks 覆寫。
+    func selectionChanged(_ view: SwiftEditText) {}
+    func textEdited(_ view: SwiftEditText, isUndo: Bool) {}
+    func formatChosen(_ view: SwiftEditText, index: Int32) {}
+    func keyEvent(_ view: SwiftEditText, _ event: AndroidView.KeyEvent) -> Bool { view.superDispatchKeyEvent(event) }
 
     private func setMask(_ newMask: SwiftHooks, on view: SwiftEditText) {
         guard newMask != mask else { return }
@@ -56,16 +67,23 @@ final class TextInputHooks: SwiftEditTextHooks {
     func textChanged(_ view: SwiftEditText, text: String, start: Int32, lengthBefore: Int32, lengthAfter: Int32) {
         // `text` is TextView's whole buffer, what `getText()` returned here before.
         // `text` 是 TextView 的整個緩衝區，即先前此處 `getText()` 回傳的內容。
-        if !isSettingText && hasBeenRendered {
+        if isReporting {
             onChange?(text)
         }
     }
 
     /// Sets the text without reporting it as a change. 設定文字，但不回報為變更。
     func setText(_ view: SwiftEditText, _ text: String) {
+        withoutReporting {
+            view.setText(javaCharSequence(text, environment: view.javaEnvironment))
+        }
+    }
+
+    func withoutReporting(_ body: () -> Void) {
+        let was = isSettingText
         isSettingText = true
-        defer { isSettingText = false }
-        view.setText(javaCharSequence(text, environment: view.javaEnvironment))
+        defer { isSettingText = was }
+        body()
     }
 
     // ---- submit / 送出

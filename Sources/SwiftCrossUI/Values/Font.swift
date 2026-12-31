@@ -276,6 +276,23 @@ public struct Font: Hashable, Sendable {
         public var design: Design
         /// Whether the font is italicized.
         public var isItalic: Bool
+
+        /// A font read back from a control. / 從控制項讀回的字型。
+        @_spi(Backends) public init(
+            identifier: Identifier = .system,
+            pointSize: Double,
+            lineHeight: Double,
+            weight: Weight,
+            design: Design,
+            isItalic: Bool
+        ) {
+            self.identifier = identifier
+            self.pointSize = pointSize
+            self.lineHeight = lineHeight
+            self.weight = weight
+            self.design = design
+            self.isItalic = isItalic
+        }
     }
 
     public struct Context: Sendable {

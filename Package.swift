@@ -728,6 +728,9 @@ let package = Package(
                 // 供 composition graphics device(composition_surface.cpp)使用的 D3D11 與 DXGI。
                 .linkedLibrary("d3d11", .when(platforms: [.windows])),
                 .linkedLibrary("dxgi", .when(platforms: [.windows])),
+                // RoGetActivationFactory and strings for RichEditBox (rich_edit.cpp).
+                // 供 RichEditBox(rich_edit.cpp)使用的 RoGetActivationFactory 與字串。
+                .linkedLibrary("runtimeobject", .when(platforms: [.windows])),
             ]
         ),
         .target(name: "DummyBackend", dependencies: ["SwiftCrossUI"]),

@@ -2605,7 +2605,12 @@ extension WinUIBackend {
         }
         textEditor.acceptsReturn = true
         textEditor.textWrapping = .wrap
+        configureTextEditor(textEditor)
+        return textEditor
+    }
 
+    /// The look of a text editor without its box. / 沒有外框的文字編輯器外觀。
+    func configureTextEditor(_ textEditor: WinUI.Control) {
         // Remove padding
         textEditor.padding = Thickness(left: 0, top: 0, right: 0, bottom: 0)
 
@@ -2634,8 +2639,6 @@ extension WinUIBackend {
         // editor. The control was a TextField in P9 under the same backend and
         // theme, which createTextField leaves alone -- it drew rgb(76,194,255),
         // two rows, 163 px wide.
-
-        return textEditor
     }
 
     public func updateTextEditor(
@@ -2675,7 +2678,7 @@ extension WinUIBackend {
 
         let inputScope: InputScopeNameValue? =
             switch textField {
-                case is TextBox:
+                case is TextBox, is AttributedRichEditBox:
                     if let scope = Self.inputScope(for: environment) {
                         scope
                     } else {

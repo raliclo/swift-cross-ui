@@ -1,0 +1,31 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P164 on wsl: a TextEditor on an AttributedString. The app checks its own text, selection and edits, then focuses the editor
+# with the caret after "bold"; the keys type, format, select, type over and undo. Every look is read back from the control.
+# The screenshot shows "P164 PASS (10 steps)" and "é界 plain boldxy italic big red marked under struck code all", each word in its look.
+# P164 在 wsl 上:編輯 AttributedString 的 TextEditor。app 先檢查自己的文字、選取與編輯，再讓編輯器取得焦點，插入點在「bold」之後;按鍵依序輸入、
+# 套用格式、選取、覆蓋與復原。每個外觀都從控制項讀回。截圖顯示「P164 PASS (10 steps)」與每個單字各自的外觀。
+# expect: log-contains P164 PASS (10 steps)
+sleep,,,,,,12000000,let the app go through its own steps and focus the editor,gtk,
+key,,,,,x,,bold as the text before it,gtk,
+sleep,,,,,,1500000,,gtk,
+keydown,,,,,control,,,gtk,
+key,,,,,i,,Italic for what comes next,gtk,
+keyup,,,,,control,,,gtk,
+sleep,,,,,,1500000,,gtk,
+key,,,,,y,,bold and italic,gtk,
+sleep,,,,,,1500000,,gtk,
+keydown,,,,,shift,,,gtk,
+key,,,,,leftArrow,,select y,gtk,
+keyup,,,,,shift,,,gtk,
+sleep,,,,,,1500000,,gtk,
+keydown,,,,,control,,,gtk,
+key,,,,,u,,underline it,gtk,
+keyup,,,,,control,,,gtk,
+sleep,,,,,,1500000,,gtk,
+key,,,,,q,,over the selection,gtk,
+sleep,,,,,,1500000,,gtk,
+keydown,,,,,control,,,gtk,
+key,,,,,z,,undo -- y again,gtk,
+keyup,,,,,control,,,gtk,
+sleep,,,,,,1500000,,gtk,
+sleep,,,,,,2000000,let the verdict be logged,gtk,

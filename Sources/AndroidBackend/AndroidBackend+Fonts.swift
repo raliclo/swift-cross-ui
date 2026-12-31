@@ -78,24 +78,13 @@ extension AndroidBackend {
         return style
     }
 
-    private func makeTextStyle(from environment: EnvironmentValues) -> TextStyle {
-        let resolvedFont = environment.resolvedFont
-
+    static func typeface(for resolvedFont: SwiftCrossUI.Font.Resolved) -> AndroidKit.Typeface {
         let typefaceClass = try! JavaClass<AndroidKit.Typeface>()
 
         let baseTypeface =
             switch resolvedFont.design {
                 case .default: typefaceClass.DEFAULT
                 case .monospaced: typefaceClass.MONOSPACE
-            }
-
-        let gravityClass = try! JavaClass<AndroidKit.Gravity>()
-
-        let textAlignment =
-            switch environment.multilineTextAlignment {
-                case .leading: gravityClass.LEFT
-                case .center: gravityClass.CENTER_HORIZONTAL
-                case .trailing: gravityClass.RIGHT
             }
 
         let weightInt: Int32 =
@@ -111,7 +100,22 @@ extension AndroidBackend {
                 case .black: 900
             }
 
-        let typeface = typefaceClass.create(baseTypeface, weightInt, resolvedFont.isItalic)!
+        return typefaceClass.create(baseTypeface, weightInt, resolvedFont.isItalic)!
+    }
+
+    private func makeTextStyle(from environment: EnvironmentValues) -> TextStyle {
+        let resolvedFont = environment.resolvedFont
+
+        let gravityClass = try! JavaClass<AndroidKit.Gravity>()
+
+        let textAlignment =
+            switch environment.multilineTextAlignment {
+                case .leading: gravityClass.LEFT
+                case .center: gravityClass.CENTER_HORIZONTAL
+                case .trailing: gravityClass.RIGHT
+            }
+
+        let typeface = Self.typeface(for: resolvedFont)
 
         let colorInt = environment.suggestedForegroundColor.resolve(in: environment).asColorInt()
 

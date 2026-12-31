@@ -6469,28 +6469,7 @@ extension GtkBackend {
                 // up with AppKit's font weights. The Gtk3 backend, since
                 // removed, needed no such tweaking; it matched SwiftUI's text
                 // layout and rendering remarkably well.
-                let weightNumber =
-                    switch font.weight {
-                        case .ultraLight:
-                            200
-                        case .thin:
-                            300
-                        case .light:
-                            400
-                        case .regular:
-                            500
-                        case .medium:
-                            600
-                        case .semibold:
-                            700
-                        case .bold:
-                            700
-                        case .heavy:
-                            800
-                        case .black:
-                            900
-                    }
-                properties.append(.fontWeight(weightNumber))
+                properties.append(.fontWeight(font.weight.gtkWeight))
                 switch font.design {
                     case .monospaced:
                         properties.append(.fontFamily("monospace"))

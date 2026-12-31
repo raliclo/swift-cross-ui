@@ -49,7 +49,7 @@ extension WinUIBackend: BackendFeatures.StandardCommands {
         func focused() -> WinUI.DependencyObject? {
             guard let root = active?.content.xamlRoot else { return WinUITextCommandTarget.element }
             let focused = try! FocusManager.getFocusedElement(root) as? WinUI.DependencyObject
-            if focused is WinUI.TextBox || focused is WinUI.PasswordBox { return focused }
+            if focused is any TextBoxProtocol { return focused }
             return WinUITextCommandTarget.element
         }
 
@@ -64,6 +64,16 @@ extension WinUIBackend: BackendFeatures.StandardCommands {
                         case .paste: try? box.pasteFromClipboard()
                         case .delete: box.selectedText = ""
                         default: try? box.selectAll()
+                    }
+                } else if let editor = focused() as? AttributedRichEditBox {
+                    switch command {
+                        case .undo: editor.undo()
+                        case .redo: editor.redo()
+                        case .cut: editor.clipboard(SCUI_RICH_EDIT_CUT)
+                        case .copy: editor.clipboard(SCUI_RICH_EDIT_COPY)
+                        case .paste: editor.clipboard(SCUI_RICH_EDIT_PASTE_TEXT)
+                        case .delete: editor.deleteSelection()
+                        default: editor.selectAll()
                     }
                 } else if let box = focused() as? WinUI.PasswordBox {
                     switch command {
@@ -160,7 +170,7 @@ enum WinUITextCommandTarget {
         isWatching = true
         FocusManager.gotFocus.addHandler { _, args in
             guard let element = args?.newFocusedElement else { return }
-            if element is WinUI.TextBox || element is WinUI.PasswordBox {
+            if element is any TextBoxProtocol {
                 MainActor.assumeIsolated { last.element = element }
             }
         }

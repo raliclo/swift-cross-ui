@@ -14,7 +14,10 @@ extension AndroidBackend {
     /// 由 `TextInputHooks` 驅動的 `SwiftEditText`,帶有負責送出的編輯器動作 listener,一開始就是 plain(見 `makePlain`)。
     /// 即 2026-12-17 之前 `CustomEditText(activity:)` 與 `SecureEditText(activity:)` 建出的東西。
     func makeTextInput(isSecure: Bool) -> SwiftEditText {
-        let hooks = TextInputHooks(isSecure: isSecure)
+        makeTextInput(hooks: TextInputHooks(isSecure: isSecure))
+    }
+
+    func makeTextInput(hooks: TextInputHooks) -> SwiftEditText {
         let field = SwiftEditText(Self.activity, hooks: hooks, environment: Self.env)
         // Every field has the listener, as CustomEditText installed it in its init; it
         // returns false unless the action submits and a handler is set.
@@ -46,7 +49,7 @@ extension AndroidBackend {
         field.setMinimumHeight(0)
     }
 
-    private func updateTextField(
+    func updateTextField(
         _ textField: SwiftEditText,
         placeholder: String,
         environment: EnvironmentValues,

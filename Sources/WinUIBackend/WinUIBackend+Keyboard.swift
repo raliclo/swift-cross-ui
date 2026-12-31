@@ -104,7 +104,7 @@ extension WinUIBackend: BackendFeatures.KeyboardAvoidance {
             let contentOrigin = originInWindow(ofWidget: content)
         else { return nil }
         let top = origin.y - contentOrigin.y
-        let scope = (input as? TextBox)?.inputScope ?? (input as? PasswordBox)?.inputScope
+        let scope = (input as? any TextBoxProtocol)?.inputScope
         return NativeTextInputState(
             top: top,
             bottom: top + Int(input.actualHeight.rounded()),
@@ -122,7 +122,7 @@ extension WinUIBackend: BackendFeatures.KeyboardAvoidance {
         guard !window.isClosed, let root = window.child?.xamlRoot,
             let focused = try? FocusManager.getFocusedElement(root)
         else { return nil }
-        return (focused as? TextBox) ?? (focused as? PasswordBox)
+        return focused as? any TextBoxProtocol
     }
 
     /// Applies `keyboardType`, `submitLabel` and `ignoresSafeArea` to a text input.

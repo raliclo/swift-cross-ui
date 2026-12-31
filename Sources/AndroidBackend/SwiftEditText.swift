@@ -16,6 +16,11 @@ protocol SwiftEditTextHooks: AnyObject {
     /// which AndroidKit does not bind; return the connection to use.
     /// `outAttrs` 是 `EditorInfo`、`connection` 是 `InputConnection`,AndroidKit 沒有綁定它們；回傳要用的連線。
     func inputConnection(_ view: SwiftEditText, outAttrs: JavaObject, connection: JavaObject?) -> JavaObject?
+    func selectionChanged(_ view: SwiftEditText)
+    /// After `startAttributedEditing(_:)`: an edit is complete. / 在 `startAttributedEditing(_:)` 之後：一次編輯完成了。
+    func textEdited(_ view: SwiftEditText, isUndo: Bool)
+    /// After `startAttributedEditing(_:)`: a format item was chosen. / 在 `startAttributedEditing(_:)` 之後：選了某個格式項目。
+    func formatChosen(_ view: SwiftEditText, index: Int32)
 }
 
 extension SwiftEditTextHooks {
@@ -40,6 +45,10 @@ extension SwiftEditTextHooks {
     func inputConnection(_ view: SwiftEditText, outAttrs: JavaObject, connection: JavaObject?) -> JavaObject? {
         connection
     }
+
+    func selectionChanged(_ view: SwiftEditText) {}
+    func textEdited(_ view: SwiftEditText, isUndo: Bool) {}
+    func formatChosen(_ view: SwiftEditText, index: Int32) {}
 }
 
 /// The Swift side of `Kotlin/SwiftEditText.kt`. `Kotlin/SwiftEditText.kt` 的 Swift 側。
@@ -64,6 +73,9 @@ class SwiftEditText: AndroidKit.EditText {
 
     @JavaMethod
     func setHooks(_ hooks: Int32)
+
+    @JavaMethod
+    func startAttributedEditing(_ formats: [String])
 
     @JavaMethod
     func superOnDraw(_ canvas: AndroidGraphics.Canvas?)
@@ -105,6 +117,21 @@ extension SwiftEditText {
     @JavaMethod
     func swiftTextChanged(_ handle: Int64, _ text: String, _ start: Int32, _ lengthBefore: Int32, _ lengthAfter: Int32) {
         Self.hooks(handle).textChanged(self, text: text, start: start, lengthBefore: lengthBefore, lengthAfter: lengthAfter)
+    }
+
+    @JavaMethod
+    func swiftTextEdited(_ handle: Int64, _ isUndo: Bool) {
+        Self.hooks(handle).textEdited(self, isUndo: isUndo)
+    }
+
+    @JavaMethod
+    func swiftSelectionChanged(_ handle: Int64) {
+        Self.hooks(handle).selectionChanged(self)
+    }
+
+    @JavaMethod
+    func swiftFormat(_ handle: Int64, _ index: Int32) {
+        Self.hooks(handle).formatChosen(self, index: index)
     }
 
     @JavaMethod

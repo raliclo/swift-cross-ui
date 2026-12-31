@@ -1,0 +1,31 @@
+action,x,y,origin,button,key,micros,note,platform,target
+# P164 on win: a TextEditor on an AttributedString. The app checks its own text, selection and edits, then focuses the editor
+# with the caret after "bold"; the keys type, format, select, type over and undo. Every look is read back from the control.
+# The screenshot shows "P164 PASS (10 steps)" and "é界 plain boldxy italic big red marked under struck code all", each word in its look.
+# P164 在 win 上:編輯 AttributedString 的 TextEditor。app 先檢查自己的文字、選取與編輯，再讓編輯器取得焦點，插入點在「bold」之後;按鍵依序輸入、
+# 套用格式、選取、覆蓋與復原。每個外觀都從控制項讀回。截圖顯示「P164 PASS (10 steps)」與每個單字各自的外觀。
+# expect: log-contains P164 PASS (10 steps)
+sleep,,,,,,12000000,let the app go through its own steps and focus the editor,windows,
+key,,,,,x,,bold as the text before it,windows,
+sleep,,,,,,1500000,,windows,
+keydown,,,,,control,,,windows,
+key,,,,,i,,Italic for what comes next,windows,
+keyup,,,,,control,,,windows,
+sleep,,,,,,1500000,,windows,
+key,,,,,y,,bold and italic,windows,
+sleep,,,,,,1500000,,windows,
+keydown,,,,,shift,,,windows,
+key,,,,,leftArrow,,select y,windows,
+keyup,,,,,shift,,,windows,
+sleep,,,,,,1500000,,windows,
+keydown,,,,,control,,,windows,
+key,,,,,u,,underline it,windows,
+keyup,,,,,control,,,windows,
+sleep,,,,,,1500000,,windows,
+key,,,,,q,,over the selection,windows,
+sleep,,,,,,1500000,,windows,
+keydown,,,,,control,,,windows,
+key,,,,,z,,undo -- y again,windows,
+keyup,,,,,control,,,windows,
+sleep,,,,,,1500000,,windows,
+sleep,,,,,,2000000,let the verdict be logged,windows,

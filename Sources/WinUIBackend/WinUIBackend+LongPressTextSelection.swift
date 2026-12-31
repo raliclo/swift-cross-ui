@@ -25,8 +25,11 @@ extension WinUIBackend: BackendFeatures.LongPressTextSelection {
         enabled: Bool,
         onChange: (@MainActor (TextDragSelection, TextDragSelectionPhase) -> Void)?
     ) {
-        guard let textBox = textInput as? LongPressTextBox else { return }
-        textBox.longPressSelection = enabled ? onChange : nil
+        if let textBox = textInput as? LongPressTextBox {
+            textBox.longPressSelection = enabled ? onChange : nil
+        } else if let editor = textInput as? AttributedRichEditBox {
+            editor.longPressSelection = enabled ? onChange : nil
+        }
     }
 }
 
