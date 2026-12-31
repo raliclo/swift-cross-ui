@@ -108,22 +108,38 @@ extension WinUIBackend: BackendFeatures.AttributedTextEditors {
         (editor as! AttributedRichEditBox).isComposing
     }
 
+    /// A RichEditBox measured at a width other than its own answers for lines it has not broken again (40 high at 2000 and
+    /// at 160 on Windows, 2026-12-31), so a TextBlock with the same runs is measured, as a plain editor's text is.
+    /// RichEditBox 以非自身的寬度量測時不會重新換行(2026-12-31 在 Windows 上，寬 2000 與 160 都回答高 40),
+    /// 所以改量測帶有相同各段外觀的 TextBlock,與純文字編輯器的做法相同。
     public func attributedTextEditorHeight(_ editor: Widget, width: Int) -> Int {
         let editor = editor as! AttributedRichEditBox
-        // A size that was set would be the answer. / 已設定的大小會成為答案。
-        let set = (editor.width, editor.height)
-        editor.width = .nan
-        editor.height = .nan
-        try? editor.measure(WindowsFoundation.Size(width: Float(width), height: .infinity))
-        let height = Int(editor.desiredSize.height.rounded(.up))
-        editor.width = set.0
-        editor.height = set.1
-        try? editor.invalidateMeasure()
-        guard height == 0, let environment = editor.environment else { return height }
-        // Without its template, before it is in a window, it measures nothing. / 進入視窗之前沒有 template,量不出大小。
-        return size(
-            of: editor.text, whenDisplayedIn: editor, proposedWidth: width, proposedHeight: nil, environment: environment
-        ).y
+        let text = editor.text
+        let block = TextBlock()
+        block.textWrapping = .wrap
+        block.isTextScaleFactorEnabled = false
+        let characters = Array(text.utf16)
+        func add(_ text: String, _ font: SwiftCrossUI.Font.Resolved) {
+            let run = Run()
+            run.text = text
+            run.fontSize = font.pointSize
+            run.fontWeight.weight = font.winUIFontWeight
+            run.fontStyle = font.isItalic ? .italic : .normal
+            if font.design == .monospaced { run.fontFamily = FontFamily("Consolas") }
+            block.inlines.append(run)
+        }
+        let runs = attributedTextEditorStyles(editor)
+        for run in runs {
+            let range = run.range.clamped(to: 0..<characters.count)
+            add(String(decoding: characters[range], as: UTF16.self), run.style.font)
+        }
+        // An empty last line is a line as well. / 空的最後一行也是一行。
+        if text.isEmpty || text.hasSuffix("\n"), let font = runs.last?.style.font ?? editor.environment?.resolvedFont {
+            add("\u{200B}", font)
+        }
+        try? block.measure(WindowsFoundation.Size(width: Float(width), height: .infinity))
+        let border = editor.borderThickness
+        return Int((Double(block.desiredSize.height) + border.top + border.bottom).rounded(.up))
     }
 }
 
