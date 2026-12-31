@@ -67,7 +67,7 @@ extension AndroidBackend: BackendFeatures.AttributedTextEditors {
         field(editor).getText().toString()
     }
 
-    public func replaceAttributedTextEditorText(_ editor: Widget, in range: Range<Int>, with text: String) {
+    public func replaceAttributedTextEditorText(_ editor: Widget, in range: Swift.Range<Int>, with text: String) {
         let field = field(editor)
         let hooks = hooks(field)
         hooks.withoutReporting {
@@ -141,7 +141,7 @@ extension AndroidBackend: BackendFeatures.AttributedTextEditors {
         }
     }
 
-    public func attributedTextEditorSelection(_ editor: Widget) -> Range<Int> {
+    public func attributedTextEditorSelection(_ editor: Widget) -> Swift.Range<Int> {
         let field = field(editor)
         // -1 without a caret; the start is the anchor, which can be after the end.
         // 沒有插入點時為 -1;start 是錨點，可能在 end 之後。
@@ -150,7 +150,7 @@ extension AndroidBackend: BackendFeatures.AttributedTextEditors {
         return min(start, end)..<max(start, end)
     }
 
-    public func setAttributedTextEditorSelection(_ editor: Widget, to range: Range<Int>) {
+    public func setAttributedTextEditorSelection(_ editor: Widget, to range: Swift.Range<Int>) {
         let field = field(editor)
         hooks(field).withoutReporting { field.setSelection(Int32(range.lowerBound), Int32(range.upperBound)) }
     }

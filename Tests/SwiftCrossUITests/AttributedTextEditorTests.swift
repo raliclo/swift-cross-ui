@@ -194,6 +194,18 @@ struct AttributedTextEditorTests {
         #expect(harness.editor.selection == 12..<12)
     }
 
+    @Test("What the app puts right before a selection is not selected")
+    func insertionBeforeSelection() {
+        let harness = Harness(boldMiddle())
+        harness.select(0..<3)
+        harness.text.insert(AttributedString("two "), at: harness.text.startIndex)
+        harness.update()
+        #expect(harness.editor.text == "two one bold two" && harness.editor.selection == 4..<7)
+        harness.text.insert(AttributedString("!"), at: harness.text.index(utf16: 7))
+        harness.update()
+        #expect(harness.editor.selection == 4..<7 && harness.controlMatches)
+    }
+
     @Test("An app that changes what was typed wins")
     func appCorrects() {
         let harness = Harness(AttributedString("ab"))

@@ -436,7 +436,9 @@ final class AttributedTextEditorController {
             if offset >= old.upperBound { return offset + new.count - old.count }
             return min(offset, new.upperBound)
         }
-        let lower = moved(range.lowerBound)
+        // Text inserted right before a selection is not part of it. / 緊接在選取之前插入的文字不屬於選取。
+        let isBefore = old.isEmpty && !range.isEmpty && old.lowerBound == range.lowerBound
+        let lower = isBefore ? new.upperBound : moved(range.lowerBound)
         return lower..<max(lower, moved(range.upperBound))
     }
 }

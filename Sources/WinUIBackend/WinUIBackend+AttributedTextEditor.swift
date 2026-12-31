@@ -145,6 +145,7 @@ final class AttributedRichEditBox: WinUI.Control, TextBoxProtocol {
             inner = object
             // Asked of `inner` and not of the box, which would ask this object, not made yet.
             // 向 `inner` 而非 box 查詢;box 會來問這個尚未建立完成的物件。
+            // swiftlint:disable:next force_try
             return try! object.QueryInterface()
         }
         box = made
@@ -273,16 +274,18 @@ final class AttributedRichEditBox: WinUI.Control, TextBoxProtocol {
     /// The text's colour where it has none: the theme's TextFillColorPrimary, or -Disabled, as a TextBox shows it.
     /// 文字未指定顏色時的顏色：佈景主題的 TextFillColorPrimary 或 -Disabled,與 TextBox 相同。
     private var defaultColor: UInt32 {
-        guard let environment else { return 0xFF00_0000 }
-        return MainActor.assumeIsolated {
+        guard let current = environment else { return 0xFF00_0000 }
+        nonisolated(unsafe) let environment = current
+        let color: SwiftCrossUI.Color.Resolved = MainActor.assumeIsolated {
             if environment.isEnabled, let chosen = environment.foregroundColor {
-                return argb(chosen.resolve(in: environment))
+                return chosen.resolve(in: environment)
             }
             let level: Float = environment.colorScheme == .dark ? 1 : 0
             let opacity: Float =
                 environment.isEnabled ? (environment.colorScheme == .dark ? 1 : 0.894) : 0.363
-            return argb(.init(red: level, green: level, blue: level, opacity: opacity))
+            return .init(red: level, green: level, blue: level, opacity: opacity)
         }
+        return argb(color)
     }
 
     private static let patterns: [(SwiftCrossUI.Text.LineStyle.Pattern, Int32)] = [

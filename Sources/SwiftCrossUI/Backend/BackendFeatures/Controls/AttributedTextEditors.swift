@@ -55,7 +55,7 @@ extension BackendFeatures {
 }
 
 /// What a backend reports about an attributed text editor. / backend 對帶屬性文字編輯器的回報。
-public struct AttributedTextEditorHandlers {
+public struct AttributedTextEditorHandlers: Sendable {
     /// The user changed the text, or a composition ended. `isUndo`: by Undo or Redo.
     /// 使用者變更了文字，或組字結束。`isUndo`:由 Undo 或 Redo 造成。
     public var textChanged: @MainActor (_ isUndo: Bool) -> Void
