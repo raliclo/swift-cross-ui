@@ -791,6 +791,12 @@ struct P72RootView: View {
     @ObservedObject var model = P72Model.shared
     @Environment(\.backend) var backend
 
+    /// "yes" only when a scene can be drawn on this machine. / 只有在這台機器上真的能繪製場景時才是「yes」。
+    var meshSupport: String {
+        guard let meshes = backend as? any BackendFeatures.Mesh3DViews else { return "NO" }
+        return meshes.mesh3DUnavailableReason.map { "NO, \($0)" } ?? "yes"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("P72: a mesh view, drawn by the backend (M10)")
@@ -798,7 +804,7 @@ struct P72RootView: View {
             Text("backend -> \(String(describing: DefaultBackend.self))")
             Text(
                 "mesh view supported: "
-                    + "\(backend is any BackendFeatures.Mesh3DViews ? "yes" : "NO")"
+                    + meshSupport
             )
 
             Mesh3DView(
@@ -993,7 +999,7 @@ struct P72RootView: View {
             P72Diagnostics.write("backend \(String(describing: DefaultBackend.self))")
             P72Diagnostics.write(
                 "mesh view supported: "
-                    + "\(backend is any BackendFeatures.Mesh3DViews ? "yes" : "NO")"
+                    + meshSupport
             )
             P72Model.shared.start(backend: backend)
             P72Diagnostics.renderComplete()

@@ -1,0 +1,10 @@
+action,x,y,origin,button,key,micros,note,platform
+# launch-args: --theme-colours --scheme=dark
+# The sidebar pane, the destructive label and the focus ring in the dark scheme. The system's scheme differs from one
+# of the two files, and that one read the other scheme's colours on WinUI until 2026-12-31. Judge the capture.
+# 側欄底色、危險動作標籤與焦點外框在指定配色下的顏色。兩個檔案之中必有一個與系統配色不同；2026-12-31 之前,WinUI 在那一個
+# 讀到的是另一種配色的顏色。以擷圖判斷。
+# expect: log-contains taplabel "Requested: dark   Resolved: dark" is at
+sleep,,,,,,1500000,let P15 lay out,windows
+taplabel,,,,,"Requested: dark   Resolved: dark",,the scheme asked for is the one in force,windows
+sleep,,,,,,500000,settle,windows

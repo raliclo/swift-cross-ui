@@ -32,6 +32,14 @@ extension BackendFeatures {
     /// 的許可:`CLAUDE.md` 明寫五個已發布的 backend 都要實作每一項功能,而它們全都 conform。
     @MainActor
     public protocol Mesh3DViews<Widget>: Core {
+        /// Why this machine cannot draw a scene, or `nil` when it can. Conforming says that the backend has a
+        /// renderer, not that the graphics API is there: GtkBackend reported support on a machine with no
+        /// OpenGL, where nothing is drawn (P72, CI run 51552309968). `nil` unless a backend says otherwise.
+        ///
+        /// 這台機器無法繪製場景的原因；可以繪製時為 `nil`。conform 只表示 backend 有 renderer,不表示繪圖 API 存在:
+        /// GtkBackend 曾在沒有 OpenGL、什麼都畫不出來的機器上回報支援(P72,CI run 51552309968)。backend 未另行說明時為 `nil`。
+        var mesh3DUnavailableReason: String? { get }
+
         /// A view that will show a 3D scene.
         /// 一個將用來顯示 3D 場景的 view。
         func createMesh3DView() -> Widget
@@ -68,4 +76,8 @@ extension BackendFeatures {
             environment: EnvironmentValues
         )
     }
+}
+
+extension BackendFeatures.Mesh3DViews {
+    public var mesh3DUnavailableReason: String? { nil }
 }

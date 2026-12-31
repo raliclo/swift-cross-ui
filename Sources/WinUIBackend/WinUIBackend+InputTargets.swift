@@ -729,7 +729,6 @@ extension WinUIBackend: BackendFeatures.FocusableTargets {
 
         let ring = WinUI.Border()
         ring.borderThickness = Thickness(left: 3, top: 3, right: 3, bottom: 3)
-        ring.borderBrush = Self.focusRingBrush()
         ring.isHitTestVisible = false
         ring.visibility = .collapsed
         insert(ring, into: target, at: 1)
@@ -783,19 +782,10 @@ extension WinUIBackend: BackendFeatures.FocusableTargets {
         // Out of the tab order while under .focusDisabled (WinUIBackend+FocusEffects.swift).
         // 在 .focusDisabled 之下時不在 Tab 順序裡(WinUIBackend+FocusEffects.swift)。
         target.isTabStop = wanted && !WinUIFocusMarks.excludes(target)
-    }
-
-    /// Fluent's focus stroke from the app's theme resources; Windows blue when
-    /// the resource cannot be read. Fluent 的焦點描邊色，取自 app 的主題資源；讀不到時用 Windows 藍。
-    static func focusRingBrush() -> WinUI.Brush {
-        if let brush = WinUI.Application.current?.resources
-            .lookup("FocusStrokeColorOuterBrush") as? WinUI.Brush
-        {
-            return brush
+        if target.focusRingScheme != environment.colorScheme {
+            target.focusRingScheme = environment.colorScheme
+            target.focusRing?.borderBrush = Self.themeBrush(.focusStroke, for: environment.colorScheme)
         }
-        let brush = SolidColorBrush()
-        brush.color = UWP.Color(a: 255, r: 0x00, g: 0x67, b: 0xC0)
-        return brush
     }
 }
 
@@ -804,6 +794,8 @@ extension WinUIBackend: BackendFeatures.FocusableTargets {
 final class WinUIFeatureTarget: WinUI.Canvas {
     var menuFlyout: MenuFlyout?
     var cursorShape: InputSystemCursorShape?
+    /// The scheme `focusRing` is coloured for. / `focusRing` 目前所用的配色。
+    var focusRingScheme: ColorScheme?
     var keyEventsEnabled = true
     var onKey: ((KeyPress) -> Void)?
     var awaitingPacketCharacter = false

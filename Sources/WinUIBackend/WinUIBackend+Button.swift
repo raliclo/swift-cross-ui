@@ -35,8 +35,7 @@ extension WinUIBackend {
     /// WinUI 沒有危險按鈕樣式，因此由標籤承載，與 AppKit、UIKit 相同；外框不動。讀不到資源時回傳 `nil`,標籤維持原樣。
     public func destructiveButtonLabelColor(in environment: EnvironmentValues) -> SwiftCrossUI.Color? {
         guard
-            let brush = WinUI.Application.current?.resources
-                .lookup("SystemFillColorCriticalBrush") as? WinUI.SolidColorBrush
+            let brush = Self.themeBrush(.critical, for: environment.colorScheme) as? WinUI.SolidColorBrush
         else { return nil }
         let colour = brush.color
         return SwiftCrossUI.Color(

@@ -1652,7 +1652,7 @@ extension WinUIBackend {
             // WinUI's minimum picker height and a small default width until a
             // real label exists.
             guard !picker.options.isEmpty else {
-                return SIMD2(50, 32)
+                return SIMD2(64, 32)
             }
             let label = TextBlock()
             // A ComboBox can briefly report -1 or a stale index while its item
@@ -1671,7 +1671,10 @@ extension WinUIBackend {
             // gets an answer).
             let labelSize = label.desiredSize
             return SIMD2(
-                Int(labelSize.width) + 50,
+                // ComboBoxThemeMinWidth, 64: a narrower slot cut off the right border of a
+                // one-letter picker (P36, 59 wide, 2026-12-24).
+                // ComboBoxThemeMinWidth 為 64:較窄的位置會切掉單字母 picker 的右側框線(P36,寬 59,2026-12-24)。
+                max(Int(labelSize.width) + 50, 64),
                 // The default minimum picker height is 32 pixels
                 max(Int(labelSize.height) + 12, 32)
             )
@@ -1814,6 +1817,14 @@ extension WinUIBackend {
     public func setSize(of widget: Widget, to size: SIMD2<Int>) {
         widget.width = Double(size.x)
         widget.height = Double(size.y)
+        // A line height below the font's own leaves no room for its descenders, and a TextBlock clips at its
+        // height: the "g" of a 20-point title, whose line is 25 where Segoe UI needs 26.6, lost its lower
+        // end (P13, P15, P34, 2026-12-24). The block is made that much taller; the layout keeps its size.
+        // 行高小於字型本身的行高時，字母的下伸部分沒有空間，而 TextBlock 會在自己的高度裁切:20 點標題的行高是 25,
+        // Segoe UI 需要 26.6,「g」的尾端因此不見(P13、P15、P34,2026-12-24)。把區塊加高這麼多，版面尺寸不變。
+        if let block = widget as? WinUI.TextBlock, block.lineHeight > 0 {
+            widget.height += max(0, (block.fontSize * 1.34 - block.lineHeight).rounded(.up))
+        }
         // A Path's margin is the stroke outset `renderPath` adds; zero means
         // "this is the frame size", which `renderPath` grows from.
         // Path 的 margin 是 `renderPath` 加上的描邊外擴；歸零代表「這是 frame 尺寸」,`renderPath` 由此擴大。
@@ -2176,11 +2187,8 @@ extension WinUIBackend {
         listView.isEnabled = environment.isEnabled
         let isSidebar = environment.backendListStyle == .sidebar
         listView.isSidebar = isSidebar
-        if isSidebar,
-            let pane = WinUI.Application.current?.resources
-                .lookup("NavigationViewDefaultPaneBackground") as? WinUI.Brush
-        {
-            listView.background = pane
+        if isSidebar {
+            listView.background = Self.themeBrush(.sidebarPane, for: environment.colorScheme)
         } else {
             try? listView.clearValue(WinUI.Control.backgroundProperty)
         }

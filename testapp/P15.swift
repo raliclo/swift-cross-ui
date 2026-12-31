@@ -100,7 +100,7 @@ enum P15Diagnostics {
 @main
 @HotReloadable
 struct P15ThemeAndSizingApp: App {
-    @State var scheme: ColorScheme?
+    @State var scheme: ColorScheme? = P15ThemeColours.startScheme
 
     var body: some Scene {
         WindowGroup("P15 colour scheme and window height") {
@@ -109,6 +109,39 @@ struct P15ThemeAndSizingApp: App {
             }
         }
         .defaultSize(width: 720, height: 560)
+    }
+}
+
+/// The colours a backend reads from the platform's theme by itself: a sidebar list's pane, a destructive
+/// label and the focus ring. Shown with `--theme-colours` only, so no other file's positions move. Run it with
+/// `--scheme=light` on a dark system, or the reverse: each must fit the scheme asked for.
+/// backend 自行從平台主題讀取的顏色：側欄清單的底色、危險動作的標籤、焦點外框。只在 `--theme-colours` 時顯示，其他檔案的位置
+/// 因此不變。在深色系統上以 `--scheme=light` 執行，或反之：每一項都必須符合所要求的配色。
+struct P15ThemeColours: View {
+    static let isShown = CommandLine.arguments.contains("--theme-colours")
+    static var startScheme: ColorScheme? {
+        if CommandLine.arguments.contains("--scheme=light") { return .light }
+        if CommandLine.arguments.contains("--scheme=dark") { return .dark }
+        return nil
+    }
+
+    @State var row: Int? = 1
+    @FocusState private var ringFocused: Bool = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            List([0, 1, 2], id: \.self, selection: $row) { index in
+                Text("Sidebar row \(index)")
+            }
+            .listStyle(.sidebar)
+            .frame(width: 200, height: 150)
+            Button("Destructive", role: .destructive) {}
+            Text("Focus ring")
+                .padding(10)
+                .focusable()
+                .focused($ringFocused)
+        }
+        .onAppear { ringFocused = true }
     }
 }
 
@@ -192,6 +225,8 @@ struct P15RootView: View {
                         }
                     }
                 }
+
+                if P15ThemeColours.isShown { P15ThemeColours() }
 
                 Text("Drag the bottom edge up until the window stops shrinking.")
                 Text("Nothing should be cut off at the smallest height it allows.")

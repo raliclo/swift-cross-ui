@@ -2030,6 +2030,21 @@
         /// 警告會讓這次執行繼續在別人的視窗中點到真實的控制項,那既是錯誤的測試結果,也是真的發生在
         /// 使用者桌面上的事。
         private func assertPointIsOurs(point: Point, screen: (x: Int, y: Int)) throws {
+            // Off every screen the cursor stops at the edge and no window is found there, so a click that
+            // could not land was reported as replayed (P13 on WinUI, y 1162 of 1080, CI run 51490190840).
+            // A drag may leave the screen. / 在所有螢幕之外時，游標停在邊緣，那裡也找不到視窗，因此落不到目標的點擊仍被
+            // 回報為 replayed(WinUI 的 P13,1080 高的螢幕上 y 1162,CI run 51490190840)。拖曳則可以離開螢幕。
+            if Self.heldButtons == 0,
+                MonitorFromPoint(
+                    POINT(x: Int32(screen.x), y: Int32(screen.y)), DWORD(MONITOR_DEFAULTTONULL)) == nil
+            {
+                throw SynthesiserError.unsupported(
+                    "the point \(point.origin.rawValue)=(\(point.x), \(point.y)) -> screen "
+                        + "(\(screen.x), \(screen.y)) is on no monitor, so nothing can be clicked there: the "
+                        + "window is larger than the screen, or was placed partly off it"
+                )
+            }
+
             guard let target = WindowFromPoint(POINT(x: Int32(screen.x), y: Int32(screen.y)))
             else { return }
 

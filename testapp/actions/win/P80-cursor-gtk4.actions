@@ -1,0 +1,21 @@
+action,x,y,origin,button,key,micros,note,platform
+# P80 on Windows, GtkBackend: the six cursors, and a plain label outside every target, which must read arrow.
+# The WinUI positions lie above the row here: all seven read arrow and the file still passed (CI run 51517319098).
+# Label centres from that run's capture, whose pixels are frame coordinates.
+# P80(Windows,GtkBackend):六種游標，加上一個在所有 target 之外、必須讀到 arrow 的普通標籤。WinUI 的位置在這裡落在該列上方：
+# 七點都讀到 arrow,檔案卻仍通過(CI run 51517319098)。標籤中心取自那次的擷圖，其像素即 frame 座標。
+# expect: log-contains cursor at (180, 247) is pointingHand
+# expect: log-contains cursor at (223, 247) is crosshair
+# expect: log-contains cursor at (262, 247) is text
+# expect: log-contains cursor at (292, 247) is resizeHorizontal
+# expect: log-contains cursor at (315, 247) is resizeVertical
+# expect: log-contains cursor at (339, 247) is notAllowed
+# expect: log-contains cursor at (224, 219) is arrow
+sleep,,,,,,1500000,let P80 lay out,windows
+hover,180,247,frame,,,,hand,windows
+hover,223,247,frame,,,,cross,windows
+hover,262,247,frame,,,,text,windows
+hover,292,247,frame,,,,left-right,windows
+hover,315,247,frame,,,,up-down,windows
+hover,339,247,frame,,,,no,windows
+hover,224,219,frame,,,,"the cursors label, outside every target -- must report arrow",windows

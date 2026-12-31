@@ -17,6 +17,16 @@ import Gtk
 /// 只是索引一律 32 位元:core GL 3.3 到處都有 `GL_UNSIGNED_INT`,GLES 2 需要的 16 位元退路在這裡沒有存在理由。
 /// 深度範圍是 OpenGL 的 -1...1。
 extension GtkBackend: BackendFeatures.Mesh3DViews {
+    /// GDK's own answer to whether a GL context can be made on this display.
+    /// GDK 自己的回答：能否在這個 display 上建立 GL context。
+    public var mesh3DUnavailableReason: String? {
+        guard let display = gdk_display_get_default() else { return "no display" }
+        var error: UnsafeMutablePointer<GError>?
+        guard gdk_display_prepare_gl(display, &error) == 0 else { return nil }
+        defer { g_clear_error(&error) }
+        return error.map { String(cString: $0.pointee.message) } ?? "no OpenGL"
+    }
+
     public func createMesh3DView() -> Widget {
         Mesh3DGLView()
     }

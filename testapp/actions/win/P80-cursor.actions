@@ -7,6 +7,13 @@ action,x,y,origin,button,key,micros,note,platform
 # arrow, which is what shows each shape belongs to its view, not the window.
 # P80(Windows):`hover` 讀回平台在某一點畫的游標。最後一列是對照：任何游標 target 之外的普通標籤必須讀到
 # arrow,證明每個形狀屬於它的 view,而不是整個視窗。
+# expect: log-contains cursor at (174, 228) is pointingHand
+# expect: log-contains cursor at (214, 228) is crosshair
+# expect: log-contains cursor at (249, 228) is text
+# expect: log-contains cursor at (276, 228) is resizeHorizontal
+# expect: log-contains cursor at (296, 228) is resizeVertical
+# expect: log-contains cursor at (320, 228) is notAllowed
+# expect: log-contains cursor at (220, 202) is arrow
 sleep,,,,,,1500000,let P80 lay out,windows
 hover,174,228,frame,,,,hand label -- must report pointingHand,windows
 hover,214,228,frame,,,,cross label -- must report crosshair,windows

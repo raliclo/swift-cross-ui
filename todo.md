@@ -19,36 +19,36 @@ Branch pn-win-fixes, from ci-pn-groups. Source: run 51322301417, windows job, P1
   Windows GTK 的 P10-secondary-and-longpress：唯一的檔案是 WinUI 的位置，比該列高 25 px；已補 -gtk4 對應檔。run 51343315652 通過，含長按。
 - [ ] P6-transport-toggles on macOS CI: same missing video; test_P6.zsh generates it there too, and the macos job needs ffmpeg installed.
   macOS CI 的 P6-transport-toggles：同樣缺影片；test_P6.zsh 在那裡也會產生，macos 工作需要安裝 ffmpeg。
-- [ ] Action files that missed their controls and still passed (WinUI sweep, run 51490190840; branch win-action-files): 17 files in actions/win now name controls by label and carry a pass condition: P1, P3, P4, P13, P15, P17, P20, P23 (4), P41 (3), P45, P53, P92. To confirm in CI on both Windows backends.
-  點擊落空卻仍算通過的動作檔(WinUI 掃描,run 51490190840;分支 win-action-files):actions/win 的 17 份檔案改以標籤指名控制項，並有通過條件：P1、P3、P4、P13、P15、P17、P20、P23(4 份)、P41(3 份)、P45、P53、P92。待 CI 在兩個 Windows backend 上確認。
+- [x] Action files that missed their controls and still passed (WinUI sweep, run 51490190840; branch win-action-files): 17 files in actions/win now name controls by label and carry a pass condition: P1, P3, P4, P13, P15, P17, P20, P23 (4), P41 (3), P45, P53, P92. All pass on both Windows backends (runs 51513907697, 51513912499, 51552305109, 51552309968, 51579624783).
+  點擊落空卻仍算通過的動作檔(WinUI 掃描,run 51490190840;分支 win-action-files):actions/win 的 17 份檔案改以標籤指名控制項，並有通過條件：P1、P3、P4、P13、P15、P17、P20、P23(4 份)、P41(3 份)、P45、P53、P92。在兩個 Windows backend 上全部通過(run 51513907697、51513912499、51552305109、51552309968、51579624783)。
 - [x] WinUI: a Toggle in a Menu never changed anything (P19, P20; CI runs 51517314959, 51513907697). The click handler held the item weakly and the wrapper was gone. Fixed on win-sweep-defects; P19 and P20 pass in CI run 51552305109.
   WinUI:選單裡的 Toggle 從來沒有作用(P19、P20;CI run 51517314959、51513907697)。點擊 handler 只以 weak 持有項目，而包裝早已釋放。已在 win-sweep-defects 修正，P19、P20 在 CI run 51552305109 通過。
 - [x] WinUI: changing the locale of a graphical DatePicker on screen hung the app for minutes (P41). A CalendarView cannot change Language once loaded; it is now rebuilt. Here: over 150 s before, 0.6-0.75 s after, four locales (SCUI_P41_SWITCH_LOCALE). P41-locale-* pass in CI run 51552305109.
   WinUI:更換已上畫面之 graphical DatePicker 的 locale,app 會卡住數分鐘(P41)。CalendarView 載入後不能換 Language,現在改為重建。本機：修正前超過 150 秒，修正後 0.6-0.75 秒，四種 locale(SCUI_P41_SWITCH_LOCALE)。P41-locale-* 在 CI run 51552305109 通過。
 - [x] Every platform: a ForEach committed twice with no layout between trapped in a redistributing stack (P41 launched with SCUI_P41_LOCALE=en_US). ForEach now keeps its child list. Launches fixed here; P13 and P41 pass on Windows (both backends), Linux and macOS (runs 51552305109, 51552309968, 51552315218, 51552320677). Host tests: 551 passed on Linux (run 51579620230).
   所有平台：ForEach 若在沒有排版的情況下連續 commit 兩次，會在重新分配空間的 stack 中中止(以 SCUI_P41_LOCALE=en_US 啟動的 P41)。ForEach 現在保留子節點清單。本機啟動已修好；P13、P41 在 Windows(兩個 backend)、Linux、macOS 通過(run 51552305109、51552309968、51552315218、51552320677)。主機測試在 Linux 通過 551 項(run 51579620230)。
-- [ ] GTK: Snapshot on a mesh view ended the process where there is no OpenGL (P72, CI run 51517319098). It now reports why and returns nothing (P72-stop-and-check passes, run 51552309968). The mesh view itself still draws nothing there while reporting "supported: yes".
-  GTK:在沒有 OpenGL 的環境按 mesh view 的 Snapshot 會讓行程結束(P72,CI run 51517319098)。現在會說明原因並回傳空值。但 mesh view 在那裡仍然什麼都沒畫，卻回報「supported: yes」。
+- [ ] GTK: Snapshot on a mesh view ended the process where there is no OpenGL (P72, CI run 51517319098). It now reports why and returns nothing (P72-stop-and-check passes, run 51552309968). The mesh view itself still draws nothing there while reporting "supported: yes". P72 now asks GDK and says "NO, <reason>" (win-ui-polish; to confirm in CI). Drawing there without OpenGL is still open.
+  GTK:在沒有 OpenGL 的環境按 mesh view 的 Snapshot 會讓行程結束(P72,CI run 51517319098)。現在會說明原因並回傳空值。但 mesh view 在那裡仍然什麼都沒畫，卻回報「supported: yes」。P72 現在會詢問 GDK,並顯示「NO, <原因>」(win-ui-polish,待 CI 確認)。在那裡不靠 OpenGL 繪圖仍未完成。
 - [ ] WinUI: entering P72's mesh view sometimes leaves the arrow until the pointer moves again; then it is the crosshair, also while it redraws (run 52384260120). P72-cursor checks after a second move. Why the first move is missed is not known.
   WinUI:指標移入 P72 的 mesh view 時，有時仍是箭頭，再動一次就變成十字，重繪中也一樣(run 52384260120)。P72-cursor 改在第二次移動後檢查。第一次移動為何沒有生效，原因不明。
-- [ ] GTK: P80-cursor holds WinUI positions; it reads arrow at all of them and still passes (run 51517319098). Needs a -gtk4 twin and expect lines.
-  GTK:P80-cursor 是 WinUI 的位置；每一點都讀到 arrow 卻仍算通過(run 51517319098)。需要 -gtk4 對應檔與 expect 行。
+- [ ] GTK: P80-cursor holds WinUI positions; it reads arrow at all of them and still passes (run 51517319098). Needs a -gtk4 twin and expect lines. Both written on win-ui-polish; to confirm in CI.
+  GTK:P80-cursor 是 WinUI 的位置；每一點都讀到 arrow 卻仍算通過(run 51517319098)。需要 -gtk4 對應檔與 expect 行。兩者已在 win-ui-polish 寫好，待 CI 確認。
 - [x] WinUI: the title bar stayed white in dark mode, and dark content and menu bars were unreadable (P15, P71, P92). Title bar black in CI run 51536688241, the rest in 51516663051.
   WinUI:深色模式下標題列仍是白色，深色內容與選單列無法辨讀(P15、P71、P92)。CI run 51536688241 中標題列為黑色，其餘見 51516663051。
 - [x] P13-zorder on WinUI: Reverse was off the bottom of the screen and Tab did not reach it; P13 now draws it beside the title and every platform finds it by label. Passes on windows, windows-gtk and macos (runs 51552305109, 51552309968, 51552320677); macos-gtk too (run 52391644293).
   WinUI 的 P13-zorder:Reverse 在螢幕下緣之外，Tab 也到不了；P13 現在把它畫在標題旁，各平台都以標籤找它。windows、windows-gtk、macos 已通過(run 51552305109、51552309968、51552320677);macos-gtk 也已通過(run 52391644293)。
-- [ ] The Windows replayer moves the pointer to the screen edge when a target is off the screen, and still reports `replayed` (Win32Synthesiser). It should fail.
-  Windows 重放程式在目標位於螢幕之外時，把指標停在螢幕邊緣，仍回報 `replayed`(Win32Synthesiser)。應該要失敗。
-- [ ] WinUI: three more colours are looked up in `Application.resources`, so they may ignore a colour scheme set on the view: the sidebar background, the destructive label, the focus stroke. Not checked on screen.
-  WinUI:還有三個顏色取自 `Application.resources`,可能不理會 view 上設定的 color scheme:側欄背景、destructive 標籤、焦點外框。尚未在畫面上檢查。
-- [ ] WinUI, seen in captures: titles lose the bottom of their descenders (P13, P15 "height", P34), and P36's Tagged picker lacks its right border.
-  WinUI,由擷圖看到：標題字母的下伸部分被切掉(P13、P15 的「height」、P34),P36 的 Tagged picker 缺少右側框線。
-- [ ] P57 and P69 did not compile on WinUI: calls that can throw had no `try` (same run). Fixed; to confirm in CI.
-  P57 與 P69 在 WinUI 上無法編譯：會拋錯的呼叫沒有 `try`(同一次 run)。已修正，待 CI 確認。
-- [ ] P26 never opened its window on a CI Windows runner: test_P26.zsh ran its cache checks through WSL. A `-win` run leaves them out and says so. The appCache itself is still unchecked on Windows.
-  P26 在 CI 的 Windows runner 上從未開啟視窗：test_P26.zsh 經由 WSL 執行快取檢查。`-win` 執行現在會略過並說明。Windows 上的 appCache 本身仍未檢查。
-- [ ] P75-close-the-window failed on Windows GTK (exit 7, run 51494855384) because the window had closed before the first screenshot. test_common.zsh accepts that only when the file says `# expect: process-exits` and the app ended itself; a window that stays open fails with 8.
-  P75-close-the-window 在 Windows GTK 上失敗(exit 7,run 51494855384)，因為視窗在第一張截圖前就關了。test_common.zsh 只在檔案寫了 `# expect: process-exits` 且 app 確實自己結束時才接受；視窗沒關則以 8 失敗。
+- [ ] The Windows replayer moves the pointer to the screen edge when a target is off the screen, and still reports `replayed` (Win32Synthesiser). It should fail. It does on win-ui-polish; to confirm in CI.
+  Windows 重放程式在目標位於螢幕之外時，把指標停在螢幕邊緣，仍回報 `replayed`(Win32Synthesiser)。應該要失敗。win-ui-polish 已改為失敗，待 CI 確認。
+- [ ] WinUI: three more colours are looked up in `Application.resources`, so they may ignore a colour scheme set on the view: the sidebar background, the destructive label, the focus stroke. Not checked on screen. All three did, on a dark system with a light window. Fixed on win-ui-polish and checked on screen in both schemes (P15-theme-colours-light, -dark).
+  WinUI:還有三個顏色取自 `Application.resources`,可能不理會 view 上設定的 color scheme:側欄背景、destructive 標籤、焦點外框。尚未在畫面上檢查。在深色系統上開淺色視窗時，三者都錯。已在 win-ui-polish 修正，並在畫面上檢查過兩種配色(P15-theme-colours-light、-dark)。
+- [ ] WinUI, seen in captures: titles lose the bottom of their descenders (P13, P15 "height", P34), and P36's Tagged picker lacks its right border. Both fixed on win-ui-polish; checked on screen (P15, P36).
+  WinUI,由擷圖看到：標題字母的下伸部分被切掉(P13、P15 的「height」、P34),P36 的 Tagged picker 缺少右側框線。兩者已在 win-ui-polish 修正，並在畫面上檢查過(P15、P36)。
+- [x] P57 and P69 did not compile on WinUI: calls that can throw had no `try` (same run). Fixed; both pass on both Windows backends (runs 51552305109, 51552309968, 51517314959, 51517319098).
+  P57 與 P69 在 WinUI 上無法編譯：會拋錯的呼叫沒有 `try`(同一次 run)。已修正，兩者在兩個 Windows backend 上通過(run 51552305109、51552309968、51517314959、51517319098)。
+- [x] P26 never opened its window on a CI Windows runner: test_P26.zsh ran its cache checks through WSL. A `-win` run leaves them out and says so. P26 passes on both (runs 51513907697, 51513912499). The appCache itself is still unchecked on Windows.
+  P26 在 CI 的 Windows runner 上從未開啟視窗：test_P26.zsh 經由 WSL 執行快取檢查。`-win` 執行現在會略過並說明。兩個 backend 都通過(run 51513907697、51513912499)。Windows 上的 appCache 本身仍未檢查。
+- [x] P75-close-the-window failed on Windows GTK (exit 7, run 51494855384) because the window had closed before the first screenshot. test_common.zsh accepts that only when the file says `# expect: process-exits` and the app ended itself; a window that stays open fails with 8. Passes on both (runs 51513907697, 51513912499).
+  P75-close-the-window 在 Windows GTK 上失敗(exit 7,run 51494855384)，因為視窗在第一張截圖前就關了。test_common.zsh 只在檔案寫了 `# expect: process-exits` 且 app 確實自己結束時才接受；視窗沒關則以 8 失敗。兩個 backend 都通過(run 51513907697、51513912499)。
 - [x] WinUI apps die at launch with 0xC0000409, about 6 launches in 100 (P2 on the runner, 15 of 200 alone in run 51480116442). Cause, run 51496568603: `attachToParentConsole` ran twice; `FreeConsole` closes the five handles the process started with every time it is called, and the second call closed whatever had reused their values, in all 15 deaths a registry key COM held. Now it runs once: 15 deaths in 250 launches run twice, 0 in 250 run once, 0 in 250 not run. Shipped code: 750 launches, none died (run 51512077371).
   WinUI app 啟動時以 0xC0000409 結束，約每 100 次 6 次（runner 上的 P2，run 51480116442 單獨啟動 200 次中 15 次）。原因見 run 51496568603：`attachToParentConsole` 執行了兩次；`FreeConsole` 每次被呼叫都會關掉行程啟動時的那五個 handle，第二次關掉的是重用了那些數值的東西，15 次當機中每次都包含 COM 持有的登錄機碼。現在只執行一次：執行兩次 250 次啟動當 15 次，一次為 0，不執行為 0。正式程式碼：啟動 750 次，沒有一次當掉(run 51512077371)。
 
