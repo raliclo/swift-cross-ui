@@ -1,7 +1,7 @@
 // P94: Undo and Redo in a TextEditor, one change at a time (2026-10-14).
 //
 // A TextEditor that starts as "hello", and under it the text the app holds, so a run can read
-// what each key left there. Every change is also a line "editor <text>" in p94-undo.log.
+// what each key left there. Every change is also a line "editor <text>" in p94-debug-events.log.
 // `--p94-menu` or SCUI_P94_MENU=1 calls .enableMenu(), which adds Edit > Undo and Redo where the
 // platform has no menus of its own.
 //
@@ -18,7 +18,7 @@
 // not bring back what Undo took.
 //
 // P94:TextEditor 的 Undo 與 Redo,一次一個變更(2026-10-14)。TextEditor 起始為 hello,下方顯示 app 持有的文字，
-// 讓一次執行讀得到每個按鍵之後留下什麼;每次變更也在 p94-undo.log 寫一行「editor <文字>」。`--p94-menu` 或
+// 讓一次執行讀得到每個按鍵之後留下什麼;每次變更也在 p94-debug-events.log 寫一行「editor <文字>」。`--p94-menu` 或
 // SCUI_P94_MENU=1 會呼叫 .enableMenu(),在平台沒有自己選單的地方加上 Edit > Undo 與 Redo。
 // 緣由:GTK 自己的歷史把彼此相接的插入合併，貼上兩次只算一次 Undo。GtkBackend 自 2026-10-13 起為文字欄位自己保存歷史
 // (P92),TextEditor 當時仍用 GTK 的;自 2026-10-14 起兩者都用 `TextUndoHistory`。
@@ -35,14 +35,14 @@ enum P94Log {
         ProcessInfo.processInfo.environment["SCUI_P94_MENU"] == "1"
             || CommandLine.arguments.contains("--p94-menu")
 
-    /// Appends a line to p94-undo.log, where a run can read what the editor held.
-    /// 在 p94-undo.log 加一行，讓一次執行可以讀到編輯器裡有什麼。
+    /// Appends a line to p94-debug-events.log, where a run can read what the editor held.
+    /// 在 p94-debug-events.log 加一行，讓一次執行可以讀到編輯器裡有什麼。
     static func log(_ line: String) {
         print("[P94] \(line)")
         let directory =
             ProcessInfo.processInfo.environment["SCUI_DEBUG_EVENTS_DIR"]
                 ?? FileManager.default.currentDirectoryPath
-        let url = URL(fileURLWithPath: directory).appendingPathComponent("p94-undo.log")
+        let url = URL(fileURLWithPath: directory).appendingPathComponent("p94-debug-events.log")
         let data = Data((line + "\n").utf8)
         if let handle = try? FileHandle(forWritingTo: url) {
             _ = try? handle.seekToEnd()
